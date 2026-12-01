@@ -1,6 +1,6 @@
 module field_can_mod
 use diag_mod, only : icounter
-use boozer_sub, only : splint_boozer_coord
+    use boozer_sub, only: splint_boozer_coord, sfl_quality_config_t
 use magfie_sub, only : TEST, CANFLUX, BOOZER, MEISS, ALBERT, SPECTRE
 use field, only : magnetic_field_t, vmec_field_t, create_vmec_field
 use field_can_base, only : twopi, evaluate_base => evaluate, coordinate_transform, &
@@ -34,8 +34,18 @@ procedure(coordinate_transform), pointer :: ref_to_integ => identity_transform
 !> representation costs a second 3D spline and only the Cartesian canonical
 !> chart evaluates it.
     logical :: regular_axis_field = .false.
+!> Equilibrium-quality settings for libneo's Boozer construction.
+    type(sfl_quality_config_t) :: boozer_quality
 
 contains
+
+    subroutine set_poor_equilibrium_override(allow, reason)
+        logical, intent(in) :: allow
+        character(*), intent(in) :: reason
+
+        boozer_quality%allow_poor_equilibrium = allow
+        boozer_quality%override_reason = reason
+    end subroutine set_poor_equilibrium_override
 
     subroutine set_regular_axis_field(enabled)
         logical, intent(in) :: enabled
@@ -219,7 +229,7 @@ subroutine init_field_can(field_id, field_noncan, n_r, n_th, n_phi, &
           integ_to_ref => integ_to_ref_boozer_chartmap
           ref_to_integ => ref_to_integ_boozer_chartmap
         class default
-          call get_boozer_coordinates()
+                    call get_boozer_coordinates(quality=boozer_quality)
         end select
       case (MEISS)
         call get_meiss_coordinates
@@ -240,9 +250,9 @@ subroutine init_field_can(field_id, field_noncan, n_r, n_th, n_phi, &
     case (CANFLUX)
       call field_can_from_id(field_id)
       call get_canonical_coordinates
-    case (BOOZER)
-      call field_can_from_id(field_id)
-      call get_boozer_coordinates
+        case (BOOZER)
+            call field_can_from_id(field_id)
+            call get_boozer_coordinates(quality=boozer_quality)
     case (MEISS)
       call create_vmec_field(vmec_field)
       call field_can_from_id(field_id, vmec_field, n_r, n_th, n_phi, &

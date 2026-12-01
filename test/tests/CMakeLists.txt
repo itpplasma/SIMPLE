@@ -796,6 +796,11 @@ target_link_libraries(test_deterministic_seed.x simple)
 add_test(NAME test_deterministic_seed COMMAND test_deterministic_seed.x)
 set_tests_properties(test_deterministic_seed PROPERTIES LABELS "unit")
 
+add_executable(test_allow_poor_equilibrium.x test_allow_poor_equilibrium.f90)
+target_link_libraries(test_allow_poor_equilibrium.x simple)
+add_test(NAME test_allow_poor_equilibrium COMMAND test_allow_poor_equilibrium.x)
+set_tests_properties(test_allow_poor_equilibrium PROPERTIES LABELS "unit")
+
 add_executable(test_spectre_freeboundary.x test_spectre_freeboundary.f90)
 target_link_libraries(test_spectre_freeboundary.x simple)
 add_test(NAME test_spectre_freeboundary
