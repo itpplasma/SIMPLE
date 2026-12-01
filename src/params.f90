@@ -10,7 +10,8 @@ module params
                                   vmec_RZ_scale
     use velo_mod, only: isw_field_type
     use magfie_sub, only: TEST, BOOZER
-    use field_can_mod, only: eval_field => evaluate, field_can_t
+    use field_can_mod, only: eval_field => evaluate, field_can_t, &
+                             set_poor_equilibrium_override
     use field_can_base, only: set_radial_electric_potential_slope
     use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
                                      EXPL_IMPL_EULER, &
@@ -114,6 +115,10 @@ module params
     character(16) :: gpu_start_coordinates = 'reference'
     logical :: gpu_landreman = .true.
     logical :: gpu_compact_init = .false.
+    !> Trace VMEC files that fail libneo's Boozer equilibrium checks. The
+    !> required reason is logged with the override.
+    logical :: allow_poor_equilibrium = .false.
+    character(256) :: poor_equilibrium_reason = ''
     logical :: gpu_work_order = .true.
     integer :: gpu_num_devices = 1  ! GPUs per process; 0 = every visible GPU
     real(dp) :: gpu_t_block = 1.0d-3
@@ -322,7 +327,8 @@ module params
         vmec_RZ_scale, swcoll, collision_model, collision_scheme, collision_noise, &
         collision_noise_seed, thermal_stop_factor, nu_star_standard, &
         lorentz_major_radius_cm, lorentz_iota, radial_electric_potential_slope, &
-        deterministic, old_axis_healing, &
+        deterministic, allow_poor_equilibrium, poor_equilibrium_reason, &
+        old_axis_healing, &
         old_axis_healing_boundary, axis_healing_power_law, rho_axis_heal, &
         axis_healing, s_axis_heal, axis_healing_polyfit_degree, &
         am1, am2, Z1, Z2, &
@@ -412,6 +418,10 @@ contains
              (wall_query_min_rho < 0.0_dp .or. wall_query_min_rho >= 1.0_dp))) &
             error stop 'wall_query_min_rho must be -1 or in [0, 1)'
         call validate_marker_weight_file
+        if (allow_poor_equilibrium .and. len_trim(poor_equilibrium_reason) == 0) &
+            error stop 'allow_poor_equilibrium requires poor_equilibrium_reason'
+        call set_poor_equilibrium_override(allow_poor_equilibrium, &
+                                           poor_equilibrium_reason)
         if (min(canonical_grid_nr, canonical_grid_ntheta, &
                 canonical_grid_nphi) < 6) then
             error stop 'canonical map grid dimensions must be at least 6'
