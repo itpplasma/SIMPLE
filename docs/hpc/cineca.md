@@ -30,17 +30,15 @@ loads the module stack and limits threads for the shared login node:
 ```bash
 module purge
 module load profile/base gcc/12.2.0 cmake/3.27.9 ninja/1.11.1 \
-    openblas/0.3.26--gcc--12.2.0 python/3.11.7 \
-    netcdf-c/4.9.2--gcc--12.2.0-spack0.22
+    openblas/0.3.26--gcc--12.2.0 python/3.11.7
 export CMAKE_BUILD_PARALLEL_LEVEL=4
 export OMP_NUM_THREADS=4 OMP_THREAD_LIMIT=4
 export OPENBLAS_NUM_THREADS=1 CTEST_PARALLEL_LEVEL=1
 export TMPDIR="$PWD/build/tmp"; mkdir -p "$TMPDIR"
 ```
 
-MPI, NetCDF-Fortran, FFTW, GSL and MKL are not needed: NetCDF-C (which loads
-serial HDF5) serves SIMPLE's C test-data generator, and Fortran NetCDF access
-goes through Fortio, fetched by libneo. Python 3 is needed for the test
+MPI, NetCDF, HDF5, FFTW, GSL and MKL are not needed: NetCDF and HDF5 files
+go through Fortio, which the build fetches. Python 3 is needed for the test
 drivers even with the Python interface off.
 
 ```bash
@@ -124,8 +122,6 @@ NVFORTRAN returns kind `-3`. Use GNU Fortran with `nvcc`.
 
 ## Leonardo: pitfalls
 
-- `netcdf.h` not found in `test/tests/generate_test_boozer_chartmap.c`: load
-  the `netcdf-c` module.
 - `module load git/2.38.1` together with the OpenMPI stack fails (its
   `openssh` dependency loads an older Kerberos). Use `/usr/bin/git` after
   `module purge`.
@@ -139,7 +135,7 @@ cannot reach GitHub, so configure on a login node, where CMake fetches the
 dependencies.
 
 On the Booster, `examples/hpc/cineca/pitagora-boost-env.sh` loads GCC 12.3,
-CUDA 12.6, CMake, Ninja, OpenBLAS, Python and NetCDF-C. From the SIMPLE root:
+CUDA 12.6, CMake, Ninja, OpenBLAS and Python. From the SIMPLE root:
 
 ```bash
 source examples/hpc/cineca/pitagora-boost-env.sh
