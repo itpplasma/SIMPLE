@@ -22,7 +22,7 @@ estimates cheap enough for stellarator optimisation loops.
 
 ## Build and run
 
-With GNU Fortran, CMake ≥ 3.22, Ninja, NetCDF-C/Fortran and BLAS/LAPACK installed:
+With GNU Fortran, CMake ≥ 3.22, Ninja and BLAS/LAPACK installed:
 
 ```bash
 git clone https://github.com/itpplasma/SIMPLE.git && cd SIMPLE
