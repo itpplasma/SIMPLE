@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run all classification cases from the JPP 2023 paper
 # (Albert, Buchholz, Kasilov, Kernbichler, Rath, J. Plasma Phys. 89, 955890301).
-# Equilibrium files are downloaded automatically on first run.
+# The three VMEC equilibria are read from the directory WOUT_DIR.
 set -euo pipefail
 
 SIMPLE_X="$(cd "$(dirname "$0")/../.." && pwd)/build/simple.x"
@@ -15,21 +15,17 @@ fi
 
 mkdir -p "$BASE_DIR"
 
-# Download equilibrium files if not already present
-download_wout() {
-    local name="$1" url="$2" dest="$BASE_DIR/$name"
-    if [ ! -f "$dest" ]; then
-        echo "Downloading $name ..."
-        wget -q -O "$dest" "$url"
-    fi
-}
-
-download_wout wout_qh_8_7.nc \
-    "https://github.com/itpplasma/proxima-simple-classification/raw/main/data/wout_qh_8_7.nc"
-download_wout wout_23_1900_fix_bdry.nc \
-    "https://github.com/itpplasma/proxima-simple-classification/raw/main/data/wout_23_1900_fix_bdry.nc"
-download_wout wout_henneberg_qa.nc \
-    "https://github.com/itpplasma/proxima-simple-classification/raw/main/data/wout_henneberg_qa.nc"
+WOUT_FILES=(wout_23_1900_fix_bdry.nc wout_qh_8_7.nc wout_henneberg_qa.nc)
+missing=()
+for name in "${WOUT_FILES[@]}"; do
+    [ -f "${WOUT_DIR:-}/$name" ] || missing+=("$name")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    echo "ERROR: set WOUT_DIR to a directory containing ${WOUT_FILES[*]}"
+    echo "Missing in '${WOUT_DIR:-}': ${missing[*]}"
+    exit 1
+fi
+WOUT_DIR="$(cd "$WOUT_DIR" && pwd)"
 
 run_case() {
     local case_name="$1"
@@ -38,8 +34,8 @@ run_case() {
     mkdir -p "$dir"
     cp "$EXAMPLE_DIR/configs/${case_name}.in" "$dir/simple.in"
 
-    for wout in "$BASE_DIR"/wout_*.nc; do
-        ln -sf "$wout" "$dir/"
+    for name in "${WOUT_FILES[@]}"; do
+        ln -sf "$WOUT_DIR/$name" "$dir/"
     done
 
     echo "=== Running $case_name ==="
