@@ -8,21 +8,22 @@ repository root.
 Prerequisites
 -------------
 
-CMake ≥ 3.22, Ninja, GNU Fortran, Git, NetCDF-C and NetCDF-Fortran, LAPACK
-and BLAS (OpenBLAS for ``setup-venv.sh``), and Python ≥ 3.10 with ``venv`` for
-``pysimple`` and the tools in ``tools/``.
+CMake ≥ 3.22, Ninja, GNU Fortran, Git, LAPACK and BLAS (OpenBLAS for ``setup-venv.sh``), and Python ≥ 3.10 with ``venv`` for
+``pysimple`` and the tools in ``tools/``. NetCDF and HDF5 files are read and
+written through `Fortio <https://github.com/lazy-fortran/fortio>`_, which the
+build fetches, so no NetCDF or HDF5 library is needed.
 
 .. code-block:: bash
 
    # Arch Linux
-   sudo pacman -S gcc-fortran cmake ninja netcdf netcdf-fortran lapack openblas
+   sudo pacman -S gcc-fortran cmake ninja lapack openblas
 
    # Ubuntu or Debian
-   sudo apt install gfortran cmake ninja-build libnetcdf-dev libnetcdff-dev \
+   sudo apt install gfortran cmake ninja-build \
        liblapack-dev libopenblas-dev python3-venv
 
    # macOS with Homebrew
-   brew install gcc cmake ninja netcdf netcdf-fortran lapack openblas
+   brew install gcc cmake ninja lapack openblas
 
 On macOS, select the Homebrew GNU compilers before the first configuration;
 Apple Clang has no OpenMP:

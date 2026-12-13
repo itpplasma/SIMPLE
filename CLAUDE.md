@@ -42,7 +42,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Dependencies
 - Build tools: CMake (>= 3.22), Ninja, git
 - Compiler: GNU Fortran (gfortran)
-- Required libraries: NetCDF-Fortran (and NetCDF-C), LAPACK/BLAS
+- Required libraries: LAPACK/BLAS. NetCDF and HDF5 files are read and written through Fortio, fetched with the build; no NetCDF or HDF5 library is needed.
 - Auto-fetched: libneo, fortplot (via FetchContent)
 - Optional: OpenMP (enabled by default), CGAL (off by default)
 - Python interface: numpy, f90wrap (for building pysimple)
