@@ -4,7 +4,8 @@
 # Configurations: QI (Drevlak 2014), QH (Drevlak 2018), QA (Henneberg 2019)
 #
 # Targets:
-#   make run    - run all 12 cases under /tmp/simple_classification
+#   make run WOUT_DIR=<dir> - run all 12 cases under /tmp/simple_classification,
+#                             reading the VMEC files from <dir>
 #   make plot   - generate all paper-style plots from results
 #   make clean  - remove /tmp results
 
