@@ -81,15 +81,22 @@ $\langle J_\perp\rangle$ is computed with the estimator of the exit (below).
 $\bar v_\perp$ is rescaled by $\sqrt{J_\perp/\langle J_\perp\rangle}$ at fixed
 speed and sign of $\bar v_\parallel$, and the particle is lifted again at the
 same $\alpha$, until $|\langle J_\perp\rangle/J_\perp - 1| < 10^{-9}$, with at most
-five lifts. The scratch orbits are discarded and the FO starts from the last
-lift; no time passes. The particle's $\bar p_\zeta$ is not constrained; its
-difference from the GC value is kept in
-`spectre_fo_state_t%entry_pzeta_defect` in axisymmetry.
+ten lifts. The error falls by a factor of about 60 per lift from
+$1.4\times10^{-2}$ on the first lift in `test_spectre_switch_roundtrip`. The
+scratch orbits are discarded and the FO starts from the last lift; no time
+passes. The particle's $\bar p_\zeta$ is not constrained; its difference from
+the GC value is kept in `spectre_fo_state_t%entry_pzeta_defect` in
+axisymmetry. Two radial Larmor radii off the sheet of the tok2vol fixture it
+is $O(\rho_*)$, with relative mean magnitude $1.5\times10^{-4}$ in the
+current-carrying inner volume and $1.2\times10^{-5}$ in the outer one at a
+radial Larmor radius of 0.02; the exit removes it (below).
 
 If a lift lies outside the outer boundary, up to eight phases in all are
 tried in golden-angle steps (with `spectre_outer_loss = 'particle'` the
-marker is lost instead). If the iteration does not converge or its scratch
-orbit fails, the entry falls back to the instantaneous lift: in an
+marker is lost instead). A scratch orbit that crosses an interface within
+the gyroperiod straddles a sheet, where no first-order GC exists
+(SIMPLE#528). If that happens, if the iteration does not converge or if the
+scratch orbit fails, the entry falls back to the instantaneous lift: in an
 axisymmetric field the particle's toroidal canonical momentum
 $\bar p_\zeta = \bar{\mathbf v}\cdot\mathbf e_\zeta + A_\zeta/\bar\rho_0$ is
 made equal to the GC value by a secant solve for $\bar v_\parallel$ at fixed
