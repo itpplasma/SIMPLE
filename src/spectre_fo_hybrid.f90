@@ -701,7 +701,10 @@ contains
                                              locate_status)
                 if (locate_status /= 0) exit
                 state%active = .true.
-                call gyro_moments(state, ro0_bar, .false., u, owner_avg, mu_bar, &
+                ! A gyration that straddles an interface has no first-order
+                ! guiding centre (SIMPLE#528); that entry takes the
+                ! instantaneous lift, as the exit keeps the full orbit.
+                call gyro_moments(state, ro0_bar, .true., u, owner_avg, mu_bar, &
                                   w, status)
                 state%active = .false.
                 if (status /= SPECTRE_FO_OK) exit
