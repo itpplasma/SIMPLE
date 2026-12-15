@@ -51,7 +51,7 @@ module spectre_fo_hybrid
     integer, parameter :: AVG_SAMPLES = 32
     !> Averaged entry: lifts (one gyroperiod each) and mu tolerance.
     !> The lift error shrinks by a factor ~60 per iteration from O(rho*).
-    integer, parameter :: ENTRY_AVG_ITER = 10
+    integer, parameter :: ENTRY_AVG_ITER = 16
     real(dp), parameter :: ENTRY_AVG_TOL = 1.0e-9_dp
     integer, parameter :: SHIFT_ITER = 12
     type, public :: spectre_fo_state_t
@@ -594,9 +594,10 @@ contains
         !> Replace the instantaneous exit (y, owner) by the gyroaveraged one.
         !> The scratch orbit is discarded, so no time passes; the averaged
         !> guiding centre is that of half a gyroperiod later. A scratch orbit
-        !> that recrosses the passage's interface means the particle still
-        !> straddles it, so the full orbit continues (exited = .false.); any
-        !> other failure keeps the instantaneous exit.
+        !> that recrosses the passage's interface, or for a recovery any sheet,
+        !> means the particle still straddles it, so the full orbit continues
+        !> (exited = .false.). Smooth interfaces may be straddled. Any other
+        !> failure keeps the instantaneous exit.
         type(spectre_fo_state_t), intent(inout) :: state
         real(dp), intent(in) :: ro0_bar
         real(dp), intent(inout) :: y(5)
@@ -607,9 +608,18 @@ contains
 
         call gyro_moments(state, ro0_bar, .true., u, owner_avg, mu, vpar, &
                           status, crossed)
-        if (crossed /= 0 .and. crossed == state%iface) then
-            exited = .false.
-            return
+        if (crossed /= 0) then
+            if (spectre_fo_smooth_interface(crossed)) then
+                ! The guiding centre crosses this interface directly, so the
+                ! gyroaverage may straddle it.
+                call gyro_moments(state, ro0_bar, .false., u, owner_avg, mu, &
+                                  vpar, status)
+            else if (crossed == state%iface .or. state%iface == 0) then
+                ! Still on a sheet: the passage's own, or the one a recovery
+                ! started on.
+                exited = .false.
+                return
+            end if
         end if
         speed = norm2(state%v)
         if (status == SPECTRE_FO_OK .and. axisymmetric() .and. exit_pzeta_shift) &
@@ -669,7 +679,9 @@ contains
                               alpha, ro0_bar, status)
         !> Lift at the uniform phase alpha with v_perp rescaled until the
         !> gyroaveraged mu of the lifted particle (gyro_moments, scratch orbit
-        !> discarded) is the guiding-centre mu. Speed and the sign of v_par
+        !> discarded) is the guiding-centre mu. In axisymmetry the lift centre
+        !> also moves along grad A_zeta until the particle's p_zeta, an exact
+        !> invariant, is the guiding-centre value. Speed and the sign of v_par
         !> are kept. SPECTRE_FO_OUTSIDE and SPECTRE_FO_LOSS as for the
         !> instantaneous entry; any other failure asks for that entry.
         type(spectre_fo_state_t), intent(inout) :: state
@@ -678,7 +690,10 @@ contains
         real(dp), intent(inout) :: alpha
         integer, intent(out) :: status
         real(dp) :: speed, mu_gc, mu_k, mu_bar, vpar_k, vperp_k, u(3), w
-        integer :: try, it, owner_avg, locate_status
+        real(dp) :: x_c(3), u_c(3), b_c(3), e1_c(3), e2_c(3), bmod_c, acov(3)
+        real(dp) :: e_zeta(3), g(3), pz, target, pz_err, res, res_prev, gain
+        type(spectre_fo_local_t) :: loc
+        integer :: try, it, owner_avg, owner_c, locate_status, crossed
         logical :: outside
 
         speed = sqrt(vpar**2 + vperp**2)
@@ -688,15 +703,24 @@ contains
             if (try > 1) alpha = modulo(alpha + 2.399963229728653_dp, &
                                         8.0_dp*atan(1.0_dp))
             mu_k = mu_gc
+            x_c = x_gc
+            u_c = y(1:3)
+            owner_c = state%entry_owner
+            b_c = b
+            e1_c = e1
+            e2_c = e2
+            bmod_c = bmod
+            gain = 1.0_dp
+            res_prev = 0.0_dp
             locate_status = 0
             do it = 1, ENTRY_AVG_ITER
-                vperp_k = sqrt(2.0_dp*mu_k*bmod)
+                vperp_k = sqrt(2.0_dp*mu_k*bmod_c)
                 if (vperp_k > speed) exit
                 vpar_k = sign(sqrt(speed**2 - vperp_k**2), vpar)
-                call lift(x_gc, b, e1, e2, bmod, vpar_k, vperp_k, alpha, ro0_bar, &
-                          state%x, state%v)
-                state%u = y(1:3)
-                state%owner = state%entry_owner
+                call lift(x_c, b_c, e1_c, e2_c, bmod_c, vpar_k, vperp_k, alpha, &
+                          ro0_bar, state%x, state%v)
+                state%u = u_c
+                state%owner = owner_c
                 call spectre_fo_field_locate(state%x, state%u, state%owner, &
                                              locate_status)
                 if (locate_status /= 0) exit
@@ -705,18 +729,53 @@ contains
                 ! guiding centre (SIMPLE#528); that entry takes the
                 ! instantaneous lift, as the exit keeps the full orbit.
                 call gyro_moments(state, ro0_bar, .true., u, owner_avg, mu_bar, &
-                                  w, status)
+                                  w, status, crossed)
+                if (crossed /= 0) then
+                    if (spectre_fo_smooth_interface(crossed)) &
+                        call gyro_moments(state, ro0_bar, .false., u, owner_avg, &
+                                          mu_bar, w, status)
+                end if
                 state%active = .false.
                 if (status /= SPECTRE_FO_OK) exit
-                if (abs(mu_bar/mu_gc - 1.0_dp) < ENTRY_AVG_TOL) then
-                    if (axisymmetric()) call phase_residual(alpha, x_gc, y(1:3), &
-                                        state%entry_owner, b, e1, e2, vpar_k, vperp_k, &
+                pz_err = 0.0_dp
+                if (axisymmetric()) then
+                    call spectre_fo_canonical_pzeta(state, ro0_bar, pz, status)
+                    if (status /= SPECTRE_FO_OK) exit
+                    target = state%entry_pzeta &
+                             + gauge_shift(state%entry_owner, state%owner)/ro0_bar
+                    res = target - pz
+                    pz_err = abs(res)/max(abs(target), 1.0_dp)
+                end if
+                if (abs(mu_bar/mu_gc - 1.0_dp) < ENTRY_AVG_TOL .and. &
+                    pz_err < 1.0e-12_dp) then
+                    if (axisymmetric()) call phase_residual(alpha, x_c, u_c, &
+                                            owner_c, b_c, e1_c, e2_c, vpar_k, vperp_k, &
                            state%entry_pzeta, ro0_bar, state%entry_pzeta_defect, status)
                     if (status /= SPECTRE_FO_OK) return
                     state%active = .true.
                     return
                 end if
                 mu_k = mu_k*mu_gc/mu_bar
+                if (axisymmetric()) then
+                    ! Moving the lift also turns its velocity against b, so a
+                    ! step removes only part of the residual; a secant
+                    ! estimate of that part keeps the convergence fast.
+                    if (it > 1 .and. res_prev /= 0.0_dp) gain = min(max( &
+                                        (res_prev - res)/res_prev*gain, 0.2_dp), 2.0_dp)
+                    res_prev = res
+                    call spectre_fo_field_local(u_c, owner_c, loc)
+                    call spectre_flux_gradient(loc%b(1), loc%b(2), loc%b(3), &
+                                    loc%bmod, loc%jac, loc%dual(1, 1), loc%dual(2, 1), &
+                                       loc%dual(3, 1), loc%dual(1, 2), loc%dual(2, 2), &
+                                               loc%dual(3, 2), g(1), g(2), g(3))
+                    x_c = x_c + res/gain*ro0_bar*g/dot_product(g, g)
+                    call locate_cart(x_c, u_c, owner_c, status)
+                    if (status /= SPECTRE_FO_OK) exit
+                    call logical_sample(u_c, owner_c, x_c, b_c, bmod_c, acov, &
+                                        e_zeta, status)
+                    if (status /= SPECTRE_FO_OK) exit
+                    call perpendicular_frame(b_c, e1_c, e2_c)
+                end if
             end do
             if (it == 1 .and. locate_status == 1 .and. &
                 state%u(1) > real(spectre_field%data%Mvol, dp)) then
