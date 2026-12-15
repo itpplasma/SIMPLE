@@ -50,7 +50,8 @@ module spectre_fo_hybrid
     !> Samples per gyroperiod of the gyroaverage.
     integer, parameter :: AVG_SAMPLES = 32
     !> Averaged entry: lifts (one gyroperiod each) and mu tolerance.
-    integer, parameter :: ENTRY_AVG_ITER = 5
+    !> The lift error shrinks by a factor ~60 per iteration from O(rho*).
+    integer, parameter :: ENTRY_AVG_ITER = 10
     real(dp), parameter :: ENTRY_AVG_TOL = 1.0e-9_dp
     integer, parameter :: SHIFT_ITER = 12
     type, public :: spectre_fo_state_t
@@ -167,6 +168,8 @@ contains
             state%owner = owner
             state%entry_fallback = .true.
             alpha = entry_gyrophase(y)
+            ! The fallback sets status only through the axisymmetric match.
+            status = SPECTRE_FO_OK
         end if
         ! The guiding centre carries no gyrophase, so it is drawn uniformly.
         ! A phase chosen to match p_zeta has no root on a current-carrying
