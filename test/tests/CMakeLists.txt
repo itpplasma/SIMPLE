@@ -142,6 +142,13 @@ else()
     message(STATUS "gvec Python package not found; skipping GVEC chartmap QA test")
 endif()
 
+# Fixture of test_qa_paired_losses, fetched by `make qa-paired-losses-fetch`.
+if(DEFINED ENV{SIMPLE_QA_PAIRED_LOSSES_DATA})
+    set(SIMPLE_QA_PAIRED_LOSSES_DATA "$ENV{SIMPLE_QA_PAIRED_LOSSES_DATA}")
+else()
+    set(SIMPLE_QA_PAIRED_LOSSES_DATA "$ENV{HOME}/data/SIMPLE/qa_paired_losses")
+endif()
+
 set(SIMPLE_HAVE_BOOZ_XFORM OFF)
 execute_process(
     COMMAND ${BOOZER_CHARTMAP_PYTHON} -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('booz_xform') else 1)"
@@ -1732,6 +1739,23 @@ set_tests_properties(test_spectre_sympl_volume PROPERTIES
     PROCESSORS 2
     ENVIRONMENT "OMP_NUM_THREADS=2;OPENBLAS_NUM_THREADS=1"
     TIMEOUT 300)
+
+# Prompt alpha losses agree between VMEC, GVEC and SPECTRE on the same QA field.
+if(EXISTS "${SIMPLE_QA_PAIRED_LOSSES_DATA}/qa_samefield.h5")
+    add_test(NAME test_qa_paired_losses
+        COMMAND ${BOOZER_CHARTMAP_PYTHON}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_qa_paired_losses.py
+            $<TARGET_FILE:simple.x>
+            ${SIMPLE_QA_PAIRED_LOSSES_DATA}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_qa_paired_losses PROPERTIES
+        LABELS "slow;python"
+        PROCESSORS 4
+        ENVIRONMENT "OMP_NUM_THREADS=4;OPENBLAS_NUM_THREADS=1"
+        TIMEOUT 900)
+else()
+    message(STATUS "QA paired-loss fixture not found in ${SIMPLE_QA_PAIRED_LOSSES_DATA}; skipping test_qa_paired_losses")
+endif()
 
 # SPECTRE construction-grid memory knob and axisymmetric phi auto-clamp (#442):
 # the clamp triggers on axisymmetric tok2vol, peak RSS falls below the unclamped
