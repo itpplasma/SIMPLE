@@ -241,6 +241,12 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``0.0d0``
      - Start of the tally window [s].
+   * - ``ntv_flux_drive``
+     - ``logical``
+     - ``default``
+     - ``scalar``
+     - ``.false.``
+     - Drive the weight with the flux displacement ds.
    * - ``special_ants_file``
      - ``logical``
      - ``default``
