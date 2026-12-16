@@ -25,7 +25,7 @@ and ``DOC/config.md`` for additional usage, units and option interactions.
 &config
 -------
 
-Source: ``src/params.f90:304``.
+Source: ``src/params.f90:309``.
 
 .. list-table::
    :header-rows: 1
@@ -516,6 +516,18 @@ Source: ``src/params.f90:304``.
      - ``default``
      - ``scalar``
      - ``.False.``
+     -
+   * - ``allow_poor_equilibrium``
+     - ``logical``
+     - ``default``
+     - ``scalar``
+     - ``.false.``
+     - Trace VMEC files that fail libneo's Boozer equilibrium checks. The required reason is logged with the override.
+   * - ``poor_equilibrium_reason``
+     - ``character(len=256)``
+     - ``default``
+     - ``scalar``
+     - ``''``
      -
    * - ``old_axis_healing``
      - ``logical``
