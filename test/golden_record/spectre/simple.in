@@ -1,0 +1,17 @@
+&config
+! Three-volume stellarator from libneo's SPECTRE tests, linked as spectre.h5
+! by run_golden_tests.sh. 35 keV markers cross interfaces through the
+! gyroaveraged full-orbit switches; a third of them is lost.
+field_input = 'spectre.h5'
+integ_coords = 6
+integmode = 3
+trace_time = 1d-3
+sbeg = 0.5d0
+ntestpart = 32
+ntimstep = 100
+npoiper2 = 256
+relerr = 1d-10
+facE_al = 100d0
+deterministic = .True.
+ran_seed = 12345
+/
