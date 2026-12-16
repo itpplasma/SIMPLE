@@ -3821,12 +3821,26 @@ contains
     end subroutine reseed_recovery_sympl
 
     subroutine to_standard_z_coordinates(anorb, z)
+        use orbit_symplectic, only: get_val
+
         type(tracer_t), intent(in) :: anorb
         real(dp), intent(inout) :: z(5)
+        type(field_can_t) :: f
 
         z(1:3) = anorb%si%z(1:3)
-        z(4) = dsqrt(anorb%f%mu*anorb%f%Bmod + 0.5d0*anorb%f%vpar**2)
-        z(5) = anorb%f%vpar/(z(4)*sqrt2)
+        if (.not. swcoll) then
+            z(4) = dsqrt(anorb%f%mu*anorb%f%Bmod + 0.5d0*anorb%f%vpar**2)
+            z(5) = anorb%f%vpar/(z(4)*sqrt2)
+            return
+        end if
+        ! The field cache of the Euler scheme holds an intermediate point.
+        ! update_momentum encodes the collision kick at the carried position,
+        ! so read p and lambda there too; otherwise each kick adds the gap.
+        f = anorb%f
+        call evaluate_field(f, anorb%si%z(1), anorb%si%z(2), anorb%si%z(3), 0)
+        call get_val(f, anorb%si%z(4))
+        z(4) = dsqrt(f%mu*f%Bmod + 0.5d0*f%vpar**2)
+        z(5) = f%vpar/(z(4)*sqrt2)
     end subroutine to_standard_z_coordinates
 
     subroutine increase_confined_count(it, passing)
