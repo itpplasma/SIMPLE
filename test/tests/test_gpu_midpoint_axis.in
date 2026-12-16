@@ -1,0 +1,13 @@
+&config
+! One marker circling the magnetic axis at s = 6.8e-4 (#741).
+trace_time = 1d-3
+ntimstep = 101
+ntestpart = 1
+sbeg = 0.5d0
+startmode = 2
+netcdffile = '../wout.nc'
+isw_field_type = 2
+integmode = 3
+deterministic = .True.
+gpu_mode = 'benchmark'
+/
