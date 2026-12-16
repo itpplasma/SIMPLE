@@ -470,6 +470,18 @@
           "source": "src/params.f90"
         },
         {
+          "name": "ntv_flux_drive",
+          "type": "logical",
+          "kind": "",
+          "length": "",
+          "shape": [],
+          "extent": [],
+          "default": ".false.",
+          "default_value": ".false.",
+          "documentation": "Drive the weight with the flux displacement ds.",
+          "source": "src/params.f90"
+        },
+        {
           "name": "special_ants_file",
           "type": "logical",
           "kind": "",
