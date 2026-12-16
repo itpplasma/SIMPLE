@@ -115,6 +115,14 @@ def main():
     pos = ev.pos.values  # (3, n_rho, n_theta_geom, n_phi_geom)
     X, Y, Z = pos[0], pos[1], pos[2]
 
+    # One field period turns a G-frame chart by axis_winding*2pi/nfp about z
+    # (2 for the (5,2) cinquefoil knot); count the turns of the axis.
+    phi_axis = np.unwrap(np.arctan2(Y[0].mean(axis=0), X[0].mean(axis=0)))
+    turn = (phi_axis[-1] - phi_axis[0]) * n_phi_geom / (n_phi_geom - 1)
+    axis_winding = int(round(turn * nfp / twopi))
+    if axis_winding == 0:
+        raise ValueError("the magnetic axis does not wind about z")
+
     # GVEC right-handed coordinates -> SIMPLE left-handed coordinates
     if args.flip == "tor":
         B_phi = -B_phi
@@ -128,7 +136,7 @@ def main():
     # CGS conversion (GVEC: SI, SIMPLE: CGS)
     Bmod_3d = Bmod_3d * 1e4            # T -> G
     B_theta = B_theta * 1e4 * 1e2      # T*m -> G*cm
-    B_phi = B_phi * 1e4 * 1e2          # T*m -> G*cm 
+    B_phi = B_phi * 1e4 * 1e2          # T*m -> G*cm
     A_theta_edge = A_theta_edge * 1e8  # T*m^2 -> G*cm^2
     A_phi = A_phi * 1e8                # T*m^2 -> G*cm^2
     X = X * 1e2  # m -> cm
@@ -164,6 +172,7 @@ def main():
     v[:] = np.transpose(Bmod_3d, (2, 1, 0))
 
     v = ds.createVariable("num_field_periods", "i4"); v[:] = np.int32(nfp)
+    v = ds.createVariable("axis_winding", "i4"); v[:] = np.int32(axis_winding)
 
     ds.rho_convention = "rho_tor"
     ds.zeta_convention = "boozer"
@@ -175,7 +184,7 @@ def main():
     ds.gvec2chartmap_flip = args.flip
 
     ds.close()
-    print(f"Done. nfp={nfp}, torflux={A_theta_edge:.6e}")
+    print(f"Done. nfp={nfp}, axis_winding={axis_winding}, torflux={A_theta_edge:.6e}")
 
 
 if __name__ == "__main__":
