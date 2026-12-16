@@ -111,8 +111,10 @@ regression_suite() {
 
 coverage_report() {
     local bytes
+    # Only build/ runs the fast tests. The editable install in _skbuild runs
+    # no test, and gcov fails on its unexecuted objects whose generated
+    # includes it cannot resolve.
     local search_paths=(build)
-    [ ! -d _skbuild ] || search_paths+=(_skbuild)
     # GCC 12 cannot resolve the concept-only target's pathless generated
     # includes; that target is outside the production src/app filter.
     gcovr --root . --filter 'src/|app/' --include-internal-functions \
