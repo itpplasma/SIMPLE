@@ -132,7 +132,7 @@ unchanged).
 ### Comments and names
 
 - Comments state purpose, units, coordinate conventions and non-obvious
-  numerics. History belongs in commit messages and `CHANGELOG.md`.
+  numerics. History belongs in commit messages.
 - Angles are in radians and are not wrapped during integration. State whether
   a radial variable is `s`, `sqrt(s)` or `rho` wherever it crosses an
   interface.

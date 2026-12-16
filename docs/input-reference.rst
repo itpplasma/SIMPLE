@@ -25,7 +25,7 @@ and ``DOC/config.md`` for additional usage, units and option interactions.
 &config
 -------
 
-Source: ``src/params.f90:309``.
+Source: ``src/params.f90``.
 
 .. list-table::
    :header-rows: 1
@@ -851,7 +851,7 @@ Source: ``src/params.f90:309``.
 &profiles
 ---------
 
-Source: ``src/profiles.f90:38``.
+Source: ``src/profiles.f90``.
 
 .. list-table::
    :header-rows: 1
@@ -999,7 +999,7 @@ Source: ``src/profiles.f90:38``.
 &poincare
 ---------
 
-Source: ``app/spectre_poincare.f90:32``.
+Source: ``app/spectre_poincare.f90``.
 
 .. list-table::
    :header-rows: 1
