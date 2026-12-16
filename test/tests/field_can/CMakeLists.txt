@@ -185,6 +185,17 @@ set_tests_properties(test_spectre_fo_neighbour_sheet PROPERTIES
     LABELS "integration"
     TIMEOUT 120)
 
+add_executable(test_spectre_fo_locate_winding.x test_spectre_fo_locate_winding.f90)
+target_link_libraries(test_spectre_fo_locate_winding.x simple)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_locate_winding)
+add_test(NAME test_spectre_fo_locate_winding
+    COMMAND $<TARGET_FILE:test_spectre_fo_locate_winding.x>
+        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_locate_winding)
+set_tests_properties(test_spectre_fo_locate_winding PROPERTIES
+    LABELS "integration"
+    TIMEOUT 60)
+
 add_executable(test_spectre_fo_throughput.x test_spectre_fo_throughput.f90)
 target_link_libraries(test_spectre_fo_throughput.x simple)
 foreach(threads IN ITEMS 1 4)
