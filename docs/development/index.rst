@@ -14,7 +14,6 @@ code structure and :doc:`testing` for the tests a change needs.
    testing
    /collision-golden-contract
    design-notes
-   changelog
 
 Repository layout
 -----------------

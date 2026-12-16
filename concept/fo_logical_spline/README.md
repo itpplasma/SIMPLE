@@ -13,4 +13,4 @@ Do not apply that patch over the tested provider. This retires a superseded
 implementation, not logical-coordinate splines or the active GC1+/GC2 work.
 
 Current controls, axis-limit evidence, provenance and reproduction commands
-are in `concept/spectre_loss_study/` and the root `PLAN.md`.
+are in `concept/spectre_loss_study/` and `PLAN.md` at 146b574c.

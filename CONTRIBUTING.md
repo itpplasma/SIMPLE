@@ -147,7 +147,6 @@ Update documentation in the same pull request as the code:
 | modules, data flow, extension points | `docs/development/architecture.rst` |
 | output files or columns | `docs/user-guide/outputs.rst` |
 | Python API | docstrings in `python/pysimple/` and `python/README.rst` |
-| results may differ for the same input | one row in `CHANGELOG.md`, `Y` in the first column |
 
 Source comments explain intent, units, coordinate conventions and
 non-obvious numerics, not history. Angles are in radians and are not wrapped

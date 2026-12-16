@@ -1,7 +1,7 @@
 # Recovered FO and GC derivations
 
 These are the stopped derivation workers A–E, collected with their original
-sources and available results. `PLAN.md` distinguishes historical reports from
+sources and available results. `PLAN.md` at 146b574c distinguishes historical reports from
 checks repeated in the consolidated checkout.
 
 - A: fixed-parameter composition and selection obstruction. The checking

@@ -349,7 +349,6 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
                     "default_value": constant(owner, declaration.default),
                     "documentation": declaration.comment,
                     "source": declaration.source,
-                    "source_line": declaration.line,
                 }
                 # Rules belong to &config, not to same-named app variables.
                 if group == "config" and name in RULES:
@@ -357,7 +356,6 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
                 entries.append(item)
             groups[group] = {
                 "source": scope.source,
-                "source_line": line,
                 "variables": entries,
             }
     return {
@@ -399,7 +397,7 @@ def render_rst(schema: dict) -> str:
             f"&{group}",
             "-" * (len(group) + 1),
             "",
-            f"Source: ``{data['source']}:{data['source_line']}``.",
+            f"Source: ``{data['source']}``.",
             "",
             ".. list-table::",
             "   :header-rows: 1",
