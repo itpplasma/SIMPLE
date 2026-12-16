@@ -25,12 +25,18 @@ Needs the CUDA toolkit, a C++17 compiler and GNU or NVIDIA Fortran.
    gpu_method = 'dopri'
    /
 
-Requirements: ``integ_coords = 2``, ``field_input`` a Boozer chartmap
-carrying the compact RK tables (``rk_Bmod``, ... as written by libneo's
-``booz_xform_to_boozer_chartmap``), no collisions, no wall, no orbit output,
-no classification, guiding-centre orbits. VMEC, coil and SPECTRE fields are
-not supported (`#569 <https://github.com/itpplasma/SIMPLE/issues/569>`_).
-Other combinations stop at input validation, before the field setup.
+Requirements: a CUDA build, ``integ_coords = 2``, a VMEC file or a Boozer
+chartmap carrying the compact RK tables (``rk_Bmod``, ... as written by
+libneo's ``booz_xform_to_boozer_chartmap``), no collisions, no wall, no orbit
+output, no classification, guiding-centre orbits. For a VMEC file the tables
+are sampled from its Boozer splines on 97 x 49 x 97 points in
+(:math:`s`, :math:`\vartheta`, :math:`\varphi`). Coil and SPECTRE fields are
+not supported. Other combinations stop at input validation, before the field
+setup.
+
+The tables are single precision. The Runge-Kutta methods therefore use
+``relerr`` no smaller than ``1d-6``; a smaller value, such as the default
+``1d-13``, is raised to it with a note in the log.
 
 Keys
 ----

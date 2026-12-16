@@ -611,8 +611,8 @@ contains
     end subroutine validate_restart_starts
 
     !> Reject unsupported gpu_mode='production' runs before any field setup.
-    !> The native CUDA kernel reads compact RK tables that libneo fills only
-    !> from a Boozer chartmap carrying them (#569).
+    !> The native CUDA kernel reads compact RK tables, which a Boozer chartmap
+    !> carries and which are built from the Boozer splines of a VMEC file.
     subroutine validate_gpu_production_config
         use field_boozer_chartmap, only: has_boozer_rk_tables
         use magfie_sub, only: BOOZER
@@ -624,11 +624,15 @@ contains
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
             error stop 'gpu_mode=production requires Boozer GC loss tracing '// &
             'without collisions, wall, orbit output, or classifiers'
+#ifndef SIMPLE_ENABLE_CUDA_NATIVE
+        error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
+#endif
+        if (run_input_kind() == INPUT_VMEC) return
         if (.not. has_boozer_rk_tables(field_input)) then
             print *, 'gpu_mode=production: field_input = ', trim(field_input)
-            error stop 'gpu_mode=production needs field_input to be a Boozer '// &
+            error stop 'gpu_mode=production needs a VMEC file or a Boozer '// &
                 'chartmap with RK tables (libneo booz_xform_to_boozer_chartmap); '// &
-                'VMEC, coil, SPECTRE and chartmap-coordinate fields are unsupported'
+                'coil, SPECTRE and chartmap-coordinate fields are unsupported'
         end if
     end subroutine validate_gpu_production_config
 
@@ -1285,7 +1289,9 @@ contains
                               gpu_device_count
         use field_can_boozer, only: eval_field_booz
         use field_can_mod, only: get_val
-        use boozer_sub, only: boozer_rk_device_supported, sync_boozer_state
+        use boozer_sub, only: boozer_rk_device_supported, sync_boozer_state, &
+                              build_rk_tables_from_boozer
+        use boozer_rk_tables, only: rk_tables_ready
         use magfie_sub, only: BOOZER
         use orbit_symplectic_base, only: EXPL_IMPL_EULER, MIDPOINT, &
                                          CASH_KARP, DORMAND_PRINCE
@@ -1308,7 +1314,8 @@ contains
         integer :: particle_profile_unit
         integer(8) :: nfev_total, warp_nfev_slots
         real(dp) :: z(5), total_time_normalized, t0, t_init, t_trace, t_finish
-        real(dp) :: block_time, loss_tau, maxloss, minimum_timestep
+        real(dp) :: block_time, loss_tau, maxloss, minimum_timestep, gpu_relerr
+        real(dp), parameter :: GPU_TABLE_RELERR = 1.0d-6
         real(dp) :: time_scale, observed_duration, energy_loss_fraction
         real(dp) :: cuda_profile_ms(5)
         logical :: landreman_mode, cuda_native_backend, compact_init
@@ -1374,6 +1381,22 @@ contains
         ! The compact RK state lacks p_theta and the Newton history of Euler.
         compact_init = gpu_compact_init .and. cuda_native_backend .and. &
                        method /= EXPL_IMPL_EULER
+        ! A VMEC field has no chartmap rk_* tables; sample its Boozer splines.
+        ! 97 x 49 x 97 refines the chartmap default 50 x 49 x 97 in s.
+        if (cuda_native_backend .and. .not. rk_tables_ready) &
+            call build_rk_tables_from_boozer(97, 49, 97)
+        ! The RK kernels read single-precision tables; a tolerance below their
+        ! resolution collapses the step size (1d-13 traced 4e3 times slower).
+        gpu_relerr = relerr
+        if (cuda_native_backend .and. (method == CASH_KARP .or. &
+                                       method == DORMAND_PRINCE)) then
+            if (relerr < GPU_TABLE_RELERR) then
+                print '(a,es9.2,a,es9.2)', ' gpu_mode=production: relerr = ', &
+                    relerr, ' is below the single-precision field tables; using ', &
+                    GPU_TABLE_RELERR
+                gpu_relerr = GPU_TABLE_RELERR
+            end if
+        end if
         if (method == CASH_KARP .or. method == DORMAND_PRINCE) &
             init_mode = EXPL_IMPL_EULER
         ! This rank traces particles i = mpi_rank + 1 + (k - 1)*mpi_ranks.
@@ -1402,7 +1425,7 @@ contains
             if (compact_init) then
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
                 call initialize_cuda_native_particle(si_gpu(k), f_gpu(k), z, &
-                                                     dtaumin, relerr)
+                                                     dtaumin, gpu_relerr)
                 ! Markers usually share their start surface.
                 if (z(1) /= surf_s) then
                     call compact_surface_bminmax(z(1), surf_bmin, surf_bmax)
@@ -1415,7 +1438,7 @@ contains
 #endif
             else
                 call init_sympl(si_gpu(k), f_gpu(k), z, dtaumin, dtaumin, &
-                                relerr, init_mode)
+                                gpu_relerr, init_mode)
                 call compute_pitch_angle_params(z, passing(k), trap_par(i), &
                                                 perp_inv(i))
             end if

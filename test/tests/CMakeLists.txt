@@ -1476,6 +1476,16 @@ if(SIMPLE_ENABLE_CUDA)
         LABELS "unit;gpu;cuda"
         TIMEOUT 120)
 
+    # #569: a VMEC field on the native CUDA path matches the CPU marker by marker.
+    add_test(NAME test_cuda_native_vmec
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_cuda_native_vmec.py
+            $<TARGET_FILE:simple.x> ${WOUT_FILE}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_cuda_native_vmec PROPERTIES
+        LABELS "integration;gpu;cuda"
+        TIMEOUT 600)
+
     # One OpenMP thread for two devices must still trace both particle
     # shares; a host with one visible device skips the test.
     add_test(NAME test_cuda_native_bridge_thread_limit
@@ -1633,8 +1643,8 @@ set_tests_properties(test_gpu_midpoint_axis PROPERTIES
 # Boozer RK chartmap, so segmented CUDA accounting is covered by
 # test_cuda_native_bridge instead.
 
-# #569: gpu_mode='production' with a VMEC field must stop at input
-# validation, before the field setup, naming the supported field source.
+# gpu_mode='production' without a CUDA build must stop at input validation,
+# before the field setup.
 set(GPU_VMEC_DIR ${CMAKE_CURRENT_BINARY_DIR}/gpu_production_vmec)
 file(MAKE_DIRECTORY ${GPU_VMEC_DIR})
 file(CREATE_LINK ${WOUT_FILE} ${GPU_VMEC_DIR}/wout.nc SYMBOLIC)
@@ -1649,14 +1659,16 @@ gpu_mode = 'production'
 gpu_backend = 'cuda-native'
 /
 ")
-add_test(NAME test_gpu_production_rejects_vmec
+if(NOT SIMPLE_ENABLE_CUDA)
+add_test(NAME test_gpu_production_needs_cuda
     COMMAND $<TARGET_FILE:simple.x> simple.in
     WORKING_DIRECTORY ${GPU_VMEC_DIR})
-set_tests_properties(test_gpu_production_rejects_vmec PROPERTIES
+set_tests_properties(test_gpu_production_needs_cuda PROPERTIES
     LABELS "unit"
-    PASS_REGULAR_EXPRESSION "Boozer chartmap with RK tables"
+    PASS_REGULAR_EXPRESSION "requires SIMPLE_ENABLE_CUDA"
     FAIL_REGULAR_EXPRESSION "Configuration reading completed"
     TIMEOUT 60)
+endif()
 
 # Macrostep log grid tests (issue: performance regression with log grid)
 add_executable(test_macrostep_log_grid.x test_macrostep_log_grid.f90)
