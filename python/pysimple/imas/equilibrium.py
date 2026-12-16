@@ -138,6 +138,9 @@ def equilibrium_to_chartmap(ids, output, *, time=None, timeout=1200, **resolutio
     # (itpplasma/libneo#434). An unsigned value stops reversed-flux scans at
     # the first surface and yields a millimetre-sized chartmap.
     options["psimax"] = (data["PsiedgeVs"] - data["PsiaxisVs"]) * 1e8
+    # _geqdsk_input writes the IMAS flux divided by 2*pi, i.e. in Wb/rad.
+    # libneo no longer guesses the units from the Grad-Shafranov balance.
+    options["exp_bpol"] = 0
     with tempfile.TemporaryDirectory(prefix="simple-imas-equilibrium-") as tmp:
         gfile = Path(tmp) / "equilibrium.geqdsk"
         candidate = Path(tmp) / "chartmap.nc"
