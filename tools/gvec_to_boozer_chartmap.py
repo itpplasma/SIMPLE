@@ -19,20 +19,35 @@ import argparse
 import sys
 import numpy as np
 
-try:
-    import gvec
-except ImportError:
-    print("ERROR: gvec Python package required. Install via pip or use the .venv")
-    sys.exit(1)
 
-try:
-    import netCDF4
-except ImportError:
-    print("ERROR: netCDF4 required. pip install netCDF4")
-    sys.exit(1)
+def count_axis_winding(x_axis, y_axis, nfp):
+    """Winding W of the magnetic axis: one field period turns it by W*2pi/nfp.
+
+    x_axis, y_axis sample the axis over one field period on a grid without
+    its endpoint. W = 1 for an ordinary stellarator, 2 for the (5,2)
+    cinquefoil knot, and a G-frame chart turns with the axis.
+    """
+    n = len(x_axis)
+    phi_axis = np.unwrap(np.arctan2(y_axis, x_axis))
+    turn = (phi_axis[-1] - phi_axis[0]) * n / (n - 1)
+    axis_winding = int(round(turn * nfp / (2.0 * np.pi)))
+    if axis_winding == 0:
+        raise ValueError("the magnetic axis does not wind about z")
+    return axis_winding
 
 
 def main():
+    try:
+        import gvec
+    except ImportError:
+        print("ERROR: gvec Python package required. Install via pip or use the .venv")
+        sys.exit(1)
+    try:
+        import netCDF4
+    except ImportError:
+        print("ERROR: netCDF4 required. pip install netCDF4")
+        sys.exit(1)
+
     parser = argparse.ArgumentParser(
         description="Convert GVEC state to Boozer chartmap NetCDF"
     )
@@ -115,13 +130,7 @@ def main():
     pos = ev.pos.values  # (3, n_rho, n_theta_geom, n_phi_geom)
     X, Y, Z = pos[0], pos[1], pos[2]
 
-    # One field period turns a G-frame chart by axis_winding*2pi/nfp about z
-    # (2 for the (5,2) cinquefoil knot); count the turns of the axis.
-    phi_axis = np.unwrap(np.arctan2(Y[0].mean(axis=0), X[0].mean(axis=0)))
-    turn = (phi_axis[-1] - phi_axis[0]) * n_phi_geom / (n_phi_geom - 1)
-    axis_winding = int(round(turn * nfp / twopi))
-    if axis_winding == 0:
-        raise ValueError("the magnetic axis does not wind about z")
+    axis_winding = count_axis_winding(X[0].mean(axis=0), Y[0].mean(axis=0), nfp)
 
     # GVEC right-handed coordinates -> SIMPLE left-handed coordinates
     if args.flip == "tor":
