@@ -97,6 +97,8 @@ integ_coords = -1000             ! integration coordinates: -1 = TEST (analytic 
 !                                  on coord_input), 6 = SPECTRE; -1000 = unset, use
 !                                  isw_field_type
 isw_field_type = 0               ! deprecated alias of integ_coords, same codes
+allow_poor_equilibrium = .false. ! .true.: trace a VMEC file failing the Boozer checks
+poor_equilibrium_reason = ''     ! required with allow_poor_equilibrium, logged
 ns_s = 5                         ! spline order over s (VMEC R, Z, lambda; Boozer chartmap)
 ns_tp = 5                        ! spline order over the angles (VMEC; Boozer chartmap)
 multharm = 5                     ! VMEC angular spline grid: n_theta = m_max*multharm + 1,
