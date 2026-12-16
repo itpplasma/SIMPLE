@@ -9,7 +9,8 @@ module params
                                   netcdffile, ns_s, ns_tp, multharm, vmec_B_scale, &
                                   vmec_RZ_scale
     use velo_mod, only: isw_field_type
-    use magfie_sub, only: TEST, BOOZER
+    use magfie_sub, only: TEST, CANFLUX, BOOZER
+    use field_boozer_chartmap, only: is_boozer_chartmap
     use field_can_mod, only: eval_field => evaluate, field_can_t, &
                              set_poor_equilibrium_override
     use field_can_base, only: set_radial_electric_potential_slope
@@ -1021,6 +1022,10 @@ contains
         ! isw_field_type is deprecated alias for integ_coords
         ! integ_coords == -1000 means user did not set it
         if (integ_coords == -1000) then
+            ! A Boozer chartmap carries only the Boozer field, so it is the default.
+            if (isw_field_type == CANFLUX .and. len_trim(field_input) > 0) then
+                if (is_boozer_chartmap(field_input)) isw_field_type = BOOZER
+            end if
             integ_coords = isw_field_type
         else
             isw_field_type = integ_coords
