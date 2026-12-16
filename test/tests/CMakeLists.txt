@@ -589,6 +589,11 @@ add_test(NAME test_input_reference
 set_tests_properties(test_input_reference PROPERTIES LABELS "unit;python"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+add_test(NAME test_fpm_pins
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_fpm_pins.py
+        ${CMAKE_SOURCE_DIR})
+set_tests_properties(test_fpm_pins PROPERTIES LABELS "unit;python" TIMEOUT 30)
+
 add_test(NAME test_input_validation
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/test_input_validation.py)
 set_tests_properties(test_input_validation PROPERTIES LABELS "unit;python"
