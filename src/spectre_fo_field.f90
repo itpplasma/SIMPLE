@@ -352,14 +352,19 @@ contains
         integer, intent(inout) :: owner
         integer, intent(out) :: status
         real(dp) :: rt, zt, phi, v(3), y(NQ), dy(3, NQ), fr, fz, det, dr, dt
-        real(dp) :: scale
+        real(dp) :: scale, turns(2)
         integer :: it, own, switches
 
         rt = sqrt(x(1)**2 + x(2)**2)
         zt = x(3)
         phi = atan2(x(2), x(1))
+        ! Unwrapped angles reach 1e5 rad in long traces, where one ulp of the
+        ! angle moves the embedding by more than the residual tolerance; the
+        ! Newton solve works on one period and the whole turns are restored.
+        turns = TWOPI*[anint(u(2)/TWOPI), anint(u(3)/TWOPI)]
         v = u
-        v(3) = phi + TWOPI*nint((u(3) - phi)/TWOPI)
+        v(2) = u(2) - turns(1)
+        v(3) = phi + TWOPI*nint((u(3) - turns(2) - phi)/TWOPI)
         phi = v(3)
         own = owner
         scale = max(rt, 1.0_dp)
@@ -370,7 +375,7 @@ contains
                 call locate_axis(rt, zt, phi, v, status)
                 if (status /= 0) return
                 if (v(1) < AXIS_OUTER) then
-                    u = v
+                    u = v + [0.0_dp, turns(1), turns(2)]
                     owner = 1
                     return
                 end if
@@ -412,7 +417,7 @@ contains
             (own == 1 .and. v(1) <= 0.0_dp)) then
             ! Preserve the converged exterior root so an entry map can
             ! distinguish an initial particle outside the wall from failure.
-            u = v
+            u = v + [0.0_dp, turns(1), turns(2)]
             owner = own
             status = 1
             return
@@ -421,7 +426,7 @@ contains
         if (v(1) < real(own - 1, dp) - 1.0e-12_dp .or. &
             v(1) > real(own, dp) + 1.0e-12_dp) return
         v(1) = max(real(own - 1, dp), min(real(own, dp), v(1)))
-        u = v
+        u = v + [0.0_dp, turns(1), turns(2)]
         owner = own
         status = 0
     end subroutine spectre_fo_field_locate
