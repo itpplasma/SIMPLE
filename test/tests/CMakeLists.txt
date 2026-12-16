@@ -1810,6 +1810,18 @@ set_tests_properties(test_spectre_validation PROPERTIES
     LABELS "integration;python"
     TIMEOUT 300)
 
+# Analytic chartmap of a knotted stellarator (axis winding 2, as in GVEC
+# G-frame equilibria): orbits on the knot geometry over many field periods,
+# continuous across period seams, reproducible with a fixed seed.
+add_test(NAME test_knotted_chartmap
+    COMMAND ${BOOZER_CHARTMAP_PYTHON}
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_knotted_chartmap.py
+        $<TARGET_FILE:simple.x>
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(test_knotted_chartmap PROPERTIES
+    LABELS "integration;chartmap;python"
+    TIMEOUT 120)
+
 # Multi-volume SPECTRE alpha losses: accounting, interface crossings, mirror
 # classification, fixed-seed reproducibility, RK45 against symplectic.
 add_test(NAME test_spectre_losses

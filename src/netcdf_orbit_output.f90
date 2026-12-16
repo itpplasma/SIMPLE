@@ -16,7 +16,7 @@ module netcdf_orbit_output
     integer :: ncid
     integer :: dimid_particle, dimid_timestep
     integer :: varid_time, varid_s, varid_theta, varid_phi, varid_p_abs, varid_v_par
-    integer :: varid_r, varid_z
+    integer :: varid_r, varid_z, varid_phi_cyl
     logical :: netcdf_initialized = .false.
     logical :: cylindrical_output = .false.
     real(dp) :: fill_value
@@ -60,8 +60,8 @@ contains
         end select
     end subroutine configure_cylindrical_output
 
-    subroutine define_cylindrical_variable(name, description, cart_units, varid)
-        character(len=*), intent(in) :: name, description, cart_units
+    subroutine define_cylindrical_variable(name, description, units, varid)
+        character(len=*), intent(in) :: name, description, units
         integer, intent(out) :: varid
 
         integer :: status
@@ -76,7 +76,7 @@ contains
         end if
         status = nf90_put_att(ncid, varid, '_FillValue', fill_value)
         call check_nc(status, 'nf90_put_att '//trim(name)//' _FillValue')
-        status = nf90_put_att(ncid, varid, 'units', trim(cart_units))
+        status = nf90_put_att(ncid, varid, 'units', trim(units))
         call check_nc(status, 'nf90_put_att '//trim(name)//' units')
         status = nf90_put_att(ncid, varid, 'description', trim(description))
         call check_nc(status, 'nf90_put_att '//trim(name)//' description')
@@ -89,6 +89,10 @@ contains
                                          cart_units, varid_r)
         call define_cylindrical_variable('Z', &
             'Cylindrical vertical coordinate', cart_units, varid_z)
+        ! phi is the reference angle, which a chartmap does not tie to the
+        ! azimuth; R and Z need the azimuth to place a point.
+        call define_cylindrical_variable('phi_cyl', 'Cylindrical azimuth', &
+                                         'rad', varid_phi_cyl)
     end subroutine define_cylindrical_variables
 
 
@@ -291,7 +295,7 @@ contains
         integer :: it, status, n_times
         real(dp) :: xcyl(3), xref(3)
         real(dp), allocatable :: r_array(:), s_array(:), theta_array(:), phi_array(:)
-        real(dp), allocatable :: z_array(:)
+        real(dp), allocatable :: z_array(:), phi_cyl_array(:)
 
         if (.not. netcdf_initialized) then
             error stop 'write_orbit_to_netcdf: NetCDF not initialized'
@@ -300,9 +304,10 @@ contains
         n_times = size(orbit_times)
         allocate(s_array(n_times), theta_array(n_times), phi_array(n_times))
         if (cylindrical_output) then
-            allocate (r_array(n_times), z_array(n_times))
+            allocate (r_array(n_times), z_array(n_times), phi_cyl_array(n_times))
             r_array = fill_value
             z_array = fill_value
+            phi_cyl_array = fill_value
         end if
 
         ! Convert integrator to reference coordinates
@@ -315,6 +320,7 @@ contains
                 if (all(is_finite(xref))) then
                     call ref_coords%evaluate_cyl(xref, xcyl)
                     r_array(it) = xcyl(1)
+                    phi_cyl_array(it) = xcyl(2)
                     z_array(it) = xcyl(3)
                 end if
             end if
@@ -346,6 +352,9 @@ contains
             status = nf90_put_var(ncid, varid_z, z_array, start=[ipart, 1], &
                 count=[1, n_times])
             call check_nc(status, 'nf90_put_var Z')
+            status = nf90_put_var(ncid, varid_phi_cyl, phi_cyl_array, &
+                                  start=[ipart, 1], count=[1, n_times])
+            call check_nc(status, 'nf90_put_var phi_cyl')
         end if
     end subroutine write_orbit_to_netcdf
 
