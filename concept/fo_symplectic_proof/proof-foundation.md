@@ -1,6 +1,6 @@
 > Historical proof foundation recovered from `a27d1ec`. Paths and statements
 > about the then-shipped experiment refer to that revision. The current
-> concept-only layout and verification limits are in `README.md` and `PLAN.md`.
+> concept-only layout and verification limits are in `README.md` and `PLAN.md` at 146b574c.
 
 # SPECTRE full-orbit Gauss2: proof chain and executable boundary
 

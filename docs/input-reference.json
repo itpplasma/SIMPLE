@@ -4,7 +4,6 @@
   "namelists": {
     "config": {
       "source": "src/params.f90",
-      "source_line": 309,
       "variables": [
         {
           "name": "notrace_passing",
@@ -17,7 +16,6 @@
           "default_value": "0",
           "documentation": "Further configuration parameters",
           "source": "src/params.f90",
-          "source_line": 193,
           "validation": {
             "min": 0,
             "max": 1
@@ -34,7 +32,6 @@
           "default_value": "1000",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 31,
           "validation": {
             "min": 1
           }
@@ -50,7 +47,6 @@
           "default_value": "100",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 199,
           "validation": {
             "min": 1
           }
@@ -66,7 +62,6 @@
           "default_value": "10000",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 199,
           "validation": {
             "min": 2
           }
@@ -82,7 +77,6 @@
           "default_value": "1024",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 31,
           "validation": {
             "min": 1
           }
@@ -98,7 +92,6 @@
           "default_value": "1d-1",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 198,
           "validation": {
             "positive": true
           }
@@ -114,7 +107,6 @@
           "default_value": "1",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 239,
           "validation": {
             "min": 0,
             "max": 2
@@ -134,8 +126,7 @@
           "default": "0.5d0",
           "default_value": "0.5d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 36
+          "source": "src/params.f90"
         },
         {
           "name": "phibeg",
@@ -147,8 +138,7 @@
           "default": "0d0",
           "default_value": "0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 33
+          "source": "src/params.f90"
         },
         {
           "name": "thetabeg",
@@ -160,8 +150,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 37
+          "source": "src/params.f90"
         },
         {
           "name": "contr_pp",
@@ -173,8 +162,7 @@
           "default": "-1d0",
           "default_value": "-1d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 77
+          "source": "src/params.f90"
         },
         {
           "name": "face_al",
@@ -187,7 +175,6 @@
           "default_value": "1d0",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 194,
           "validation": {
             "positive": true
           }
@@ -202,8 +189,7 @@
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
           "documentation": "particle energy in eV; <= 0 selects 3.5 MeV/facE_al",
-          "source": "src/params.f90",
-          "source_line": 196
+          "source": "src/params.f90"
         },
         {
           "name": "npoiper2",
@@ -216,7 +202,6 @@
           "default_value": "256",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 199,
           "validation": {
             "min": 1
           }
@@ -231,8 +216,7 @@
           "default": "2",
           "default_value": "2",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 199
+          "source": "src/params.f90"
         },
         {
           "name": "n_d",
@@ -245,7 +229,6 @@
           "default_value": "4",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 200,
           "validation": {
             "positive": true
           }
@@ -260,8 +243,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "Empty = unset, apply 'wout.nc' default at usage",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 12
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "ns_s",
@@ -273,8 +255,7 @@
           "default": "5",
           "default_value": "5",
           "documentation": "<- spline order for R,Z,lambda over s",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 16
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "ns_tp",
@@ -286,8 +267,7 @@
           "default": "5",
           "default_value": "5",
           "documentation": "<- spline order for R,Z,lambda over theta and varphi",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 17
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "multharm",
@@ -299,8 +279,7 @@
           "default": "5",
           "default_value": "5",
           "documentation": "",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 14
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "isw_field_type",
@@ -312,8 +291,7 @@
           "default": "0",
           "default_value": "0",
           "documentation": "",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 122
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "generate_start_only",
@@ -325,8 +303,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 79
+          "source": "src/params.f90"
         },
         {
           "name": "startmode",
@@ -339,7 +316,6 @@
           "default_value": "1",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 80,
           "validation": {
             "min": 1,
             "max": 7
@@ -359,8 +335,7 @@
           "default": "(/128, 32, 32/)",
           "default_value": "(/128, 32, 32/)",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 81
+          "source": "src/params.f90"
         },
         {
           "name": "grid_density",
@@ -373,7 +348,6 @@
           "default_value": "0d0",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 98,
           "validation": {
             "min": 0,
             "max": 1
@@ -389,8 +363,7 @@
           "default": "'nbi_beamlets.dat'",
           "default_value": "'nbi_beamlets.dat'",
           "documentation": "Neutral beam births (startmode 8): beamlet file, path step and length [m].",
-          "source": "src/params.f90",
-          "source_line": 83
+          "source": "src/params.f90"
         },
         {
           "name": "nbi_path_step",
@@ -402,8 +375,7 @@
           "default": "0.005d0",
           "default_value": "0.005d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 84
+          "source": "src/params.f90"
         },
         {
           "name": "nbi_path_length",
@@ -415,8 +387,7 @@
           "default": "8.0d0",
           "default_value": "8.0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 84
+          "source": "src/params.f90"
         },
         {
           "name": "nbi_torque_bins",
@@ -428,8 +399,7 @@
           "default": "50",
           "default_value": "50",
           "documentation": "Radial bins of the beam torque tally in VMEC s; 0 switches the tally off, as needed on chartmap reference coordinates.",
-          "source": "src/params.f90",
-          "source_line": 87
+          "source": "src/params.f90"
         },
         {
           "name": "ntv_tally",
@@ -441,8 +411,7 @@
           "default": ".false.",
           "default_value": ".false.",
           "documentation": "Thermal delta-f NTV tally (thermal_ntv.f90), writes thermal_ntv.dat.",
-          "source": "src/params.f90",
-          "source_line": 89
+          "source": "src/params.f90"
         },
         {
           "name": "ntv_drive",
@@ -458,8 +427,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "A_1, A_2 of the weight equation dw = -(A_1 + A_2 E/T) dP/(dP/ds).",
-          "source": "src/params.f90",
-          "source_line": 91
+          "source": "src/params.f90"
         },
         {
           "name": "ntv_temperature_ev",
@@ -471,8 +439,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "Background temperature T of the tally [eV].",
-          "source": "src/params.f90",
-          "source_line": 93
+          "source": "src/params.f90"
         },
         {
           "name": "ntv_bin",
@@ -488,8 +455,7 @@
           "default": "(/0.0d0, 1.0d0/)",
           "default_value": "(/0.0d0, 1.0d0/)",
           "documentation": "Range of the birth s of the markers whose torque is tallied.",
-          "source": "src/params.f90",
-          "source_line": 95
+          "source": "src/params.f90"
         },
         {
           "name": "ntv_window_start",
@@ -501,8 +467,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "Start of the tally window [s].",
-          "source": "src/params.f90",
-          "source_line": 97
+          "source": "src/params.f90"
         },
         {
           "name": "special_ants_file",
@@ -514,8 +479,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 99
+          "source": "src/params.f90"
         },
         {
           "name": "integmode",
@@ -528,7 +492,6 @@
           "default_value": "1",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 107,
           "validation": {
             "choices": [
               -1,
@@ -555,7 +518,6 @@
           "default_value": "0",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 137,
           "validation": {
             "choices": [
               0,
@@ -574,7 +536,6 @@
           "default_value": "0",
           "documentation": "Chart for the full-orbit field+geometry: full orbit currently supports only orbit_coord = 1 (Boozer/chartmap), which shares the production GC field.",
           "source": "src/params.f90",
-          "source_line": 141,
           "validation": {
             "choices": [
               0,
@@ -593,7 +554,6 @@
           "default_value": "1d-13",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 145,
           "validation": {
             "positive": true
           }
@@ -609,7 +569,6 @@
           "default_value": "'off'",
           "documentation": "GPU execution is configured in the same namelist as the CPU run. Native CUDA with tuned DOPRI is the default production path. The legacy OpenACC path remains available only when selected explicitly.",
           "source": "src/params.f90",
-          "source_line": 112,
           "validation": {
             "choices": [
               "off",
@@ -629,7 +588,6 @@
           "default_value": "'cuda-native'",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 113,
           "validation": {
             "choices": [
               "openacc",
@@ -649,7 +607,6 @@
           "default_value": "'dopri'",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 114,
           "validation": {
             "choices": [
               "auto",
@@ -671,7 +628,6 @@
           "default_value": "'reference'",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 115,
           "validation": {
             "choices": [
               "reference",
@@ -689,8 +645,7 @@
           "default": ".true.",
           "default_value": ".true.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 116
+          "source": "src/params.f90"
         },
         {
           "name": "gpu_compact_init",
@@ -702,8 +657,7 @@
           "default": ".false.",
           "default_value": ".false.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 117
+          "source": "src/params.f90"
         },
         {
           "name": "gpu_work_order",
@@ -715,8 +669,7 @@
           "default": ".true.",
           "default_value": ".true.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 122
+          "source": "src/params.f90"
         },
         {
           "name": "gpu_num_devices",
@@ -729,7 +682,6 @@
           "default_value": "1",
           "documentation": "GPUs per process; 0 = every visible GPU",
           "source": "src/params.f90",
-          "source_line": 123,
           "validation": {
             "min": 0
           }
@@ -745,7 +697,6 @@
           "default_value": "1.0d-3",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 124,
           "validation": {
             "positive": true
           }
@@ -761,7 +712,6 @@
           "default_value": "0.1d0",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 125,
           "validation": {
             "positive": true
           }
@@ -777,7 +727,6 @@
           "default_value": "0.02d0",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 126,
           "validation": {
             "nonnegative": true
           }
@@ -793,7 +742,6 @@
           "default_value": "1.0d-10",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 127,
           "validation": {
             "nonnegative": true
           }
@@ -809,7 +757,6 @@
           "default_value": "0.04d0",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 128,
           "validation": {
             "min": 0,
             "max": 0.25
@@ -825,8 +772,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 129
+          "source": "src/params.f90"
         },
         {
           "name": "symplectic_newton_warning_mode",
@@ -838,8 +784,7 @@
           "default": ".true.",
           "default_value": ".true.",
           "documentation": "",
-          "source": "src/orbit_symplectic_base.f90",
-          "source_line": 72
+          "source": "src/orbit_symplectic_base.f90"
         },
         {
           "name": "max_rk_recoveries",
@@ -851,8 +796,7 @@
           "default": "1000",
           "default_value": "1000",
           "documentation": "RK recoveries one marker may need before it counts as unresolved.",
-          "source": "src/params.f90",
-          "source_line": 248
+          "source": "src/params.f90"
         },
         {
           "name": "boundary_event_fraction_tolerance",
@@ -864,8 +808,7 @@
           "default": "-1d0",
           "default_value": "-1d0",
           "documentation": "",
-          "source": "src/orbit_symplectic_base.f90",
-          "source_line": 75
+          "source": "src/orbit_symplectic_base.f90"
         },
         {
           "name": "boundary_event_radial_tolerance",
@@ -877,8 +820,7 @@
           "default": "-1d0",
           "default_value": "-1d0",
           "documentation": "",
-          "source": "src/orbit_symplectic_base.f90",
-          "source_line": 76
+          "source": "src/orbit_symplectic_base.f90"
         },
         {
           "name": "canonical_grid_nr",
@@ -891,7 +833,6 @@
           "default_value": "62",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 151,
           "validation": {
             "min": 6,
             "max": 512
@@ -908,7 +849,6 @@
           "default_value": "63",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 152,
           "validation": {
             "min": 6,
             "max": 512
@@ -925,7 +865,6 @@
           "default_value": "64",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 153,
           "validation": {
             "min": 6,
             "max": 512
@@ -942,7 +881,6 @@
           "default_value": "1d-11",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 154,
           "validation": {
             "positive": true
           }
@@ -957,8 +895,7 @@
           "default": "-1d0",
           "default_value": "-1d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 175
+          "source": "src/params.f90"
         },
         {
           "name": "nturns",
@@ -970,8 +907,7 @@
           "default": "8",
           "default_value": "8",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 177
+          "source": "src/params.f90"
         },
         {
           "name": "debug",
@@ -983,8 +919,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 231
+          "source": "src/params.f90"
         },
         {
           "name": "class_plot",
@@ -996,8 +931,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "<=AAA",
-          "source": "src/params.f90",
-          "source_line": 178
+          "source": "src/params.f90"
         },
         {
           "name": "cut_in_per",
@@ -1010,7 +944,6 @@
           "default_value": "0d0",
           "documentation": "<=AAA",
           "source": "src/params.f90",
-          "source_line": 179,
           "validation": {
             "min": 0,
             "max": 1
@@ -1026,8 +959,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 181
+          "source": "src/params.f90"
         },
         {
           "name": "vmec_b_scale",
@@ -1039,8 +971,7 @@
           "default": "1d0",
           "default_value": "1d0",
           "documentation": "",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 19
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "vmec_rz_scale",
@@ -1052,8 +983,7 @@
           "default": "1d0",
           "default_value": "1d0",
           "documentation": "",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 19
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "swcoll",
@@ -1065,8 +995,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "Colliding with D-T reactor plasma. TODO: Make configurable",
-          "source": "src/params.f90",
-          "source_line": 185
+          "source": "src/params.f90"
         },
         {
           "name": "collision_model",
@@ -1079,7 +1008,6 @@
           "default_value": "'full'",
           "documentation": "'full' (Coulomb operator), 'lorentz_nustar' (monoenergetic pitch scattering), or the full operator restricted to one part for diagnostics: 'full_no_pitch' (slowing down and energy diffusion), 'pitch_only' (pitch scattering at fixed energy) or 'drag_only' (slowing down without energy diffusion or pitch scattering)",
           "source": "src/params.f90",
-          "source_line": 209,
           "validation": {
             "choices": [
               "full",
@@ -1097,8 +1025,7 @@
           "default": "'adaptive'",
           "default_value": "'adaptive'",
           "documentation": "Collision step of the full operator: 'adaptive' (substepped, default) or 'euler', one Euler-Maruyama step per microstep in (p, lambda), term for term ASCOT5's mccc_gc_euler step, for marker-wise comparison.",
-          "source": "src/params.f90",
-          "source_line": 213
+          "source": "src/params.f90"
         },
         {
           "name": "collision_noise",
@@ -1110,8 +1037,7 @@
           "default": "'random'",
           "default_value": "'random'",
           "documentation": "Noise of the 'euler' scheme: 'random' (the marker's stream), 'counter' (shared with ASCOT5: a function of collision_noise_seed, marker index and microstep) or 'zero' (drift only)",
-          "source": "src/params.f90",
-          "source_line": 217
+          "source": "src/params.f90"
         },
         {
           "name": "collision_noise_seed",
@@ -1123,8 +1049,7 @@
           "default": "0",
           "default_value": "0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 218
+          "source": "src/params.f90"
         },
         {
           "name": "thermal_stop_factor",
@@ -1136,8 +1061,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "Stop a collisional marker once E < thermal_stop_factor*T_i(s); 0 disables.",
-          "source": "src/params.f90",
-          "source_line": 220
+          "source": "src/params.f90"
         },
         {
           "name": "nu_star_standard",
@@ -1149,8 +1073,7 @@
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
           "documentation": "Lorentz mode: nu* = R0*nu/(abs(iota)*v0), must be >= 0",
-          "source": "src/params.f90",
-          "source_line": 222
+          "source": "src/params.f90"
         },
         {
           "name": "lorentz_major_radius_cm",
@@ -1162,8 +1085,7 @@
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
           "documentation": "Lorentz mode: local major radius R0 in cm, must be > 0",
-          "source": "src/params.f90",
-          "source_line": 224
+          "source": "src/params.f90"
         },
         {
           "name": "lorentz_iota",
@@ -1175,8 +1097,7 @@
           "default": "0.0_dp",
           "default_value": "0.0_dp",
           "documentation": "Lorentz mode: local rotational transform, must be nonzero",
-          "source": "src/params.f90",
-          "source_line": 226
+          "source": "src/params.f90"
         },
         {
           "name": "radial_electric_potential_slope",
@@ -1188,8 +1109,7 @@
           "default": "0.0_dp",
           "default_value": "0.0_dp",
           "documentation": "slope of Phi(s) = slope*s, added to the Boozer Hamiltonian H (normalized units)",
-          "source": "src/params.f90",
-          "source_line": 229
+          "source": "src/params.f90"
         },
         {
           "name": "deterministic",
@@ -1201,8 +1121,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 190
+          "source": "src/params.f90"
         },
         {
           "name": "allow_poor_equilibrium",
@@ -1214,8 +1133,7 @@
           "default": ".false.",
           "default_value": ".false.",
           "documentation": "Trace VMEC files that fail libneo's Boozer equilibrium checks. The required reason is logged with the override.",
-          "source": "src/params.f90",
-          "source_line": 120
+          "source": "src/params.f90"
         },
         {
           "name": "poor_equilibrium_reason",
@@ -1227,8 +1145,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 121
+          "source": "src/params.f90"
         },
         {
           "name": "old_axis_healing",
@@ -1240,8 +1157,7 @@
           "default": ".True.",
           "default_value": ".True.",
           "documentation": "DEPRECATED boolean switches (use axis_healing). Kept for back-compat and mapped to a mode with a deprecation warning; the next SIMPLE release will remove them and default axis_healing to 'polyfit'.",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 57
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "old_axis_healing_boundary",
@@ -1253,8 +1169,7 @@
           "default": ".True.",
           "default_value": ".True.",
           "documentation": "",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 58
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "axis_healing_power_law",
@@ -1266,8 +1181,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 59
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "rho_axis_heal",
@@ -1279,8 +1193,7 @@
           "default": "-1.0d0",
           "default_value": "-1.0d0",
           "documentation": "deprecated; use s_axis_heal",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 51
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "axis_healing",
@@ -1293,7 +1206,6 @@
           "default_value": "''",
           "documentation": "Near-axis healing of the VMEC harmonics. Preferred selector: axis_healing = 'legacy'          - old default: discard min(|m|,4) surfaces and extrapolate. 'legacy_adaptive' - old adaptive boundary from determine_nheal_for_axis. 'powerlaw'        - rho**|m| continuation below s_axis_heal. 'polyfit'         - rho**|m| * least-squares poly(s) below s_axis_heal. Recommended. The empty string means \"unset\": deprecated logical switches below are mapped to a mode with a warning (see resolve_axis_healing_mode).",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 49,
           "validation": {
             "choices": [
               "",
@@ -1314,8 +1226,7 @@
           "default": "1.0d-2",
           "default_value": "1.0d-2",
           "documentation": "anchor flux for powerlaw/polyfit",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 50
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "axis_healing_polyfit_degree",
@@ -1327,8 +1238,7 @@
           "default": "3",
           "default_value": "3",
           "documentation": "polyfit polynomial degree in s",
-          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
-          "source_line": 52
+          "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
           "name": "am1",
@@ -1340,8 +1250,7 @@
           "default": "2.0d0",
           "default_value": "2.0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "am2",
@@ -1353,8 +1262,7 @@
           "default": "3.0d0",
           "default_value": "3.0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "z1",
@@ -1366,8 +1274,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "z2",
@@ -1379,8 +1286,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "densi1",
@@ -1392,8 +1298,7 @@
           "default": "0.5d14",
           "default_value": "0.5d14",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "densi2",
@@ -1405,8 +1310,7 @@
           "default": "0.5d14",
           "default_value": "0.5d14",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "tempi1",
@@ -1418,8 +1322,7 @@
           "default": "1.0d4",
           "default_value": "1.0d4",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "tempi2",
@@ -1431,8 +1334,7 @@
           "default": "1.0d4",
           "default_value": "1.0d4",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "tempe",
@@ -1444,8 +1346,7 @@
           "default": "1.0d4",
           "default_value": "1.0d4",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 186
+          "source": "src/params.f90"
         },
         {
           "name": "batch_size",
@@ -1458,7 +1359,6 @@
           "default_value": "2000000000",
           "documentation": "Initialize large so batch mode is not default",
           "source": "src/params.f90",
-          "source_line": 236,
           "validation": {
             "min": 1
           }
@@ -1473,8 +1373,7 @@
           "default": "42",
           "default_value": "42",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 238
+          "source": "src/params.f90"
         },
         {
           "name": "particle_index_offset",
@@ -1486,8 +1385,7 @@
           "default": "0",
           "default_value": "0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 237
+          "source": "src/params.f90"
         },
         {
           "name": "reuse_batch",
@@ -1499,8 +1397,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 240
+          "source": "src/params.f90"
         },
         {
           "name": "field_input",
@@ -1512,8 +1409,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 250
+          "source": "src/params.f90"
         },
         {
           "name": "coord_input",
@@ -1525,8 +1421,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 251
+          "source": "src/params.f90"
         },
         {
           "name": "profile_label_file",
@@ -1538,8 +1433,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "Optional netCDF profile label s(R, phi, Z) for the collision profiles with integ_coords = REFCOORDS, MEISS or ALBERT (format: src/profile_label.f90).",
-          "source": "src/params.f90",
-          "source_line": 254
+          "source": "src/params.f90"
         },
         {
           "name": "marker_weight_file",
@@ -1551,8 +1445,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "Optional file with one relative source weight per start.dat row (startmode 2 or 6), written to results.nc marker_weight.",
-          "source": "src/params.f90",
-          "source_line": 258
+          "source": "src/params.f90"
         },
         {
           "name": "wall_input",
@@ -1564,8 +1457,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 255
+          "source": "src/params.f90"
         },
         {
           "name": "wall_units",
@@ -1578,7 +1470,6 @@
           "default_value": "'m'",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 260,
           "validation": {
             "choices": [
               "m",
@@ -1596,8 +1487,7 @@
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
           "documentation": "-1: LCFS radius, 0: all chords, >0: chart-radius cutoff",
-          "source": "src/params.f90",
-          "source_line": 261
+          "source": "src/params.f90"
         },
         {
           "name": "chart_boundary_kind",
@@ -1610,7 +1500,6 @@
           "default_value": "'auto'",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 264,
           "validation": {
             "choices": [
               "auto",
@@ -1630,8 +1519,7 @@
           "default": "-1000",
           "default_value": "-1000",
           "documentation": "Sentinel: -1000 means user did not set it",
-          "source": "src/params.f90",
-          "source_line": 266
+          "source": "src/params.f90"
         },
         {
           "name": "crossing_level",
@@ -1644,7 +1532,6 @@
           "default_value": "3",
           "documentation": "SPECTRE interface treatment: only full orbit (3) is supported.",
           "source": "src/params.f90",
-          "source_line": 268,
           "validation": {
             "choices": [
               3
@@ -1662,7 +1549,6 @@
           "default_value": "1.5_dp",
           "documentation": "Full orbit near SPECTRE interfaces: entry distance in radial gyroradii and the relative tolerance of RK45 on the sharp per-volume field. 1.5 keeps the switch's p_zeta invariant as at 3 (entry 1 breaks it) at about half the FO time (concept/spectre_loss_study/results/fo-residence).",
           "source": "src/params.f90",
-          "source_line": 273,
           "validation": {
             "positive": true
           }
@@ -1678,7 +1564,6 @@
           "default_value": "1.0e-9_dp",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 274,
           "validation": {
             "positive": true
           }
@@ -1697,8 +1582,7 @@
           "default": "(/32, 64, 32/)",
           "default_value": "(/32, 64, 32/)",
           "documentation": "Per-volume FO spline points: rho, theta, zeta per field period.",
-          "source": "src/params.f90",
-          "source_line": 276
+          "source": "src/params.f90"
         },
         {
           "name": "spectre_outer_loss",
@@ -1710,8 +1594,7 @@
           "default": "'guiding_centre'",
           "default_value": "'guiding_centre'",
           "documentation": "Loss at the outer SPECTRE boundary: 'guiding_centre' when the guiding centre crosses it, as for VMEC and GVEC fields; 'particle' when the full orbit touches it, a finite-Larmor-radius loss.",
-          "source": "src/params.f90",
-          "source_line": 280
+          "source": "src/params.f90"
         },
         {
           "name": "spectre_fo_jump_tol",
@@ -1723,8 +1606,7 @@
           "default": "1.0e-3_dp",
           "default_value": "1.0e-3_dp",
           "documentation": "Interfaces whose largest jump of |B|/B or of the field direction is below this are crossed by the guiding centre directly, with an error of that size per crossing, instead of in full orbit.",
-          "source": "src/params.f90",
-          "source_line": 284
+          "source": "src/params.f90"
         },
         {
           "name": "spectre_sbeg_is_toroidal_flux",
@@ -1736,8 +1618,7 @@
           "default": ".false.",
           "default_value": ".false.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 285
+          "source": "src/params.f90"
         },
         {
           "name": "spectre_ncon_r",
@@ -1750,7 +1631,6 @@
           "default_value": "48",
           "documentation": "SPECTRE per-volume Meiss construction grid (n_r, n_th, n_phi). Each volume allocates rank-3 arrays plus batch splines of this size, so the total peak memory scales as Mvol*n_r*n_th*n_phi. spectre_ncon_phi = -1 means automatic: 32 for fields with toroidal harmonics and a minimal phi grid for axisymmetric fields (all n = 0), the dominant memory saver for tokamak cases. A positive value forces that phi count verbatim, bypassing the axisymmetric clamp.",
           "source": "src/params.f90",
-          "source_line": 294,
           "validation": {
             "min": 1
           }
@@ -1766,7 +1646,6 @@
           "default_value": "48",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 295,
           "validation": {
             "min": 1
           }
@@ -1781,8 +1660,7 @@
           "default": "-1",
           "default_value": "-1",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 296
+          "source": "src/params.f90"
         },
         {
           "name": "spectre_ncon_order",
@@ -1795,7 +1673,6 @@
           "default_value": "5",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 297,
           "validation": {
             "min": 1
           }
@@ -1811,7 +1688,6 @@
           "default_value": "1000000",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 298,
           "validation": {
             "min": 1
           }
@@ -1827,7 +1703,6 @@
           "default_value": "1.0e-2_dp",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 299,
           "validation": {
             "positive": true
           }
@@ -1842,8 +1717,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 232
+          "source": "src/params.f90"
         },
         {
           "name": "output_error",
@@ -1855,8 +1729,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/callback.f90",
-          "source_line": 5
+          "source": "src/callback.f90"
         },
         {
           "name": "output_orbits_macrostep",
@@ -1868,8 +1741,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/callback.f90",
-          "source_line": 6
+          "source": "src/callback.f90"
         },
         {
           "name": "macrostep_time_grid",
@@ -1882,7 +1754,6 @@
           "default_value": "'linear'",
           "documentation": "",
           "source": "src/params.f90",
-          "source_line": 103,
           "validation": {
             "choices": [
               "linear",
@@ -1900,8 +1771,7 @@
           "default": "10.0d0",
           "default_value": "10.0d0",
           "documentation": "Legacy progress/checkpoint interval, retained for input compatibility. Tracing performs no timed I/O; results and event totals are emitted after the OpenMP team joins.",
-          "source": "src/params.f90",
-          "source_line": 150
+          "source": "src/params.f90"
         },
         {
           "name": "restart",
@@ -1913,8 +1783,7 @@
           "default": ".False.",
           "default_value": ".False.",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 233
+          "source": "src/params.f90"
         },
         {
           "name": "local",
@@ -1926,8 +1795,7 @@
           "default": ".true.",
           "default_value": ".true.",
           "documentation": "Removed &config keys. They are still read so that old input files run; a value other than the historical default prints a warning.",
-          "source": "src/params.f90",
-          "source_line": 303
+          "source": "src/params.f90"
         },
         {
           "name": "loopskip",
@@ -1939,8 +1807,7 @@
           "default": "0",
           "default_value": "0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 304
+          "source": "src/params.f90"
         },
         {
           "name": "bmod_ref",
@@ -1952,8 +1819,7 @@
           "default": "5.0d4",
           "default_value": "5.0d4",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 305
+          "source": "src/params.f90"
         },
         {
           "name": "macrostep_log_ratio",
@@ -1965,8 +1831,7 @@
           "default": "1.0d3",
           "default_value": "1.0d3",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 306
+          "source": "src/params.f90"
         },
         {
           "name": "field_tables_order",
@@ -1978,14 +1843,12 @@
           "default": "0",
           "default_value": "0",
           "documentation": "",
-          "source": "src/params.f90",
-          "source_line": 307
+          "source": "src/params.f90"
         }
       ]
     },
     "profiles": {
       "source": "src/profiles.f90",
-      "source_line": 38,
       "variables": [
         {
           "name": "profile_type",
@@ -1997,8 +1860,7 @@
           "default": "\"power_series\"",
           "default_value": "\"power_series\"",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 10
+          "source": "src/profiles.f90"
         },
         {
           "name": "profile_file",
@@ -2010,8 +1872,7 @@
           "default": "\"\"",
           "default_value": "\"\"",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 11
+          "source": "src/profiles.f90"
         },
         {
           "name": "te_scale",
@@ -2023,8 +1884,7 @@
           "default": "1.0d4",
           "default_value": "1.0d4",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 15
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti1_scale",
@@ -2036,8 +1896,7 @@
           "default": "1.0d4",
           "default_value": "1.0d4",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 16
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti2_scale",
@@ -2049,8 +1908,7 @@
           "default": "1.0d4",
           "default_value": "1.0d4",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 17
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni1_scale",
@@ -2062,8 +1920,7 @@
           "default": "0.5d20",
           "default_value": "0.5d20",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 18
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni2_scale",
@@ -2075,8 +1932,7 @@
           "default": "0.5d20",
           "default_value": "0.5d20",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 19
+          "source": "src/profiles.f90"
         },
         {
           "name": "te_coef",
@@ -2092,8 +1948,7 @@
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 21
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti1_coef",
@@ -2109,8 +1964,7 @@
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 23
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti2_coef",
@@ -2126,8 +1980,7 @@
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 25
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni1_coef",
@@ -2143,8 +1996,7 @@
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 27
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni2_coef",
@@ -2160,8 +2012,7 @@
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 29
+          "source": "src/profiles.f90"
         },
         {
           "name": "te_p1",
@@ -2173,8 +2024,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 32
+          "source": "src/profiles.f90"
         },
         {
           "name": "te_p2",
@@ -2186,8 +2036,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 32
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti1_p1",
@@ -2199,8 +2048,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 33
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti1_p2",
@@ -2212,8 +2060,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 33
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti2_p1",
@@ -2225,8 +2072,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 34
+          "source": "src/profiles.f90"
         },
         {
           "name": "ti2_p2",
@@ -2238,8 +2084,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 34
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni1_p1",
@@ -2251,8 +2096,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 35
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni1_p2",
@@ -2264,8 +2108,7 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 35
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni2_p1",
@@ -2277,8 +2120,7 @@
           "default": "1.0d0",
           "default_value": "1.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 36
+          "source": "src/profiles.f90"
         },
         {
           "name": "ni2_p2",
@@ -2290,14 +2132,12 @@
           "default": "0.0d0",
           "default_value": "0.0d0",
           "documentation": "",
-          "source": "src/profiles.f90",
-          "source_line": 36
+          "source": "src/profiles.f90"
         }
       ]
     },
     "poincare": {
       "source": "app/spectre_poincare.f90",
-      "source_line": 32,
       "variables": [
         {
           "name": "spectre_file",
@@ -2309,8 +2149,7 @@
           "default": "'spectre.h5'",
           "default_value": "'spectre.h5'",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 27
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "zeta0",
@@ -2322,8 +2161,7 @@
           "default": "0.0_dp",
           "default_value": "0.0_dp",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 28
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "nturns",
@@ -2335,8 +2173,7 @@
           "default": "200",
           "default_value": "200",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 29
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "nsteps_per_period",
@@ -2348,8 +2185,7 @@
           "default": "256",
           "default_value": "256",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 29
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "nseeds_per_volume",
@@ -2361,8 +2197,7 @@
           "default": "4",
           "default_value": "4",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 29
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "volumes",
@@ -2378,8 +2213,7 @@
           "default": "-1",
           "default_value": "-1",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 31
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "seed_file",
@@ -2391,8 +2225,7 @@
           "default": "''",
           "default_value": "''",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 27
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "spline_n_s",
@@ -2404,8 +2237,7 @@
           "default": "32",
           "default_value": "32",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 30
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "spline_n_theta",
@@ -2417,8 +2249,7 @@
           "default": "32",
           "default_value": "32",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 30
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "spline_n_zeta",
@@ -2430,8 +2261,7 @@
           "default": "32",
           "default_value": "32",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 30
+          "source": "app/spectre_poincare.f90"
         },
         {
           "name": "spline_order",
@@ -2443,8 +2273,7 @@
           "default": "3",
           "default_value": "3",
           "documentation": "",
-          "source": "app/spectre_poincare.f90",
-          "source_line": 30
+          "source": "app/spectre_poincare.f90"
         }
       ]
     }
