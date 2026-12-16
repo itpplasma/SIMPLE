@@ -174,6 +174,17 @@ set_tests_properties(test_spectre_fo_recovery_exit PROPERTIES
     LABELS "integration"
     TIMEOUT 120)
 
+add_executable(test_spectre_fo_neighbour_sheet.x test_spectre_fo_neighbour_sheet.f90)
+target_link_libraries(test_spectre_fo_neighbour_sheet.x simple)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_neighbour_sheet)
+add_test(NAME test_spectre_fo_neighbour_sheet
+    COMMAND $<TARGET_FILE:test_spectre_fo_neighbour_sheet.x>
+        ${CMAKE_CURRENT_SOURCE_DIR}/../data/ncsx_freeboundary.h5
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_neighbour_sheet)
+set_tests_properties(test_spectre_fo_neighbour_sheet PROPERTIES
+    LABELS "integration"
+    TIMEOUT 120)
+
 add_executable(test_spectre_fo_throughput.x test_spectre_fo_throughput.f90)
 target_link_libraries(test_spectre_fo_throughput.x simple)
 foreach(threads IN ITEMS 1 4)

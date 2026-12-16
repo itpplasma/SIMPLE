@@ -594,10 +594,9 @@ contains
         !> Replace the instantaneous exit (y, owner) by the gyroaveraged one.
         !> The scratch orbit is discarded, so no time passes; the averaged
         !> guiding centre is that of half a gyroperiod later. A scratch orbit
-        !> that recrosses the passage's interface, or for a recovery any sheet,
-        !> means the particle still straddles it, so the full orbit continues
-        !> (exited = .false.). Smooth interfaces may be straddled. Any other
-        !> failure keeps the instantaneous exit.
+        !> that crosses a sheet means the particle still straddles it, so the
+        !> full orbit continues (exited = .false.). Smooth interfaces may be
+        !> straddled. Any other failure keeps the instantaneous exit.
         type(spectre_fo_state_t), intent(inout) :: state
         real(dp), intent(in) :: ro0_bar
         real(dp), intent(inout) :: y(5)
@@ -614,9 +613,9 @@ contains
                 ! gyroaverage may straddle it.
                 call gyro_moments(state, ro0_bar, .false., u, owner_avg, mu, &
                                   vpar, status)
-            else if (crossed == state%iface .or. state%iface == 0) then
-                ! Still on a sheet: the passage's own, or the one a recovery
-                ! started on.
+            else
+                ! Still on a sheet, the passage's own or a neighbour: the
+                ! guiding centre is not defined there, so the FO continues.
                 exited = .false.
                 return
             end if
