@@ -24,6 +24,14 @@ contains
         p%zeff = 1.6_dp
         p%z_impurity = 6
     end function peaked
+
+    function three_slabs(x) result(p)
+        !> The slab repeated every 3 m along x.
+        real(dp), intent(in) :: x(3)
+        type(nbi_plasma_t) :: p
+
+        p = slab([modulo(x(1), 3.0_dp), x(2:3)])
+    end function three_slabs
 end module nbi_slab
 
 program test_nbi_source
@@ -32,7 +40,7 @@ program test_nbi_source
     !> guiding-centre shift of a gyrating ion in a uniform field.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use nbi_source
-    use nbi_slab, only: slab, peaked
+    use nbi_slab, only: slab, peaked, three_slabs
     use beam_stopping, only: suzuki_stopping
     implicit none
     type(nbi_beamlet_t) :: b
@@ -110,13 +118,6 @@ program test_nbi_source
     print '(a)', 'PASS'
 
 contains
-
-    function three_slabs(x) result(p)
-        real(dp), intent(in) :: x(3)
-        type(nbi_plasma_t) :: p
-
-        p = slab([modulo(x(1), 3.0_dp), x(2:3)])
-    end function three_slabs
 
     function simpson_tau(e_kev_amu, n) result(tau)
         real(dp), intent(in) :: e_kev_amu
