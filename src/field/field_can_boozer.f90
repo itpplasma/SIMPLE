@@ -111,10 +111,12 @@ contains
         ! Works for A_th linear in r (toroidal flux as radial variable)
         !
         ! Sign convention: A_theta = torflux*r is the toroidal flux psi_tor (on the
-        ! poloidal covariant component), with torflux = -phi_vmec/(2*pi) > 0 since
-        ! VMEC is left-handed (signgs = -1). A_phi = -chi is the toroidal covariant
-        ! component carrying the poloidal flux. See libneo spline_vmec_data /
-        ! vmecinm_m and gvec_simple/CONVENTIONS.md.
+        ! poloidal covariant component), with torflux = -phi_vmec/(2*pi) > 0. VMEC
+        ! zeta is the cylindrical azimuth; signgs = -1 is the orientation of the
+        ! whole (s, theta, zeta) chart. With A_s = 0, B^zeta = d_s A_theta/J and
+        ! the Jacobian J < 0, so A_theta carries the minus sign. A_phi = -chi is
+        ! the toroidal covariant component carrying the poloidal flux. See libneo
+        ! spline_vmec_data / vmecinm_m and gvec_simple/CONVENTIONS.md.
         !
         ! mode_secders = 0: no second derivatives
         ! mode_secders = 1: second derivatives only in d/dr^2
