@@ -80,22 +80,25 @@ $2\pi\bar\rho_0/B(\mathbf X)$, and the gyroaveraged moment
 $\langle J_\perp\rangle$ is computed with the estimator of the exit (below).
 $\bar v_\perp$ is rescaled by $\sqrt{J_\perp/\langle J_\perp\rangle}$ at fixed
 speed and sign of $\bar v_\parallel$, and the particle is lifted again at the
-same $\alpha$, until $|\langle J_\perp\rangle/J_\perp - 1| < 10^{-9}$, with at most
-ten lifts. The error falls by a factor of about 60 per lift from
-$1.4\times10^{-2}$ on the first lift in `test_spectre_switch_roundtrip`. The
-scratch orbits are discarded and the FO starts from the last lift; no time
-passes. The particle's $\bar p_\zeta$ is not constrained; its difference from
-the GC value is kept in `spectre_fo_state_t%entry_pzeta_defect` in
-axisymmetry. Two radial Larmor radii off the sheet of the tok2vol fixture it
-is $O(\rho_*)$, with relative mean magnitude $1.5\times10^{-4}$ in the
-current-carrying inner volume and $1.2\times10^{-5}$ in the outer one at a
-radial Larmor radius of 0.02; the exit removes it (below).
+same $\alpha$. The error falls by a factor of about 60 per lift from
+$1.4\times10^{-2}$ on the first lift in `test_spectre_switch_roundtrip`. In an
+axisymmetric field the lift centre also moves along $\nabla A_\zeta$ until the
+particle's toroidal canonical momentum
+$\bar p_\zeta = \bar{\mathbf v}\cdot\mathbf e_\zeta + A_\zeta/\bar\rho_0$, an exact
+invariant, equals the GC value; a secant estimate of the fraction of the
+residual removed per step keeps this fast, because moving the lift also turns
+its velocity against $\mathbf b$. Without it the particle's $\bar p_\zeta$ differs
+from the GC value at $O(\rho_*)$ wherever the volume carries a parallel
+current. The lifts repeat until $|\langle J_\perp\rangle/J_\perp - 1| < 10^{-9}$
+and, in axisymmetry, the relative $\bar p_\zeta$ residual is below $10^{-12}$, with at
+most 16 lifts. The scratch orbits are discarded and the FO starts from the last
+lift; no time passes.
 
 If a lift lies outside the outer boundary, up to eight phases in all are
 tried in golden-angle steps (with `spectre_outer_loss = 'particle'` the
-marker is lost instead). A scratch orbit that crosses an interface within
-the gyroperiod straddles a sheet, where no first-order GC exists
-(SIMPLE#528). If that happens, if the iteration does not converge or if the
+marker is lost instead). A scratch orbit that crosses a sheet within the
+gyroperiod straddles it, and no first-order GC exists there (SIMPLE#528); an
+interface the GC crosses directly (`spectre_fo_jump_tol`) may be straddled. If that happens, if the iteration does not converge or if the
 scratch orbit fails, the entry falls back to the instantaneous lift: in an
 axisymmetric field the particle's toroidal canonical momentum
 $\bar p_\zeta = \bar{\mathbf v}\cdot\mathbf e_\zeta + A_\zeta/\bar\rho_0$ is
@@ -159,11 +162,13 @@ $\bar v_\parallel$ from the energy, until $\bar p_\zeta$ agrees to $10^{-12}$
 (at most 12 steps). Fixing $\bar v_\parallel$ from $\bar p_\zeta$ instead would
 bring back the $O(\rho_*)$ bias in $J_\perp$.
 
-If the scratch orbit crosses back over the interface of this FO phase, the
-particle still straddles the sheet and the FO continues; the next exit test
-follows a gyroperiod later. If it reaches another interface or the outer
-boundary, or the average fails, the exit falls back to the instantaneous
-map at the exit time, with $\bar v_\parallel$ from the entry $\bar p_\zeta$ in
+If the scratch orbit crosses back over the interface of this FO phase, or,
+for a recovery FO started from a failed GC step (no own interface), over any
+sheet, the particle still straddles it and the FO continues; the next exit
+test follows a gyroperiod later. An interface the GC crosses directly may be
+straddled by the average. If the scratch orbit reaches another sheet or the
+outer boundary, or the average fails, the exit falls back to the
+instantaneous map at the exit time, with $\bar v_\parallel$ from the entry $\bar p_\zeta$ in
 axisymmetry. `spectre_fo_to_gc` is the instantaneous map.
 
 On the axisymmetric tok2vol fixture at $\rho_r = 0.02$
