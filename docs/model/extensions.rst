@@ -18,7 +18,7 @@ in Cartesian position and velocity,
    \frac{d\bar{\mathbf v}}{d\bar t} = \frac{1}{\bar\rho_0}\,\bar{\mathbf v}\times\mathbf B(\mathbf x),
 
 in the normalisation of :doc:`guiding-centre` (``src/orbit_fo_boris.f90``).
-:math:`\mathbf B(\mathbf x)` comes from a Boozer chartmap: the chartmap is
+:math:`\mathbf B(\mathbf x)` comes from the Boozer chartmap given as ``coord_input``; it is
 inverted to :math:`u = (\rho,\vartheta_B,\varphi_B)` by Newton iteration and
 :math:`\mathbf B = \nabla\times\mathbf A` is assembled from the Boozer
 potentials :math:`A_\vartheta(s)`, :math:`A_\varphi(s)`, so that

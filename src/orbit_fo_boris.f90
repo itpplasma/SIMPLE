@@ -22,7 +22,8 @@ module orbit_fo_boris
   use, intrinsic :: iso_fortran_env, only: dp => real64
   use reference_coordinates, only: ref_coords
   use orbit_fo_field, only: fo_eval_field, fo_eval_reference_field
-  use libneo_coordinates, only: chartmap_coordinate_system_t, chartmap_from_cyl_ok
+  use libneo_coordinates, only: chartmap_coordinate_system_t, chartmap_from_cyl_ok, &
+                                CHARTMAP_NO_ROOT
   implicit none
   private
 
@@ -87,9 +88,25 @@ contains
     real(dp), intent(in) :: x(3), u_guess(3)
     real(dp), intent(out) :: u(3)
     integer, intent(out) :: status
-    real(dp) :: xc(3), Jc(3,3), rn
-    integer :: ierr
+    real(dp) :: xc(3), Jc(3, 3), rn, ug(3), period
+    integer :: ierr, geom_status
 
+    ! On a chartmap, libneo's warm inverse keeps the line search inside rho <= 1
+    ! and classifies the root by its residual. The local Newton below could step
+    ! past the edge into the clamped map, stall at rho = 1 and, near the edge,
+    ! accept that as a located guiding centre: a spurious loss from mid-radius.
+    select type (cs => ref_coords)
+    class is (chartmap_coordinate_system_t)
+        ! x is in the first wedge, but the carried phi can be a field period off
+        ! after a seam crossing. Seed from the period nearest the geometric angle.
+        period = field_period()
+        ug = u_guess
+        ug(3) = u_guess(3) - period*nint((u_guess(3) - atan2(x(2), x(1)))/period)
+        call cs%invert_cart(x, ug, u, geom_status)
+        status = FO_OK
+        if (geom_status == CHARTMAP_NO_ROOT) status = FO_LOCATE_FAIL
+        return
+    end select
     call invert_warm_newton(x, u_guess, u, status)
     if (status /= FO_LOCATE_FAIL) return
     select type (cs => ref_coords)               ! robust multi-seed fallback
