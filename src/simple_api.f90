@@ -12,10 +12,9 @@ module simple_api
     use params, only: ntestpart, startmode, num_surf, sbeg, zstart, zend, &
         times_lost, trap_par, perp_inv, iclass, class_passing, class_lost, &
         ntimstep, bmod00, bmin, bmax, reallocate_arrays, reset_config, &
-        finalize_config, isw_field_type, integ_coords, field_input, config
+        finalize_config, isw_field_type, config
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
-    use magfie_sub, only: TEST, CANFLUX, BOOZER
-    use field_boozer_chartmap, only: is_boozer_chartmap
+    use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
     use simple_main, only: validate_gpu_production_config
     use simple_main, only: validate_orbit_model_config, init_run, &
@@ -191,19 +190,8 @@ contains
 
     !> Validate the configuration and load the field, as simple.x does before
     !> sampling.
-    !> A Boozer chartmap input selects isw_field_type = 2 (Boozer) when neither
-    !> isw_field_type nor integ_coords was set.
     subroutine simple_init()
-        logical :: field_type_unset
-
-        field_type_unset = integ_coords == -1000 .and. isw_field_type == CANFLUX
         call finalize_config
-        if (field_type_unset .and. len_trim(field_input) > 0) then
-            if (is_boozer_chartmap(field_input)) then
-                isw_field_type = BOOZER
-                integ_coords = BOOZER
-            end if
-        end if
         call validate_orbit_model_config
         call validate_gpu_production_config
         call init_run(tracer)
