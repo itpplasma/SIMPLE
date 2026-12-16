@@ -561,7 +561,8 @@ contains
     ! before any tracing starts. Only guiding-center (the default symplectic path)
     ! and full orbit (the gyro-resolved Boris pusher) are available here.
     subroutine validate_orbit_model_config
-        use params, only: tcut
+        use params, only: tcut, coord_input
+        use field_boozer_chartmap, only: is_boozer_chartmap
 
         select case (orbit_model)
         case (ORBIT_GC)
@@ -571,6 +572,10 @@ contains
                 'orbit_model=ORBIT_FULL_ORBIT supports only orbit_coord=1 (Boozer)'
             if (class_plot .or. fast_class .or. tcut > 0.0_dp) error stop &
                 'orbit_model=ORBIT_FULL_ORBIT does not support orbit classification'
+            ! The pusher builds B = curl A from the Boozer potential A(s) on the
+            ! coord_input geometry, which is consistent only in Boozer angles.
+            if (.not. is_boozer_chartmap(coord_input)) error stop &
+                'orbit_model=ORBIT_FULL_ORBIT needs coord_input = a Boozer chartmap'
         case default
             error stop 'unsupported orbit_model (use 0 = guiding-center or '// &
                 '7 = full orbit)'

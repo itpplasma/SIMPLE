@@ -1134,6 +1134,16 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         LABELS "integration;python"
         FIXTURES_REQUIRED boozer_chartmap_test_data)
+    add_test(NAME test_full_orbit_edge_loss
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_full_orbit_edge_loss.py
+            $<TARGET_FILE:simple.x>
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc)
+    set_tests_properties(test_full_orbit_edge_loss PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        LABELS "integration;python"
+        TIMEOUT 300
+        FIXTURES_REQUIRED boozer_chartmap_test_data)
 
     add_executable(test_chartmap_scaling.x test_chartmap_scaling.f90)
     target_link_libraries(test_chartmap_scaling.x simple)

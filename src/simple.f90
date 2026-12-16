@@ -231,7 +231,7 @@ contains
   ! Advance the full-orbit Boris pusher one normalized step and write back the
   ! standard SIMPLE z(1:5): z(1)=guiding-centre s, z(2:3)=angles, z(4)=pabs,
   ! z(5)=lambda. The step itself only locates the field (FO_OK / FO_LOCATE_FAIL);
-  ! the ONLY confinement loss is the guiding centre crossing s>=1, decided in
+  ! the ONLY confinement loss is the particle reaching s=1, decided in
   ! fo_to_gc (FO_LOSS -> ierr=2, counted fo_loss). A field-locate non-convergence
   ! (FO_LOCATE_FAIL -> ierr=3, counted fo_fault) is a numerical fault, reported
   ! but NEVER counted as a physical loss.

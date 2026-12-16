@@ -46,6 +46,10 @@ CASES = (
      "netcdffile = 'wout.nc'\nisw_field_type = 2\norbit_model = 7\n"
      "orbit_coord = 1\ntcut = 5d-7",
      "does not support orbit classification"),
+    ("full_orbit_vmec_coords",
+     "netcdffile = 'wout.nc'\nisw_field_type = 2\norbit_model = 7\n"
+     "orbit_coord = 1",
+     "needs coord_input = a Boozer chartmap"),
     ("volume_start_below_clamp",
      "netcdffile = 'wout.nc'\nisw_field_type = 2\nstartmode = 5\n"
      "num_surf = 1\nsbeg = 0.005d0\ngenerate_start_only = .True.",
