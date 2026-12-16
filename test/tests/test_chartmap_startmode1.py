@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Regression test for chartmap runs with startmode=1."""
+"""Regression test for chartmap runs with startmode=1.
+
+The config leaves isw_field_type unset: a Boozer chartmap selects the Boozer field.
+"""
 
 from __future__ import annotations
 
@@ -31,7 +34,6 @@ ntestpart = 8
 sbeg = 0.5d0
 {grid_line}field_input = 'test_boozer_chartmap.nc'
 coord_input = 'test_boozer_chartmap.nc'
-isw_field_type = 2
 startmode = 1
 integmode = 1
 relerr = 1d-10
