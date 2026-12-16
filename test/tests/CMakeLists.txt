@@ -1469,6 +1469,15 @@ endif()
 
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_bench)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis)
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_midpoint_axis.in
+    ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis/test_gpu_midpoint_axis.in
+    COPYONLY)
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_midpoint_axis.start.txt
+    ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis/start.dat
+    COPYONLY)
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_orbit_bench.in
     ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench/test_gpu_orbit_bench.in
@@ -1583,6 +1592,19 @@ set_tests_properties(test_gpu_midpoint_bench PROPERTIES
     PASS_REGULAR_EXPRESSION "loss-step mismatches = *0"
     FAIL_REGULAR_EXPRESSION "final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_bench
+    TIMEOUT 120)
+
+# A marker circling the axis over 1 ms: the OpenACC midpoint step must carry
+# p_theta like the CPU step, or the orbits separate by O(1) (#741).
+add_test(NAME test_gpu_midpoint_axis
+    COMMAND $<TARGET_FILE:simple.x>
+        test_gpu_midpoint_axis.in
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(test_gpu_midpoint_axis PROPERTIES
+    LABELS "unit;gpu"
+    PASS_REGULAR_EXPRESSION "loss-step mismatches = *0"
+    FAIL_REGULAR_EXPRESSION "final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis
     TIMEOUT 120)
 
 # The former segmented Landreman test exercised the loss-threshold protocol
