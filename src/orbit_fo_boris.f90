@@ -16,9 +16,9 @@ module orbit_fo_boris
   ! the polar basis dx/dtheta ~ rho makes det(Jc)->0, but the (X,Y) chart Jacobian
   ! Jw is regular through rho=0, so the inverse Newton and the field assembly both
   ! stay well-conditioned there. The chartmap also owns the loss boundary: the
-  ! guiding-centre crossing rho>=1 (out of the s<1 plasma) is the ONLY confinement
-  ! loss. A field-locate non-convergence is a numerical fault, retried/reported,
-  ! never a loss.
+  ! particle reaching rho=1 is the ONLY confinement loss, because the chart and its
+  ! field end there. A field-locate non-convergence is a numerical fault,
+  ! retried/reported, never a loss.
   use, intrinsic :: iso_fortran_env, only: dp => real64
   use reference_coordinates, only: ref_coords
   use orbit_fo_field, only: fo_eval_field, fo_eval_reference_field
@@ -37,11 +37,8 @@ module orbit_fo_boris
   real(dp), parameter :: NEWTON_ACCEPT_TOL = 1.0e-6_dp, RHO_EDGE = 1.0_dp, &
                          EDGE_FRAC = 0.05_dp
 
-  ! A guiding-centre loss (u_gc >= 1) is confirmed only when the robustly-located
-  ! particle radius u_p is within this gap of the edge: the GC and particle differ by
-  ! one Larmor radius (rho*/a ~ 0.005-0.01 here), so 0.05 is several Larmor radii of
-  ! margin and rejects field-period-seam reconstruction glitches that put a mid-radius
-  ! particle's reconstructed GC spuriously at rho >= 1.
+  ! A stalled inverse counts as the clamped edge only when its warm guess was within
+  ! this gap of the edge (accept_or_fail).
   real(dp), parameter :: GC_PARTICLE_GAP = 0.05_dp
 
   ! cart_field / locate status: regular interior point, physical edge loss, or a
@@ -745,6 +742,17 @@ contains
     call locate(st%x, st%u, u_p, bhat, eperp, Bmod, status, &
       st%reference_field)
     if (status /= FO_OK) return
+    ! Confinement loss: the particle reaches the last closed surface. The chart and
+    ! its field end there; past it the inverse pins rho at 1 and the field would be
+    ! the clamped edge value. Pushing on would decide the fate of every guiding
+    ! centre within a Larmor radius of the edge by that unphysical field.
+    if (u_p(1) >= 1.0_dp) then
+        u_gc = u_p
+        vpar = st%v(1)*bhat(1) + st%v(2)*bhat(2) + st%v(3)*bhat(3)
+        if (present(Bmod_gc)) Bmod_gc = Bmod
+        status = FO_LOSS
+        return
+    end if
     qc = st%charge/st%ro0
 
     ! Larmor vector from the particle's perpendicular velocity at x (Cartesian):
@@ -759,17 +767,6 @@ contains
     if (status /= FO_OK) return
     vpar = st%v(1)*bhat(1) + st%v(2)*bhat(2) + st%v(3)*bhat(3)
     if (present(Bmod_gc)) Bmod_gc = Bmod
-    ! Confinement loss: the Larmor-corrected guiding centre crosses the last closed
-    ! surface (u_gc >= 1). The GC must be locatable, so the loss keys on u_gc rather
-    ! than the particle (a particle gyro-excursed past s=1 is off-chart and cannot be
-    ! inverted). But u_gc is a second, cold-guess locate of x_gc and carries the
-    ! residual field-period-seam noise, which occasionally returns rho >= 1 for a
-    ! particle that is in fact at mid-radius. Reject that with the robust warm-started
-    ! particle locate u_p: a real loss has the particle within ~a Larmor radius of the
-    ! edge (|x_gc - x| = |rho_l| is a Larmor radius), so u_gc >= 1 while u_p is well
-    ! inside is a reconstruction glitch, not a loss. The field, integrator and energy
-    ! match the ASCOT full-orbit reference, so the loss detector must be this clean.
-    if (u_gc(1) >= 1.0_dp .and. u_p(1) >= 1.0_dp - GC_PARTICLE_GAP) status = FO_LOSS
   end subroutine fo_to_reference_gc
 
   ! Pseudo-Cartesian near-axis chart w=(X,Y,phi)=(rho cos th, rho sin th, phi).

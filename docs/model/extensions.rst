@@ -41,9 +41,11 @@ The step is the guiding-centre microstep, :math:`h = \Delta\tau/\sqrt2`, so
 the gyro-angle per step is :math:`\Delta\tau\,B/\rho_0`: ``npoiper2`` must
 make :math:`2\pi R_0 B/(\texttt{npoiper2}\,\rho_0) \ll 1`. The particle
 starts one gyroradius from the sampled guiding centre (``init_fo`` in
-``src/simple.f90``). A marker is lost when its reconstructed guiding centre reaches
-:math:`\rho \ge 1` and the particle is within 0.05 of the edge. Full-orbit
-tracing does not support walls, collisions or classification.
+``src/simple.f90``). A marker is lost when the particle reaches the last
+closed surface :math:`\rho = 1`, where the chartmap and its field end. Full
+orbits therefore also lose markers whose guiding centre stays up to one
+gyroradius inside that surface. Full-orbit tracing does not support walls,
+collisions or classification.
 
 SPECTRE equilibria
 ------------------
