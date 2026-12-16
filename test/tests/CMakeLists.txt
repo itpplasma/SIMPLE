@@ -1783,6 +1783,18 @@ set_tests_properties(test_spectre_validation PROPERTIES
     LABELS "integration;python"
     TIMEOUT 300)
 
+# Multi-volume SPECTRE alpha losses: accounting, interface crossings, mirror
+# classification, fixed-seed reproducibility, RK45 against symplectic.
+add_test(NAME test_spectre_losses
+    COMMAND ${BOOZER_CHARTMAP_PYTHON}
+        ${CMAKE_CURRENT_SOURCE_DIR}/test_spectre_losses.py
+        $<TARGET_FILE:simple.x>
+        ${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(test_spectre_losses PROPERTIES
+    LABELS "integration;spectre;python"
+    TIMEOUT 300)
+
 add_subdirectory(field_can)
 add_subdirectory(magfie)
 
