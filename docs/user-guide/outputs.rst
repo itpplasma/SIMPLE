@@ -125,7 +125,8 @@ value is ``-1`` when no wall is configured or the default cutoff has no
 ``output_orbits_macrostep = .true.`` writes ``orbits.nc`` with every
 marker's state at every macrostep: ``time``, ``s``, ``theta``, ``phi``,
 ``p_abs`` (:math:`v/v_0`), ``v_par`` (:math:`\lambda`) and, when a reference
-geometry exists, ``R`` and ``Z``. The attribute ``radial_coordinate`` names
+geometry exists, ``R``, ``Z`` and the cylindrical azimuth ``phi_cyl``, which
+differs from ``phi`` on a chartmap. The attribute ``radial_coordinate`` names
 the meaning of ``s``.
 
 All text files load with ``numpy.loadtxt``. Plots: :doc:`postprocessing`;
