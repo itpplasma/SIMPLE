@@ -27,6 +27,7 @@ module simple_gpu
         SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_OUTSIDE_DOMAIN, &
         SYMPLECTIC_STEP_MAXITER, SYMPLECTIC_STEP_LINEAR_SOLVE, &
         SYMPLECTIC_STEP_BOUNDARY_LIMITED, symplectic_newton_warning_mode
+    use orbit_symplectic_base, only: extrap_field
     use orbit_symplectic_euler1, only: sympl_euler1_residual, sympl_euler1_jacobian
     use orbit_newton, only: newton_state_t, newton_begin, newton_advance, &
                             SYSTEM_EULER1, SYSTEM_MIDPOINT
@@ -283,17 +284,18 @@ contains
         call midpoint_jacobian(si%dt, si%pthold, z, x, fmid, f, jacobian)
     end subroutine gpu_midpoint_system
 
-    subroutine gpu_newton_midpoint(si, f, x, warning_mode, status, nfev)
+    subroutine gpu_newton_midpoint(si, f, x, warning_mode, xlast, status, nfev)
         ! The CPU Newton driver with the device field evaluation.
         !$acc routine seq
         type(symplectic_integrator_t), intent(in) :: si
         type(field_can_t), intent(inout) :: f
         real(dp), intent(inout) :: x(5)
         logical, intent(in) :: warning_mode
+        real(dp), intent(out) :: xlast(5)
         integer, intent(out) :: status, nfev
 
         type(newton_state_t) :: state
-        real(dp) :: residual(5), jacobian(25), xlast(5)
+        real(dp) :: residual(5), jacobian(25)
         logical :: need_system
 
         nfev = 0
@@ -318,7 +320,7 @@ contains
 
         type(symplectic_integrator_t) :: accepted_integrator
         type(field_can_t) :: accepted_field
-        real(dp) :: x(5), z_start(4), z_guess(4)
+        real(dp) :: x(5), xlast(5), z_start(4), z_guess(4)
         integer :: ktau, step_status, step_nfev
         logical :: crossed
 
@@ -332,7 +334,8 @@ contains
             x(1:4) = predict_state(si, 1d0)
             z_guess = predict_state(si, 0.5d0)
             x(5) = z_guess(1)
-            call gpu_newton_midpoint(si, f, x, warning_mode, step_status, step_nfev)
+            call gpu_newton_midpoint(si, f, x, warning_mode, xlast, step_status, &
+                                     step_nfev)
             nfev = nfev + step_nfev
             if (step_status /= SYMPLECTIC_STEP_OK) then
                 si = accepted_integrator
@@ -352,9 +355,17 @@ contains
                 return
             end if
             si%z = x(1:4)
-            call eval_field_booz_device(f, si%z(1), si%z(2), si%z(3), 0)
-            call get_val(f, si%z(4))
-            nfev = nfev + 1
+            ! As attempt_midpoint_step: carry p_theta by the Newton
+            ! linearization; after a chart switch evaluate it afresh.
+            if (extrap_field .and. .not. crossed) then
+                f%pth = f%pth + f%dpth(1)*(x(1) - xlast(1)) &
+                        + f%dpth(2)*(x(2) - xlast(2)) + f%dpth(3)*(x(3) - xlast(3)) &
+                        + f%dpth(4)*(x(4) - xlast(4))
+            else
+                call eval_field_booz_device(f, si%z(1), si%z(2), si%z(3), 0)
+                call get_val(f, si%z(4))
+                nfev = nfev + 1
+            end if
             call record_history(si, z_start,.not. crossed)
         end do
     end subroutine gpu_step_midpoint
