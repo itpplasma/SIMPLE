@@ -165,6 +165,10 @@ for test_case in $TEST_CASES; do
         # Coils test cases use NCSX wout and coils files
         ln -sf "$WOUT_NCSX_FILE" "$test_dir/wout.nc"
         ln -sf "$COILS_SIMPLE" "$test_dir/coils.simple"
+    elif [[ "$test_case" == "spectre" ]]; then
+        # Multi-volume SPECTRE field from the libneo checkout of this build
+        ln -sf "$BUILD_DIR/_deps/libneo-src/test/spectre/data/spectre_test.h5" \
+            "$test_dir/spectre.h5"
     elif [[ "$test_case" == *"_ncsx"* ]]; then
         # NCSX test cases use NCSX wout without coils
         ln -sf "$WOUT_NCSX_FILE" "$test_dir/wout.nc"
