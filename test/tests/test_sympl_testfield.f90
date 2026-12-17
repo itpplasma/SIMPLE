@@ -532,7 +532,9 @@ contains
                         end if
                         if (excessive /= 1) then
                             cached_ratio = injected_momentum_ratio
-                            if (injected_stale_cache) cached_ratio = 1.1_dp
+                            ! Collisions read the momentum at the carried position.
+                            if (injected_stale_cache .and. .not. swcoll) &
+                                cached_ratio = 1.1_dp
                             if (step_error /= injected_status .or. &
                                 abs(z(4)/initial(4) - cached_ratio) > 1.0e-12_dp) &
                                 error stop 'Physical endpoint momentum was rejected'
