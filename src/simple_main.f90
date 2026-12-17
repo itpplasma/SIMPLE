@@ -90,6 +90,12 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     real(dp), save :: invariant_edge_radius = 1.0_dp
     real(dp), save :: reference_rho_lcfs = 1.0_dp
     type(stl_wall_t), save :: wall
+    ! Field at the carried position, evaluated for the collision read and
+    ! reused by the following momentum update at the same position.
+    type(field_can_t), save :: carried_field
+    real(dp), save :: carried_x(3)
+    logical, save :: carried_field_valid = .false.
+    !$omp threadprivate(carried_field, carried_x, carried_field_valid)
 
     integer, parameter :: INPUT_VMEC = 0
     integer, parameter :: INPUT_TEST = 1
@@ -2955,6 +2961,7 @@ contains
         end if
         ! The next marker on this thread starts with an unlocked field dispatch.
         call set_spectre_volume_lock(0)
+        carried_field_valid = .false.
 
         !$omp critical
         call integ_to_ref(z(1:3), zend(1:3, ipart))
@@ -3836,8 +3843,15 @@ contains
         ! The field cache of the Euler scheme holds an intermediate point.
         ! update_momentum encodes the collision kick at the carried position,
         ! so read p and lambda there too; otherwise each kick adds the gap.
-        f = anorb%f
-        call evaluate_field(f, anorb%si%z(1), anorb%si%z(2), anorb%si%z(3), 0)
+        if (.not. (carried_field_valid .and. all(carried_x == anorb%si%z(1:3)))) then
+            carried_field = anorb%f
+            call evaluate_field(carried_field, anorb%si%z(1), anorb%si%z(2), &
+                                anorb%si%z(3), 0)
+            carried_x = anorb%si%z(1:3)
+            carried_field_valid = .true.
+        end if
+        f = carried_field
+        f%mu = anorb%f%mu
         call get_val(f, anorb%si%z(4))
         z(4) = dsqrt(f%mu*f%Bmod + 0.5d0*f%vpar**2)
         z(5) = f%vpar/(z(4)*sqrt2)
@@ -3899,8 +3913,13 @@ contains
 
         ! Euler's field cache holds the old angles or an extrapolation, not
         ! the carried position; encoding the kick there breaks the next push.
-        call evaluate_field(anorb%f, anorb%si%z(1), anorb%si%z(2), &
-                            anorb%si%z(3), 0)
+        if (carried_field_valid .and. all(carried_x == anorb%si%z(1:3))) then
+            anorb%f = carried_field
+        else
+            call evaluate_field(anorb%f, anorb%si%z(1), anorb%si%z(2), &
+                                anorb%si%z(3), 0)
+        end if
+        carried_field_valid = .false.
         anorb%si%pabs = z(4)
         anorb%f%vpar = z(4)*z(5)*sqrt2
         anorb%f%mu = z(4)**2*(1.d0 - z(5)**2)/anorb%f%Bmod
