@@ -108,7 +108,9 @@ def _geqdsk_input(ids, time=None):
     return gfile
 
 
-def equilibrium_to_chartmap(ids, output, *, time=None, timeout=1200, **resolution):
+def equilibrium_to_chartmap(ids, output, *, time=None, timeout=1200,
+                            allow_poor_equilibrium=False, override_reason="",
+                            **resolution):
     """Convert an equilibrium IDS to a physical Boozer chartmap.
 
     Requires libneo with its efit_to_boozer extension. The converter runs in
@@ -116,6 +118,8 @@ def equilibrium_to_chartmap(ids, output, *, time=None, timeout=1200, **resolutio
     the caller. DD 3 and DD 4 flux/sign conventions are mapped explicitly.
     ``resolution`` accepts libneo's nrho, ntheta, nstep, nlabel, ntheta_int,
     nsurfmax and nsurf options; inspect convergence for production studies.
+    libneo rejects an equilibrium that violates Grad-Shafranov balance unless
+    ``allow_poor_equilibrium`` is set with a nonempty ``override_reason``.
     """
     from libneo.eqdsk_base import write_eqdsk
     import netCDF4
@@ -141,6 +145,9 @@ def equilibrium_to_chartmap(ids, output, *, time=None, timeout=1200, **resolutio
     # _geqdsk_input writes the IMAS flux divided by 2*pi, i.e. in Wb/rad.
     # libneo no longer guesses the units from the Grad-Shafranov balance.
     options["exp_bpol"] = 0
+    if allow_poor_equilibrium:
+        options["allow_poor_equilibrium"] = True
+        options["override_reason"] = override_reason
     with tempfile.TemporaryDirectory(prefix="simple-imas-equilibrium-") as tmp:
         gfile = Path(tmp) / "equilibrium.geqdsk"
         candidate = Path(tmp) / "chartmap.nc"
