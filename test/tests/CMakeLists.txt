@@ -1144,6 +1144,16 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         LABELS "integration;python"
         TIMEOUT 300
         FIXTURES_REQUIRED boozer_chartmap_test_data)
+    add_test(NAME test_collision_euler_heating
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_collision_euler_heating.py
+            $<TARGET_FILE:simple.x>
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc)
+    set_tests_properties(test_collision_euler_heating PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        LABELS "slow;python"
+        TIMEOUT 900
+        FIXTURES_REQUIRED boozer_chartmap_test_data)
 
     add_executable(test_chartmap_scaling.x test_chartmap_scaling.f90)
     target_link_libraries(test_chartmap_scaling.x simple)
