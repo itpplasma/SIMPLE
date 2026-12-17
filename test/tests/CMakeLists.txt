@@ -1347,7 +1347,7 @@ add_test(NAME test_splined_kernel_bench
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(test_splined_kernel_bench PROPERTIES
     LABELS "unit;performance"
-    RESOURCE_GROUPS "mem_gb:13"
+    RESOURCE_GROUPS "mem_gb:7"
     TIMEOUT 120)
 
 add_executable(test_refcoords_file_detection.x test_refcoords_file_detection.f90)
@@ -1909,7 +1909,7 @@ add_test(
 )
 set_tests_properties(gc_ck_ncsx_vmec_vs_meiss PROPERTIES
     TIMEOUT 600
-    RESOURCE_GROUPS "mem_gb:12"
+    RESOURCE_GROUPS "mem_gb:7"
     LABELS "system;integration;plot;slow"
 )
 
@@ -1979,13 +1979,13 @@ foreach(CASE ${GOLDEN_RECORD_TEST_CASES})
     # Peak RSS rounded up in GiB; see docs/development/testing.rst.
     if(CASE STREQUAL "albert_coils")
         set_tests_properties(golden_record_${CASE} PROPERTIES
-            RESOURCE_GROUPS "mem_gb:15")
+            RESOURCE_GROUPS "mem_gb:9")
     elseif(CASE STREQUAL "boozer_ncsx")
         set_tests_properties(golden_record_${CASE} PROPERTIES
             RESOURCE_GROUPS "mem_gb:8")
     elseif(CASE STREQUAL "meiss_coils")
         set_tests_properties(golden_record_${CASE} PROPERTIES
-            RESOURCE_GROUPS "mem_gb:13")
+            RESOURCE_GROUPS "mem_gb:8")
     endif()
     if(CASE STREQUAL "collision")
         # Intentional stream/operator correction: preserve the run and timing;
