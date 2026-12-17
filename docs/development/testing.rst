@@ -166,13 +166,13 @@ test_splined_field_derivatives                  0.8202      1
 test_bder_from_splines                          0.8191      1
 test_magfie_refcoords_splines                   1.1990      2
 test_hcurl_from_dhcov_splines                   0.8194      1
-test_splined_kernel_bench                       12.6803     13
+test_splined_kernel_bench                       6.1600      7
 test_chartmap_pipeline                          0.4584      2
 test_chartmap_rz_consistency                    6.5831      8
-gc_ck_ncsx_vmec_vs_meiss                        11.9712     12
-golden_record_albert_coils                      14.0856     15
+gc_ck_ncsx_vmec_vs_meiss                        6.1500      7
+golden_record_albert_coils                      8.6600      9
 golden_record_boozer_ncsx                       7.2261      8
-golden_record_meiss_coils                       12.0610     13
+golden_record_meiss_coils                       7.6400      8
 test_collisional_stl_wall                       0.9169      1
 generate_chartmap_ncsx_map2disc                 0.3585      1
 generate_chartmap_ncsx_map2disc_wall            0.3940      1
@@ -180,6 +180,10 @@ test_chartmap_ncsx_map2disc_wall_offset         0.3940      1
 test_chartmap_boundary_param                    0.3988      1
 ==============================================  ==========  =====
 
+The kernel benchmark, the NCSX Cash-Karp comparison and the two coil golden
+cases were re-measured with the same compiler and build on Linux. The coil
+golden cases use a 40x41x42 canonical grid, so every test fits the 11 GiB
+budget of a 16 GB hosted runner.
 Re-measure when adding NCSX consumers or increasing fixture sizes.
 Golden cases use ``flock`` (util-linux) only while preparing their shared
 reference build and input files; their numerical runs share the memory budget.

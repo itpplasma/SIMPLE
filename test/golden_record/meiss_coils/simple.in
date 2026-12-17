@@ -9,4 +9,8 @@ isw_field_type = 3       ! Meiss coordinates
 deterministic = .True.
 field_input = 'coils.simple'
 facE_al = 100.0d0        ! Energy scale factor (E_alpha / facE_al)
+! The default 62x63x64 canonical grid needs 14 GB; this one fits a 16 GB runner.
+canonical_grid_nr = 40
+canonical_grid_ntheta = 41
+canonical_grid_nphi = 42
 /
