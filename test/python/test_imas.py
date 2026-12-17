@@ -11,6 +11,11 @@ from pysimple.imas._common import initialize
 from pysimple.imas.equilibrium import _geqdsk_input, equilibrium_to_chartmap
 
 
+# The analytic circular field is not a force-balance equilibrium.
+NOT_EQUILIBRIUM = dict(allow_poor_equilibrium=True,
+                       override_reason="analytic circular field without force balance")
+
+
 def circular_equilibrium(version="4.1.1", *, sign=1, field=1, aspect=10):
     """Divergence-free circular flux surfaces, independent of native geometry.
 
@@ -149,7 +154,7 @@ def test_chartmap_extent_all_flux_directions(tmp_path, version, sign, field):
     path = equilibrium_to_chartmap(
         circular_equilibrium(version, sign=sign, field=field), tmp_path/"c.nc",
         nstep=360, nlabel=32, ntheta_int=64, nsurfmax=400, nsurf=64, nrho=24,
-        ntheta=48)
+        ntheta=48, **NOT_EQUILIBRIUM)
     with netCDF4.Dataset(path) as ds:
         x, y, z = [np.asarray(ds.variables[n][:]) for n in "xyz"]
         torflux = float(ds.torflux)
@@ -165,7 +170,8 @@ def circular_chartmap(tmp_path_factory, request):
     pytest.importorskip("_efit_to_boozer")
     path = tmp_path_factory.mktemp("imas-field")/"circular.nc"
     equilibrium_to_chartmap(circular_equilibrium(sign=request.param), path, nstep=360,
-        nlabel=32, ntheta_int=64, nsurfmax=400, nsurf=64, nrho=24, ntheta=48)
+        nlabel=32, ntheta_int=64, nsurfmax=400, nsurf=64, nrho=24, ntheta=48,
+        **NOT_EQUILIBRIUM)
     return path
 
 
@@ -226,7 +232,8 @@ def test_database_actor_and_core_profiles(tmp_path):
     output = run_entry(input_path, output_path, core_profiles=True,
         duration=1e-7, source_interval=.2, deterministic=True, workdir=tmp_path,
         conversion=dict(nstep=360, nlabel=32, ntheta_int=64,
-                        nsurfmax=400, nsurf=64, nrho=24, ntheta=48))
+                        nsurfmax=400, nsurf=64, nrho=24, ntheta=48,
+                        **NOT_EQUILIBRIUM))
     output.validate()
     positions = output.distribution[0].markers[1].positions
     assert np.all(np.isfinite(positions))
