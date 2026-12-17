@@ -18,7 +18,7 @@ from pathlib import Path
 import netCDF4
 import numpy as np
 
-N = 1024
+N = 384
 CONFIG = """&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'

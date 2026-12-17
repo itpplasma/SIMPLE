@@ -135,7 +135,8 @@ ni1_scale = {density:.17e}
 ni2_scale = {density:.17e}
 /
 """, encoding="ascii")
-    env = dict(os.environ, OMP_NUM_THREADS="1", OMP_DYNAMIC="FALSE",
+    env = dict(os.environ, OMP_NUM_THREADS="4",  # parallel field tables
+               OMP_DYNAMIC="FALSE",
                GFORTRAN_UNBUFFERED_ALL="1")
     with (work / "run.log").open("w") as log:
         result = subprocess.run([str(simple)], cwd=work, env=env,

@@ -293,7 +293,7 @@ if(SIMPLE_ENABLE_PYTHON_TOOLS AND SIMPLE_HAVE_MAP2DISC)
             LABELS "integration;python;wall;slow"
             RESOURCE_GROUPS "mem_gb:1"
             TIMEOUT 1200
-            PROCESSORS 1
+            PROCESSORS 4
             FIXTURES_REQUIRED chartmap_ncsx_map2disc_wall)
         if(UNIX)
             add_executable(test_collisional_stl_wall_fast.x
