@@ -37,7 +37,7 @@ def _trace_time(path: Path) -> float:
     return float(match.group(1).replace("d", "e").replace("D", "e"))
 
 
-def _valid_final_state(times: np.ndarray) -> np.ndarray:
+def _valid_final_state(times: np.ndarray, radial_max: float = 1.0) -> np.ndarray:
     if times.shape[1] < 10:
         return np.zeros(times.shape[0], dtype=bool)
     final = times[:, 5:10]
@@ -46,13 +46,15 @@ def _valid_final_state(times: np.ndarray) -> np.ndarray:
     return (
         np.all(np.isfinite(final), axis=1)
         & (final[:, 0] >= -radial_tolerance)
-        & (final[:, 0] <= 1.0 + radial_tolerance)
+        & (final[:, 0] <= radial_max + radial_tolerance)
         & (final[:, 3] > 0.0)
         & (np.abs(final[:, 4]) <= 1.0 + pitch_tolerance)
     )
 
 
-def compare(ref_dir: Path, cur_dir: Path, rtol: float, atol: float) -> int:
+def compare(
+    ref_dir: Path, cur_dir: Path, rtol: float, atol: float, radial_max: float = 1.0
+) -> int:
     ref_times = _load_table(ref_dir / "times_lost.dat")
     cur_times = _load_table(cur_dir / "times_lost.dat")
     ref_exit = _load_table(ref_dir / "orbit_exit_code.dat")
@@ -99,8 +101,8 @@ def compare(ref_dir: Path, cur_dir: Path, rtol: float, atol: float) -> int:
         & (ref_codes <= 105)
         & np.isin(cur_codes, (0, 1, 2))
     )
-    ref_final_valid = _valid_final_state(ref_times)
-    cur_final_valid = _valid_final_state(cur_times)
+    ref_final_valid = _valid_final_state(ref_times, radial_max)
+    cur_final_valid = _valid_final_state(cur_times, radial_max)
     resolved_current = np.isin(cur_codes, (0, 1, 2))
     if np.any(resolved_current & ~cur_final_valid):
         bad_ids = cur_times[resolved_current & ~cur_final_valid, 0].astype(int).tolist()
@@ -116,8 +118,8 @@ def compare(ref_dir: Path, cur_dir: Path, rtol: float, atol: float) -> int:
         & (cur_codes == 1)
         & ref_final_valid
         & cur_final_valid
-        & (np.abs(ref_times[:, 5] - 1.0) <= 1.0e-3)
-        & (np.abs(cur_times[:, 5] - 1.0) <= 0.05)
+        & (np.abs(ref_times[:, 5] - radial_max) <= 1.0e-3)
+        & (np.abs(cur_times[:, 5] - radial_max) <= 0.05)
     )
     changed = recovered | corrected_invalid_loss | near_lcfs_transition
 
@@ -220,8 +222,12 @@ def main() -> int:
     parser.add_argument("cur_dir", type=Path)
     parser.add_argument("--rtol", type=float, default=1.0e-7)
     parser.add_argument("--atol", type=float, default=1.0e-12)
+    # Outer edge of the radial label: 1 for s or rho, Mvol for SPECTRE rho_g.
+    parser.add_argument("--radial-max", type=float, default=1.0)
     args = parser.parse_args()
-    return compare(args.ref_dir, args.cur_dir, args.rtol, args.atol)
+    return compare(
+        args.ref_dir, args.cur_dir, args.rtol, args.atol, args.radial_max
+    )
 
 
 if __name__ == "__main__":

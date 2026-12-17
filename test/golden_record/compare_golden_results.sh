@@ -74,6 +74,15 @@ case_is_skipped() {
     return 1
 }
 
+# Outer edge of the radial label in times_lost.dat. The spectre case traces
+# in the stacked chart rho_g in [0, Mvol] of a three-volume equilibrium.
+radial_max() {
+    case "$1" in
+        spectre) echo 3 ;;
+        *) echo 1 ;;
+    esac
+}
+
 compare_cases() {
     local total_cases=0
     local passed_cases=0
@@ -154,7 +163,8 @@ compare_cases() {
             if [ -f "$REF_EXIT" ] && [ -f "$CUR_EXIT" ]; then
                 python "$SCRIPT_DIR/compare_orbit_results.py" \
                     "$REFERENCE_DIR/$CASE" "$CURRENT_DIR/$CASE" \
-                    --rtol "$GOLDEN_RECORD_RTOL" --atol "$GOLDEN_RECORD_ATOL"
+                    --rtol "$GOLDEN_RECORD_RTOL" --atol "$GOLDEN_RECORD_ATOL" \
+                    --radial-max "$(radial_max "$CASE")"
                 orbit_result=$?
                 if [ $orbit_result -eq 3 ]; then
                     recovery_transition=1
@@ -244,7 +254,8 @@ compare_cases() {
             if [ -f "$REF_EXIT" ] && [ -f "$CUR_EXIT" ]; then
                 python "$SCRIPT_DIR/compare_orbit_results.py" \
                     "$REFERENCE_DIR/$CASE" "$CURRENT_DIR/$CASE" \
-                    --rtol "$GOLDEN_RECORD_RTOL" --atol "$GOLDEN_RECORD_ATOL"
+                    --rtol "$GOLDEN_RECORD_RTOL" --atol "$GOLDEN_RECORD_ATOL" \
+                    --radial-max "$(radial_max "$CASE")"
                 result=$?
                 if [ $result -eq 3 ]; then
                     recovery_transition=1

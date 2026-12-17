@@ -109,6 +109,21 @@ def test_invalid_survivor_endpoint_fails(tmp_path: Path) -> None:
     assert MODULE.compare(tmp_path / "ref", tmp_path / "cur", 1.0e-7, 1.0e-12) == 1
 
 
+def test_stacked_volume_radius_is_valid_up_to_radial_max(tmp_path: Path) -> None:
+    times, exits = _base_tables()
+    times[0, 5] = 2.1
+    times[1, 5] = 3.0
+    _write_case(tmp_path / "ref", times, exits)
+    _write_case(tmp_path / "cur", times, exits)
+    assert MODULE.compare(tmp_path / "ref", tmp_path / "cur", 1.0e-7, 1.0e-12) == 1
+    assert (
+        MODULE.compare(
+            tmp_path / "ref", tmp_path / "cur", 1.0e-7, 1.0e-12, radial_max=3.0
+        )
+        == 0
+    )
+
+
 def test_unrelated_columns_on_recovered_marker_still_fail(tmp_path: Path) -> None:
     ref_times, ref_exits = _base_tables()
     ref_times[0, 1] = np.nan
