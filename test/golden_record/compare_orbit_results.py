@@ -37,7 +37,7 @@ def _trace_time(path: Path) -> float:
     return float(match.group(1).replace("d", "e").replace("D", "e"))
 
 
-def _valid_final_state(times: np.ndarray, radial_max: float) -> np.ndarray:
+def _valid_final_state(times: np.ndarray, radial_max: float = 1.0) -> np.ndarray:
     if times.shape[1] < 10:
         return np.zeros(times.shape[0], dtype=bool)
     final = times[:, 5:10]
