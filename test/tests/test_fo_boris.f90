@@ -61,6 +61,11 @@ program test_fo_boris
   call run_fo([0.5_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.2_dp], ro0_bar, 'trapped', nfail)
   call run_fo([0.04_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.7_dp], ro0_bar, 'near-axis', nfail)
 
+    ! Classical Pauli particle with the same pusher at 64 times the full-orbit step
+    ! (256 steps per transit, h omega_c >> 1): the trapped orbit must bounce, which
+    ! needs the mirror force, and conserve E = v^2/2 + mu|B|.
+   call run_cpp([0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.1_dp], ro0_bar, 'cpp trapped', nfail)
+
     ! Runge-Kutta-Nystrom on the same orbits. Full orbit is genuinely
     ! y'' = f(t,y,y'), so RKNG applies directly with no reformulation -- the one
     ! place a Nystrom-family method fits SIMPLE without a transplant.
@@ -347,6 +352,42 @@ contains
         end do
         call check('rkng-adaptive '//tag//' step never failed', lost == 0, nfail)
     end subroutine rkng_adaptive_energy_error
+
+    subroutine run_cpp(z0, ro0_bar, tag, nfail)
+        real(dp), intent(in) :: z0(5), ro0_bar
+        character(*), intent(in) :: tag
+        integer, intent(inout) :: nfail
+        type(fo_state_t) :: st
+        real(dp) :: bmod, mu, vpar_bar, vperp0, E0, E, Emax, s, th, ph, vpar, bgc
+        real(dp) :: Acov(3), dA(3, 3), dBmod(3), hcov(3)
+        integer :: it, ierr, nstep, lost, nbounce
+        real(dp) :: vpar_prev
+
+        call fo_eval_field([sqrt(z0(1)), z0(2), z0(3)], Acov, dA, bmod, dBmod, hcov)
+        mu = 0.5_dp*z0(4)**2*(1.0_dp - z0(5)**2)/bmod*2.0_dp
+        vpar_bar = z0(4)*z0(5)*sqrt(2.0_dp)
+        vperp0 = sqrt(max(2.0_dp*mu*bmod, 0.0_dp))
+        call fo_init(st, z0(1:3), vpar_bar, vperp0, mu, 1.0_dp, 1.0_dp, &
+                     64.0_dp*dtaumin/sqrt(2.0_dp), ro0_bar, z0(4), cpp=.true.)
+        E0 = 0.5_dp*vpar_bar**2 + mu*bmod
+        Emax = 0.0_dp; lost = 0; nbounce = 0; vpar_prev = vpar_bar
+        nstep = 20000
+        do it = 1, nstep
+            call fo_step(st, ierr)
+            if (ierr /= 0) then; lost = 1; exit; end if
+            call fo_to_gc(st, s, th, ph, vpar, ierr, Bmod_gc=bgc)
+            if (ierr /= 0 .or. s <= 0.0_dp .or. s >= 1.0_dp) then; lost = 1; exit; end if
+            E = 0.5_dp*(st%v(1)**2 + st%v(2)**2 + st%v(3)**2) + mu*bgc
+            Emax = max(Emax, abs((E - E0)/E0))
+            if (vpar*vpar_prev < 0.0_dp) nbounce = nbounce + 1
+            vpar_prev = vpar
+        end do
+        print '(a,a,a,es10.2,a,i0,a,i0)', '  ', tag, '  max|dE/E0|=', Emax, &
+            '  turning points=', nbounce, '  lost=', lost
+        call check(tag//' stays confined', lost == 0, nfail)
+        call check(tag//' bounces (mirror force)', nbounce >= 4, nfail)
+       call check(tag//' energy v^2/2 + mu|B| bounded (<1e-2)', Emax < 1.0e-2_dp, nfail)
+    end subroutine run_cpp
 
   subroutine run_fo(z0, ro0_bar, tag, nfail)
     real(dp), intent(in) :: z0(5), ro0_bar
