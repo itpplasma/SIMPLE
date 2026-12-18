@@ -22,6 +22,7 @@ module orbit_fo_boris
   use, intrinsic :: iso_fortran_env, only: dp => real64
   use reference_coordinates, only: ref_coords
   use orbit_fo_field, only: fo_eval_field, fo_eval_reference_field
+    use params, only: orbit_model, ORBIT_CPP_BORIS
   use libneo_coordinates, only: chartmap_coordinate_system_t, chartmap_from_cyl_ok, &
                                 CHARTMAP_NO_ROOT
   implicit none
@@ -50,18 +51,19 @@ module orbit_fo_boris
               fo_step_rkng_adaptive
 
 
-  type :: fo_state_t
-    real(dp) :: x(3)   = 0.0_dp    ! Cartesian position (scaled cm)
-    real(dp) :: v(3)   = 0.0_dp    ! Cartesian velocity (normalized)
-    real(dp) :: u(3)   = 0.0_dp    ! last logical (rho, theta_B, phi_B)
-    real(dp) :: mu     = 0.0_dp    ! guiding-centre magnetic moment (diagnostic)
-    real(dp) :: dt     = 0.0_dp
-    real(dp) :: mass   = 1.0_dp
-    real(dp) :: charge = 1.0_dp
-    real(dp) :: ro0    = 1.0_dp
-    real(dp) :: pabs   = 0.0_dp    ! normalized speed (carried for z(4) write-back)
-    logical :: reference_field = .false.
-  end type fo_state_t
+    type :: fo_state_t
+        real(dp) :: x(3) = 0.0_dp    ! Cartesian position (scaled cm)
+        real(dp) :: v(3) = 0.0_dp    ! Cartesian velocity (normalized)
+        real(dp) :: u(3) = 0.0_dp    ! last logical (rho, theta_B, phi_B)
+        real(dp) :: mu = 0.0_dp    ! guiding-centre magnetic moment (diagnostic)
+        real(dp) :: dt = 0.0_dp
+        real(dp) :: mass = 1.0_dp
+        real(dp) :: charge = 1.0_dp
+        real(dp) :: ro0 = 1.0_dp
+        real(dp) :: pabs = 0.0_dp    ! normalized speed (carried for z(4) write-back)
+        logical :: reference_field = .false.
+        logical :: cpp = .false.   ! classical Pauli particle: mirror force -mu grad|B|
+    end type fo_state_t
 
     ! State for the RKNG right-hand side. fortnum's rkng interface passes only
     ! (t, y, yp, ypp) plus an unlimited-polymorphic ctx, while the force needs the
@@ -550,13 +552,24 @@ contains
   ! v = vpar0 bhat + vperp0 e_perp with e_perp the same gyrophase reference the
   ! position offset uses.
   subroutine fo_init(st, x0_boozer, vpar0, vperp0, mu_in, mass, &
-                            charge, dt, ro0_in, pabs)
+                       charge, dt, ro0_in, pabs, cpp)
     type(fo_state_t), intent(out) :: st
     real(dp), intent(in) :: x0_boozer(3), vpar0, vperp0, mu_in, mass, charge, &
                             dt, ro0_in, pabs
+        logical, intent(in), optional :: cpp
     real(dp) :: u_gc(3)
 
     u_gc = [sqrt(max(x0_boozer(1), 0.0_dp)), x0_boozer(2), x0_boozer(3)]
+        if (present(cpp)) then
+            if (cpp) then
+                ! Classical Pauli particle: the particle sits on its guiding centre with
+                ! v_perp filtered out, and mu enters as the mirror force in fo_step.
+                call fo_init_logical(st, u_gc, vpar0, 0.0_dp, mu_in, mass, charge, dt, &
+                                     ro0_in, pabs, .false.)
+                st%cpp = .true.
+                return
+            end if
+        end if
     call fo_init_logical(st, u_gc, vpar0, vperp0, mu_in, mass, charge, dt, &
       ro0_in, pabs, .false.)
   end subroutine fo_init
@@ -667,12 +680,18 @@ contains
     if (status /= FO_OK) return    ! unresolved: leave st at the last resolved state
     st%u = u
 
+        ! Classical Pauli particle: half kicks of the mirror force -mu grad|B| around
+        ! the rotation, the Boris form of a static force (Xiao and Qin 2021, BAP2).
+        if (st%cpp) v = v - 0.5_dp*st%dt*(st%mu/st%mass)*gradB
+
     ! exact magnetic rotation (constant B over the step).
     tvec = qcm*Bvec*0.5_dp*st%dt
     tmag2 = tvec(1)**2 + tvec(2)**2 + tvec(3)**2
     svec = 2.0_dp*tvec/(1.0_dp + tmag2)
     vp = v + cross(v, tvec)
     v = v + cross(vp, svec)
+
+        if (st%cpp) v = v - 0.5_dp*st%dt*(st%mu/st%mass)*gradB
 
     x = x + 0.5_dp*st%dt*v
 

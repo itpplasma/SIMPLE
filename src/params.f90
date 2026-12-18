@@ -134,9 +134,12 @@ module params
     ! Orbit model selector. 0 = guiding-center (GC), the default symplectic
     ! gyro-averaged path. 7 = full orbit (FO), the gyro-resolved Boris pusher in
     ! Cartesian on the Boozer/chartmap chart, the ASCOT-style counterpart to GC.
-    ! Values 1-6 are reserved for other models.
+    ! 8 = classical Pauli particle (CPP) with the same Boris pusher: started on the
+    ! guiding centre with v_perp = 0 and the mirror force -mu grad|B| added, so the
+    ! step need not resolve the gyration. Values 1-6 are reserved for other models.
     integer, parameter :: ORBIT_GC = 0
     integer, parameter :: ORBIT_FULL_ORBIT = 7
+    integer, parameter :: ORBIT_CPP_BORIS = 8
     integer :: orbit_model = ORBIT_GC
 
     ! Chart for the full-orbit field+geometry: full orbit currently supports only
