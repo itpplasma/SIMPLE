@@ -47,6 +47,27 @@ orbits therefore also lose markers whose guiding centre stays up to one
 gyroradius inside that surface. Full-orbit tracing does not support walls,
 collisions or classification.
 
+Classical Pauli particle
+------------------------
+
+``orbit_model = 8`` uses the same pusher for the classical Pauli particle
+(Xiao and Qin 2021): the particle starts on the guiding centre with
+:math:`\bar{\mathbf v} = \bar v_\parallel\mathbf b`, and the mirror force
+enters as two half kicks around the rotation,
+
+.. math::
+
+   \bar{\mathbf v}^- = \bar{\mathbf v}^n - \tfrac h2\,\mu\nabla|B|,\qquad
+   \bar{\mathbf v}^{n+1} = R(\bar{\mathbf v}^-) - \tfrac h2\,\mu\nabla|B|,
+
+with :math:`R` the rotation above, :math:`\mu = \bar v_\perp^2/(2|B|)` fixed at the
+start and all fields at :math:`\mathbf x^{n+1/2}`. Without the gyration the
+step is set by the guiding-centre orbit, not by the gyro-angle, so
+``npoiper2`` of the guiding-centre runs applies (Hairer, Lubich and Shi 2021;
+Lubich and Shi 2023). The conserved energy is
+:math:`\tfrac12|\bar{\mathbf v}|^2 + \mu|B|`. Losses, walls, collisions and
+classification are as for ``orbit_model = 7``.
+
 SPECTRE equilibria
 ------------------
 

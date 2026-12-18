@@ -40,7 +40,7 @@ module simple_main
                       gpu_mode, gpu_backend, gpu_method, gpu_start_coordinates, &
                       gpu_landreman, gpu_compact_init, gpu_t_block, gpu_loss_tau, &
                       gpu_maxloss, gpu_min_timestep, gpu_particle_profile, &
-                    ORBIT_GC, ORBIT_FULL_ORBIT, ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, &
+   ORBIT_GC, ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS, ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, &
                    ORBIT_EXIT_WALL, ORBIT_EXIT_SKIPPED, ORBIT_EXIT_NUMERICAL_CONFINED, &
                       ORBIT_EXIT_STOPPED, &
                       ORBIT_EXIT_NUMERICAL_DOMAIN, &
@@ -573,7 +573,7 @@ contains
         select case (orbit_model)
         case (ORBIT_GC)
             continue
-        case (ORBIT_FULL_ORBIT)
+        case (ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS)
             if (orbit_coord /= 1) error stop &
                 'orbit_model=ORBIT_FULL_ORBIT supports only orbit_coord=1 (Boozer)'
             if (class_plot .or. fast_class .or. tcut > 0.0_dp) error stop &
@@ -583,8 +583,8 @@ contains
             if (.not. is_boozer_chartmap(coord_input)) error stop &
                 'orbit_model=ORBIT_FULL_ORBIT needs coord_input = a Boozer chartmap'
         case default
-            error stop 'unsupported orbit_model (use 0 = guiding-center or '// &
-                '7 = full orbit)'
+            error stop 'unsupported orbit_model (use 0 = guiding-center, '// &
+                '7 = full orbit or 8 = classical Pauli particle)'
         end select
     end subroutine validate_orbit_model_config
 
@@ -2528,7 +2528,7 @@ contains
             classify_orbit_exit = ORBIT_EXIT_THERMALIZED
         else if (ierr_orbit == WALL_HIT_EXIT) then
             classify_orbit_exit = ORBIT_EXIT_WALL
-        else if (model == ORBIT_FULL_ORBIT) then
+        else if (model == ORBIT_FULL_ORBIT .or. model == ORBIT_CPP_BORIS) then
             if (ierr_orbit == ORBIT_FO_LOSS) then
                 classify_orbit_exit = boundary_exit_code
             else
@@ -2674,7 +2674,7 @@ contains
             x_prev_m = x_prev*chartmap_cart_scale_to_m
         end if
 
-        if (orbit_model == ORBIT_FULL_ORBIT) then
+        if (orbit_model == ORBIT_FULL_ORBIT .or. orbit_model == ORBIT_CPP_BORIS) then
             if (wall_enabled) error stop &
                 'orbit_model=ORBIT_FULL_ORBIT does not support wall loss yet'
             if (swcoll) error stop &
@@ -3364,7 +3364,7 @@ contains
                 collision_hold_start = hold_streak_local
             end if
             ! Full orbit with a wall is rejected before tracing.
-            if (orbit_model == ORBIT_FULL_ORBIT) then
+           if (orbit_model == ORBIT_FULL_ORBIT .or. orbit_model == ORBIT_CPP_BORIS) then
                 call orbit_timestep_fo(anorb%fo, z, ierr_orbit)
                 if (ierr_orbit .ne. 0) then
                     if (ierr_orbit == ORBIT_FO_LOSS) then
