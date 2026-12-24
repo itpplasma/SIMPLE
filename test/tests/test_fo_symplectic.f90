@@ -110,11 +110,18 @@ contains
         z(4:6) = av + matmul(transpose(e), vscale*[0.001_dp, 0.002_dp, 0.001_dp])
     end subroutine initial
 
-    pure logical function jets_differ(value, reference)
+    !> blended bounds the terms that cancel in the layer between two volumes: the
+    !> switch has derivatives of order p up to width**(-p), so a jet of order p
+    !> holds differences of terms as large as the jet of order p - k times
+    !> width**(-k).
+    pure logical function jets_differ(value, reference, blended)
         real(dp), intent(in) :: value(:), reference(:)
+        real(dp), intent(in), optional :: blended
+        real(dp) :: scale
 
-        jets_differ = maxval(abs(value - reference)) > &
-                      64*epsilon(1.0_dp)*max(1.0_dp, maxval(abs(reference)))
+        scale = max(1.0_dp, maxval(abs(reference)))
+        if (present(blended)) scale = max(scale, blended)
+        jets_differ = maxval(abs(value - reference)) > 64*epsilon(1.0_dp)*scale
     end function jets_differ
 
     subroutine check_field_jets
@@ -156,8 +163,10 @@ contains
                 call gauss2_potential(q, width, ro0, a, da, ha)
                 call reference_potential(q, width, ro0, ar, dar, har)
                 if (jets_differ(a, ar) .or. &
-                  jets_differ(reshape(da, [size(da)]), reshape(dar, [size(dar)])) .or. &
-                    jets_differ(reshape(ha, [size(ha)]), reshape(har, [size(har)]))) &
+                    jets_differ(reshape(da, [size(da)]), reshape(dar, [size(dar)]), &
+                                maxval(abs(ar))/width) .or. &
+                    jets_differ(reshape(ha, [size(ha)]), reshape(har, [size(har)]), &
+                               max(maxval(abs(ar))/width**2, maxval(abs(dar))/width))) &
                     error stop 'prepared potential jets'
             end do
         end do

@@ -27,7 +27,7 @@ RULES = {
     "chart_boundary_kind": {"choices": ["auto", "lcfs", "wall", "domain"]},
     "macrostep_time_grid": {"choices": ["linear", "log"]},
     "axis_healing": {
-        "choices": ["", "legacy", "legacy_adaptive", "powerlaw", "polyfit"]
+        "choices": ["", "smooth", "legacy", "legacy_adaptive", "powerlaw", "polyfit"]
     },
     "gpu_num_devices": {"min": 0},
     "gpu_t_block": {"positive": True},

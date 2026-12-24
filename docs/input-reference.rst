@@ -540,7 +540,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``.True.``
-     - DEPRECATED boolean switches (use axis_healing). Kept for back-compat and mapped to a mode with a deprecation warning; the next SIMPLE release will remove them and default axis_healing to 'polyfit'.
+     - DEPRECATED boolean switches (use axis_healing), mapped to a mode with a warning.
    * - ``old_axis_healing_boundary``
      - ``logical``
      - ``default``
@@ -564,13 +564,13 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``''``
-     - Near-axis healing of the VMEC harmonics. Preferred selector: axis_healing = 'legacy'          - old default: discard min(\|m\|,4) surfaces and extrapolate. 'legacy_adaptive' - old adaptive boundary from determine_nheal_for_axis. 'powerlaw'        - rho\*\*\|m\| continuation below s_axis_heal. 'polyfit'         - rho\*\*\|m\| \* least-squares poly(s) below s_axis_heal. Recommended. The empty string means "unset": deprecated logical switches below are mapped to a mode with a warning (see resolve_axis_healing_mode).
+     - Near-axis healing of the VMEC harmonics. Preferred selector: axis_healing = 'smooth'          - default: rho\*\*\|m\| \* poly(s) from a least-squares fit with weight rho\*\*\|m\| below 8 s_axis_heal, blended into the data above 2 s_axis_heal. The only mode that also applies to the hybrid Boozer transformation. 'legacy'          - former default: discard min(\|m\|,4) surfaces and extrapolate. 'legacy_adaptive' - old adaptive boundary from determine_nheal_for_axis. 'powerlaw'        - rho\*\*\|m\| continuation below s_axis_heal. 'polyfit'         - rho\*\*\|m\| \* least-squares poly(s) below s_axis_heal. The empty string selects 'smooth' unless a deprecated logical switch below is set (see resolve_axis_healing_mode).
    * - ``s_axis_heal``
      - ``real``
      - ``kind(1d0)``
      - ``scalar``
      - ``1.0d-2``
-     - anchor flux for powerlaw/polyfit
+     - flux of smooth/powerlaw/polyfit
    * - ``axis_healing_polyfit_degree``
      - ``integer``
      - ``default``

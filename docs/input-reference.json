@@ -1170,7 +1170,7 @@
           "extent": [],
           "default": ".True.",
           "default_value": ".True.",
-          "documentation": "DEPRECATED boolean switches (use axis_healing). Kept for back-compat and mapped to a mode with a deprecation warning; the next SIMPLE release will remove them and default axis_healing to 'polyfit'.",
+          "documentation": "DEPRECATED boolean switches (use axis_healing), mapped to a mode with a warning.",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -1218,11 +1218,12 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "Near-axis healing of the VMEC harmonics. Preferred selector: axis_healing = 'legacy'          - old default: discard min(|m|,4) surfaces and extrapolate. 'legacy_adaptive' - old adaptive boundary from determine_nheal_for_axis. 'powerlaw'        - rho**|m| continuation below s_axis_heal. 'polyfit'         - rho**|m| * least-squares poly(s) below s_axis_heal. Recommended. The empty string means \"unset\": deprecated logical switches below are mapped to a mode with a warning (see resolve_axis_healing_mode).",
+          "documentation": "Near-axis healing of the VMEC harmonics. Preferred selector: axis_healing = 'smooth'          - default: rho**|m| * poly(s) from a least-squares fit with weight rho**|m| below 8 s_axis_heal, blended into the data above 2 s_axis_heal. The only mode that also applies to the hybrid Boozer transformation. 'legacy'          - former default: discard min(|m|,4) surfaces and extrapolate. 'legacy_adaptive' - old adaptive boundary from determine_nheal_for_axis. 'powerlaw'        - rho**|m| continuation below s_axis_heal. 'polyfit'         - rho**|m| * least-squares poly(s) below s_axis_heal. The empty string selects 'smooth' unless a deprecated logical switch below is set (see resolve_axis_healing_mode).",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
           "validation": {
             "choices": [
               "",
+              "smooth",
               "legacy",
               "legacy_adaptive",
               "powerlaw",
@@ -1239,7 +1240,7 @@
           "extent": [],
           "default": "1.0d-2",
           "default_value": "1.0d-2",
-          "documentation": "anchor flux for powerlaw/polyfit",
+          "documentation": "flux of smooth/powerlaw/polyfit",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
