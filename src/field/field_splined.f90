@@ -55,6 +55,12 @@ module field_splined
         final :: splined_field_cleanup
     end type splined_field_t
 
+    !> Position X0 and source potential A0 on the coordinate axis (theta = 0) at one
+    !> toroidal angle, with their derivatives along that angle.
+    type :: axis_potential_t
+        real(dp) :: position(3), potential(3), dposition(3), dpotential(3)
+    end type axis_potential_t
+
 contains
 
     subroutine splined_evaluate(self, x, Acov, hcov, Bmod, sqgBctr)
@@ -217,6 +223,48 @@ contains
         allocate (field%coords, source=ref_coords)
         field%initialized = .true.
     end subroutine create_splined_field
+
+    !> Largest error of curl A of the splined potential against the source field, which
+    !> evaluates in Cartesian position. Canonical coordinates take B from this curl.
+    !> Needs regular_cartesian_direction.
+    subroutine splined_potential_error(source, field, error)
+        class(magnetic_field_t), intent(in) :: source
+        type(splined_field_t), intent(in) :: field
+        real(dp), intent(out) :: error
+
+        integer, parameter :: n_check = 4096
+        !> Additive recurrence of the plastic number: evenly spread points.
+        real(dp), parameter :: step(3) = [0.8191725133961645_dp, &
+                                          0.6710436067037893_dp, &
+                                          0.5497004779019703_dp]
+        real(dp) :: q(3), x(3), u(3), jacobian(3), position(3), basis(3, 3)
+        real(dp) :: y(7), dy(3, 7), curl(3), b(3), a(3), h(3), bmod, volume
+        integer :: i
+
+        error = 0.0_dp
+        !$omp parallel do private(q, x, u, jacobian, position, basis, y, dy, curl, b, &
+        !$omp& a, h, bmod, volume) reduction(max: error)
+        do i = 1, n_check
+            q = modulo(i*step, 1.0_dp)
+            ! The coordinate singularity amplifies rounding next to the axis.
+            q(1) = 0.05_dp + 0.94_dp*q(1)
+            x = field%splines%x_min + q*field%splines%h_step* &
+                (field%splines%num_points - 1)
+            call field%direction_scaling%inverse(x, u, jacobian)
+            call field%coords%cart_and_covariant_basis(u, position, basis)
+            basis(:, 1) = basis(:, 1)*jacobian(1)
+            call evaluate_batch_splines_3d_der(field%splines, x, y, dy)
+            curl = [dy(2, 3) - dy(3, 2), dy(3, 1) - dy(1, 3), dy(1, 2) - dy(2, 1)]
+            volume = dot_product(basis(:, 1), &
+                                 [basis(2, 2)*basis(3, 3) - basis(3, 2)*basis(2, 3), &
+                                  basis(3, 2)*basis(1, 3) - basis(1, 2)*basis(3, 3), &
+                                  basis(1, 2)*basis(2, 3) - basis(2, 2)*basis(1, 3)])
+            b = matmul(basis, curl)/volume
+            call source%evaluate(position, a, h, bmod)
+            error = max(error, norm2(b - bmod*h)/bmod)
+        end do
+        !$omp end parallel do
+    end subroutine splined_potential_error
 
     !> Splined field from values at the nodes of a uniform grid in reference
     !> coordinates with identity scaling, laid out as in build_splines: A_i,
@@ -396,6 +444,7 @@ contains
         real(dp), allocatable, intent(out) :: Bmod_arr(:, :, :)
 
         logical, intent(in) :: regular_direction
+        type(axis_potential_t) :: axis
         real(dp) :: x_scaled(3), x_ref(3), x_cart(3)
         real(dp) :: e_cov(3, 3), scaling_jac(3)
         real(dp) :: Bmod
@@ -429,6 +478,9 @@ contains
             i_ctr = i_ctr + 1
             call print_progress(i_ctr, n_phi)
 #endif
+            call potential_on_axis(source, ref_coords, scaling_ptr, &
+                                   [xmin(1), 0.0_dp, xmin(3) + h_phi*dble(i_phi - 1)], &
+                                   axis)
             do i_th = 1, n_th
                 do i_r = 1, n_r
                     x_scaled(1) = xmin(1) + h_r*dble(i_r - 1)
@@ -447,7 +499,8 @@ contains
 
                     call evaluate_at_ref_coords(source, ref_coords, x_scaled, &
                                                 x_ref, x_cart, e_cov, Acov, &
-                                           hcov, Bmod, needs_scaling, regular_direction)
+                                         hcov, Bmod, needs_scaling, regular_direction, &
+                                                axis)
                     if (needs_scaling) then
                         Acov(1) = Acov(1)*scaling_jac(1)
                         if (.not. regular_direction) &
@@ -468,7 +521,7 @@ contains
         end do
 #else
 !$omp parallel private(i_r, i_th, i_phi, x_scaled, x_ref, x_cart, &
-!$omp&                  e_cov, scaling_jac, Bmod, Acov, hcov, needs_scaling)
+!$omp&                  e_cov, scaling_jac, Bmod, Acov, hcov, needs_scaling, axis)
 !$omp do
         do i_phi = 1, n_phi
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
@@ -476,6 +529,9 @@ contains
             i_ctr = i_ctr + 1
             call print_progress(i_ctr, n_phi)
 #endif
+            call potential_on_axis(source, ref_coords, scaling_ptr, &
+                                   [xmin(1), 0.0_dp, xmin(3) + h_phi*dble(i_phi - 1)], &
+                                   axis)
             do i_th = 1, n_th
                 do i_r = 1, n_r
                     x_scaled(1) = xmin(1) + h_r*dble(i_r - 1)
@@ -494,7 +550,8 @@ contains
 
                     call evaluate_at_ref_coords(source, ref_coords, x_scaled, &
                                                 x_ref, x_cart, e_cov, Acov, &
-                                           hcov, Bmod, needs_scaling, regular_direction)
+                                         hcov, Bmod, needs_scaling, regular_direction, &
+                                                axis)
                     if (needs_scaling) then
                         Acov(1) = Acov(1)*scaling_jac(1)
                         if (.not. regular_direction) &
@@ -522,9 +579,43 @@ contains
         Aphi = Aphi - Aphi(1, 1, 1)
     end subroutine sample_spline_arrays
 
+    subroutine potential_on_axis(source, ref_coords, scaling, x_scaled, axis)
+        class(magnetic_field_t), intent(in) :: source
+        class(coordinate_system_t), intent(in) :: ref_coords
+        class(coordinate_scaling_t), intent(in) :: scaling
+        real(dp), intent(in) :: x_scaled(3)
+        type(axis_potential_t), intent(out) :: axis
+
+        !> Fourth-order central difference along the axis tangent, step in radians.
+        real(dp), parameter :: step = 2.0e-3_dp
+        real(dp), parameter :: weight(4) = [1.0_dp, -8.0_dp, 8.0_dp, -1.0_dp]/12.0_dp
+        integer, parameter :: offset(4) = [-2, -1, 1, 2]
+        real(dp) :: x_ref(3), jacobian(3), basis(3, 3), potential(3), h(3), bmod
+        integer :: i
+
+        axis%position = 0.0_dp
+        axis%potential = 0.0_dp
+        axis%dposition = 0.0_dp
+        axis%dpotential = 0.0_dp
+        if (.not. allocated(source%coords)) return
+        select type (coords => source%coords)
+        type is (cartesian_coordinate_system_t)
+            call scaling%inverse(x_scaled, x_ref, jacobian)
+            call ref_coords%evaluate_cart(x_ref, axis%position)
+            call ref_coords%covariant_basis(x_ref, basis)
+            axis%dposition = basis(:, 3)
+            call source%evaluate(axis%position, axis%potential, h, bmod)
+            do i = 1, 4
+                call source%evaluate(axis%position + offset(i)*step*axis%dposition, &
+                                     potential, h, bmod)
+                axis%dpotential = axis%dpotential + weight(i)*potential/step
+            end do
+        end select
+    end subroutine potential_on_axis
+
     subroutine evaluate_at_ref_coords(source, ref_coords, x_scaled, x_ref, x_cart, &
                                       e_cov, Acov, hcov, Bmod, needs_scaling, &
-                                      regular_direction)
+                                      regular_direction, axis)
         !> Evaluate source field for spline sampling.
         !>
         !> Supported source modes:
@@ -543,6 +634,7 @@ contains
         real(dp), intent(out) :: Acov(3), hcov(3), Bmod
         logical, intent(out) :: needs_scaling
         logical, intent(in) :: regular_direction
+        type(axis_potential_t), intent(in) :: axis
 
         real(dp) :: A_cart(3), h_cart(3)
         real(dp) :: x_src(3), radius_squared, radius
@@ -592,7 +684,12 @@ contains
             call ref_coords%evaluate_cart(x_ref, x_cart)
             call ref_coords%covariant_basis(x_ref, e_cov)
             call source%evaluate(x_cart, A_cart, h_cart, Bmod)
-            Acov = matmul(A_cart, e_cov)
+            ! Subtract the gradient of A0(phi).(X - X0(phi)). A covariant component is
+            ! A times a chart derivative, so a large A makes the spline follow every
+            ! ripple of the chart and spoils curl A. The remainder vanishes on the axis.
+            Acov = matmul(A_cart - axis%potential, e_cov)
+            Acov(3) = Acov(3) + dot_product(axis%potential, axis%dposition) &
+                      - dot_product(axis%dpotential, x_cart - axis%position)
             if (regular_direction) then
                 ! Interpolate physical cylindrical components (B_R, B^phi, B_z).
                 ! Normalize after evaluation, so normalization cannot pollute the
