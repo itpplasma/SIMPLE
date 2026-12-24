@@ -103,6 +103,23 @@ deterministic = .True.
         if expected_rows:
             assert_row_count(case_dir, "bminmax.dat", expected_rows)
 
+    # The trapping parameter belongs to the start point, not to the coordinates.
+    # MEISS integrates in sqrt(s), so its extrema need the converted radius.
+    trapping = []
+    for name, coordinates in (("trapping_boozer", 2), ("trapping_meiss", 3)):
+        config = (
+            common.replace("isw_field_type = 2", f"isw_field_type = {coordinates}")
+            .replace("ntestpart = 2", "ntestpart = 16\nnotrace_passing = 1")
+            .replace("sbeg = 0.2, 0.4", "sbeg = 0.4")
+        )
+        case_dir = run_simple_case(simple_x, wout, name, config)
+        rows = (case_dir / "times_lost.dat").read_text(encoding="utf-8").splitlines()
+        trapping.append([float(row.split()[2]) for row in rows])
+    difference = max(abs(a - b) for a, b in zip(*trapping, strict=True))
+    print(f"trapping parameter, MEISS against BOOZER: {difference:.1e}")
+    if not difference < 1e-2:
+        raise AssertionError(f"trapping parameters differ: {trapping}")
+
     return 0
 
 
