@@ -29,6 +29,18 @@ python tools/step_convergence.py coarse/times_lost.dat fine/times_lost.dat
 The coarse step is adequate when the confined-fraction bias and the loss-time
 distance are below the Monte Carlo error, about $1/\sqrt{\text{markers}}$.
 
+The Pauli particle (`orbit_model = 8`) is unstable for large steps. SIMPLE stops
+unless
+
+$$N \ge \pi\sqrt{N_\mathrm{fp} R_0/\rho_L},$$
+
+with the number of field periods $N_\mathrm{fp}$ and the Larmor radius $\rho_L$ of
+the full velocity at the start point. Below this limit the gyration per step
+can resonate with the field period, and markers are then lost spuriously. For 3.5 MeV alphas at
+5.9 T, W7-X scaled to 1.7 m minor radius needs 141 steps, a vacuum heliotron with
+19 field periods and aspect ratio 10.5 needs 270, and a device with four field
+periods and aspect ratio 73 needs 328.
+
 ## LCFS event location
 
 A symplectic step that leaves $s = 1$ is shortened to the crossing by a
