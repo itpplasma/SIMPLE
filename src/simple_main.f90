@@ -641,15 +641,20 @@ contains
     !> carries and which are built from the Boozer splines of a VMEC file.
     subroutine validate_gpu_production_config
         use field_boozer_chartmap, only: has_boozer_rk_tables
-        use magfie_sub, only: BOOZER
+        use magfie_sub, only: BOOZER, CANFLUX
         use params, only: field_input
 
         if (trim(gpu_mode) /= 'production') return
-        if (isw_field_type /= BOOZER .or. swcoll .or. &
-            len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
+        if ((isw_field_type /= BOOZER .and. isw_field_type /= CANFLUX) .or. swcoll &
+            .or. len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
-            error stop 'gpu_mode=production requires Boozer GC loss tracing '// &
-            'without collisions, wall, orbit output, or classifiers'
+            error stop 'gpu_mode=production requires GC loss tracing in Boozer or '// &
+            'canonical flux coordinates without collisions, wall, orbit output, '// &
+            'or classifiers'
+        if (isw_field_type == CANFLUX .and. (gpu_landreman .or. &
+                     trim(gpu_method) /= 'midpoint' .and. trim(gpu_method) /= 'auto')) &
+            error stop 'gpu_mode=production traces canonical flux coordinates '// &
+            "with gpu_method='midpoint' and gpu_landreman=.false."
 #ifndef SIMPLE_ENABLE_CUDA_NATIVE
         error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
 #endif
@@ -1313,8 +1318,7 @@ contains
         use simple, only: init_sympl
         use simple_gpu, only: trace_orbits_gpu_landreman, trace_orbits_gpu_method, &
                               gpu_device_count
-        use field_can_boozer, only: eval_field_booz
-        use field_can_mod, only: get_val
+        use field_can_mod, only: get_val, evaluate
         use boozer_sub, only: boozer_rk_device_supported, sync_boozer_state, &
                               build_rk_tables_from_boozer
         use boozer_rk_tables, only: rk_tables_ready
@@ -1325,7 +1329,7 @@ contains
         use simple_cuda_native, only: trace_orbits_cuda_native_landreman, &
                                       cuda_native_device_count, &
                           initialize_cuda_native_particle, evaluate_cuda_native_particle
-        use simple_cuda_euler, only: trace_orbits_cuda_euler, cuda_euler_supported
+        use simple_cuda_euler, only: trace_orbits_cuda_euler
 #endif
 
         type(tracer_t), intent(inout) :: norb
@@ -1380,7 +1384,7 @@ contains
             if (cuda_native_backend .and. gpu_landreman) then
                 method = DORMAND_PRINCE
             else
-                method = EXPL_IMPL_EULER
+                method = MIDPOINT
             end if
         case default
             select case (trim(gpu_method))
@@ -1411,7 +1415,8 @@ contains
                        (method == CASH_KARP .or. method == DORMAND_PRINCE)
         ! A VMEC field has no chartmap rk_* tables; sample its Boozer splines.
         ! 97 x 49 x 97 refines the chartmap default 50 x 49 x 97 in s.
-        if (cuda_native_backend .and. .not. rk_tables_ready) &
+        if (cuda_native_backend .and. .not. rk_tables_ready .and. &
+            (method == CASH_KARP .or. method == DORMAND_PRINCE)) &
             call build_rk_tables_from_boozer(97, 49, 97)
         ! The RK kernels read single-precision tables; a tolerance below their
         ! resolution collapses the step size (1d-13 traced 4e3 times slower).
@@ -1471,7 +1476,7 @@ contains
                                                 perp_inv(i))
             end if
         end do
-        call sync_boozer_state
+        if (isw_field_type == BOOZER) call sync_boozer_state
         if ((method == CASH_KARP .or. method == DORMAND_PRINCE) .and. &
             .not. boozer_rk_device_supported()) &
             error stop 'GPU RK requires scalar cubic or quintic Boozer splines'
@@ -1523,8 +1528,6 @@ contains
                 mpi_sum_r64(energy_loss_fraction*nloc)/ntestpart
         else if (cuda_native_backend) then
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-            if (.not. cuda_euler_supported()) error stop &
-                'native CUDA euler needs quintic Boozer splines with one |B| quantity'
             call trace_orbits_cuda_euler(si_gpu, f_gpu, nloc, ntimstep, &
                                          ntau_macro, loss_step, &
                                          loss_time_normalized, zcanonical, &
@@ -1558,8 +1561,8 @@ contains
                                                    zcanonical(2, k), zcanonical(3, k))
 #endif
             else
-                call eval_field_booz(f_gpu(k), zcanonical(1, k), &
-                                     zcanonical(2, k), zcanonical(3, k), 0)
+                call evaluate(f_gpu(k), zcanonical(1, k), zcanonical(2, k), &
+                              zcanonical(3, k), 0)
             end if
             call get_val(f_gpu(k), zcanonical(4, k))
             call integ_to_ref(zcanonical(1:3, k), zend(1:3, i))
@@ -1820,7 +1823,7 @@ contains
         end if
 
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        run_cuda = cuda_euler_supported()
+        run_cuda = cuda_euler_supported(integmode)
         if (run_cuda) then
             si_cuda = si_gpu
             f_cuda = f_gpu

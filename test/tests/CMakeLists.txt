@@ -1518,6 +1518,17 @@ if(SIMPLE_ENABLE_CUDA)
         LABELS "unit;gpu;cuda"
         TIMEOUT 120)
 
+    add_executable(test_cuda_midpoint.x test_cuda_midpoint.f90)
+    target_link_libraries(test_cuda_midpoint.x simple)
+    foreach(field boozer flux)
+        add_test(NAME test_cuda_midpoint_${field}
+            COMMAND test_cuda_midpoint.x ${field}
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        set_tests_properties(test_cuda_midpoint_${field} PROPERTIES
+            LABELS "unit;gpu;cuda"
+            TIMEOUT 120)
+    endforeach()
+
     # #569: a VMEC field on the native CUDA path matches the CPU marker by marker.
     add_test(NAME test_cuda_native_vmec
         COMMAND ${Python3_EXECUTABLE}

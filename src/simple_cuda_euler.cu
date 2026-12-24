@@ -1,5 +1,6 @@
-// Direct-CUDA symplectic tracing on the Boozer splines, one particle per
-// thread, with the Euler (EXPL_IMPL_EULER) or the midpoint step. The Newton
+// Direct-CUDA symplectic tracing, one particle per thread, with the Euler
+// (EXPL_IMPL_EULER) step on the Boozer splines or the midpoint step on the
+// Boozer or the canonical flux splines. The Newton
 // drivers mirror gpu_newton1, gpu_timestep_euler, gpu_newton_midpoint and
 // gpu_step_midpoint in simple_gpu.f90; every pointwise formula (spline cell
 // polynomials, the guiding-centre chain, residuals, Jacobians and the
@@ -14,6 +15,7 @@
 
 #include "generated/cuda_euler1_boozer.cuh"
 #include "generated/cuda_midpoint_boozer.cuh"
+#include "generated/cuda_midpoint_flux.cuh"
 
 namespace {
 
@@ -77,6 +79,7 @@ __device__ __forceinline__ const double *cell_1d(const Spline1D &s, int nq,
   return s.coeff + (size_t)idx * (size_t)(6 * nq);
 }
 
+template <int kQuantities = 1>
 __device__ __forceinline__ const double *cell_3d(const Spline3D &s,
                                                  const double x[3],
                                                  double xl[3]) {
@@ -94,7 +97,7 @@ __device__ __forceinline__ const double *cell_3d(const Spline3D &s,
   const size_t cell =
       ((size_t)interval[2] * s.num_points[1] + interval[1]) * s.num_points[0] +
       interval[0];
-  return s.coeff + cell * 216;
+  return s.coeff + cell * (216 * kQuantities);
 }
 
 struct Aux {
@@ -328,13 +331,14 @@ __device__ int timestep_euler(const Params &P, State &S, int *nfev) {
   return 0;
 }
 
-// Field at (r, th, ph) with the axis continuation of eval_field_booz, then the
-// generated midpoint system. r and pph belong to the midpoint, x = (r mid,
+// Field at (r, th, ph) with the axis continuation of eval_field_booz and
+// evaluate_flux, then the generated midpoint system. r and pph belong to the midpoint, x = (r mid,
 // theta, phi, p_phi at the end point).
 struct MidAux {
   double pth, dpth[4];
 };
 
+template <bool kFlux>
 __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
                                                 const double x[4],
                                                 double fvec[4], double j[16],
@@ -348,14 +352,32 @@ __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
   const double s = crossed ? -r : r;
   const double th_cont = crossed ? th + 0.5 * kTwoPi : th;
 
-  double xl, aphi, aphi_r, aphi_rr;
-  const double *c = cell_1d(P.aphi, 1, s, &xl);
-  spline1d_o5_d2_nq1(c, xl, &aphi, &aphi_r, &aphi_rr);
-
   const double rho = sqrt(s);
   const double xf[3] = {rho, fmodulo(th_cont, kTwoPi),
                         fmodulo(ph, P.phi_period)};
-  double xf_l[3], b, db[3], d2b[6];
+  double xl, xf_l[3], aphi, aphi_r, aphi_rr;
+  const double *c = cell_1d(P.aphi, 1, s, &xl);
+  if (kFlux) {
+    double aphi_rrr, y[3], dy[9], d2y[18];
+    spline1d_o5_d3_nq1(c, xl, &aphi, &aphi_r, &aphi_rr, &aphi_rrr);
+    c = cell_3d<3>(P.field, xf, xf_l);
+    spline3d_o555_d2_nq3(c, xf_l[0], xf_l[1], xf_l[2], y, dy, d2y);
+#define SPLINE(q)                                                             \
+  y[q], dy[3 * q], dy[3 * q + 1], dy[3 * q + 2], d2y[6 * q], d2y[6 * q + 1],  \
+      d2y[6 * q + 2], d2y[6 * q + 3], d2y[6 * q + 4], d2y[6 * q + 5]
+    midpoint_flux_system(
+        r, th, ph, pph, sigma, S.mu, S.ro0, P.torflux, S.dt, S.pthold,
+        x[1] - S.z[1], x[2] - S.z[2], x[3] - S.z[3], aphi, aphi_r, aphi_rr,
+        aphi_rrr, SPLINE(0), SPLINE(1), SPLINE(2), &fvec[0], &fvec[1], &fvec[2],
+        &fvec[3], &j[0], &j[1], &j[2], &j[3], &j[4], &j[5], &j[6], &j[7], &j[8],
+        &j[9], &j[10], &j[11], &j[12], &j[13], &j[14], &j[15], &a.pth,
+        &a.dpth[0], &a.dpth[1], &a.dpth[2], &a.dpth[3]);
+#undef SPLINE
+    return;
+  }
+  spline1d_o5_d2_nq1(c, xl, &aphi, &aphi_r, &aphi_rr);
+
+  double b, db[3], d2b[6];
   c = cell_3d(P.field, xf, xf_l);
   spline3d_o555_d2_nq1(c, xf_l[0], xf_l[1], xf_l[2], &b, db, d2b);
 
@@ -374,6 +396,7 @@ __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
 }
 
 // p_theta, its radial derivative and A_phi at the end point.
+template <bool kFlux>
 __device__ __forceinline__ void end_pth(const Params &P, double r, double th,
                                         double ph, double pph, double ro0,
                                         double *pth, double *dpth_r,
@@ -383,14 +406,23 @@ __device__ __forceinline__ void end_pth(const Params &P, double r, double th,
   const double s = crossed ? -r : r;
   const double th_cont = crossed ? th + 0.5 * kTwoPi : th;
 
-  double xl, aphi_r;
-  const double *c = cell_1d(P.aphi, 1, s, &xl);
-  spline1d_o5_d1_nq1(c, xl, aph, &aphi_r);
-
   const double rho = sqrt(s);
   const double xf[3] = {rho, fmodulo(th_cont, kTwoPi),
                         fmodulo(ph, P.phi_period)};
-  double xf_l[3], b, db_r;
+  double xl, xf_l[3], aphi_r;
+  const double *c = cell_1d(P.aphi, 1, s, &xl);
+  if (kFlux) {
+    double aphi_rr, y[3], dy[3];
+    spline1d_o5_d2_nq1(c, xl, aph, &aphi_r, &aphi_rr);
+    c = cell_3d<3>(P.field, xf, xf_l);
+    spline3d_o555_dr_nq3(c, xf_l[0], xf_l[1], xf_l[2], y, dy);
+    flux_pth_radial(r, pph, sigma, ro0, P.torflux, *aph, aphi_r, aphi_rr, y[0],
+                    dy[0], y[1], dy[1], y[2], dy[2], pth, dpth_r);
+    return;
+  }
+  spline1d_o5_d1_nq1(c, xl, aph, &aphi_r);
+
+  double b, db_r;
   c = cell_3d(P.field, xf, xf_l);
   spline3d_o555_dr_nq1(c, xf_l[0], xf_l[1], xf_l[2], &b, &db_r);
 
@@ -444,6 +476,7 @@ __device__ __forceinline__ bool solve4(double a[16], double b[4]) {
 }
 
 // The Newton iteration of newton_begin/newton_advance for SYSTEM_MIDPOINT.
+template <bool kFlux>
 __device__ int newton_midpoint_solve(const Params &P, const State &S,
                                      double x[4], double xlast[4], MidAux &a,
                                      int *nfev) {
@@ -456,7 +489,7 @@ __device__ int newton_midpoint_solve(const Params &P, const State &S,
   for (int kit = 1; kit <= kMaxIt; ++kit) {
     if (fabs(x[0]) > P.rmax) return kStepOutsideDomain;
     double fvec[4], fjac[16], cor[4];
-    midpoint_system(P, S, x, fvec, fjac, a);
+    midpoint_system<kFlux>(P, S, x, fvec, fjac, a);
     *nfev += 1;
     for (int k = 0; k < 4; ++k) {
       xlast[k] = x[k];
@@ -511,12 +544,13 @@ __device__ int newton_midpoint_solve(const Params &P, const State &S,
 }
 
 // gpu_newton_midpoint: on return x = (r, theta, phi, p_phi) at the end point.
+template <bool kFlux>
 __device__ int newton_midpoint(const Params &P, State &S, double x[4],
                                double r_mid, int *nfev) {
   constexpr double kCorrectionMax = 1e-5;
   double y[4] = {r_mid, x[1], x[2], x[3]}, ylast[4];
   MidAux a;
-  int status = newton_midpoint_solve(P, S, y, ylast, a, nfev);
+  int status = newton_midpoint_solve<kFlux>(P, S, y, ylast, a, nfev);
   if (status != kStepOk) return status;
 
   const double pth_end = 2.0 * (a.pth + a.dpth[0] * (y[0] - ylast[0])) +
@@ -527,7 +561,7 @@ __device__ int newton_midpoint(const Params &P, State &S, double x[4],
   for (int k = 1; k < 4; ++k) x[k] = y[k];
   for (int kit = 1; kit <= kMaxIt; ++kit) {
     double pth, dpth_r;
-    end_pth(P, r, x[1], x[2], x[3], S.ro0, &pth, &dpth_r, &S.aph);
+    end_pth<kFlux>(P, r, x[1], x[2], x[3], S.ro0, &pth, &dpth_r, &S.aph);
     *nfev += 1;
     const double dr = (pth_end - pth) / dpth_r;
     if (!finite(dr)) return kStepLinearSolve;
@@ -547,6 +581,7 @@ __device__ int newton_midpoint(const Params &P, State &S, double x[4],
 }
 
 // gpu_step_midpoint.
+template <bool kFlux>
 __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
   *nfev = 0;
   for (int ktau = 0; ktau < S.ntau; ++ktau) {
@@ -557,7 +592,7 @@ __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
     double x[4], mid[4];
     predict_state(P, S, x);
     predict_state(P, S, mid, 0.5);
-    int status = newton_midpoint(P, S, x, mid[0], nfev);
+    int status = newton_midpoint<kFlux>(P, S, x, mid[0], nfev);
     const bool crossed = status == kStepOk && x[0] < 0.0;
     if (crossed) {
       x[0] = -x[0];
@@ -574,8 +609,8 @@ __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
     if (crossed) {
       // The end values do not hold in the switched chart.
       double dpth_r;
-      end_pth(P, S.z[0], S.z[1], S.z[2], S.z[3], S.ro0, &S.pth, &dpth_r,
-              &S.aph);
+      end_pth<kFlux>(P, S.z[0], S.z[1], S.z[2], S.z[3], S.ro0, &S.pth, &dpth_r,
+                     &S.aph);
       *nfev += 1;
     }
     record_history(S, z_start, !crossed);
@@ -583,7 +618,47 @@ __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
   return 0;
 }
 
-template <bool kMidpoint>
+enum Step { kEulerBoozer, kMidpointBoozer, kMidpointFlux };
+
+// Step-halving retry of advance_symplectic_with_retry (retry_split and
+// retry_next). A failed step leaves the state at the start of its sub-interval
+// (ntau = 1), so the start of the whole step is saved on the first failure only.
+template <Step kStep>
+__device__ __forceinline__ int advance(const Params &P, State &S, int64_t *nfev) {
+  constexpr int kMaxDepth = 8;
+  const double interval = S.dt;
+  State initial;
+  int level = 0, slot = 0, status;
+  for (;;) {
+    int nf;
+    S.dt = ldexp(interval, -level);
+    status = kStep == kEulerBoozer    ? timestep_euler(P, S, &nf)
+             : kStep == kMidpointFlux ? timestep_midpoint<true>(P, S, &nf)
+                                      : timestep_midpoint<false>(P, S, &nf);
+    *nfev += nf;
+    if (status == kStepOk) {
+      ++slot;
+      while (level > 0 && slot % 2 == 0) {
+        --level;
+        slot /= 2;
+      }
+      if (level == 0) break;
+      continue;
+    }
+    if (level == 0) initial = S;
+    if (!P.warning_mode || level == kMaxDepth ||
+        (status != kStepMaxIter && status != kStepLinearSolve)) {
+      if (level > 0) S = initial;
+      break;
+    }
+    ++level;
+    slot *= 2;
+  }
+  S.dt = interval;
+  return status;
+}
+
+template <Step kStep>
 __global__ void __launch_bounds__(kBlock)
     trace_kernel(Params P,
                  int n,
@@ -616,9 +691,7 @@ __global__ void __launch_bounds__(kBlock)
   double elapsed = 0.0;
   for (int it = 2; it <= ntimstep && ierr == 0; ++it) {
     for (int kt = 0; kt < ntau_macro[it - 1]; ++kt) {
-      int nf;
-      ierr = kMidpoint ? timestep_midpoint(P, S, &nf) : timestep_euler(P, S, &nf);
-      nfev += nf;
+      ierr = advance<kStep>(P, S, &nfev);
       elapsed += S.dt;
       if (ierr != 0) break;
     }
@@ -701,6 +774,7 @@ cudaError_t upload_field(const struct simple_cuda_euler_field *field,
   const size_t count[3] = {field->aphi_count, field->bcov_count,
                            field->field_count};
   for (int k = 0; k < 3; ++k) {
+    if (count[k] == 0) continue;
     cudaError_t e = cudaMalloc(&d_coeff[k], count[k] * sizeof(double));
     if (e != cudaSuccess) return e;
     e = cudaMemcpy(d_coeff[k], src[k], count[k] * sizeof(double),
@@ -762,12 +836,11 @@ extern "C" int simple_cuda_euler_trace(
   {
     t0 = std::chrono::steady_clock::now();
     const int blocks = (n + kBlock - 1) / kBlock;
-    if (ctl->midpoint)
-      trace_kernel<true><<<blocks, kBlock>>>(P, n, d_state, d_istate, ntimstep,
-                                             d_ntau, d_loss, d_time, d_nfev);
-    else
-      trace_kernel<false><<<blocks, kBlock>>>(P, n, d_state, d_istate, ntimstep,
-                                              d_ntau, d_loss, d_time, d_nfev);
+    const auto kernel = !ctl->midpoint          ? trace_kernel<kEulerBoozer>
+                        : field->canonical_flux ? trace_kernel<kMidpointFlux>
+                                                : trace_kernel<kMidpointBoozer>;
+    kernel<<<blocks, kBlock>>>(P, n, d_state, d_istate, ntimstep, d_ntau, d_loss,
+                               d_time, d_nfev);
     CK(cudaGetLastError());
     CK(cudaDeviceSynchronize());
     profile_ms[SIMPLE_CUDA_EULER_PROFILE_KERNEL] = ms_since(t0);

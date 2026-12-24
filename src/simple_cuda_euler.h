@@ -23,9 +23,11 @@ enum {
    istate[i] = ntau, istate[n + i] = nhist. */
 enum { SIMPLE_CUDA_EULER_STATE_COUNT = 26 };
 
-/* Quintic libneo batch splines: A_phi(s) (one quantity), B_vartheta and
-   B_varphi (rho) (two quantities) and |B|(rho, vartheta, varphi), with the
-   coefficient arrays in libneo's Fortran layout. */
+/* Quintic libneo batch splines with the coefficient arrays in libneo's Fortran
+   layout. Boozer field: A_phi(s) (one quantity), B_vartheta and B_varphi (rho)
+   (two quantities) and |B|(rho, vartheta, varphi). Canonical flux field:
+   A_phi(s) and sqrt(g), B_vartheta and B_varphi (rho, vartheta, varphi) (three
+   quantities), without bcov. */
 struct simple_cuda_euler_field {
   const double *aphi_coeff;
   size_t aphi_count;
@@ -41,6 +43,7 @@ struct simple_cuda_euler_field {
   double field_x_min[3], field_h_step[3], field_inv_h_step[3], field_period[3];
   double torflux;
   int nper;
+  int canonical_flux; /* 1 for the canonical flux field, midpoint step only */
 };
 
 struct simple_cuda_euler_controls {

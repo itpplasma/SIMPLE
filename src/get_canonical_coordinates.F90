@@ -37,6 +37,7 @@ module get_can_sub
     public :: can_to_vmec, vmec_to_can, vmec_to_cyl
     public :: deallocate_can_coord
     public :: reset_canflux_batch_splines
+    public :: get_canflux_batch_splines
 
     ! Constants
     real(dp), parameter :: TWOPI = 2.0_dp*3.14159265358979_dp
@@ -45,7 +46,7 @@ module get_can_sub
     class(magnetic_field_t), allocatable :: current_field
 
     ! Batch spline for A_phi (vector potential)
-    type(BatchSplineData1D), save :: aphi_batch_spline
+    type(BatchSplineData1D), save, target :: aphi_batch_spline
     logical, save :: aphi_batch_spline_ready = .false.
 
     ! Batch spline for G_c (generating function)
@@ -54,7 +55,7 @@ module get_can_sub
 
     ! One batch spline for sqg_c, B_vartheta_c and B_varphi_c (quantities 1..3),
     ! so a field evaluation locates one cell and reads one coefficient block.
-    type(BatchSplineData3D), save :: sqg_B_batch_spline
+    type(BatchSplineData3D), save, target :: sqg_B_batch_spline
     logical, save :: sqg_B_batch_spline_ready = .false.
 
 contains
@@ -376,6 +377,18 @@ contains
         sqg_B_batch_spline_ready = .true.
         deallocate (y_batch)
     end subroutine build_canflux_sqg_Bt_Bp_batch_spline
+
+    !> A_phi(s) and sqrt(g), B_vartheta, B_varphi (rho, vartheta_c, varphi_c) for
+    !> the CUDA tracer.
+    subroutine get_canflux_batch_splines(aphi, sqg_B, ready)
+        type(BatchSplineData1D), pointer, intent(out) :: aphi
+        type(BatchSplineData3D), pointer, intent(out) :: sqg_B
+        logical, intent(out) :: ready
+
+        aphi => aphi_batch_spline
+        sqg_B => sqg_B_batch_spline
+        ready = aphi_batch_spline_ready .and. sqg_B_batch_spline_ready
+    end subroutine get_canflux_batch_splines
 
     subroutine rhs_cancoord(r, y, dy)
         use exchange_get_cancoord_mod, only: vartheta_c, varphi_c, sqg, aiota, &

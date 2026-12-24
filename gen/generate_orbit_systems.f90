@@ -82,7 +82,8 @@ program generate_orbit_systems
 
     call emit_rates_boozer(output_dir)
     call emit_cuda_euler1_boozer(output_dir)
-    call emit_cuda_midpoint_boozer(output_dir)
+    call emit_cuda_midpoint(output_dir, 'boozer')
+    call emit_cuda_midpoint(output_dir, 'flux')
 
     open (newunit=unit, file=trim(output_dir)//'/field_can_derivatives.inc', &
           status='replace', action='write')
@@ -717,7 +718,7 @@ contains
 
         ! The values and radial-mixed partials of each spline are inputs
         ! <name>, <name>_r, <name>_t, <name>_p, <name>_rr, <name>_rt, <name>_rp.
-        inputs = spline_inputs(splines, .true., 2)
+        inputs = spline_inputs(splines, 'boozer', .true., 2)
         outputs = [words('fvec1 fvec2 jac11 jac21 jac12 jac22'), aux_names()]
         do i = 1, size(roots)
             call k%assign(chars(outputs(i)), fold_numbers(roots(i)))
@@ -758,22 +759,67 @@ contains
                            q%pth)
     end subroutine boozer_chain
 
-    !> Bind the splines of boozer_chain to the input names <name>, <name>_r,
+    !> Field quantities at the state (r, th, ph, pph) in canonical flux coordinates
+    !> from the splines A_phi(s) and sqrt(g), B_theta, B_phi (rho, th, ph), returned
+    !> in this order in `splines`. The derivative of A_phi enters through
+    !> B**2 = (A_theta' B_phi - A_phi' B_theta)/sqrt(g).
+    subroutine flux_chain(c, q, splines)
+        type(chain_t), intent(inout) :: c
+        type(stage_t), intent(out) :: q
+        type(expr_t), intent(out) :: splines(4)
+        type(expr_t) :: x(4), s, rho, bmod
+
+        x = [sym('r'), sym('th'), sym('ph'), sym('pph')]
+        call c%init(x)
+        s = c%let('s', sym('sigma')*x(1))
+        rho = c%let('rho', sqrt(s))
+        splines = [func('aphi', [s]), func('sqg', [rho, x(2), x(3)]), &
+                   func('bth', [rho, x(2), x(3)]), func('bph', [rho, x(2), x(3)])]
+        bmod = c%let('bmod', sqrt((sym('torflux')*splines(4) &
+                                   - diff(splines(1), s)*splines(3))/splines(2)))
+        q%hth = c%let('hth', splines(3)/bmod)
+        q%hph = c%let('hph', splines(4)/bmod)
+        call gc_quantities(c, x(4), splines(1), sym('torflux')*s, q%hth, q%hph, &
+                           bmod, num(0), sym('mu'), sym('ro0'), q%vpar, q%H, q%pth)
+    end subroutine flux_chain
+
+    subroutine field_chain(field, c, q, splines)
+        character(*), intent(in) :: field
+        type(chain_t), intent(inout) :: c
+        type(stage_t), intent(out) :: q
+        type(expr_t), intent(out) :: splines(4)
+
+        select case (field)
+        case ('boozer')
+            call boozer_chain(c, q, splines)
+        case ('flux')
+            call flux_chain(c, q, splines)
+        case default
+            error stop 'field_chain: unknown field'
+        end select
+    end subroutine field_chain
+
+    !> Bind the splines of field_chain to the input names <name>, <name>_r,
     !> <name>_t, ... of their partials up to `order` and return those names.
-    !> `radial` keeps only the second derivatives with a radial index.
-    function spline_inputs(splines, radial, order) result(inputs)
+    !> `radial` keeps only the second derivatives with a radial index. In flux
+    !> coordinates A_phi enters differentiated and needs one order more.
+    function spline_inputs(splines, field, radial, order) result(inputs)
         type(expr_t), intent(in) :: splines(4)
+        character(*), intent(in) :: field
         logical, intent(in) :: radial
         integer, intent(in) :: order
         type(str_t), allocatable :: inputs(:)
-        character(4), parameter :: names(4) = ['aphi', 'bth ', 'bph ', 'bmod']
+        character(4) :: names(4)
         type(jet_names_t) :: partial_names
         type(derivative_set_t) :: set
         integer :: i
 
+        names = ['aphi', 'bth ', 'bph ', 'bmod']
+        if (field == 'flux') names = ['aphi', 'sqg ', 'bth ', 'bph ']
         allocate (inputs(0))
         do i = 1, 4
             set = partials(splines(i)%nargs(), order)
+            if (field == 'flux' .and. i == 1) set = partials(1, order + 1)
             if (radial) set = radial_mixed(splines(i)%nargs())
             partial_names = suffixed(trim(names(i)), ['r', 't', 'p'])
             call bind(splines(i), partial_names, set)
@@ -781,13 +827,14 @@ contains
         end do
     end function spline_inputs
 
-    !> CUDA device kernels of the midpoint step on the quintic Boozer splines:
-    !> the 4-equation system of emit_midpoint, whose unknowns are r at the
-    !> midpoint and theta, phi and p_phi at the end point, and p_theta with its
-    !> gradient. Every system input is a value at the midpoint, dth, dph
-    !> and dpph are the increments over the step.
-    subroutine emit_cuda_midpoint_boozer(output_dir)
-        character(*), intent(in) :: output_dir
+    !> CUDA device kernels of the midpoint step on the quintic splines of the
+    !> Boozer or the canonical flux field: the 4-equation system of
+    !> emit_midpoint, whose unknowns are r at the midpoint and theta, phi and
+    !> p_phi at the end point, and p_theta with its gradient. Every system input
+    !> is a value at the midpoint, dth, dph and dpph are the increments over the
+    !> step.
+    subroutine emit_cuda_midpoint(output_dir, field)
+        character(*), intent(in) :: output_dir, field
         type(chain_t) :: c
         type(kernel_t) :: k
         type(stage_t) :: q
@@ -797,14 +844,14 @@ contains
         integer :: i, j, unit
 
         call new_kernel()
-        call boozer_chain(c, q, splines)
+        call field_chain(field, c, q, splines)
         dz = [sym('dth'), sym('dph'), sym('dpph')]
         do i = 1, 3
             dh(i) = c%d(q%H, i)
             dpth(i) = c%d(q%pth, i)
         end do
         res = midpoint_residual(q, dh, dpth, dz)
-        inputs = spline_inputs(splines, .false., 2)
+        inputs = spline_inputs(splines, field, .false., 2)
         allocate (outputs(0))
         do i = 1, 4
             outputs = [outputs, str('fvec'//itoa(i))]
@@ -825,30 +872,43 @@ contains
         call k%assign('dpth_p', fold_numbers(dpth(3)))
         call k%assign('dpth_pph', fold_numbers(c%d(q%pth, 4)))
 
-        open (newunit=unit, file=trim(output_dir)//'/cuda_midpoint_boozer.cuh', &
+        open (newunit=unit, file=trim(output_dir)//'/cuda_midpoint_'//field//'.cuh', &
               status='replace', action='write')
         first_in_file = .true.
         write (unit, '(a)') '// Generated by gen/generate_orbit_systems.f90. '// &
             'Do not edit.'
         write (unit, '(a)') '#pragma once'
-        call emit_spline_leaf(unit, 'spline3d_o555_d2_nq1', partials(3, 2), &
-                              [5, 5, 5], 1)
         value_and_dr = partials(3, 1)
         value_and_dr = value_and_dr%without([0, 1, 0])
         value_and_dr = value_and_dr%without([0, 0, 1])
-        call emit_spline_leaf(unit, 'spline3d_o555_dr_nq1', value_and_dr, [5, 5, 5], 1)
-        call emit_spline_leaf(unit, 'spline1d_o5_d1_nq1', partials(1, 1), [5, 0, 0], 1)
-        call emit_spline_leaf(unit, 'spline1d_o5_d1_nq2', partials(1, 1), [5, 0, 0], 2)
+        if (field == 'boozer') then
+            call emit_spline_leaf(unit, 'spline3d_o555_d2_nq1', partials(3, 2), &
+                                  [5, 5, 5], 1)
+            call emit_spline_leaf(unit, 'spline3d_o555_dr_nq1', value_and_dr, &
+                                  [5, 5, 5], 1)
+            call emit_spline_leaf(unit, 'spline1d_o5_d1_nq1', partials(1, 1), &
+                                  [5, 0, 0], 1)
+            call emit_spline_leaf(unit, 'spline1d_o5_d1_nq2', partials(1, 1), &
+                                  [5, 0, 0], 2)
+        else
+            call emit_spline_leaf(unit, 'spline3d_o555_d2_nq3', partials(3, 2), &
+                                  [5, 5, 5], 3)
+            call emit_spline_leaf(unit, 'spline3d_o555_dr_nq3', value_and_dr, &
+                                  [5, 5, 5], 3)
+            call emit_spline_leaf(unit, 'spline1d_o5_d3_nq1', partials(1, 3), &
+                                  [5, 0, 0], 1)
+        end if
         args = [words('r th ph pph sigma mu ro0 torflux dt pthold dth dph dpph'), &
                 inputs]
-        call emit_cuda(unit, 'midpoint_boozer_system', k, args, outputs, c)
-        call emit_cuda_end_pth(unit)
+        call emit_cuda(unit, 'midpoint_'//field//'_system', k, args, outputs, c)
+        call emit_cuda_end_pth(unit, field)
         close (unit)
-    end subroutine emit_cuda_midpoint_boozer
+    end subroutine emit_cuda_midpoint
 
     !> p_theta and its radial derivative, for the end radius of a midpoint step.
-    subroutine emit_cuda_end_pth(unit)
+    subroutine emit_cuda_end_pth(unit, field)
         integer, intent(in) :: unit
+        character(*), intent(in) :: field
         type(chain_t) :: c
         type(kernel_t) :: k
         type(stage_t) :: q
@@ -856,14 +916,19 @@ contains
         type(str_t), allocatable :: inputs(:), args(:)
 
         call new_kernel()
-        call boozer_chain(c, q, splines)
+        call field_chain(field, c, q, splines)
         dpth_r = c%d(q%pth, 1)
-        inputs = spline_inputs(splines, .false., 1)
+        inputs = spline_inputs(splines, field, .false., 1)
         call k%assign('pth', q%pth)
         call k%assign('dpth_r', fold_numbers(dpth_r))
-        args = [words('r pph sigma ro0 torflux'), words('aphi aphi_r bth bth_r'), &
-                words('bph bph_r bmod bmod_r')]
-        call emit_cuda(unit, 'boozer_pth_radial', k, args, words('pth dpth_r'), c)
+        if (field == 'boozer') then
+            args = words('aphi aphi_r bth bth_r bph bph_r bmod bmod_r')
+        else
+            args = words('aphi aphi_r aphi_rr sqg sqg_r bth bth_r bph bph_r')
+        end if
+        call emit_cuda(unit, field//'_pth_radial', k, &
+                       [words('r pph sigma ro0 torflux'), args], &
+                       words('pth dpth_r'), c)
     end subroutine emit_cuda_end_pth
 
     !> After convergence the CUDA step moves p_theta and the field quantities
