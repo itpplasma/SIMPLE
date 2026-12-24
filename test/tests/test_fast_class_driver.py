@@ -65,15 +65,15 @@ def config_with(additions: str) -> str:
     )
 
 
-# Marker 4 at s = 0.6 is trapped and J_parallel-regular within this trace. Euler and
-# midpoint agree on it at 256 and 512 steps, near 128 steps it can stay undecided.
+# Marker 4 at s = 0.6 is trapped and J_parallel-regular within this trace at 512 and
+# 1024 steps. At 256 steps its class depends on the last digits of the field.
 EARLY_STOP = """
 &config
 multharm = 3
 notrace_passing = 1
 ntestpart = {ntestpart}
 sbeg = 0.6
-npoiper2 = 256
+npoiper2 = 512
 netcdffile = 'wout.nc'
 isw_field_type = 2
 trace_time = 1.5d-2

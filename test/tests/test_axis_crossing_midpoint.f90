@@ -50,7 +50,7 @@ program test_axis_crossing_midpoint
 
     ! A coarse step produces an accepted negative endpoint near the axis.
     dtau = twopi*rmajor*1.0e2_dp/64.0_dp
-    z5 = [1.0e-5_dp, 2.0_dp, 0.1_dp, 1.0_dp, 0.95_dp]
+    z5 = [1.0e-5_dp, 1.57_dp, 0.1_dp, 1.0_dp, 0.95_dp]
     call init_sympl(norb%si, norb%f, z5, dtau, dtau, 1.0e-12_dp, MIDPOINT)
 
     do kt = 1, max_steps
