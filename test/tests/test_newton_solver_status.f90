@@ -179,7 +179,7 @@ program test_newton_solver_status
 
   type(symplectic_integrator_t) :: integrator
   type(field_can_t) :: field
-  real(dp) :: x(5), xlast(5), matrix(2, 2), residual(2), matrix3(3, 3)
+    real(dp) :: x(5), matrix(2, 2), residual(2), matrix3(3, 3)
   real(dp) :: lobatto_state(10), expected_lobatto_state(10)
   integer :: i, status
 
@@ -188,24 +188,25 @@ program test_newton_solver_status
   x = [0.5_dp, 0.1_dp, 0.2_dp, 0.3_dp, 0.5_dp]
   symplectic_newton_warning_mode = .false.
   call newton_midpoint(integrator, field, x, 1.0e-15_dp, 1.0e-12_dp, &
-    0, xlast, status)
+                         0, status)
   if (status /= SYMPLECTIC_STEP_MAXITER) then
     error stop 'zero-iteration midpoint solve did not report max iterations'
   end if
-  if (any(xlast /= x)) error stop 'zero-iteration solve changed the iterate'
+    if (any(x /= [0.5_dp, 0.1_dp, 0.2_dp, 0.3_dp, 0.5_dp])) &
+        error stop 'zero-iteration solve changed the iterate'
 
-  x(1) = ieee_value(0.0_dp, ieee_quiet_nan)
+    x(5) = ieee_value(0.0_dp, ieee_quiet_nan)
   symplectic_newton_warning_mode = .true.
   call newton_midpoint(integrator, field, x, 1.0e-15_dp, 1.0e-12_dp, &
-    0, xlast, status)
+                         0, status)
   if (status /= SYMPLECTIC_STEP_MAXITER) then
     error stop 'warning mode accepted a non-finite Newton iterate'
   end if
   symplectic_newton_warning_mode = .false.
 
-  x(1) = 1.1_dp
+    x(5) = 1.1_dp
   call newton_midpoint(integrator, field, x, 1.0e-15_dp, 1.0e-12_dp, &
-    1, xlast, status)
+                         1, status)
   if (status /= SYMPLECTIC_STEP_OUTSIDE_DOMAIN) then
     error stop 'exterior midpoint iterate did not report its domain failure'
   end if
@@ -307,7 +308,7 @@ contains
     type(symplectic_integrator_t) :: strict_integrator
     type(field_can_t) :: strict_field
     real(dp) :: initial_state(4), accepted(2), previous(2), tolref(2)
-    real(dp) :: axis_iterate(5), axis_previous(5), axis_tolref(5)
+        real(dp) :: axis_iterate(4), axis_previous(4), axis_tolref(4)
     integer :: mode_index, step_status
 
     eval_field => evaluate_linear_radial
@@ -369,20 +370,20 @@ contains
     end if
 
     strict_integrator%z = [5.0e-7_dp, 1.0_dp, 2.0_dp, 3.0_dp]
-    axis_iterate = [-4.0e-7_dp, 1.0_dp, 2.0_dp, 3.0_dp, -2.0e-7_dp]
-    axis_previous = [0.01_dp, 1.0_dp, 2.0_dp, 3.0_dp, 0.01_dp]
-    axis_tolref = [1.0_dp, twopi, twopi, 10.0_dp, 1.0_dp]
+        axis_iterate = [-2.0e-7_dp, 1.0_dp, 2.0_dp, 3.0_dp]
+        axis_previous = [0.01_dp, 1.0_dp, 2.0_dp, 3.0_dp]
+        axis_tolref = [1.0_dp, twopi, twopi, 10.0_dp]
     symplectic_newton_warning_mode = .true.
     if (.not. accept_warning_axis_crossing(strict_integrator, axis_iterate, &
         axis_previous, axis_tolref, 1.0e-12_dp)) then
       error stop 'warning mode rejected a local converged axis crossing'
     end if
-    axis_iterate(1) = abs(axis_iterate(1))
+        axis_iterate(1) = 4.0e-7_dp
     if (accept_warning_axis_crossing(strict_integrator, axis_iterate, &
         axis_previous, axis_tolref, 1.0e-12_dp)) then
       error stop 'axis recovery accepted a non-crossing max-iteration state'
     end if
-    axis_iterate(1) = -4.0e-7_dp
+        axis_iterate(1) = -2.0e-7_dp
     axis_iterate(2) = axis_iterate(2) + 1.0e-6_dp
     if (accept_warning_axis_crossing(strict_integrator, axis_iterate, &
         axis_previous, axis_tolref, 1.0e-12_dp)) then

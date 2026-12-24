@@ -30,6 +30,7 @@ module simple_gpu
     use orbit_symplectic_base, only: extrap_field
     use orbit_symplectic_euler1, only: sympl_euler1_residual, sympl_euler1_jacobian
     use orbit_newton, only: newton_state_t, newton_begin, newton_advance, &
+                            end_radius_update, midpoint_end_pth, &
                             SYSTEM_EULER1, SYSTEM_MIDPOINT
     use orbit_symplectic_euler1, only: sympl_euler1_extrapolate_field, sympl_euler1_advance_angles
     use orbit_symplectic_base, only: EXPL_IMPL_EULER, MIDPOINT, CASH_KARP, &
@@ -260,55 +261,64 @@ contains
     include 'generated/boozer_h_derivatives.inc'
 
     subroutine gpu_midpoint_system(si, f, x, residual, jacobian)
-        ! Five-equation degenerate-variational midpoint system and analytic
-        ! Jacobian, specialized to the resident Boozer field evaluator.
+        ! midpoint_system of the CPU step with the resident Boozer field.
         !$acc routine seq
         type(symplectic_integrator_t), intent(in) :: si
         type(field_can_t), intent(inout) :: f
-        real(dp), intent(in) :: x(5)
-        real(dp), intent(out) :: residual(5), jacobian(5, 5)
+        real(dp), intent(in) :: x(4)
+        real(dp), intent(out) :: residual(4), jacobian(4, 4)
 
-        type(field_can_t) :: fmid
         real(dp) :: z(4)
 
         ! Local copy of si%z; see sympl_euler1_residual.
         z = si%z
-        call eval_field_booz_device(f, x(5), 0.5_dp*(x(2) + z(2)), &
+        call eval_field_booz_device(f, x(1), 0.5_dp*(x(2) + z(2)), &
                                     0.5_dp*(x(3) + z(3)), 2)
         call get_derivatives2(f, 0.5_dp*(x(4) + z(4)))
-        fmid = f
-        ! The end point enters the system through p_theta and its gradient.
-        call eval_field_booz_device(f, x(1), x(2), x(3), 0)
-        call get_derivatives(f, x(4))
-        call midpoint_residual(si%dt, si%pthold, z, x, fmid, f, residual)
-        call midpoint_jacobian(si%dt, si%pthold, z, x, fmid, f, jacobian)
+        call midpoint_residual(si%dt, si%pthold, z, x, f, residual)
+        call midpoint_jacobian(si%dt, si%pthold, z, x, f, jacobian)
     end subroutine gpu_midpoint_system
 
-    subroutine gpu_newton_midpoint(si, f, x, warning_mode, xlast, status, nfev)
-        ! The CPU Newton driver with the device field evaluation.
+    subroutine gpu_newton_midpoint(si, f, x, warning_mode, status, nfev)
+        ! newton_midpoint of the CPU step with the resident Boozer field.
         !$acc routine seq
         type(symplectic_integrator_t), intent(in) :: si
         type(field_can_t), intent(inout) :: f
         real(dp), intent(inout) :: x(5)
         logical, intent(in) :: warning_mode
-        real(dp), intent(out) :: xlast(5)
         integer, intent(out) :: status, nfev
 
         type(newton_state_t) :: state
-        real(dp) :: residual(5), jacobian(25)
+        real(dp) :: y(4), ylast(4), residual(4), jacobian(16), pth_end
+        integer :: kit
         logical :: need_system
 
         nfev = 0
-        call newton_begin(state, SYSTEM_MIDPOINT, 5, 0, maxit, si%atol, si%rtol, &
+        y(1) = x(5)
+        y(2:4) = x(2:4)
+        call newton_begin(state, SYSTEM_MIDPOINT, 4, 0, maxit, si%atol, si%rtol, &
                           warning_mode, si%warning_factor, si%z(1), &
                           10.0_dp*boozer_state%torflux/f%ro0, f%Aph)
-        call newton_advance(state, x, xlast, residual, jacobian, need_system)
+        call newton_advance(state, y, ylast, residual, jacobian, need_system)
         do while (need_system)
-            call gpu_midpoint_system(si, f, x, residual, jacobian)
-            nfev = nfev + 2
-            call newton_advance(state, x, xlast, residual, jacobian, need_system)
+            call gpu_midpoint_system(si, f, y, residual, jacobian)
+            nfev = nfev + 1
+            call newton_advance(state, y, ylast, residual, jacobian, need_system)
         end do
         status = state%status
+        if (status /= SYMPLECTIC_STEP_OK) return
+
+        pth_end = midpoint_end_pth(si, f, y, ylast)
+        x(1) = max(-sympl_rmax, min(sympl_rmax, x(1) + 2.0_dp*(y(1) - x(5))))
+        x(2:4) = y(2:4)
+        x(5) = y(1)
+        do kit = 1, maxit
+            call eval_field_booz_device(f, x(1), x(2), x(3), 0)
+            call get_derivatives(f, x(4))
+            nfev = nfev + 1
+            call end_radius_update(f, x(1), pth_end, status)
+            if (status /= SYMPLECTIC_STEP_MAXITER) return
+        end do
     end subroutine gpu_newton_midpoint
 
     subroutine gpu_step_midpoint(si, f, warning_mode, ierr, nfev)
@@ -320,7 +330,7 @@ contains
 
         type(symplectic_integrator_t) :: accepted_integrator
         type(field_can_t) :: accepted_field
-        real(dp) :: x(5), xlast(5), z_start(4), z_guess(4)
+        real(dp) :: x(5), z_start(4), z_guess(4)
         integer :: ktau, step_status, step_nfev
         logical :: crossed
 
@@ -334,8 +344,7 @@ contains
             x(1:4) = predict_state(si, 1d0)
             z_guess = predict_state(si, 0.5d0)
             x(5) = z_guess(1)
-            call gpu_newton_midpoint(si, f, x, warning_mode, xlast, step_status, &
-                                     step_nfev)
+            call gpu_newton_midpoint(si, f, x, warning_mode, step_status, step_nfev)
             nfev = nfev + step_nfev
             if (step_status /= SYMPLECTIC_STEP_OK) then
                 si = accepted_integrator
@@ -355,13 +364,8 @@ contains
                 return
             end if
             si%z = x(1:4)
-            ! As attempt_midpoint_step: carry p_theta by the Newton
-            ! linearization; after a chart switch evaluate it afresh.
-            if (extrap_field .and. .not. crossed) then
-                f%pth = f%pth + f%dpth(1)*(x(1) - xlast(1)) &
-                        + f%dpth(2)*(x(2) - xlast(2)) + f%dpth(3)*(x(3) - xlast(3)) &
-                        + f%dpth(4)*(x(4) - xlast(4))
-            else
+            if (crossed) then
+                ! The first-order end values do not hold in the switched chart.
                 call eval_field_booz_device(f, si%z(1), si%z(2), si%z(3), 0)
                 call get_val(f, si%z(4))
                 nfev = nfev + 1

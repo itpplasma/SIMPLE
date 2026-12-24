@@ -10,7 +10,7 @@ use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_
     use orbit_symplectic_base, only: S_MAX, symplectic_newton_warning_mode, &
                                      EXPL_IMPL_EULER, IMPL_EXPL_EULER
     use orbit_systems_generated, only: euler1_residual, euler2_residual, &
-                 midpoint_residual, gauss1_residual, gauss2_residual, gauss3_residual, &
+                                    gauss1_residual, gauss2_residual, gauss3_residual, &
                                        gauss4_residual, gc_rates_canonical, &
                                        gc_rates_canonical_jacobian
 use fortnum_multiroot, only: multiroot_hybrids, multiroot_hybrids_warm_t

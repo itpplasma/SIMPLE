@@ -32,10 +32,10 @@ program test_newton_iterations
     nfail = 0
     call setup(z0, f0, dt)
 
-    ! Field evaluations per step: stages times two Newton iterations, with a
-    ! margin for the few steps that need a third.
+    ! Second-derivative evaluations per step: stages times two Newton iterations,
+    ! with a margin for the few steps that need a third.
     call check_scheme('euler1', EXPL_IMPL_EULER, 1, nfail)
-    call check_scheme('midpoint', MIDPOINT, 2, nfail)
+    call check_scheme('midpoint', MIDPOINT, 1, nfail)
     call check_scheme('gauss4', GAUSS2, 2, nfail)
     call check_scheme('lobatto4', LOBATTO3, 3, nfail)
     call check_history_reset(nfail)
@@ -150,7 +150,9 @@ contains
         ! preceded the shared one, for the rate stop and the correction stop.
         ! The counts follow the field; libneo#514 changed the VMEC spline grid
         ! and moved three rate-stop counts by one or two, libneo#557 changed the
-        ! VMEC harmonics next to the axis and moved one by one.
+        ! VMEC harmonics next to the axis and moved one by one. Midpoint evaluates
+        ! second derivatives only at the midpoint, not at the end point, which
+        ! halves its counts (1676 and 3200 before).
         integer, intent(inout) :: nfail
         integer, parameter :: nschemes = 8
         character(8), parameter :: names(nschemes) = [character(8) :: 'euler1', &
@@ -158,9 +160,9 @@ contains
         integer, parameter :: modes(nschemes) = [EXPL_IMPL_EULER, IMPL_EXPL_EULER, &
                                      MIDPOINT, GAUSS1, GAUSS2, GAUSS3, GAUSS4, LOBATTO3]
         integer, parameter :: rate_counts(nschemes) = &
-                              [802, 964, 1676, 825, 1602, 2403, 3204, 2403]
+                              [802, 964, 838, 825, 1602, 2403, 3204, 2403]
         integer, parameter :: correction_counts(nschemes) = &
-                              [1332, 1698, 3200, 1600, 3200, 4800, 6400, 4800]
+                              [1332, 1698, 1600, 1600, 3200, 4800, 6400, 4800]
         real(dp) :: z(4), cost
         integer(8) :: counts(2)
         integer :: k
