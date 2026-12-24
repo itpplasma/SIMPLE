@@ -187,9 +187,9 @@ if(SIMPLE_ENABLE_CUDA)
         src/simple_cuda_firm_rk54.h)
     target_include_directories(simple_cuda_firm_rk54 PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    find_package(OpenMP COMPONENTS CXX REQUIRED)
-    target_link_libraries(simple_cuda_firm_rk54 PUBLIC
-        CUDA::cudart OpenMP::OpenMP_CXX)
+    target_link_libraries(simple_cuda_firm_rk54 PUBLIC CUDA::cudart)
+    # nvcc's host compiler builds and links this library, not the C++ compiler.
+    target_link_options(simple_cuda_firm_rk54 PRIVATE -fopenmp)
     target_compile_options(simple_cuda_firm_rk54 PRIVATE
         $<$<COMPILE_LANGUAGE:CUDA>:-O3;--generate-line-info;--extra-device-vectorization;-Xptxas=-v;-Xcompiler=-fopenmp>)
     set_target_properties(simple_cuda_firm_rk54 PROPERTIES
