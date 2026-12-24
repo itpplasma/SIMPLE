@@ -113,15 +113,15 @@ canonical_grid_nphi = 64         ! MEISS/ALBERT canonical map grid, toroidal; 6.
 canonical_ode_relerr = 1d-11     ! relative tolerance of the canonical transformation ODE
 
 ! VMEC axis healing (near-axis continuation of the VMEC harmonics)
-axis_healing = ''                ! 'legacy', 'legacy_adaptive', 'powerlaw' or 'polyfit'
-!                                  (recommended); '' = map the deprecated switches below
+axis_healing = ''                ! 'smooth', 'legacy', 'legacy_adaptive', 'powerlaw' or
+!                                  'polyfit'; '' = 'smooth' unless a deprecated switch is set
 s_axis_heal = 1d-2               ! normalized toroidal flux below which 'powerlaw' and
-!                                  'polyfit' replace the harmonics
+!                                  'polyfit' replace the harmonics; 'smooth': 8 s_axis_heal
 axis_healing_polyfit_degree = 3  ! polynomial degree in s for 'polyfit'
 old_axis_healing = .true.        ! deprecated; legacy modes: .true. = parabolic,
 !                                  .false. = linear extrapolation to the axis
 old_axis_healing_boundary = .true. ! deprecated; with axis_healing = '':
-!                                  .true. = 'legacy', .false. = 'legacy_adaptive'
+!                                  .false. = 'legacy_adaptive'
 axis_healing_power_law = .false. ! deprecated; with axis_healing = '': .true. = 'powerlaw'
 rho_axis_heal = -1d0             ! deprecated; > 0 sets s_axis_heal = rho_axis_heal**2
 
