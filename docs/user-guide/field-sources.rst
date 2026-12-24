@@ -32,12 +32,13 @@ unset (default ``-1000``).
 =====  ===========  ======================================  ==============================
 Value  Name         Coordinates                             Use
 =====  ===========  ======================================  ==============================
-0      CANFLUX      :math:`(s, \vartheta_c, \varphi_c)`     canonical flux coordinates
-                                                            from VMEC; symplectic
+0      CANFLUX      :math:`(s, \vartheta_c, \varphi_c)`     canonical flux coordinates of
+                                                            an equilibrium file; symplectic;
+                                                            default, exact at any pressure
 1      VMEC         :math:`(s, \vartheta, \varphi)`         VMEC; ``integmode = 0`` only
 2      BOOZER       :math:`(s, \vartheta_B, \varphi_B)`     Boozer, from VMEC or a Boozer
-                                                            chartmap; symplectic; standard
-                                                            for nested flux surfaces
+                                                            chartmap; symplectic; leaves
+                                                            out :math:`B_s`, see below
 3      MEISS        :math:`(\rho, \vartheta_c, \varphi_c)`  canonical without flux
                                                             surfaces, e.g. coils; symplectic
 4      ALBERT       :math:`(\psi, \vartheta_c, \varphi_c)`  as MEISS with
@@ -48,6 +49,28 @@ Value  Name         Coordinates                             Use
 6      SPECTRE      :math:`(\rho_g, \vartheta, \zeta)`      per-volume SPECTRE/SPEC
 -1     TEST         :math:`(r, \vartheta, \varphi)`         analytic tokamak for tests
 =====  ===========  ======================================  ==============================
+
+Radial field component in Boozer coordinates
+--------------------------------------------
+
+BOOZER leaves out the radial covariant component :math:`B_s` of the field, which
+vanishes without pressure gradient. A run prints two bounds of the consequences,
+derived from radial force balance on 19 surfaces: the largest relative change of
+the radial drift, and the largest relative change of the energy as a function of
+position and parallel velocity. Alpha particles of 3.5 MeV in example equilibria
+of DESC, on :math:`s` = 0.25, 0.5 and 0.75:
+
+================  ==================  ==============
+Equilibrium       Radial drift        Energy
+================  ==================  ==============
+ARIES-CS          0.2 to 1.1 %        0.1 to 1.2 %
+W7-X              1.2 to 1.8 %        0.6 to 1.0 %
+NCSX              6 to 50 %           2 to 41 %
+HELIOTRON         no bound            no bound
+================  ==================  ==============
+
+CANFLUX keeps :math:`B_s` and needs the equilibrium file instead of a Boozer
+chartmap.
 
 VMEC, DESC and GVEC equilibria
 ------------------------------

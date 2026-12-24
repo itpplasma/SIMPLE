@@ -78,6 +78,7 @@
     sorting.f90
     check_orbit_type.f90
     find_bminmax.f90
+    boozer_radial_bound.f90
     diag_counters.f90
     restart.f90
     progress_monitor.f90
