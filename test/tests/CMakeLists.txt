@@ -1679,6 +1679,21 @@ set_tests_properties(test_gpu_midpoint_axis PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis
     TIMEOUT 120)
 
+if(SIMPLE_ENABLE_CUDA)
+    # The same runs through the generated direct-CUDA midpoint step: the retry
+    # across the axis and p_theta near the axis, against the CPU.
+    foreach(case bench axis)
+        add_test(NAME test_cuda_midpoint_${case}
+            COMMAND $<TARGET_FILE:simple.x> test_gpu_midpoint_${case}.in
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_${case})
+        set_tests_properties(test_cuda_midpoint_${case} PROPERTIES
+            LABELS "unit;gpu;cuda"
+            PASS_REGULAR_EXPRESSION "CUDA loss-step mismatches = *0"
+            FAIL_REGULAR_EXPRESSION "z_cuda\\| \\(final state\\) = +[1-9][0-9.]*E([+]|-0[0-9]|-10)"
+            TIMEOUT 120)
+    endforeach()
+endif()
+
 # The former segmented Landreman test exercised the loss-threshold protocol
 # described at https://arxiv.org/abs/2606.19523 and the legacy OpenACC production
 # path with an ordinary VMEC file. Native CUDA production requires a compact

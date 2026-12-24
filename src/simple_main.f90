@@ -1400,13 +1400,15 @@ contains
             method /= CASH_KARP .and. method /= DORMAND_PRINCE) &
             error stop 'gpu_method supports euler, midpoint, cash-karp, or dopri'
         if (cuda_native_backend .and. method /= CASH_KARP .and. &
-            method /= DORMAND_PRINCE .and. method /= EXPL_IMPL_EULER) &
-            error stop 'cuda-native backend supports only euler, cash-karp or dopri'
+            method /= DORMAND_PRINCE .and. method /= EXPL_IMPL_EULER .and. &
+            method /= MIDPOINT) error stop &
+            'cuda-native backend supports only euler, midpoint, cash-karp or dopri'
 
         init_mode = method
-        ! The compact RK state lacks p_theta and the Newton history of Euler.
+        ! The compact RK state lacks p_theta and the Newton history of the
+        ! symplectic schemes.
         compact_init = gpu_compact_init .and. cuda_native_backend .and. &
-                       method /= EXPL_IMPL_EULER
+                       (method == CASH_KARP .or. method == DORMAND_PRINCE)
         ! A VMEC field has no chartmap rk_* tables; sample its Boozer splines.
         ! 97 x 49 x 97 refines the chartmap default 50 x 49 x 97 in s.
         if (cuda_native_backend .and. .not. rk_tables_ready) &
@@ -1477,8 +1479,9 @@ contains
 
         landreman_mode = gpu_landreman
         if (cuda_native_backend .and. (landreman_mode .eqv. &
-                                       (method == EXPL_IMPL_EULER))) &
-            error stop 'native CUDA traces euler without and RK with gpu_landreman'
+                                       (method == EXPL_IMPL_EULER .or. &
+                                        method == MIDPOINT))) error stop &
+            'native CUDA traces euler and midpoint without, RK with gpu_landreman'
 
         t0 = get_wtime()
         warp_nfev_slots = 0_8
@@ -1817,7 +1820,7 @@ contains
         end if
 
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        run_cuda = integmode == EXPL_IMPL_EULER .and. cuda_euler_supported()
+        run_cuda = cuda_euler_supported()
         if (run_cuda) then
             si_cuda = si_gpu
             f_cuda = f_gpu

@@ -19,9 +19,9 @@ enum {
 
 /* Per-particle real state, structure of arrays state[field*n + i] in this
    order: z(1:4), pthold, pth, dt, atol, rtol, warning_factor, mu, ro0,
-   hist_dt, hist_z(1:4), hist_dz(1:4,1), hist_dz(1:4,2). The integer state is
+   hist_dt, hist_z(1:4), hist_dz(1:4,1), hist_dz(1:4,2), A_phi. The integer state is
    istate[i] = ntau, istate[n + i] = nhist. */
-enum { SIMPLE_CUDA_EULER_STATE_COUNT = 25 };
+enum { SIMPLE_CUDA_EULER_STATE_COUNT = 26 };
 
 /* Quintic libneo batch splines: A_phi(s) (one quantity), B_vartheta and
    B_varphi (rho) (two quantities) and |B|(rho, vartheta, varphi), with the
@@ -46,6 +46,7 @@ struct simple_cuda_euler_field {
 struct simple_cuda_euler_controls {
   double rmax, stop_kappa;
   int predictor, stop_rule, warning_mode;
+  int midpoint; /* 1 for the midpoint step, 0 for explicit-implicit Euler */
 };
 
 int simple_cuda_euler_trace(

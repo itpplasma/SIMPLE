@@ -201,7 +201,8 @@ if(SIMPLE_ENABLE_CUDA)
     add_library(simple_cuda_euler STATIC
         src/simple_cuda_euler.cu
         src/simple_cuda_euler.h
-        src/generated/cuda_euler1_boozer.cuh)
+        src/generated/cuda_euler1_boozer.cuh
+        src/generated/cuda_midpoint_boozer.cuh)
     target_include_directories(simple_cuda_euler PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(simple_cuda_euler PUBLIC CUDA::cudart)

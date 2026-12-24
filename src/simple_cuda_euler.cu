@@ -1,7 +1,8 @@
-// Direct-CUDA symplectic Euler (EXPL_IMPL_EULER) tracing on the Boozer
-// splines, one particle per thread. The Newton driver mirrors gpu_newton1 and
-// gpu_timestep_euler in simple_gpu.f90; every pointwise formula (spline cell
-// polynomials, the guiding-centre chain, residual, Jacobian and the
+// Direct-CUDA symplectic tracing on the Boozer splines, one particle per
+// thread, with the Euler (EXPL_IMPL_EULER) or the midpoint step. The Newton
+// drivers mirror gpu_newton1, gpu_timestep_euler, gpu_newton_midpoint and
+// gpu_step_midpoint in simple_gpu.f90; every pointwise formula (spline cell
+// polynomials, the guiding-centre chain, residuals, Jacobians and the
 // extrapolated angle advance) comes from gen/generate_orbit_systems.f90.
 #include "simple_cuda_euler.h"
 
@@ -12,6 +13,7 @@
 #include <chrono>
 
 #include "generated/cuda_euler1_boozer.cuh"
+#include "generated/cuda_midpoint_boozer.cuh"
 
 namespace {
 
@@ -137,7 +139,7 @@ __device__ __forceinline__ void euler_system(
 
 struct State {
   double z[4], pthold, pth, dt, atol, rtol, warning_factor, mu, ro0;
-  double hist_dt, hist_z[4], hist_dz[4][2];
+  double hist_dt, hist_z[4], hist_dz[4][2], aph;
   int ntau, nhist;
 };
 
@@ -148,8 +150,7 @@ __device__ __forceinline__ bool history_valid(const State &S) {
 }
 
 __device__ __forceinline__ void predict_state(const Params &P, const State &S,
-                                              double zp[4]) {
-  const double c = 1.0;
+                                              double zp[4], double c = 1.0) {
   for (int k = 0; k < 4; ++k) zp[k] = S.z[k];
   if (P.predictor == kPredictNone || !history_valid(S)) return;
   for (int k = 0; k < 4; ++k) zp[k] = S.z[k] + c * S.hist_dz[k][0];
@@ -327,13 +328,272 @@ __device__ int timestep_euler(const Params &P, State &S, int *nfev) {
   return 0;
 }
 
+// Field at (r, th, ph) with the axis continuation of eval_field_booz, then the
+// generated midpoint system. r and pph belong to the midpoint, x = (r mid,
+// theta, phi, p_phi at the end point).
+struct MidAux {
+  double pth, dpth[4];
+};
+
+__device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
+                                                const double x[4],
+                                                double fvec[4], double j[16],
+                                                MidAux &a) {
+  const double r = x[0];
+  const double th = 0.5 * (x[1] + S.z[1]);
+  const double ph = 0.5 * (x[2] + S.z[2]);
+  const double pph = 0.5 * (x[3] + S.z[3]);
+  const bool crossed = r < 0.0;
+  const double sigma = crossed ? -1.0 : 1.0;
+  const double s = crossed ? -r : r;
+  const double th_cont = crossed ? th + 0.5 * kTwoPi : th;
+
+  double xl, aphi, aphi_r, aphi_rr;
+  const double *c = cell_1d(P.aphi, 1, s, &xl);
+  spline1d_o5_d2_nq1(c, xl, &aphi, &aphi_r, &aphi_rr);
+
+  const double rho = sqrt(s);
+  const double xf[3] = {rho, fmodulo(th_cont, kTwoPi),
+                        fmodulo(ph, P.phi_period)};
+  double xf_l[3], b, db[3], d2b[6];
+  c = cell_3d(P.field, xf, xf_l);
+  spline3d_o555_d2_nq1(c, xf_l[0], xf_l[1], xf_l[2], &b, db, d2b);
+
+  double bc[2], dbc[2], d2bc[2];
+  c = cell_1d(P.bcov, 2, rho, &xl);
+  spline1d_o5_d2_nq2(c, xl, bc, dbc, d2bc);
+
+  midpoint_boozer_system(
+      r, th, ph, pph, sigma, S.mu, S.ro0, P.torflux, S.dt, S.pthold,
+      x[1] - S.z[1], x[2] - S.z[2], x[3] - S.z[3], aphi, aphi_r, aphi_rr,
+      bc[0], dbc[0], d2bc[0], bc[1], dbc[1], d2bc[1], b, db[0], db[1], db[2],
+      d2b[0], d2b[1], d2b[2], d2b[3], d2b[4], d2b[5], &fvec[0], &fvec[1],
+      &fvec[2], &fvec[3], &j[0], &j[1], &j[2], &j[3], &j[4], &j[5], &j[6],
+      &j[7], &j[8], &j[9], &j[10], &j[11], &j[12], &j[13], &j[14], &j[15],
+      &a.pth, &a.dpth[0], &a.dpth[1], &a.dpth[2], &a.dpth[3]);
+}
+
+// p_theta, its radial derivative and A_phi at the end point.
+__device__ __forceinline__ void end_pth(const Params &P, double r, double th,
+                                        double ph, double pph, double ro0,
+                                        double *pth, double *dpth_r,
+                                        double *aph) {
+  const bool crossed = r < 0.0;
+  const double sigma = crossed ? -1.0 : 1.0;
+  const double s = crossed ? -r : r;
+  const double th_cont = crossed ? th + 0.5 * kTwoPi : th;
+
+  double xl, aphi_r;
+  const double *c = cell_1d(P.aphi, 1, s, &xl);
+  spline1d_o5_d1_nq1(c, xl, aph, &aphi_r);
+
+  const double rho = sqrt(s);
+  const double xf[3] = {rho, fmodulo(th_cont, kTwoPi),
+                        fmodulo(ph, P.phi_period)};
+  double xf_l[3], b, db_r;
+  c = cell_3d(P.field, xf, xf_l);
+  spline3d_o555_dr_nq1(c, xf_l[0], xf_l[1], xf_l[2], &b, &db_r);
+
+  double bc[2], dbc[2];
+  c = cell_1d(P.bcov, 2, rho, &xl);
+  spline1d_o5_d1_nq2(c, xl, bc, dbc);
+
+  boozer_pth_radial(r, pph, sigma, ro0, P.torflux, *aph, aphi_r, bc[0], dbc[0],
+                    bc[1], dbc[1], b, db_r, pth, dpth_r);
+}
+
+// rk_solve for n = 4: Gaussian elimination with partial pivoting, column-major
+// a; false for a singular column.
+__device__ __forceinline__ bool solve4(double a[16], double b[4]) {
+#pragma unroll
+  for (int k = 0; k < 4; ++k) {
+    int piv = k;
+    double amax = fabs(a[5 * k]);
+    for (int i = k + 1; i < 4; ++i)
+      if (fabs(a[i + 4 * k]) > amax) {
+        amax = fabs(a[i + 4 * k]);
+        piv = i;
+      }
+    if (!(amax > 0.0)) return false;
+    if (piv != k) {
+      for (int j = k; j < 4; ++j) {
+        const double t = a[k + 4 * j];
+        a[k + 4 * j] = a[piv + 4 * j];
+        a[piv + 4 * j] = t;
+      }
+      const double t = b[k];
+      b[k] = b[piv];
+      b[piv] = t;
+    }
+    const double inv = 1.0 / a[5 * k];
+#pragma unroll
+    for (int i = k + 1; i < 4; ++i) {
+      const double l = a[i + 4 * k] * inv;
+#pragma unroll
+      for (int j = k + 1; j < 4; ++j) a[i + 4 * j] -= l * a[k + 4 * j];
+      b[i] -= l * b[k];
+    }
+  }
+#pragma unroll
+  for (int k = 3; k >= 0; --k) {
+#pragma unroll
+    for (int j = k + 1; j < 4; ++j) b[k] -= a[k + 4 * j] * b[j];
+    b[k] /= a[5 * k];
+  }
+  return true;
+}
+
+// The Newton iteration of newton_begin/newton_advance for SYSTEM_MIDPOINT.
+__device__ int newton_midpoint_solve(const Params &P, const State &S,
+                                     double x[4], double xlast[4], MidAux &a,
+                                     int *nfev) {
+  bool boundary_limited = false, step_limited = false;
+  double dnorm_prev = 0.0;
+  double tolref[4] = {1.0, kTwoPi, kTwoPi,
+                      fmax(fabs(S.aph), fabs(10.0 * P.torflux / S.ro0))};
+  for (int k = 0; k < 4; ++k) xlast[k] = x[k];
+
+  for (int kit = 1; kit <= kMaxIt; ++kit) {
+    if (fabs(x[0]) > P.rmax) return kStepOutsideDomain;
+    double fvec[4], fjac[16], cor[4];
+    midpoint_system(P, S, x, fvec, fjac, a);
+    *nfev += 1;
+    for (int k = 0; k < 4; ++k) {
+      xlast[k] = x[k];
+      cor[k] = fvec[k];
+    }
+    if (!solve4(fjac, cor)) return kStepLinearSolve;
+    double scale = 1.0;
+    if (P.rmax <= 1.0 && cor[0] < 0.0)
+      scale = fmin(1.0, 0.8 * fmax(0.0, P.rmax - x[0]) / (-cor[0]));
+    step_limited = scale < 1.0;
+    boundary_limited = boundary_limited || step_limited;
+    for (int k = 0; k < 4; ++k) x[k] -= scale * cor[k];
+    if (fabs(x[0]) > P.rmax) return kStepOutsideDomain;
+    tolref[3] = fmax(fabs(x[3]), tolref[3]);
+
+    bool residual_small = true, correction_small = true;
+    double dnorm = 0.0;
+    for (int k = 0; k < 4; ++k) {
+      const double dx = fabs(x[k] - xlast[k]), tol = S.rtol * tolref[k];
+      residual_small = residual_small && fabs(fvec[k]) < S.atol;
+      correction_small = correction_small && dx < tol;
+      dnorm = fmax(dnorm, dx / tol);
+    }
+    if (!step_limited && (residual_small || correction_small)) return kStepOk;
+    if (step_limited || !(S.rtol > 0.0)) {
+      dnorm_prev = 0.0;
+    } else {
+      if (rate_converged(P, dnorm, dnorm_prev)) return kStepOk;
+      dnorm_prev = dnorm;
+    }
+  }
+
+  if (boundary_limited)
+    return step_limited && fabs(P.rmax - x[0]) <= fmax(1e-10, 10.0 * S.rtol)
+               ? kStepOutsideDomain
+               : kStepBoundaryLimited;
+  if (!P.warning_mode || !(S.rtol > 0.0)) return kStepMaxIter;
+  bool all_finite = true, angles_small = true;
+  for (int k = 0; k < 4; ++k)
+    all_finite = all_finite && finite(x[k]) && finite(xlast[k]);
+  for (int k = 1; k < 4; ++k)
+    angles_small = angles_small && fabs(x[k] - xlast[k]) <=
+                                       S.warning_factor * S.rtol * tolref[k];
+  if (!all_finite || !angles_small) return kStepMaxIter;
+  // A local chart crossing next to the axis, axis_crossing_converged.
+  constexpr double kAxisRadius = 1e-6;
+  if (S.z[0] >= 0.0 && S.z[0] <= kAxisRadius && 2.0 * x[0] - S.z[0] < 0.0 &&
+      fabs(x[0]) <= kAxisRadius)
+    return kStepOk;
+  return fabs(x[0] - xlast[0]) <= S.warning_factor * S.rtol ? kStepOk
+                                                            : kStepMaxIter;
+}
+
+// gpu_newton_midpoint: on return x = (r, theta, phi, p_phi) at the end point.
+__device__ int newton_midpoint(const Params &P, State &S, double x[4],
+                               double r_mid, int *nfev) {
+  constexpr double kCorrectionMax = 1e-5;
+  double y[4] = {r_mid, x[1], x[2], x[3]}, ylast[4];
+  MidAux a;
+  int status = newton_midpoint_solve(P, S, y, ylast, a, nfev);
+  if (status != kStepOk) return status;
+
+  const double pth_end = 2.0 * (a.pth + a.dpth[0] * (y[0] - ylast[0])) +
+                         a.dpth[1] * (y[1] - ylast[1]) +
+                         a.dpth[2] * (y[2] - ylast[2]) +
+                         a.dpth[3] * (y[3] - ylast[3]) - S.pthold;
+  double r = fmax(-P.rmax, fmin(P.rmax, x[0] + 2.0 * (y[0] - r_mid)));
+  for (int k = 1; k < 4; ++k) x[k] = y[k];
+  for (int kit = 1; kit <= kMaxIt; ++kit) {
+    double pth, dpth_r;
+    end_pth(P, r, x[1], x[2], x[3], S.ro0, &pth, &dpth_r, &S.aph);
+    *nfev += 1;
+    const double dr = (pth_end - pth) / dpth_r;
+    if (!finite(dr)) return kStepLinearSolve;
+    if (fabs(r + dr) > P.rmax) {
+      if (fabs(r) >= P.rmax) return kStepOutsideDomain;
+      r = copysign(P.rmax, r + dr);
+      continue;
+    }
+    r += dr;
+    if (fabs(dr) < kCorrectionMax) {
+      x[0] = r;
+      S.pth = pth_end;
+      return kStepOk;
+    }
+  }
+  return kStepMaxIter;
+}
+
+// gpu_step_midpoint.
+__device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
+  *nfev = 0;
+  for (int ktau = 0; ktau < S.ntau; ++ktau) {
+    const double accepted_pthold = S.pthold, accepted_pth = S.pth;
+    const double accepted_aph = S.aph;
+    S.pthold = S.pth;
+    const double z_start[4] = {S.z[0], S.z[1], S.z[2], S.z[3]};
+    double x[4], mid[4];
+    predict_state(P, S, x);
+    predict_state(P, S, mid, 0.5);
+    int status = newton_midpoint(P, S, x, mid[0], nfev);
+    const bool crossed = status == kStepOk && x[0] < 0.0;
+    if (crossed) {
+      x[0] = -x[0];
+      x[1] += kPi;
+    }
+    if (status == kStepOk && x[0] > 1.0) status = kStepOutsideDomain;
+    if (status != kStepOk) {
+      S.pthold = accepted_pthold;
+      S.pth = accepted_pth;
+      S.aph = accepted_aph;
+      return status;
+    }
+    for (int k = 0; k < 4; ++k) S.z[k] = x[k];
+    if (crossed) {
+      // The end values do not hold in the switched chart.
+      double dpth_r;
+      end_pth(P, S.z[0], S.z[1], S.z[2], S.z[3], S.ro0, &S.pth, &dpth_r,
+              &S.aph);
+      *nfev += 1;
+    }
+    record_history(S, z_start, !crossed);
+  }
+  return 0;
+}
+
+template <bool kMidpoint>
 __global__ void __launch_bounds__(kBlock)
-    trace_euler_kernel(Params P, int n, double *__restrict__ dstate,
-                       int *__restrict__ istate, int ntimstep,
-                       const int *__restrict__ ntau_macro,
-                       int *__restrict__ loss_step,
-                       double *__restrict__ loss_time,
-                       int64_t *__restrict__ nfev_out) {
+    trace_kernel(Params P,
+                 int n,
+                 double *__restrict__ dstate,
+                 int *__restrict__ istate,
+                 int ntimstep,
+                 const int *__restrict__ ntau_macro,
+                 int *__restrict__ loss_step,
+                 double *__restrict__ loss_time,
+                 int64_t *__restrict__ nfev_out) {
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
   if (i >= n) return;
   State S;
@@ -346,6 +606,7 @@ __global__ void __launch_bounds__(kBlock)
   for (int j = 0; j < 4; ++j) LD(hist_z[j]);
   for (int j = 0; j < 4; ++j) LD(hist_dz[j][0]);
   for (int j = 0; j < 4; ++j) LD(hist_dz[j][1]);
+  LD(aph);
 #undef LD
   S.ntau = istate[i];
   S.nhist = istate[n + i];
@@ -356,7 +617,7 @@ __global__ void __launch_bounds__(kBlock)
   for (int it = 2; it <= ntimstep && ierr == 0; ++it) {
     for (int kt = 0; kt < ntau_macro[it - 1]; ++kt) {
       int nf;
-      ierr = timestep_euler(P, S, &nf);
+      ierr = kMidpoint ? timestep_midpoint(P, S, &nf) : timestep_euler(P, S, &nf);
       nfev += nf;
       elapsed += S.dt;
       if (ierr != 0) break;
@@ -381,6 +642,7 @@ __global__ void __launch_bounds__(kBlock)
   for (int j = 0; j < 4; ++j) ST(hist_z[j]);
   for (int j = 0; j < 4; ++j) ST(hist_dz[j][0]);
   for (int j = 0; j < 4; ++j) ST(hist_dz[j][1]);
+  ST(aph);
 #undef ST
   istate[n + i] = S.nhist;
 }
@@ -499,8 +761,13 @@ extern "C" int simple_cuda_euler_trace(
 
   {
     t0 = std::chrono::steady_clock::now();
-    trace_euler_kernel<<<(n + kBlock - 1) / kBlock, kBlock>>>(
-        P, n, d_state, d_istate, ntimstep, d_ntau, d_loss, d_time, d_nfev);
+    const int blocks = (n + kBlock - 1) / kBlock;
+    if (ctl->midpoint)
+      trace_kernel<true><<<blocks, kBlock>>>(P, n, d_state, d_istate, ntimstep,
+                                             d_ntau, d_loss, d_time, d_nfev);
+    else
+      trace_kernel<false><<<blocks, kBlock>>>(P, n, d_state, d_istate, ntimstep,
+                                              d_ntau, d_loss, d_time, d_nfev);
     CK(cudaGetLastError());
     CK(cudaDeviceSynchronize());
     profile_ms[SIMPLE_CUDA_EULER_PROFILE_KERNEL] = ms_since(t0);

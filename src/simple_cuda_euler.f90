@@ -1,5 +1,5 @@
 module simple_cuda_euler
-    ! Bridge to the direct-CUDA symplectic Euler tracer (simple_cuda_euler.cu),
+    ! Bridge to the direct-CUDA Euler and midpoint tracer (simple_cuda_euler.cu),
     ! the counterpart of simple_gpu trace_orbits_gpu_range on the Boozer
     ! quintic splines. The particle state crosses as structure-of-arrays.
     use, intrinsic :: iso_c_binding, only: c_double, c_int, c_int64_t
@@ -7,7 +7,7 @@ module simple_cuda_euler
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use field_can_mod, only: field_can_t
     use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax
-    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule
+    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, MIDPOINT
     use orbit_symplectic_base, only: sympl_stop_kappa, symplectic_newton_warning_mode
     use boozer_sub, only: boozer_state, get_boozer_batch_splines
     use batch_interpolate_types, only: BatchSplineData1D, BatchSplineData3D
@@ -17,7 +17,7 @@ module simple_cuda_euler
 
     public :: trace_orbits_cuda_euler, cuda_euler_supported, cuda_euler_system_probe
 
-    integer, parameter :: NSTATE = 25
+    integer, parameter :: NSTATE = 26
 
     type, bind(c) :: field_c_t
         type(c_ptr) :: aphi_coeff
@@ -39,7 +39,7 @@ module simple_cuda_euler
 
     type, bind(c) :: controls_c_t
         real(c_double) :: rmax, stop_kappa
-        integer(c_int) :: predictor, stop_rule, warning_mode
+        integer(c_int) :: predictor, stop_rule, warning_mode, midpoint
     end type controls_c_t
 
     interface
@@ -117,6 +117,7 @@ contains
         controls%predictor = sympl_predictor
         controls%stop_rule = sympl_stop_rule
         controls%warning_mode = merge(1, 0, symplectic_newton_warning_mode)
+        controls%midpoint = merge(1, 0, si(1)%mode == MIDPOINT)
 
         allocate (state(npart, NSTATE), istate(npart, 2), nfev64(npart), &
                   lstep(npart))
@@ -134,6 +135,7 @@ contains
             state(i, 14:17) = si(i)%hist_z
             state(i, 18:21) = si(i)%hist_dz(:, 1)
             state(i, 22:25) = si(i)%hist_dz(:, 2)
+            state(i, 26) = f(i)%Aph
             istate(i, 1) = si(i)%ntau
             istate(i, 2) = si(i)%nhist
         end do
@@ -152,6 +154,7 @@ contains
             si(i)%z = state(i, 1:4)
             si(i)%pthold = state(i, 5)
             f(i)%pth = state(i, 6)
+            f(i)%Aph = state(i, 26)
             si(i)%hist_dt = state(i, 13)
             si(i)%hist_z = state(i, 14:17)
             si(i)%hist_dz(:, 1) = state(i, 18:21)
