@@ -145,8 +145,8 @@ contains
                     print *, 'field_from_file: ', trim(filename), ' is HDF5 but ', &
                         'neither a field on a chartmap, a frozen-current field ', &
                         '(u, kmax, coil_points), a SPECTRE equilibrium ', &
-                        '(input/physics/Nvol, output/Rbc), a VMEC wout nor a ', &
-                        'Boozer chartmap'
+                        '(input/physics/Nvol, output/Rbc), a VMEC wout, a ', &
+                        'DESC equilibrium nor a Boozer chartmap'
                     print *, '  root members: ', hdf5_root_members(filename)
                 else
                     print *, 'field_from_file: unknown NetCDF file type: ', &
@@ -173,9 +173,16 @@ contains
             end if
             call move_alloc(splined_coils, field)
         case default
-            print *, 'field_from_file: ', trim(filename), ' is neither HDF5, ', &
-                'NetCDF nor a coil file (point count, then x y z current rows)'
-            error stop
+            ! A GVEC state is a text file.
+            call detect_refcoords_file_type(filename, file_type, ierr, message)
+            if (ierr /= 0 .or. file_type /= refcoords_file_vmec_wout) then
+                print *, 'field_from_file: ', trim(filename), ' is neither HDF5, ', &
+                    'NetCDF, a GVEC state nor a coil file (point count, then ', &
+                    'x y z current rows)'
+                error stop
+            end if
+            call create_vmec_field(vmec_field)
+            call field_clone(vmec_field, field)
         end select
     end subroutine field_from_file
 

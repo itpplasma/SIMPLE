@@ -49,8 +49,8 @@ contains
             case (refcoords_file_unknown)
                 print *, 'reference_coordinates.init_reference_coordinates: ', &
                     'unknown file type for ', trim(coord_input)
-               print *, 'Expected VMEC wout (*.nc with rmnc) or chartmap (*.nc with ', &
-                    'rho/theta/zeta dims and x/y/z vars)'
+                print *, 'Expected an equilibrium (VMEC wout, DESC or GVEC) or a ', &
+                    'chartmap (rho/theta/zeta dims and x/y/z vars)'
                 error stop
             case default
                 print *, 'reference_coordinates.init_reference_coordinates: ', &
