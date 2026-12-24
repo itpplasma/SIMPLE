@@ -538,6 +538,8 @@ contains
         use find_bminmax_sub, only: find_bminmax
         use timing, only: print_phase_time
 
+        real(dp) :: x_start(3)
+
         ! Library callers can activate tracing after sampling-only initialization.
         if (run_input_kind() == INPUT_SPECTRE) then
             if (spectre_field%data%Mvol > 1 .and. integmode <= 0) error stop &
@@ -559,7 +561,8 @@ contains
             ! Sampling extrema are not mirror thresholds: a short field-line
             ! sample can miss the maximum, and uses a different representation.
             ! Use surface extrema of the active tracing field for all consumers.
-            call find_bminmax(zstart(1, 1), bmin, bmax)
+            call ref_to_integ(zstart(1:3, 1), x_start)
+            call find_bminmax(x_start(1), bmin, bmax)
         end if
     end subroutine init_tracing_field
 
