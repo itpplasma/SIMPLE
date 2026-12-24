@@ -819,6 +819,13 @@ add_test(NAME test_equilibrium_input
     COMMAND test_equilibrium_input.x ${libneo_SOURCE_DIR}/test/equilibrium)
 set_tests_properties(test_equilibrium_input PROPERTIES LABELS "unit")
 
+add_executable(test_boozer_radial_bound.x test_boozer_radial_bound.f90)
+target_link_libraries(test_boozer_radial_bound.x simple)
+add_test(NAME test_boozer_radial_bound
+    COMMAND test_boozer_radial_bound.x
+        ${libneo_SOURCE_DIR}/test/equilibrium/desc_boozer.h5)
+set_tests_properties(test_boozer_radial_bound PROPERTIES LABELS "unit")
+
 add_executable(test_spectre_freeboundary.x test_spectre_freeboundary.f90)
 target_link_libraries(test_spectre_freeboundary.x simple)
 add_test(NAME test_spectre_freeboundary
