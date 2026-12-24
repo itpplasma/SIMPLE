@@ -792,8 +792,7 @@ contains
 
     subroutine init_batch
         use simple_mpi, only: mpi_is_root
-        integer :: unit, status, source_index, selected, source_count, seedsize
-        integer, allocatable :: batch_seed(:)
+        integer :: unit, status, source_index, selected, source_count
         real(dp) :: draw
         logical :: old_batch
 
@@ -820,10 +819,7 @@ contains
             close (unit)
         else
             reuse_batch = .false.
-            call random_seed(size=seedsize)
-            allocate (batch_seed(seedsize))
-            batch_seed = ran_seed
-            call random_seed(put=batch_seed)
+            call put_common_seed
             selected = 0
             ! Sequential sampling without replacement gives sorted, one-based
             ! source rows without allocating the complete source population.
@@ -1059,29 +1055,46 @@ contains
     subroutine reset_seed_if_deterministic(stream_id)
         ! for run with fixed random seed
         integer, intent(in), optional :: stream_id
-        integer :: seedsize, i, stream
-        integer, allocatable :: seed(:)
-        integer(int64) :: state
-        integer(int64), parameter :: modulus = 2147483647_int64
 
-        if (deterministic) then
-            call random_seed(size=seedsize)
-            if (.not. allocated(seed)) allocate (seed(seedsize))
-            if (.not. present(stream_id)) then
-                seed = ran_seed
-                call random_seed(put=seed)
-                return
-            end if
-            stream = stream_id
-            state = modulo(int(ran_seed, int64) + 104729_int64*int(stream, int64), &
-                           modulus - 1_int64) + 1_int64
-            do i = 1, seedsize
-                state = modulo(48271_int64*state + 7919_int64*int(i, int64), &
-                               modulus - 1_int64) + 1_int64
-                seed(i) = int(state)
-            end do
-            call random_seed(put=seed)
+        if (.not. deterministic) return
+        if (present(stream_id)) then
+            call put_mixed_seed(stream_id)
+        else
+            call put_common_seed
         end if
     end subroutine reset_seed_if_deterministic
+
+    !> Seed of the draws all markers share.
+    subroutine put_common_seed
+#ifdef __GFORTRAN__
+        ! Kept, because it fixes the start points of the recorded runs.
+        integer :: seedsize
+
+        call random_seed(size=seedsize)
+        call random_seed(put=spread(ran_seed, 1, seedsize))
+#else
+        ! nvfortran's generator returns nearly equal numbers for equal seed words.
+        call put_mixed_seed(0)
+#endif
+    end subroutine put_common_seed
+
+    subroutine put_mixed_seed(stream)
+        integer, intent(in) :: stream
+        integer(int64), parameter :: modulus = 2147483647_int64
+        integer(int64) :: state
+        integer, allocatable :: seed(:)
+        integer :: seedsize, i
+
+        call random_seed(size=seedsize)
+        allocate (seed(seedsize))
+        state = modulo(int(ran_seed, int64) + 104729_int64*int(stream, int64), &
+                       modulus - 1_int64) + 1_int64
+        do i = 1, seedsize
+            state = modulo(48271_int64*state + 7919_int64*int(i, int64), &
+                           modulus - 1_int64) + 1_int64
+            seed(i) = int(state)
+        end do
+        call random_seed(put=seed)
+    end subroutine put_mixed_seed
 
 end module params

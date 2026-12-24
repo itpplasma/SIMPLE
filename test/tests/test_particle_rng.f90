@@ -12,14 +12,24 @@ program test_particle_rng
     real(dp) :: replay(draws), legacy(draws), row(5), selected(5, subset)
   integer :: i, j, unit, seedsize, saved_idx(subset), observed_threads, expected_threads
     integer, allocatable :: seed(:)
+    real(dp) :: uniform(1000)
 
     deterministic = .true.
-    ran_seed = 314159
+    ran_seed = 42
     call reset_seed_if_deterministic
     call random_seed(size=seedsize)
     allocate (seed(seedsize))
     call random_seed(get=seed)
+#ifdef __GFORTRAN__
     if (any(seed /= ran_seed)) error stop 'Legacy untagged seed changed'
+#endif
+    ! Ten equal bins of 1000 uniform numbers hold 100 +- 9.5 each.
+    call random_number(uniform)
+    do i = 1, 10
+        if (abs(count(int(10*uniform) == i - 1) - 100) > 57) &
+            error stop 'Untagged draws are not uniform'
+    end do
+    call reset_seed_if_deterministic
     call random_number(legacy)
     call reset_seed_if_deterministic
     call random_number(replay)
