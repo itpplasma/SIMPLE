@@ -15,7 +15,7 @@ module params
                              set_poor_equilibrium_override
     use field_can_base, only: set_radial_electric_potential_slope
     use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
-                                     EXPL_IMPL_EULER, &
+                                     MIDPOINT, &
                                      CASH_KARP, DORMAND_PRINCE, &
                                      boundary_event_fraction_tolerance, &
                                      boundary_event_radial_tolerance, &
@@ -107,7 +107,7 @@ module params
     integer, allocatable :: ntau_macro(:)
     integer(8), allocatable :: kt_macro(:)
 
-    integer :: integmode = EXPL_IMPL_EULER
+    integer :: integmode = MIDPOINT
 
     ! GPU execution is configured in the same namelist as the CPU run. Native
     ! CUDA with tuned DOPRI is the default production path. The legacy
