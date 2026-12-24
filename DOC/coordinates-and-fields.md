@@ -356,7 +356,21 @@ VMEC $s$. On a chartmap reference both maps are the identity.
   `from_cyl`; evaluate there, convert $A$ and $h$ to Cartesian vectors
   (`cov_to_cart`) and project on the reference basis,
   $A_i = \mathbf A\cdot\mathbf e_i$.
-- **Cartesian source** (coils): evaluate at $\mathbf x$ and project as above.
+- **Cartesian source** (coils): evaluate at $\mathbf x$ and project the
+  potential in the gauge that vanishes on the axis
+  $\mathbf X_0(\varphi) = \mathbf x(r = 0, \varphi)$,
+
+  $$
+  A_i = \mathbf A\cdot\mathbf e_i - \partial_i\Phi, \qquad
+  \Phi = \mathbf A(\mathbf X_0)\cdot(\mathbf x - \mathbf X_0).
+  $$
+
+  Without $\Phi$ the large vacuum potential multiplies every radial ripple of
+  the chart, and the curl of the spline loses the field. `field_from_file`
+  prints the largest relative error of $\nabla\times\mathbf A$ against
+  Biot–Savart at 4096 points and warns above $10^{-2}$. On NCSX coils with the
+  default grid it is $4.5\cdot10^{-3}$ for `axis_healing = 'legacy'` and
+  $5\cdot10^{-2}$ for `'polyfit'`, which needs `canonical_grid_nr = 124`.
 
 With a chartmap reference, symplectic and RK45 orbits can differ already in
 $(\rho, \vartheta, \zeta)$; a difference seen in $(R, Z)$ is not
