@@ -64,8 +64,11 @@ SIMPLE splines VMEC's :math:`R`, :math:`Z` and :math:`\lambda` over :math:`s`
 :math:`n_\text{max}\,` ``multharm`` :math:`+1` toroidal points, ``multharm``
 default 5), transforms to Boozer or canonical flux coordinates and splines the
 canonical field components. ``axis_healing`` selects how the VMEC harmonics
-are continued to the axis; use ``'polyfit'``, which replaces them below
-``s_axis_heal`` (default 0.01) by a polynomial in :math:`s`.
+are continued to the axis. The default ``'smooth'`` replaces them below
+:math:`8\,` ``s_axis_heal`` :math:`= 0.08` by :math:`\rho^{|m|}` times a fitted
+polynomial in :math:`s` and takes :math:`B` of Boozer coordinates there from VMEC's
+``bmnc``. With the former default ``'legacy'``, :math:`B` in Boozer coordinates is
+wrong by up to 15 % on the first VMEC surface.
 
 ``vmec_B_scale`` and ``vmec_RZ_scale`` (default 1) multiply the field and
 the device size, for scans without a new equilibrium. The scaled field is an

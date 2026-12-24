@@ -44,7 +44,11 @@ module orbit_fo_boris
 
   ! cart_field / locate status: regular interior point, physical edge loss, or a
   ! numerical locate fault (NOT a loss).
-  integer, parameter, public :: FO_OK = 0, FO_LOSS = 1, FO_LOCATE_FAIL = 2
+    integer, parameter, public :: FO_OK = 0, FO_LOSS = 1, FO_LOCATE_FAIL = 2, &
+                                  FO_PARASITIC = 3
+    !> Largest v_perp/v of a Pauli particle. Its v_perp is the drift, of order rho_L/R,
+    !> and grows beyond it only through the undamped odd-even mode of the Boris scheme.
+    real(dp), parameter :: CPP_MAX_VPERP = 0.1_dp
 
   public :: fo_state_t, fo_init, fo_init_reference, fo_step, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
@@ -735,7 +739,14 @@ contains
     vp = v + cross(v, tvec)
     v = v + cross(vp, svec)
 
-        if (st%cpp) v = v - 0.5_dp*st%dt*(st%mu/st%mass)*gradB
+        if (st%cpp) then
+            v = v - 0.5_dp*st%dt*(st%mu/st%mass)*gradB
+            ! pabs is the speed in units of sqrt(2) times those of v.
+            if (norm2(cross(v, Bvec)) > CPP_MAX_VPERP*sqrt(2.0_dp)*st%pabs*Bmod) then
+                status = FO_PARASITIC
+                return
+            end if
+        end if
 
     x = x + 0.5_dp*st%dt*v
 

@@ -18,7 +18,8 @@ program test_fo_boris
   use simple_main, only: init_field
     use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_step_rkng, &
                               fo_step_rkng_adaptive, &
-    fo_energy, fo_mu, fo_to_gc, accept_or_fail, FO_OK, FO_LOCATE_FAIL
+                    fo_energy, fo_mu, fo_to_gc, accept_or_fail, FO_OK, FO_LOCATE_FAIL, &
+                              FO_PARASITIC
   use orbit_fo_field, only: fo_eval_field
   use reference_coordinates, only: ref_coords
   use params, only: field_input, coord_input, integmode, relerr, dtaumin, orbit_coord, &
@@ -67,6 +68,7 @@ program test_fo_boris
     ! (256 steps per transit, h omega_c >> 1): the trapped orbit must bounce, which
     ! needs the mirror force, and conserve E = v^2/2 + mu|B|.
     call run_cpp([0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.1_dp], 'cpp trapped', nfail)
+    call check_cpp_parasitic_mode(nfail)
 
     ! Runge-Kutta-Nystrom on the same orbits. Full orbit is genuinely
     ! y'' = f(t,y,y'), so RKNG applies directly with no reformulation -- the one
@@ -408,6 +410,25 @@ contains
         call check(tag//' bounces (mirror force)', nbounce >= 4, nfail)
        call check(tag//' energy v^2/2 + mu|B| bounded (<1e-2)', Emax < 1.0e-2_dp, nfail)
     end subroutine run_cpp
+
+    ! A Pauli particle whose v_perp is far above the drift carries the odd-even mode
+    ! of the scheme. The step must report it as a numerical fault, not go on.
+    subroutine check_cpp_parasitic_mode(nfail)
+        integer, intent(inout) :: nfail
+        real(dp), parameter :: z0(5) = [0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.8_dp]
+        type(fo_state_t) :: st
+        real(dp) :: speed, side(3)
+        integer :: ierr
+
+        orbit_model = ORBIT_CPP_BORIS
+        call init_fo(st, z0, 64.0_dp*dtaumin)
+        orbit_model = ORBIT_GC
+        speed = norm2(st%v)
+        side = [-st%v(2), st%v(1), 0.0_dp]
+        st%v = st%v + 0.3_dp*speed*side/norm2(side)
+        call fo_step(st, ierr)
+        call check('cpp reports the parasitic mode', ierr == FO_PARASITIC, nfail)
+    end subroutine check_cpp_parasitic_mode
 
   subroutine run_fo(z0, ro0_bar, tag, nfail)
     real(dp), intent(in) :: z0(5), ro0_bar
