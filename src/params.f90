@@ -1,5 +1,5 @@
 module params
-    use, intrinsic :: iso_fortran_env, only: int8, int64
+    use, intrinsic :: iso_fortran_env, only: int8, int64, error_unit
     use neo_random, only: random_number, random_seed
     use util, only: pi, c, e_charge, p_mass, ev
     use parmot_mod, only: ro0, rmu
@@ -379,10 +379,20 @@ contains
     subroutine read_config_namelist(config_file)
         ! Read the &config group without resolving aliases or validating.
         character(*), intent(in) :: config_file
-        integer :: unit
+        integer :: unit, status
+        character(256) :: message, line
 
         open (newunit=unit, file=config_file, status='old', action='read')
-        read (unit, nml=config)
+        read (unit, nml=config, iostat=status, iomsg=message)
+        if (status /= 0) then
+            ! Not every compiler names the rejected key, but the read stops there.
+            backspace (unit, iostat=status)
+            read (unit, '(a)', iostat=status) line
+            if (status /= 0) line = ''
+        write (error_unit, '(a)') 'Cannot read &config of '//trim(config_file)//': '// &
+                trim(message), 'near the line: '//trim(line)
+            error stop 'invalid &config namelist'
+        end if
         close (unit)
     end subroutine read_config_namelist
 
