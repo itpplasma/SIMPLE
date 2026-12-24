@@ -4,6 +4,7 @@ module nbi_birth
     !> rate and the toroidal angular momentum its neutral brought in.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+    use neo_random, only: random_number
     use nbi_source, only: nbi_beamlet_t, nbi_plasma_t, nbi_segment_t, &
                           read_nbi_beamlets, beamlet_deposition, guiding_centre_shift, &
                           ev_joule

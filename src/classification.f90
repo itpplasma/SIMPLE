@@ -177,6 +177,7 @@ contains
                     call magfie(boundary_x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
                     write (iaaa_bou, *) boundary_x(2), sqrt(1.d0 - bmod/surf_bmax)
                 end do
+                close (iaaa_bou)
             end if
         end if
         ! End write out trapped-passing boundary at the classification cut

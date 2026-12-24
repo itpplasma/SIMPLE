@@ -1,5 +1,6 @@
 program test_particle_rng
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number, random_seed
     use params, only: deterministic, ran_seed, reset_seed_if_deterministic, &
                       particle_stream_id, particle_index_offset, startmode, idx, &
                       ntestpart, batch_size, reuse_batch, init_batch

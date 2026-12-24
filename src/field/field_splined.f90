@@ -472,54 +472,6 @@ contains
 
         i_ctr = 0
 
-#ifdef SIMPLE_NVHPC
-        do i_phi = 1, n_phi
-#ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
-            i_ctr = i_ctr + 1
-            call print_progress(i_ctr, n_phi)
-#endif
-            call potential_on_axis(source, ref_coords, scaling_ptr, &
-                                   [xmin(1), 0.0_dp, xmin(3) + h_phi*dble(i_phi - 1)], &
-                                   axis)
-            do i_th = 1, n_th
-                do i_r = 1, n_r
-                    x_scaled(1) = xmin(1) + h_r*dble(i_r - 1)
-                    x_scaled(2) = xmin(2) + h_th*dble(i_th - 1)
-                    x_scaled(3) = xmin(3) + h_phi*dble(i_phi - 1)
-
-                    scaling_jac = 1d0
-                    if (is_identity_scaling) then
-                        x_ref = x_scaled
-                    else if (is_sqrt_s_scaling) then
-                        x_ref(1) = x_scaled(1)**2
-                        x_ref(2) = x_scaled(2)
-                        x_ref(3) = x_scaled(3)
-                        scaling_jac(1) = 2d0*x_scaled(1)
-                    end if
-
-                    call evaluate_at_ref_coords(source, ref_coords, x_scaled, &
-                                                x_ref, x_cart, e_cov, Acov, &
-                                         hcov, Bmod, needs_scaling, regular_direction, &
-                                                axis)
-                    if (needs_scaling) then
-                        Acov(1) = Acov(1)*scaling_jac(1)
-                        if (.not. regular_direction) &
-                            hcov(1) = hcov(1)*scaling_jac(1)
-                    end if
-
-                    Ar(i_r, i_th, i_phi) = Acov(1)
-                    Ath(i_r, i_th, i_phi) = Acov(2)
-                    Aphi(i_r, i_th, i_phi) = Acov(3)
-
-                    hr(i_r, i_th, i_phi) = hcov(1)
-                    hth(i_r, i_th, i_phi) = hcov(2)
-                    hphi(i_r, i_th, i_phi) = hcov(3)
-
-                    Bmod_arr(i_r, i_th, i_phi) = Bmod
-                end do
-            end do
-        end do
-#else
 !$omp parallel private(i_r, i_th, i_phi, x_scaled, x_ref, x_cart, &
 !$omp&                  e_cov, scaling_jac, Bmod, Acov, hcov, needs_scaling, axis)
 !$omp do
@@ -572,7 +524,6 @@ contains
         end do
 !$omp end do
 !$omp end parallel
-#endif
 
         Ar = Ar - Ar(1, 1, 1)
         Ath = Ath - Ath(1, 1, 1)

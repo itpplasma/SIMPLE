@@ -1,5 +1,6 @@
 module collis_alp
     use, intrinsic :: iso_fortran_env, only: wp => real64
+    use neo_random, only: random_number
     implicit none
 
     integer, parameter :: nsorts = 3

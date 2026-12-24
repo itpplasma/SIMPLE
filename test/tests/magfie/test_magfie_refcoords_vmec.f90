@@ -30,6 +30,9 @@ program test_magfie_refcoords_vmec
     real(dp), parameter :: tol_hcov = 5.0e-12_dp
     real(dp), parameter :: tol_hctr = 5.0e-12_dp
     real(dp), parameter :: tol_bder = 1.0e-11_dp
+    ! Both sides are central differences of |B| with step >= hs. Rounding of |B| by
+    ! 4 epsilon, which depends on inlining, changes them by up to 4 epsilon/hs.
+    real(dp), parameter :: abs_tol_bder = 4*epsilon(1.0_dp)/hs
     real(dp), parameter :: tol_hcurl = 5.0e-9_dp
 
     real(dp) :: r, theta, phi, phi_period
@@ -106,7 +109,7 @@ program test_magfie_refcoords_vmec
                     call report_fail('sqrtg', x_r, sqrtg_fd, sqrtg_or, &
                                      tol_sqrtg, n_failed)
                 end if
-                call check_vec('bder', x_r, bder_fd, bder_or, tol_bder, 1.0e-14_dp, &
+                call check_vec('bder', x_r, bder_fd, bder_or, tol_bder, abs_tol_bder, &
                                n_failed)
                 call check_vec('hcov', x_r, hcov_fd, hcov_or, tol_hcov, 1.0e-14_dp, &
                                n_failed)
@@ -266,11 +269,7 @@ contains
     pure logical function approx_rel_or_abs(a, b, tol_rel, tol_abs) result(ok)
         real(dp), intent(in) :: a, b, tol_rel, tol_abs
 
-        if (abs(b) <= tol_abs) then
-            ok = abs(a - b) <= tol_abs
-        else
-            ok = abs(a - b)/abs(b) <= tol_rel
-        end if
+        ok = abs(a - b) <= max(tol_abs, tol_rel*abs(b))
     end function approx_rel_or_abs
 
 

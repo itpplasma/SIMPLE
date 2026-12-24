@@ -1,5 +1,6 @@
 program test_collision_substeps
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number, random_seed
     use collis_alp, only: stost, coleff, efcolf, velrat, enrat, &
                           set_uniform_coeffs, clog_ref, clog_bratio
     implicit none
