@@ -3,7 +3,6 @@ program test_classifier_boundary
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
     use simple_api, only: simple_read_config, simple_init, simple_sample, &
                           simple_classify
-    use classification, only: iaaa_bou
     use magfie_sub, only: magfie
     use field_can_mod, only: ref_to_integ
     use params, only: zstart, class_passing, trap_par, fper, cut_in_per
@@ -38,7 +37,6 @@ program test_classifier_boundary
     call simple_init()
     call simple_sample(8, starts)
     call simple_classify()
-    flush (iaaa_bou)
 
     ! Independent derivative-free surface search: a mesh followed by pattern
     ! refinement, without the production Newton solver or radial extrema cache.

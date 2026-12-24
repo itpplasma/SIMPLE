@@ -1,5 +1,6 @@
 module fusion_source
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
+    use neo_random, only: random_number
     use finite_check, only: is_finite
     implicit none
     private

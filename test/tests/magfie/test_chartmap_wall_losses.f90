@@ -1,3 +1,11 @@
+module wall_loss_chart
+    ! nvfortran 26.11 takes a polymorphic variable of the main program for unset in
+    ! the internal procedures that read it.
+    use libneo_coordinates, only: coordinate_system_t
+    implicit none
+    class(coordinate_system_t), allocatable :: chartmap_coords
+end module wall_loss_chart
+
 program test_chartmap_wall_losses
     !> Test chartmap wall boundary loss computations.
     !>
@@ -20,6 +28,7 @@ program test_chartmap_wall_losses
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
 !$  use omp_lib, only: omp_get_max_threads
+    use wall_loss_chart, only: chartmap_coords
     use netcdf
     use simple, only: init_vmec
     use util, only: twopi
@@ -50,7 +59,6 @@ program test_chartmap_wall_losses
 
     type(vmec_field_t) :: vmec_field
     type(splined_field_t) :: splined_vmec, splined_chartmap
-    class(coordinate_system_t), allocatable :: chartmap_coords
 
     integer, parameter :: n_particles = 8
     integer, parameter :: n_steps = 500
@@ -283,12 +291,14 @@ program test_chartmap_wall_losses
     print *, 'Step 5: Write output for visualization'
     call write_output_netcdf
 
-    if (abs(confined_vmec - confined_chart) > 0.15_dp) then
-        print *, 'WARNING: VMEC vs Chartmap confined fraction differs by > 15%'
-        n_failed = n_failed + 1
-    else if (abs(confined_vmec - confined_chart) > 0.05_dp) then
-        print *, 'NOTE: VMEC vs Chartmap differs by 5-15% (boundary detection differs)'
-    end if
+    ! One of the eight markers starts at the boundary between lost and confined.
+    call compare_with_vmec('Chartmap', confined_chart)
+    call compare_with_vmec('Boozer', confined_boozer)
+    call compare_with_vmec('Meiss(VMEC)', confined_meiss_vmec)
+    call compare_with_vmec('Meiss(Chart)', confined_meiss_chart)
+    call compare_with_vmec('Boozer midpoint', confined_boozer_mid)
+    call compare_with_vmec('Meiss(VMEC) midpoint', confined_meiss_vmec_mid)
+    call compare_with_vmec('Meiss(Chart) midpoint', confined_meiss_chart_mid)
 
     if (n_failed > 0) then
         print *, '========================================================'
@@ -302,6 +312,15 @@ program test_chartmap_wall_losses
     print *, '========================================================'
 
 contains
+
+    subroutine compare_with_vmec(name, confined)
+        character(*), intent(in) :: name
+        real(dp), intent(in) :: confined
+
+        if (abs(confined - confined_vmec) <= 1.5_dp/n_particles) return
+        print *, 'WARNING: ', name, ' and VMEC differ by more than one marker'
+        n_failed = n_failed + 1
+    end subroutine compare_with_vmec
 
     subroutine set_physics_parameters(v0_out)
         use util, only: ev, p_mass, c_light => c, e_charge
@@ -538,7 +557,8 @@ contains
 
         dtau_sympl = dtau/sqrt(2.0_dp)
 
-!$omp parallel do default(shared) private(i,j,ierr,f,integ,z,z5,theta_b,phi_b,theta_v,phi_v) schedule(static)
+!$omp parallel do default(shared) firstprivate(f,integ) &
+!$omp& private(i,j,ierr,z,z5,theta_b,phi_b,theta_v,phi_v) schedule(static)
         do i = 1, n_particles
             z5 = z0(:, i)
             call vmec_to_boozer(z5(1), z5(2), z5(3), theta_b, phi_b)
@@ -598,7 +618,8 @@ contains
         ntau_substeps = max(1, ceiling(dtau/dtaumin))
         dtau_sympl = dtaumin/sqrt(2.0_dp)
 
-!$omp parallel do default(shared) private(i,j,ierr,f,integ,z,z5,x_ref,x_integ) schedule(static)
+!$omp parallel do default(shared) firstprivate(f,integ) &
+!$omp& private(i,j,ierr,z,z5,x_ref,x_integ) schedule(static)
         do i = 1, n_particles
             x_ref = z0(1:3, i)
             call ref_to_integ(x_ref, x_integ)
@@ -656,7 +677,8 @@ contains
         ntau_substeps = max(1, ceiling(dtau/dtaumin))
         dtau_sympl = dtaumin/sqrt(2.0_dp)
 
-!$omp parallel do default(shared) private(i,j,ierr,f,integ,z,z5,z_chart,x_ref,x_integ) schedule(static)
+!$omp parallel do default(shared) firstprivate(f,integ) &
+!$omp& private(i,j,ierr,z,z5,z_chart,x_ref,x_integ) schedule(static)
         do i = 1, n_particles
             call vmec_to_chartmap(z0(:, i), z_chart)
             x_ref = z_chart(1:3)
