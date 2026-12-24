@@ -205,7 +205,7 @@ contains
   ! the identical particle. fo_init places the Larmor offset itself.
   subroutine init_fo(fo, z0, dtaumin)
     use orbit_fo_field, only: fo_eval_field
-    use params, only: orbit_coord
+        use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS
     type(fo_state_t), intent(out) :: fo
     real(dp), intent(in) :: z0(:)
     real(dp), intent(in) :: dtaumin
@@ -225,7 +225,7 @@ contains
     vpar_bar = z0(4)*z0(5)*dsqrt(2d0)
     vperp0 = dsqrt(max(2d0*mu*Bmod, 0d0))
     call fo_init(fo, z0(1:3), vpar_bar, vperp0, mu, 1d0, 1d0, &
-      dtaumin/dsqrt(2d0), ro0_bar, z0(4))
+                 dtaumin/dsqrt(2d0), ro0_bar, z0(4), cpp=orbit_model == ORBIT_CPP_BORIS)
   end subroutine init_fo
 
   ! Advance the full-orbit Boris pusher one normalized step and write back the
