@@ -50,7 +50,7 @@ module orbit_fo_boris
     !> and grows beyond it only through the undamped odd-even mode of the Boris scheme.
     real(dp), parameter :: CPP_MAX_VPERP = 0.1_dp
 
-  public :: fo_state_t, fo_init, fo_init_reference, fo_step, fo_energy, &
+  public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
               fo_step_rkng_adaptive, cpp_min_steps
 
@@ -754,6 +754,34 @@ contains
     st%v = v
     status = FO_OK
   end subroutine fo_step
+
+    ! Restart a Pauli particle on its guiding centre. A Boris step of any size
+    ! rotates x about x - (m/qB) b x v_perp, so the parasitic gyration ends without
+    ! displacing the guiding centre. mu stays, and the parallel velocity takes up
+    ! the energy m v**2/2 + mu B of the gyration.
+    subroutine cpp_restart(st, status)
+        type(fo_state_t), intent(inout) :: st
+        integer, intent(out) :: status
+        real(dp) :: u_p(3), u_gc(3), x_gc(3), b_p(3), b_gc(3), eperp(3)
+        real(dp) :: Bmod_p, Bmod_gc, vpar, vpar2
+
+        call locate(st%x, st%u, u_p, b_p, eperp, Bmod_p, status, &
+                    st%reference_field, st%coil_field)
+        if (status /= FO_OK) return
+        vpar = dot_product(st%v, b_p)
+        x_gc = st%x - st%mass*st%ro0/(st%charge*Bmod_p)*cross(b_p, st%v - vpar*b_p)
+        call locate(x_gc, u_p, u_gc, b_gc, eperp, Bmod_gc, status, &
+                    st%reference_field, st%coil_field)
+        if (status /= FO_OK) return
+        vpar2 = dot_product(st%v, st%v) + 2.0_dp*st%mu/st%mass*(Bmod_p - Bmod_gc)
+        if (vpar2 < 0.0_dp) then
+            status = FO_PARASITIC
+            return
+        end if
+        st%x = x_gc
+        st%u = u_gc
+        st%v = sign(sqrt(vpar2), vpar)*b_gc
+    end subroutine cpp_restart
 
   function fo_energy(st) result(energy)
     type(fo_state_t), intent(in) :: st
