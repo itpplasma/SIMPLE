@@ -1,6 +1,6 @@
 program test_fo_coils
-    ! orbit_coord = 2 on the NCSX coils: splined coil field against Biot-Savart,
-    ! position inversion and loss decision against the VMEC chart, and the classical
+    ! orbit_coord = 2 on the NCSX coils, thinned to every 16th vertex: splined coil
+    ! field against Biot-Savart, position inversion and loss decision against the VMEC chart, and the classical
     ! Pauli particle (orbit_model = 8) through init_fo and orbit_timestep_fo.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use simple, only: init_params, init_fo, orbit_timestep_fo, tracer_t
@@ -13,12 +13,14 @@ program test_fo_coils
                       ORBIT_CPP_BORIS, ORBIT_COORD_COILS
     use velo_mod, only: isw_field_type
     use magfie_sub, only: REFCOORDS
+    use coarse_coils, only: write_coarse_coils
     implicit none
 
     ! Alpha orbit widths of a reactor (a = 1.7 m, 5.9 T) at the size and field of the
     ! NCSX file.
     real(dp), parameter :: energy_ev = 900.0_dp
     integer, parameter :: steps = 256
+    character(*), parameter :: coils_file = 'coils_fo.simple'
     type(tracer_t) :: norb
     integer :: nfail
 
@@ -27,7 +29,8 @@ program test_fo_coils
     integmode = 0
     orbit_model = ORBIT_CPP_BORIS
     orbit_coord = ORBIT_COORD_COILS
-    field_input = 'coils.simple'
+    call write_coarse_coils('coils.simple', coils_file, 16)
+    field_input = coils_file
     coord_input = 'wout_ncsx.nc'
     call init_field(norb, 'wout_ncsx.nc', 5, 5, 5, integmode)
     call init_params(norb, 2, 4, energy_ev, steps, 1, 1.0e-13_dp)
@@ -52,7 +55,7 @@ contains
         real(dp), parameter :: dx = 1.0_dp
         integer :: i, k
 
-        call create_coils_field('coils.simple', coils)
+        call create_coils_field(coils_file, coils)
         err_b = 0.0_dp
         err_grad = 0.0_dp
         do i = 1, 24

@@ -1351,7 +1351,7 @@ set_tests_properties(test_bder_from_splines PROPERTIES
 
 # Cartesian coil-field path of orbit_model 7 and 8 (orbit_coord = 2)
 add_executable(test_fo_coils.x test_fo_coils.f90)
-target_link_libraries(test_fo_coils.x simple)
+target_link_libraries(test_fo_coils.x test_coarse_coils)
 add_dependencies(test_fo_coils.x ncsx_test_data)
 add_test(NAME test_fo_coils
     COMMAND test_fo_coils.x
