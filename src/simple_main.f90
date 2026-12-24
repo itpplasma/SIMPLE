@@ -534,8 +534,10 @@ contains
 
     !> Select the integration field and the bmin/bmax cache for tracing.
     subroutine init_tracing_field
-        use magfie_sub, only: TEST, init_magfie, spectre_field
+        use magfie_sub, only: TEST, BOOZER, init_magfie, spectre_field
+        use boozer_radial_bound, only: report_radial_component
         use find_bminmax_sub, only: find_bminmax
+        use params, only: ro0
         use timing, only: print_phase_time
 
         real(dp) :: x_start(3)
@@ -564,6 +566,8 @@ contains
             call ref_to_integ(zstart(1:3, 1), x_start)
             call find_bminmax(x_start(1), bmin, bmax)
         end if
+        if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
+            .not. gpu_compact_init) call report_radial_component(ro0)
     end subroutine init_tracing_field
 
     ! Reject orbit_model values this build does not implement, with a clear message,
