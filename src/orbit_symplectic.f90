@@ -28,6 +28,7 @@ use orbit_symplectic_euler1, only: sympl_euler1_residual, sympl_euler1_jacobian,
                                  midpoint_residual, midpoint_jacobian, lobatto3_jacobian
     use orbit_systems_generated, only: gc_geometry_gradient_transport
     use orbit_newton, only: newton_state_t, newton_begin, newton_advance, &
+                            end_radius_update, midpoint_end_pth, &
                             SYSTEM_EULER1, SYSTEM_EULER2, SYSTEM_MIDPOINT, &
                             SYSTEM_RK_GAUSS, SYSTEM_RK_LOBATTO, NEWTON_NMAX, &
                             WARNING_NONE, WARNING_ACCEPT, WARNING_REJECT_100, &
@@ -86,7 +87,7 @@ contains
 
     logical function accept_warning_axis_crossing(si, x, xlast, tolref, rtol)
         type(symplectic_integrator_t), intent(in) :: si
-        real(dp), intent(in) :: x(5), xlast(5), tolref(5), rtol
+        real(dp), intent(in) :: x(4), xlast(4), tolref(4), rtol
 
         accept_warning_axis_crossing = axis_crossing_converged( &
                                        symplectic_newton_warning_mode, si%z(1), x, &
@@ -401,21 +402,18 @@ end subroutine jac_sympl_euler2
 
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
-    recursive subroutine midpoint_system(si, f, fmid, x, fvec, jac)
-        ! Midpoint residual and Jacobian at x = (rend, thend, phend, pphend, rmid).
-        ! On return f holds the field at the end point, fmid at the midpoint.
+    recursive subroutine midpoint_system(si, f, x, fvec, jac)
+        ! Midpoint residual and Jacobian at x = (rmid, thend, phend, pphend).
+        ! On return f holds the field at the midpoint.
         type(symplectic_integrator_t), intent(in) :: si
-        type(field_can_t), intent(inout) :: f, fmid
-        real(dp), intent(in) :: x(5)
-        real(dp), intent(out) :: fvec(5), jac(5, 5)
+        type(field_can_t), intent(inout) :: f
+        real(dp), intent(in) :: x(4)
+        real(dp), intent(out) :: fvec(4), jac(4, 4)
 
-        call eval_field(f, x(5), 0.5d0*(x(2) + si%z(2)), 0.5d0*(x(3) + si%z(3)), 2)
+        call eval_field(f, x(1), 0.5d0*(x(2) + si%z(2)), 0.5d0*(x(3) + si%z(3)), 2)
         call get_derivatives2(f, 0.5d0*(x(4) + si%z(4)))
-        fmid = f
-        call eval_field(f, x(1), x(2), x(3), 2)
-        call get_derivatives2(f, x(4))
-        call midpoint_residual(si%dt, si%pthold, si%z, x, fmid, f, fvec)
-        call midpoint_jacobian(si%dt, si%pthold, si%z, x, fmid, f, jac)
+        call midpoint_residual(si%dt, si%pthold, si%z, x, f, fvec)
+        call midpoint_jacobian(si%dt, si%pthold, si%z, x, f, jac)
     end subroutine midpoint_system
 
 
@@ -481,7 +479,7 @@ end subroutine jac_sympl_euler2
                 call f_sympl_euler2(si, f, 3, x, fvec, 1)
                 call jac_sympl_euler2(si, f, x, fjac)
             case (SYSTEM_MIDPOINT)
-                call midpoint_newton_system(si, f, x, fvec, fjac)
+                call midpoint_system(si, f, x, fvec, fjac)
             case (SYSTEM_RK_GAUSS)
                 call f_rk_gauss(si, fs, s, x, fvec)
                 call jac_rk_gauss(si, fs, s, fjac)
@@ -549,29 +547,37 @@ pure logical function boundary_event_converged(fraction_width, radial_residual, 
     radial_residual <= radial_tolerance
 end function boundary_event_converged
 
-    recursive subroutine newton_midpoint(si, f, x, atol, rtol, maxit, xlast, status)
+    recursive subroutine newton_midpoint(si, f, x, atol, rtol, maxit, status)
+        ! The midpoint equations determine (rmid, thend, phend, pphend) without
+        ! rend, which then follows from p_theta(end) = 2 p_theta(mid) - pthold.
+        ! On return f holds the field at the end point.
         type(symplectic_integrator_t), intent(inout) :: si
         type(field_can_t), intent(inout) :: f
         real(dp), intent(inout) :: x(5)  ! = (rend, thend, phend, pphend, rmid)
         real(dp), intent(in) :: atol, rtol
         integer, intent(in) :: maxit
-        real(dp), intent(out) :: xlast(5)
         integer, intent(out) :: status
 
-        call newton_solve(SYSTEM_MIDPOINT, 5, si, x, atol, rtol, maxit, xlast, &
+        real(dp) :: y(4), ylast(4), pth_end
+        integer :: kit
+
+        y = [x(5), x(2:4)]
+        call newton_solve(SYSTEM_MIDPOINT, 4, si, y, atol, rtol, maxit, ylast, &
                           status, f=f)
+        if (status /= SYMPLECTIC_STEP_OK) return
+        pth_end = midpoint_end_pth(si, f, y, ylast)
+        ! The end radius deviates from its guess by about twice as much as the
+        ! midpoint radius from its own.
+        x(1) = max(-sympl_rmax, min(sympl_rmax, x(1) + 2d0*(y(1) - x(5))))
+        x(2:5) = [y(2:4), y(1)]
+        do kit = 1, maxit
+            call eval_field(f, x(1), x(2), x(3), 0)
+            call get_derivatives(f, x(4))
+            call end_radius_update(f, x(1), pth_end, status)
+            if (status /= SYMPLECTIC_STEP_MAXITER) return
+        end do
+        call count_event(EVT_MIDPOINT_MAXIT)
     end subroutine newton_midpoint
-
-    recursive subroutine midpoint_newton_system(si, f, x, fvec, jac)
-        type(symplectic_integrator_t), intent(in) :: si
-        type(field_can_t), intent(inout) :: f
-        real(dp), intent(in) :: x(5)
-        real(dp), intent(out) :: fvec(5), jac(5, 5)
-
-        type(field_can_t) :: fmid
-
-        call midpoint_system(si, f, fmid, x, fvec, jac)
-    end subroutine midpoint_newton_system
 
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
@@ -1190,7 +1196,7 @@ subroutine attempt_midpoint_step(si, f, status)
   integer, intent(out) :: status
 
         integer, parameter :: n = 5, maxit = 32
-        real(dp) :: x(n), xlast(n), z_start(4), z_guess(4)
+        real(dp) :: x(n), z_start(4), z_guess(4)
   logical :: crossed
 
   ! 32 as in the other schemes: the atol/rtol exits keep converged steps cheap,
@@ -1202,23 +1208,18 @@ subroutine attempt_midpoint_step(si, f, status)
         z_guess = predict_state(si, 0.5d0)
         x(5) = z_guess(1)
 
-  call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, xlast, status)
+        call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, status)
   if (status /= SYMPLECTIC_STEP_OK) return
 
   call apply_axis_chart_switch(x(1), x(2), crossed, status)
   if (status /= SYMPLECTIC_STEP_OK) return
 
   si%z = x(1:4)
-        if (extrap_field .and. .not. crossed) then
-            ! The carried momentum uses endpoint coordinates, not x(5).
-            ! Old-chart increments cannot extrapolate p_theta after a switch.
-    f%pth = f%pth + f%dpth(1)*(x(1)-xlast(1)) &
-      + f%dpth(2)*(x(2)-xlast(2)) + f%dpth(3)*(x(3)-xlast(3)) &
-      + f%dpth(4)*(x(4)-xlast(4))
-  else
-    call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-    call get_val(f, si%z(4))
-  end if
+        if (crossed) then
+            ! The first-order end values do not hold in the switched chart.
+            call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
+            call get_val(f, si%z(4))
+        end if
         call record_history(si, z_start,.not. crossed)
 end subroutine attempt_midpoint_step
 
@@ -1359,7 +1360,7 @@ recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
   integer, intent(out) :: ierr
 
   integer, parameter :: n = 5, maxit = 32
-        real(dp) :: x(n), xlast(n), z_start(4), z_guess(4)
+        real(dp) :: x(n), z_start(4), z_guess(4)
   integer :: ktau, step_status
   type(symplectic_integrator_t) :: accepted_integrator
   type(field_can_t) :: accepted_field
@@ -1375,8 +1376,7 @@ recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
                 x(1:4) = predict_state(si, 1d0)
                 z_guess = predict_state(si, 0.5d0)
                 x(5) = z_guess(1)
-      call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, xlast, &
-        step_status)
+                call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, step_status)
       if (step_status /= SYMPLECTIC_STEP_OK) then
         si = accepted_integrator
         f = accepted_field
@@ -1390,16 +1390,11 @@ recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
                 call apply_axis_chart_switch(x(1), x(2), crossed, ierr)
                 if (ierr /= SYMPLECTIC_STEP_OK) return
       si%z = x(1:4)
-                if (extrap_field .and. .not. crossed) then
-        ! Only the endpoint coordinates enter the carried momentum.
-                    ! Across a chart switch, evaluate p_theta at the new endpoint.
-        f%pth = f%pth + f%dpth(1)*(x(1)-xlast(1)) &
-          + f%dpth(2)*(x(2)-xlast(2)) + f%dpth(3)*(x(3)-xlast(3)) &
-          + f%dpth(4)*(x(4)-xlast(4))
-      else
-        call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-        call get_val(f, si%z(4))
-      end if
+                if (crossed) then
+                    ! The first-order end values do not hold in the switched chart.
+                    call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
+                    call get_val(f, si%z(4))
+                end if
                 call record_history(si, z_start,.not. crossed)
     end do
     return

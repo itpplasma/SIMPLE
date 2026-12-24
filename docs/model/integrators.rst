@@ -40,7 +40,7 @@ the second field derivatives.
 
    "Euler 1 (``1``)", "1", ":math:`r^{n+1}, p_\varphi^{n+1}`", ":math:`(r^{n+1},\vartheta^n,\varphi^n,p_\varphi^{n+1})`"
    "Euler 2 (``2``)", "1", ":math:`r^{n+1},\vartheta^{n+1},\varphi^{n+1}`", ":math:`(r^{n+1},\vartheta^{n+1},\varphi^{n+1},p_\varphi^n)`"
-   "Midpoint (``3``)", "2", ":math:`z^{n+1}` and :math:`r^{n+1/2}` (5)", "averaged angles and :math:`p_\varphi`, radius :math:`r^{n+1/2}`"
+   "Midpoint (``3``)", "2", ":math:`r^{n+1/2},\vartheta^{n+1},\varphi^{n+1},p_\varphi^{n+1}`", "averaged angles and :math:`p_\varphi`, radius :math:`r^{n+1/2}`"
    "Gauss–Legendre (``4``–``7``)", ":math:`2s`", "all :math:`s` stage states (:math:`4s`)", "the :math:`s = 1..4` stages"
    "Lobatto IIIA–IIIB (``15``)", "4", ":math:`4s-2 = 10`", "the :math:`s = 3` stages"
 
@@ -65,10 +65,13 @@ adjoint: :math:`p_\vartheta(r^{n+1},\vartheta^{n+1},\varphi^{n+1},p_\varphi^n)
 = p_\vartheta^n` fixes :math:`r^{n+1}`, the angle equations are implicit, and
 :math:`p_\varphi` is updated explicitly. **Midpoint** evaluates the field
 once at :math:`(r^{n+1/2},\bar\vartheta,\bar\varphi,\bar p_\varphi)` with
-averaged angles and momentum; the extra unknown :math:`r^{n+1/2}` satisfies
-:math:`p_\vartheta(z^{n+1/2}) = p_\vartheta^n + \tfrac h2\dot p_\vartheta`,
-which together with the full-step equation makes :math:`p_\vartheta^{n+1/2}`
-the average of both ends (``f_midpoint_part1``/``part2`` in
+averaged angles and momentum. The four unknowns
+:math:`(r^{n+1/2},\vartheta^{n+1},\varphi^{n+1},p_\varphi^{n+1})` satisfy
+:math:`p_\vartheta(z^{n+1/2}) = p_\vartheta^n + \tfrac h2\dot p_\vartheta`
+and the three averaged Hamilton equations, which do not contain
+:math:`r^{n+1}`. The end radius then follows from the scalar equation
+:math:`p_\vartheta(z^{n+1}) = 2p_\vartheta(z^{n+1/2}) - p_\vartheta^n`, which
+needs first field derivatives only (``newton_midpoint`` in
 ``src/orbit_symplectic.f90``). **Gauss–Legendre** solves the stage equations
 :math:`z_k = z^n + h\sum_l a_{kl}\dot z_l` for
 :math:`(p_\vartheta,\vartheta,\varphi,p_\varphi)` and updates them with the
