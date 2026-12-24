@@ -270,7 +270,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``0``
-     - Chart for the full-orbit field+geometry: full orbit currently supports only orbit_coord = 1 (Boozer/chartmap), which shares the production GC field.
+     -
    * - ``relerr``
      - ``real``
      - ``dp``

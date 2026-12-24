@@ -50,6 +50,10 @@ CASES = (
      "netcdffile = 'wout.nc'\nisw_field_type = 2\norbit_model = 7\n"
      "orbit_coord = 1",
      "needs coord_input = a Boozer chartmap"),
+    ("coil_orbit_without_coils",
+     "netcdffile = 'wout.nc'\nfield_input = 'wout.nc'\nisw_field_type = 5\n"
+     "integmode = 0\norbit_model = 8\norbit_coord = 2",
+     "needs field_input = a coils file"),
     ("volume_start_below_clamp",
      "netcdffile = 'wout.nc'\nisw_field_type = 2\nstartmode = 5\n"
      "num_surf = 1\nsbeg = 0.005d0\ngenerate_start_only = .True.",

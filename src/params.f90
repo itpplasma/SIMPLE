@@ -142,8 +142,11 @@ module params
     integer, parameter :: ORBIT_CPP_BORIS = 8
     integer :: orbit_model = ORBIT_GC
 
-    ! Chart for the full-orbit field+geometry: full orbit currently supports only
-    ! orbit_coord = 1 (Boozer/chartmap), which shares the production GC field.
+    ! Field and geometry of orbit_model = 7 and 8. 1 = Boozer chartmap, which shares
+    ! the production GC field. 2 = coil field splined in cylindrical position, pushed
+    ! without flux coordinates. The VMEC file only labels surfaces and decides losses.
+    integer, parameter :: ORBIT_COORD_BOOZER = 1
+    integer, parameter :: ORBIT_COORD_COILS = 2
     integer :: orbit_coord = 0
 
     integer :: kpart = 0 ! progress counter for particles

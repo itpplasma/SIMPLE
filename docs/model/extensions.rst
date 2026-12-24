@@ -9,8 +9,8 @@ Usage: :doc:`/user-guide/running`.
 Full-orbit tracing
 ------------------
 
-``orbit_model = 7`` (with ``orbit_coord = 1``) integrates the Lorentz motion
-in Cartesian position and velocity,
+``orbit_model = 7`` integrates the Lorentz motion in Cartesian position and
+velocity,
 
 .. math::
 
@@ -18,13 +18,24 @@ in Cartesian position and velocity,
    \frac{d\bar{\mathbf v}}{d\bar t} = \frac{1}{\bar\rho_0}\,\bar{\mathbf v}\times\mathbf B(\mathbf x),
 
 in the normalisation of :doc:`guiding-centre` (``src/orbit_fo_boris.f90``).
-:math:`\mathbf B(\mathbf x)` comes from the Boozer chartmap given as ``coord_input``; it is
-inverted to :math:`u = (\rho,\vartheta_B,\varphi_B)` by Newton iteration and
+With ``orbit_coord = 1``, :math:`\mathbf B(\mathbf x)` comes from the Boozer
+chartmap given as ``coord_input``. The position is inverted to
+:math:`u = (\rho,\vartheta_B,\varphi_B)` by Newton iteration and
 :math:`\mathbf B = \nabla\times\mathbf A` is assembled from the Boozer
 potentials :math:`A_\vartheta(s)`, :math:`A_\varphi(s)`, so that
 :math:`B^s = 0` exactly; a pseudo-Cartesian chart
 :math:`(\rho\cos\vartheta,\rho\sin\vartheta,\varphi)` keeps the inversion
-regular at the axis. The step is the Boris drift–rotate–drift scheme with
+regular at the axis. With ``orbit_coord = 2``, :math:`\mathbf B(\mathbf x)` is the
+Biot-Savart field of the coils given as ``field_input``, splined in
+:math:`(R,\varphi,Z)` over one field period around the last closed surface of the
+VMEC file given as ``coord_input`` (``src/orbit_fo_coils.f90``). The push then uses no
+flux coordinates. The VMEC file places the starts, labels the positions and
+decides losses. This mode needs ``integ_coords = 5`` and ``integmode = 0`` and is meant
+for vacuum equilibria, because the coil field lacks the plasma currents. The run
+stops if the splined field differs from Biot-Savart by more than
+:math:`10^{-3}|\mathbf B|` inside the surface.
+
+The step is the Boris drift–rotate–drift scheme with
 :math:`\bar{\mathbf t} = \mathbf B\,h/(2\bar\rho_0)`:
 
 .. math::
@@ -42,7 +53,7 @@ the gyro-angle per step is :math:`\Delta\tau\,B/\rho_0`: ``npoiper2`` must
 make :math:`2\pi R_0 B/(\texttt{npoiper2}\,\rho_0) \ll 1`. The particle
 starts one gyroradius from the sampled guiding centre (``init_fo`` in
 ``src/simple.f90``). A marker is lost when the particle reaches the last
-closed surface :math:`\rho = 1`, where the chartmap and its field end. Full
+closed surface :math:`\rho = 1`, where the chart ends. Full
 orbits therefore also lose markers whose guiding centre stays up to one
 gyroradius inside that surface. Full-orbit tracing does not support walls,
 collisions or classification.
@@ -67,6 +78,19 @@ step is set by the guiding-centre orbit, not by the gyro-angle, so
 Lubich and Shi 2023). The conserved energy is
 :math:`\tfrac12|\bar{\mathbf v}|^2 + \mu|B|`. Losses, walls, collisions and
 classification are as for ``orbit_model = 7``.
+
+Coil run with the classical Pauli particle:
+
+.. code-block:: fortran
+
+   netcdffile   = 'wout.nc'
+   coord_input  = 'wout.nc'
+   field_input  = 'coils.simple'
+   integ_coords = 5
+   integmode    = 0
+   orbit_model  = 8
+   orbit_coord  = 2
+   npoiper2     = 256
 
 SPECTRE equilibria
 ------------------

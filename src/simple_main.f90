@@ -567,21 +567,33 @@ contains
     ! before any tracing starts. Only guiding-center (the default symplectic path)
     ! and full orbit (the gyro-resolved Boris pusher) are available here.
     subroutine validate_orbit_model_config
-        use params, only: tcut, coord_input
+        use params, only: tcut, coord_input, field_input, ORBIT_COORD_BOOZER, &
+                          ORBIT_COORD_COILS
         use field_boozer_chartmap, only: is_boozer_chartmap
+        use field_file_kind, only: field_file_kind_of, FIELD_FILE_COILS
+        use magfie_sub, only: REFCOORDS
 
         select case (orbit_model)
         case (ORBIT_GC)
             continue
         case (ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS)
-            if (orbit_coord /= 1) error stop &
-                'orbit_model=ORBIT_FULL_ORBIT supports only orbit_coord=1 (Boozer)'
             if (class_plot .or. fast_class .or. tcut > 0.0_dp) error stop &
                 'orbit_model=ORBIT_FULL_ORBIT does not support orbit classification'
-            ! The pusher builds B = curl A from the Boozer potential A(s) on the
-            ! coord_input geometry, which is consistent only in Boozer angles.
-            if (.not. is_boozer_chartmap(coord_input)) error stop &
-                'orbit_model=ORBIT_FULL_ORBIT needs coord_input = a Boozer chartmap'
+            select case (orbit_coord)
+            case (ORBIT_COORD_BOOZER)
+                ! The pusher builds B = curl A from the Boozer potential A(s) on the
+                ! coord_input geometry, which is consistent only in Boozer angles.
+                if (.not. is_boozer_chartmap(coord_input)) error stop &
+                    'orbit_coord=1 needs coord_input = a Boozer chartmap'
+            case (ORBIT_COORD_COILS)
+                if (field_file_kind_of(field_input) /= FIELD_FILE_COILS) error stop &
+                    'orbit_coord=2 needs field_input = a coils file'
+                if (isw_field_type /= REFCOORDS .or. integmode > 0) error stop &
+                    'orbit_coord=2 needs integ_coords=5 and integmode<=0'
+            case default
+                error stop 'orbit_model=7 and 8 need orbit_coord=1 (Boozer '// &
+                    'chartmap) or 2 (coil field in Cartesian position)'
+            end select
         case default
             error stop 'unsupported orbit_model (use 0 = guiding-center, '// &
                 '7 = full orbit or 8 = classical Pauli particle)'
@@ -661,7 +673,9 @@ contains
         use field_splined, only: splined_field_t, create_splined_field
         use field_vmec, only: vmec_field_t
         use reference_coordinates, only: init_reference_coordinates, ref_coords
-        use params, only: coord_input, field_input, wall_input, wall_units
+        use params, only: coord_input, field_input, wall_input, wall_units, &
+                          ORBIT_COORD_COILS
+        use orbit_fo_coils, only: fo_coils_init
         use field_can_mod, only: init_field_can_boozer_chartmap_compact, &
                                  set_refcoords_transform
         use libneo_coordinates, only: vmec_coordinate_system_t
@@ -676,6 +690,7 @@ contains
         class(magnetic_field_t), allocatable :: field_splined_vmec
         character(:), allocatable :: vmec_equilibrium_file
         logical :: use_boozer_chartmap, use_spectre, use_vmecpp
+        real(dp) :: coil_field_error
 
         ! Release the previous FO and guiding-centre tables when a library run
         ! changes fields.
@@ -824,6 +839,16 @@ contains
                         call move_magfie_refcoords_field(field_splined_vmec)
                     else
                         call move_magfie_refcoords_field(field_temp)
+                    end if
+                    if (orbit_model /= ORBIT_GC .and. &
+                        orbit_coord == ORBIT_COORD_COILS) then
+                        select type (ref_coords)
+                        class is (vmec_coordinate_system_t)
+                            call fo_coils_init(field_input, nper, coil_field_error)
+                        class default
+                            error stop 'orbit_coord=2 needs coord_input = a VMEC file'
+                        end select
+                        call print_phase_time('Cartesian coil field completed')
                     end if
                 end if
             end if
