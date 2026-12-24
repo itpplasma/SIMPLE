@@ -169,41 +169,37 @@ contains
     end subroutine check_euler2
 
     subroutine check_midpoint()
-        type(field_can_t) :: fm, fe
-        real(dp) :: dt, pthold, z(4), x(5), fvec(5), jac(5, 5), ref(5), rjac(5, 5)
+        type(field_can_t) :: fm
+        real(dp) :: dt, pthold, z(4), x(4), fvec(4), jac(4, 4), ref(4), rjac(4, 4)
 
         call random_field(fm)
-        call random_field(fe)
         dt = uniform(0.1d0, 1d0)
         pthold = uniform(-1d0, 1d0)
         call random_vector(z)
         call random_vector(x)
-        call midpoint_residual(dt, pthold, z, x, fm, fe, fvec)
-        call midpoint_jacobian(dt, pthold, z, x, fm, fe, jac)
+        call midpoint_residual(dt, pthold, z, x, fm, fvec)
+        call midpoint_jacobian(dt, pthold, z, x, fm, jac)
 
-  ref(1) = fm%dpth(1)*(fe%pth - pthold) + dt*(fm%dpth(1)*fm%dH(2) - fm%dpth(2)*fm%dH(1))
+        ref(1) = fm%dpth(1)*(fm%pth - pthold) &
+                 + 0.5d0*dt*(fm%dpth(1)*fm%dH(2) - fm%dpth(2)*fm%dH(1))
         ref(2) = fm%dpth(1)*(x(2) - z(2)) - dt*fm%dH(1)
     ref(3) = fm%dpth(1)*fm%hph*(x(3) - z(3)) - dt*(fm%dpth(1)*fm%vpar - fm%dH(1)*fm%hth)
       ref(4) = fm%dpth(1)*(x(4) - z(4)) + dt*(fm%dH(3)*fm%dpth(1) - fm%dH(1)*fm%dpth(3))
-        ref(5) = fm%dpth(1)*(fm%pth - pthold) &
-                 + 0.5d0*dt*(fm%dpth(1)*fm%dH(2) - fm%dpth(2)*fm%dH(1))
-        call old_midpoint_jacobian(dt, pthold, z, x, fm, fe, rjac)
+        call old_midpoint_jacobian(dt, pthold, z, x, fm, rjac)
         call compare('midpoint residual', fvec, ref)
-        call compare('midpoint jacobian', reshape(jac, [25]), reshape(rjac, [25]))
+        call compare('midpoint jacobian', reshape(jac, [16]), reshape(rjac, [16]))
     end subroutine check_midpoint
 
-    subroutine old_midpoint_jacobian(dt, pthold, z, x, f, fend, jac)
-        real(dp), intent(in) :: dt, pthold, z(4), x(5)
-        type(field_can_t), intent(in) :: f, fend
-        real(dp), intent(out) :: jac(5, 5)
+    subroutine old_midpoint_jacobian(dt, pthold, z, x, f, jac)
+        real(dp), intent(in) :: dt, pthold, z(4), x(4)
+        type(field_can_t), intent(in) :: f
+        real(dp), intent(out) :: jac(4, 4)
 
-        jac(2, 1) = 0d0
-        jac(2, 5) = f%d2pth(1)*(x(2) - z(2)) - dt*f%d2H(1)
+        jac(2, 1) = f%d2pth(1)*(x(2) - z(2)) - dt*f%d2H(1)
         jac(2, 2:3) = 0.5d0*(f%d2pth(2:3)*(x(2) - z(2)) - dt*f%d2H(2:3))
         jac(2, 2) = jac(2, 2) + f%dpth(1)
         jac(2, 4) = 0.5d0*(f%d2pth(7)*(x(2) - z(2)) - dt*f%d2H(7))
-        jac(3, 1) = 0d0
-        jac(3, 5) = (f%d2pth(1)*f%hph + f%dpth(1)*f%dhph(1))*(x(3) - z(3)) &
+        jac(3, 1) = (f%d2pth(1)*f%hph + f%dpth(1)*f%dhph(1))*(x(3) - z(3)) &
                     - dt*(f%d2pth(1)*f%vpar + f%dpth(1)*f%dvpar(1) &
                           - f%d2H(1)*f%hth - f%dH(1)*f%dhth(1))
        jac(3, 2:3) = 0.5d0*((f%d2pth(2:3)*f%hph + f%dpth(1)*f%dhph(2:3))*(x(3) - z(3)) &
@@ -212,8 +208,7 @@ contains
         jac(3, 3) = jac(3, 3) + f%dpth(1)*f%hph
         jac(3, 4) = 0.5d0*(f%d2pth(7)*f%hph*(x(3) - z(3)) &
                        - dt*(f%d2pth(7)*f%vpar + f%dpth(1)*f%dvpar(4) - f%d2H(7)*f%hth))
-        jac(4, 1) = 0d0
-        jac(4, 5) = f%d2pth(1)*(x(4) - z(4)) + dt*(f%d2H(3)*f%dpth(1) &
+        jac(4, 1) = f%d2pth(1)*(x(4) - z(4)) + dt*(f%d2H(3)*f%dpth(1) &
                          + f%dH(3)*f%d2pth(1) - f%d2H(1)*f%dpth(3) - f%dH(1)*f%d2pth(3))
         jac(4, 2) = 0.5d0*(f%d2pth(2)*(x(4) - z(4)) + dt*(f%d2H(5)*f%dpth(1) &
                         + f%dH(3)*f%d2pth(2) - f%d2H(2)*f%dpth(3) - f%dH(1)*f%d2pth(5)))
@@ -221,31 +216,18 @@ contains
                         + f%dH(3)*f%d2pth(3) - f%d2H(3)*f%dpth(3) - f%dH(1)*f%d2pth(6)))
         jac(4, 4) = 0.5d0*(f%d2pth(7)*(x(4) - z(4)) + dt*(f%dH(3)*f%d2pth(7) &
             + f%d2H(9)*f%dpth(1) - f%d2H(7)*f%dpth(3) - f%dH(1)*f%d2pth(9))) + f%dpth(1)
-        jac(5, 1) = 0d0
-        jac(5, 5) = f%d2pth(1)*(f%pth - pthold) + f%dpth(1)*f%dpth(1) &
+        jac(1, 1) = f%d2pth(1)*(f%pth - pthold) + f%dpth(1)*f%dpth(1) &
                     + 0.5d0*dt*(f%d2pth(1)*f%dH(2) + f%dpth(1)*f%d2H(2) &
                                 - f%d2pth(2)*f%dH(1) - f%dpth(2)*f%d2H(1))
-        jac(5, 2) = 0.5d0*(f%d2pth(2)*(f%pth - pthold) + f%dpth(1)*f%dpth(2) &
+        jac(1, 2) = 0.5d0*(f%d2pth(2)*(f%pth - pthold) + f%dpth(1)*f%dpth(2) &
                            + 0.5d0*dt*(f%d2pth(2)*f%dH(2) + f%dpth(1)*f%d2H(4) &
                                        - f%d2pth(4)*f%dH(1) - f%dpth(2)*f%d2H(2)))
-        jac(5, 3) = 0.5d0*(f%d2pth(3)*(f%pth - pthold) + f%dpth(1)*f%dpth(3) &
+        jac(1, 3) = 0.5d0*(f%d2pth(3)*(f%pth - pthold) + f%dpth(1)*f%dpth(3) &
                            + 0.5d0*dt*(f%d2pth(3)*f%dH(2) + f%dpth(1)*f%d2H(5) &
                                        - f%d2pth(5)*f%dH(1) - f%dpth(2)*f%d2H(3)))
-        jac(5, 4) = 0.5d0*(f%d2pth(7)*(f%pth - pthold) + f%dpth(1)*f%dpth(4) &
+        jac(1, 4) = 0.5d0*(f%d2pth(7)*(f%pth - pthold) + f%dpth(1)*f%dpth(4) &
                            + 0.5d0*dt*(f%d2pth(7)*f%dH(2) + f%dpth(1)*f%d2H(8) &
                                        - f%d2pth(8)*f%dH(1) - f%dpth(2)*f%d2H(7)))
-        jac(1, 1) = f%dpth(1)*fend%dpth(1)
-        jac(1, 2) = 0.5d0*(f%d2pth(2)*(fend%pth - pthold) + dt*(f%d2pth(2)*f%dH(2) &
-                      + f%dpth(1)*f%d2H(4) - f%dpth(2)*f%d2H(2) - f%d2pth(4)*f%dH(1))) &
-                    + f%dpth(1)*fend%dpth(2)
-        jac(1, 3) = 0.5d0*(f%d2pth(3)*(fend%pth - pthold) + dt*(f%d2pth(3)*f%dH(2) &
-                      + f%dpth(1)*f%d2H(5) - f%dpth(2)*f%d2H(3) - f%d2pth(5)*f%dH(1))) &
-                    + f%dpth(1)*fend%dpth(3)
-        jac(1, 4) = 0.5d0*(f%d2pth(7)*(fend%pth - pthold) + dt*(f%d2pth(7)*f%dH(2) &
-                      + f%dpth(1)*f%d2H(8) - f%dpth(2)*f%d2H(7) - f%d2pth(8)*f%dH(1))) &
-                    + f%dpth(1)*fend%dpth(4)
-        jac(1, 5) = f%d2pth(1)*(fend%pth - pthold) + dt*(f%d2pth(1)*f%dH(2) &
-                         + f%dpth(1)*f%d2H(2) - f%dpth(2)*f%d2H(1) - f%d2pth(2)*f%dH(1))
     end subroutine old_midpoint_jacobian
 
     !> Contribution of stage l to the rates and their gradients with respect

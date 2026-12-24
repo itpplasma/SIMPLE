@@ -334,10 +334,11 @@ contains
     end subroutine emit_euler2
 
     subroutine emit_midpoint(unit)
-        ! x = (r, theta, phi, p_phi) at the end point and r at the midpoint.
+        ! x = (r at the midpoint, theta, phi, p_phi at the end point). r at the end
+        ! point follows from p_theta(end) = 2 p_theta(mid) - pthold.
         integer, intent(in) :: unit
-        type(stage_t) :: fm, fe
-        type(expr_t) :: res(5), dt, pthold, half, pthdotbar, mid(4)
+        type(stage_t) :: fm
+        type(expr_t) :: res(4), dt, pthold, half, pthdotbar, mid(4)
         integer :: i
 
         call new_kernel()
@@ -350,19 +351,17 @@ contains
         do i = 2, 4
             mid(i) = sym('mid'//itoa(i))
         end do
-        fm = stage('fmid', x(5), mid(2), mid(3), mid(4))
-        fe = stage('fend', x(1), x(2), x(3), x(4))
+        fm = stage('fmid', x(1), mid(2), mid(3), mid(4))
         pthdotbar = d(fm%pth, 1)*d(fm%H, 2) - d(fm%pth, 2)*d(fm%H, 1)
-        res(1) = d(fm%pth, 1)*(fe%pth - pthold) + dt*pthdotbar
+        res(1) = d(fm%pth, 1)*(fm%pth - pthold) + half*dt*pthdotbar
         res(2) = d(fm%pth, 1)*(x(2) - z(2)) - dt*d(fm%H, 1)
         res(3) = d(fm%pth, 1)*fm%hph*(x(3) - z(3)) &
                  - dt*(d(fm%pth, 1)*fm%vpar - d(fm%H, 1)*fm%hth)
         res(4) = d(fm%pth, 1)*(x(4) - z(4)) &
                  + dt*(d(fm%H, 3)*d(fm%pth, 1) - d(fm%H, 1)*d(fm%pth, 3))
-        res(5) = d(fm%pth, 1)*(fm%pth - pthold) + half*dt*pthdotbar
         mid(1) = num(0)
-        call emit_pair(unit, 'midpoint', res, 5, [character(4) :: 'fmid', 'fend'], &
-                       [character(6) :: 'dt', 'pthold', 'z', 'x'], ['(4)', '(5)'], &
+        call emit_pair(unit, 'midpoint', res, 4, ['fmid'], &
+                       [character(6) :: 'dt', 'pthold', 'z', 'x'], ['(4)', '(4)'], &
                        mid=mid, mid_factor=half)
     end subroutine emit_midpoint
 

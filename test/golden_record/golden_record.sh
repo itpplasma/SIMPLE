@@ -201,6 +201,17 @@ main() {
            2>/dev/null; then
         baseline_set=albert_plasma_grid
     fi
+    # A reference that solves the midpoint step together with its end radius
+    # leaves the end point less converged, so its SPECTRE losses depend on the
+    # Newton tolerance. Compare them through the records of the 4-equation
+    # solve, only for a candidate that has it.
+    local midpoint_marker=src/orbit_newton.f90
+    if [ -z "$baseline_set" ] && \
+       grep -q end_radius_update "$PROJECT_ROOT_CUR/$midpoint_marker" && \
+       ! grep -q end_radius_update "$PROJECT_ROOT_REF/$midpoint_marker" \
+           2>/dev/null; then
+        baseline_set=midpoint_end_radius
+    fi
     if [ -n "$baseline_set" ]; then
         comparison_ref="$RUN_DIR_CUR.reference"
         local case_name baseline
