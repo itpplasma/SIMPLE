@@ -50,7 +50,7 @@ module orbit_fo_boris
     !> and grows beyond it only through the undamped odd-even mode of the Boris scheme.
     real(dp), parameter :: CPP_MAX_VPERP = 0.1_dp
 
-  public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
+    public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
               fo_step_rkng_adaptive, cpp_min_steps
 

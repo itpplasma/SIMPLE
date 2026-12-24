@@ -22,8 +22,8 @@ module diag_counters
         EVT_WARNING_MAXIT_REJECT_100, EVT_WARNING_MAXIT_REJECT_1E4, &
         EVT_WARNING_MAXIT_REJECT_LARGE, EVT_WARNING_MAXIT_NONFINITE, &
         EVT_RETRY_EXHAUSTED, EVT_WARNING_AXIS_CROSSING_ACCEPT, &
-            EVT_TOROIDAL_REGULARIZATION, EVT_AXIS_FO_BRIDGE, EVT_RECOVERY_STORM, &
-            EVT_CPP_RESTART, N_EVENT
+              EVT_TOROIDAL_REGULARIZATION, EVT_AXIS_FO_BRIDGE, EVT_RECOVERY_STORM, &
+              EVT_CPP_RESTART, N_EVENT
     public :: diag_counters_init, count_event, diag_counters_total, &
         diag_counters_reset, event_name
 

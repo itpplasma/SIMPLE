@@ -19,7 +19,7 @@ program test_fo_boris
     use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_step_rkng, &
                               fo_step_rkng_adaptive, &
                     fo_energy, fo_mu, fo_to_gc, accept_or_fail, FO_OK, FO_LOCATE_FAIL, &
-                              FO_PARASITIC
+                              FO_PARASITIC, cpp_restart
   use orbit_fo_field, only: fo_eval_field
   use reference_coordinates, only: ref_coords
   use params, only: field_input, coord_input, integmode, relerr, dtaumin, orbit_coord, &
@@ -412,12 +412,14 @@ contains
     end subroutine run_cpp
 
     ! A Pauli particle whose v_perp is far above the drift carries the odd-even mode
-    ! of the scheme. The step must report it as a numerical fault, not go on.
+    ! of the scheme. The step must report it. The restart must keep the guiding
+    ! centre and the energy and put all kinetic energy into the parallel motion.
     subroutine check_cpp_parasitic_mode(nfail)
         integer, intent(inout) :: nfail
         real(dp), parameter :: z0(5) = [0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.8_dp]
         type(fo_state_t) :: st
-        real(dp) :: speed, side(3)
+        real(dp) :: speed, side(3), before(3), after(3), vpar, bgc, energy
+        real(dp) :: bmod, Acov(3), dA(3, 3), dBmod(3), hcov(3)
         integer :: ierr
 
         orbit_model = ORBIT_CPP_BORIS
@@ -428,6 +430,21 @@ contains
         st%v = st%v + 0.3_dp*speed*side/norm2(side)
         call fo_step(st, ierr)
         call check('cpp reports the parasitic mode', ierr == FO_PARASITIC, nfail)
+
+        call fo_eval_field([sqrt(z0(1)), z0(2), z0(3)], Acov, dA, bmod, dBmod, hcov)
+        energy = fo_energy(st) + st%mu*bmod
+        call fo_to_gc(st, before(1), before(2), before(3), vpar, ierr)
+        call cpp_restart(st, ierr)
+        call check('cpp restart succeeds', ierr == FO_OK, nfail)
+        call fo_to_gc(st, after(1), after(2), after(3), vpar, ierr, Bmod_gc=bgc)
+        call check('cpp restart keeps the guiding centre', &
+                   maxval(abs(after - before)) < 1.0e-9_dp, nfail)
+        call check('cpp restart keeps the energy', &
+                   abs(fo_energy(st) + st%mu*bgc - energy) < 1.0e-9_dp*energy, nfail)
+        call check('cpp restart ends the gyration', &
+                   abs(vpar - norm2(st%v)) < 1.0e-9_dp*speed, nfail)
+        call fo_step(st, ierr)
+        call check('cpp continues after the restart', ierr == FO_OK, nfail)
     end subroutine check_cpp_parasitic_mode
 
   subroutine run_fo(z0, ro0_bar, tag, nfail)
