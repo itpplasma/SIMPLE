@@ -1137,56 +1137,36 @@ contains
         wall_enabled = .true.
     end subroutine init_stl_wall_if_enabled
 
+    !> The first of field_file and coord_file that holds an equilibrium (VMEC wout,
+    !> DESC or GVEC), else the default.
     function select_vmec_equilibrium_file(vmec_file_default, field_file, coord_file) &
         result(vmec_file)
-        use libneo_coordinates, only: detect_refcoords_file_type, &
-                                      refcoords_file_vmec_wout
         character(*), intent(in) :: vmec_file_default
         character(*), intent(in) :: field_file
         character(*), intent(in) :: coord_file
         character(:), allocatable :: vmec_file
 
-        integer :: file_type, ierr
-        character(len=2048) :: message
-
-        vmec_file = trim(vmec_file_default)
-
-        if (len_trim(field_file) > 0) then
-            if (ends_with_nc(field_file)) then
-                call detect_refcoords_file_type(trim(field_file), file_type, &
-                                                ierr, message)
-                if (ierr == 0 .and. file_type == refcoords_file_vmec_wout) then
-                    vmec_file = trim(field_file)
-                    return
-                end if
-            end if
-        end if
-
-        if (len_trim(coord_file) > 0) then
-            if (ends_with_nc(coord_file)) then
-                call detect_refcoords_file_type(trim(coord_file), file_type, &
-                                                ierr, message)
-                if (ierr == 0 .and. file_type == refcoords_file_vmec_wout) then
-                    vmec_file = trim(coord_file)
-                    return
-                end if
-            end if
+        if (is_equilibrium(field_file)) then
+            vmec_file = trim(field_file)
+        else if (is_equilibrium(coord_file)) then
+            vmec_file = trim(coord_file)
+        else
+            vmec_file = trim(vmec_file_default)
         end if
     end function select_vmec_equilibrium_file
 
-    function ends_with_nc(filename) result(is_nc)
+    logical function is_equilibrium(filename)
+        use libneo_coordinates, only: detect_refcoords_file_type, &
+                                      refcoords_file_vmec_wout
         character(*), intent(in) :: filename
-        logical :: is_nc
-        integer :: n
+        integer :: file_type, ierr
+        character(len=2048) :: message
 
-        n = len_trim(filename)
-        is_nc = .false.
-        if (n >= 3) then
-            if (filename(n - 2:n) == '.nc') then
-                is_nc = .true.
-            end if
-        end if
-    end function ends_with_nc
+        is_equilibrium = .false.
+        if (len_trim(filename) == 0) return
+        call detect_refcoords_file_type(trim(filename), file_type, ierr, message)
+        is_equilibrium = ierr == 0 .and. file_type == refcoords_file_vmec_wout
+    end function is_equilibrium
 
     subroutine trace_parallel(norb)
         use netcdf_orbit_output, only: init_orbit_netcdf, close_orbit_netcdf, &

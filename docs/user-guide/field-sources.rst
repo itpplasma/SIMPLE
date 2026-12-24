@@ -11,15 +11,16 @@ Input files
 -----------
 
 ``field_input`` (default ``''``)
-   The magnetic field: VMEC ``wout`` (``.nc``), Boozer chartmap (``.nc``),
-   SPECTRE (``.h5``) or a coil file. The type is detected from the file.
+   The magnetic field: an equilibrium of VMEC (``wout``), DESC (HDF5) or GVEC
+   (state file), a Boozer chartmap (NetCDF), SPECTRE (HDF5) or a coil file. The
+   type is detected from the content.
 ``coord_input`` (default ``''``)
    The reference coordinates in which start points and results are given:
-   a VMEC ``wout`` file or a chartmap. Empty means ``netcdffile``, then
+   an equilibrium file or a chartmap. Empty means ``netcdffile``, then
    ``field_input``.
 ``netcdffile`` (default ``''``)
-   VMEC ``wout`` file; fallback for both keys above. Where a VMEC file is
-   required and all three are empty, ``wout.nc`` is used.
+   VMEC ``wout``, DESC or GVEC file; fallback for both keys above. Where an
+   equilibrium is required and all three are empty, ``wout.nc`` is used.
 
 Integration coordinates
 -----------------------
@@ -48,17 +49,17 @@ Value  Name         Coordinates                             Use
 -1     TEST         :math:`(r, \vartheta, \varphi)`         analytic tokamak for tests
 =====  ===========  ======================================  ==============================
 
-VMEC equilibria
----------------
+VMEC, DESC and GVEC equilibria
+------------------------------
 
 .. code-block:: fortran
 
    &config
-   netcdffile = 'wout.nc'
-   isw_field_type = 2      ! Boozer
+   netcdffile = 'wout.nc'  ! or a DESC or GVEC file
+   integ_coords = 0        ! canonical flux coordinates
    /
 
-SIMPLE splines VMEC's :math:`R`, :math:`Z` and :math:`\lambda` over :math:`s`
+SIMPLE splines the equilibrium's :math:`R`, :math:`Z` and :math:`\lambda` over :math:`s`
 (order ``ns_s``, default 5) and the angles (order ``ns_tp``, default 5, on
 :math:`m_\text{max}\,` ``multharm`` :math:`+1` poloidal and
 :math:`n_\text{max}\,` ``multharm`` :math:`+1` toroidal points, ``multharm``

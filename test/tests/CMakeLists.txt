@@ -813,6 +813,12 @@ target_link_libraries(test_allow_poor_equilibrium.x simple)
 add_test(NAME test_allow_poor_equilibrium COMMAND test_allow_poor_equilibrium.x)
 set_tests_properties(test_allow_poor_equilibrium PROPERTIES LABELS "unit")
 
+add_executable(test_equilibrium_input.x test_equilibrium_input.f90)
+target_link_libraries(test_equilibrium_input.x simple)
+add_test(NAME test_equilibrium_input
+    COMMAND test_equilibrium_input.x ${libneo_SOURCE_DIR}/test/equilibrium)
+set_tests_properties(test_equilibrium_input PROPERTIES LABELS "unit")
+
 add_executable(test_spectre_freeboundary.x test_spectre_freeboundary.f90)
 target_link_libraries(test_spectre_freeboundary.x simple)
 add_test(NAME test_spectre_freeboundary
