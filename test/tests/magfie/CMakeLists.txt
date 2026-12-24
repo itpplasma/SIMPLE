@@ -174,10 +174,6 @@ set_tests_properties(test_orbit_chartmap_comparison PROPERTIES
     LABELS "integration"
 )
 
-if(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
-    set_tests_properties(test_orbit_chartmap_comparison PROPERTIES WILL_FAIL TRUE)
-endif()
-
 add_test(NAME test_chartmap_wall_losses
     COMMAND $<TARGET_FILE:test_chartmap_wall_losses.x>
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/..
@@ -186,10 +182,6 @@ set_tests_properties(test_chartmap_wall_losses PROPERTIES
     TIMEOUT 300
     LABELS "integration;slow"
 )
-
-if(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
-    set_tests_properties(test_chartmap_wall_losses PROPERTIES WILL_FAIL TRUE)
-endif()
 
 if(SIMPLE_ENABLE_PYTHON_TOOLS AND SIMPLE_HAVE_MAP2DISC)
     add_test(NAME test_orbit_chartmap_comparison_map2disc

@@ -100,7 +100,7 @@ def check_accounting(work, out, failures):
     # Trapped-passing split at the start against the mirror criterion on the
     # starting surface: trapped iff v_par^2 < 2 mu (Bmax - B), i.e.
     # perp_inv = (1 - lambda^2)/B > 1/Bmax.
-    m = re.search(r"bmin = *([0-9.E+-]+) *bmax = *([0-9.E+-]+)", out)
+    m = re.search(r"bmin =\s*([0-9.E+-]+)\s*bmax =\s*([0-9.E+-]+)", out)
     if not m:
         failures.append("classification: surface bmin/bmax line missing")
     else:

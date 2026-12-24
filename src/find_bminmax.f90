@@ -25,82 +25,53 @@ contains
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
     subroutine find_bminmax(s, bmin, bmax, angles)
-  !
-  use new_vmec_stuff_mod, only : nper
-  !
-  implicit none
-  !
-  integer,          parameter :: np=100, nt=100
-  !
+        use new_vmec_stuff_mod, only: nper
+        use magfie_sub, only: magfie
+        implicit none
+        integer, parameter :: np = 100, nt = 100
         integer :: it, ip
         real(dp), intent(in) :: s
         real(dp), intent(out) :: bmin, bmax
         real(dp), intent(out), optional :: angles(2, 2)
         real(dp) :: bmod, hp, ht, twopi
-  real(dp) :: tmin,tmax,pmin,pmax
-  real(dp), dimension(3) :: x,bder
-  !
-  twopi=8.d0*atan(1.d0)
-  ht=twopi/dble(nt)
-  hp=twopi/dble(nt*nper)
-  x(1)=s
-  x(2:3)=0.d0
-  !
-  call getbmod
-  !
-  tmin=0.d0
-  tmax=0.d0
-  pmin=0.d0
-  pmax=0.d0
-  bmin=bmod
-  bmax=bmod
-  !
-  do it=1,nt
-    x(2)=ht*dble(it)
-    do ip=1,np
-      x(3)=hp*dble(ip)
-  !
-      call getbmod
-  !
-      if(bmod.gt.bmax) then
-        bmax=bmod
-        tmax=x(2)
-        pmax=x(3)
-      elseif(bmod.lt.bmin) then
-        bmin=bmod
-        tmin=x(2)
-        pmin=x(3)
-      endif
-  !
-    enddo
-  enddo
-  !
+        real(dp) :: tmin, tmax, pmin, pmax
+        real(dp) :: x(3), bder(3), sqrtg, hcovar(3), hctrvr(3), hcurl(3)
+        twopi = 8.d0*atan(1.d0)
+        ht = twopi/dble(nt)
+        hp = twopi/dble(nt*nper)
+        x(1) = s
+        x(2:3) = 0.d0
+        ! Called directly: in an internal procedure with its own use statement
+        ! nvfortran 26.11 replaces the host's x and bmod by new local variables.
+        call magfie(x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
+        tmin = 0.d0
+        tmax = 0.d0
+        pmin = 0.d0
+        pmax = 0.d0
+        bmin = bmod
+        bmax = bmod
+        do it = 1, nt
+            x(2) = ht*dble(it)
+            do ip = 1, np
+                x(3) = hp*dble(ip)
+                call magfie(x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
+                if (bmod .gt. bmax) then
+                    bmax = bmod
+                    tmax = x(2)
+                    pmax = x(3)
+                elseif (bmod .lt. bmin) then
+                    bmin = bmod
+                    tmin = x(2)
+                    pmin = x(3)
+                end if
+            end do
+        end do
         call refine_bextremum(s, tmin, pmin, ht, hp, bmin)
-  !
         call refine_bextremum(s, tmax, pmax, ht, hp, bmax)
         if (present(angles)) then
             angles(:, 1) = [tmin, pmin]
             angles(:, 2) = [tmax, pmax]
         end if
-  !
-  !-----------
-  contains
-  !-----------
-  !
-  subroutine getbmod
-  use magfie_sub, only : magfie
-  !
-  implicit none
-  !
-  real(dp) :: sqrtg
-  real(dp), dimension(3) :: hcovar, hctrvr, hcurl
-  !
-  call magfie(x,bmod,sqrtg,bder,hcovar,hctrvr,hcurl)
-  !
-  end subroutine getbmod
-  !
-  !-----------
-  !
     end subroutine find_bminmax
 
     subroutine refine_bextremum(s, theta, phi, ht, hp, bextr)

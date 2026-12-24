@@ -38,6 +38,12 @@ elseif(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
     # Needed across SIMPLE and Fortran dependencies (e.g., libneo ODE integrators).
     add_compile_options($<$<COMPILE_LANGUAGE:Fortran>:-Mnoflushz>)
     add_compile_options($<$<COMPILE_LANGUAGE:Fortran>:-Kieee>)
+    # Dependencies built without -mp would keep local arrays in static memory,
+    # which OpenMP threads share.
+    add_compile_options($<$<COMPILE_LANGUAGE:Fortran>:-Mrecursive>)
+    # Automatic arrays otherwise come from the heap, in OpenACC builds from the
+    # locked managed-memory pool of the GPU runtime, at every field evaluation.
+    add_compile_options($<$<COMPILE_LANGUAGE:Fortran>:-Mstack_arrays>)
 endif()
 
 option(SIMPLE_DETERMINISTIC_FP "Disable fast-math for reproducible floating-point" OFF)

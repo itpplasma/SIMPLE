@@ -99,7 +99,7 @@ program test_splined_field_derivatives
     real(dp), parameter :: tol_rel = 1.0e-7_dp
     real(dp), parameter :: tol_abs = 1.0e-9_dp
     real(dp), parameter :: h_rho = 1.0e-4_dp
-    real(dp), parameter :: h_ang = 1.0e-5_dp
+    real(dp), parameter :: h_ang = 1.0e-4_dp
 
     real(dp) :: phi_period
     integer :: i

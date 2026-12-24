@@ -1,5 +1,6 @@
 program test_profiles
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number, random_seed
     use simple_profiles
     use collis_alp
     use params, only: facE_al, particle_energy_eV, resolve_particle_energy, &

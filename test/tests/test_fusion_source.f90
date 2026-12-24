@@ -1,5 +1,6 @@
 module fusion_source_fixture
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_seed
     implicit none
 contains
     subroutine analytic_magfie(x, bmod, jac, bder, hcov, hctr, hcurl)

@@ -5,6 +5,7 @@ program test_collision_slowing_down
     ! the Maxwell integral psi(x) rather than the Chandrasekhar G(x) used by
     ! the code. The ODE is integrated independently in physical time.
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_seed
     use collis_alp, only: stost, loacol_alpha, efcolf, velrat, enrat, &
                           set_uniform_coeffs
     implicit none

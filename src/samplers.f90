@@ -1,5 +1,6 @@
 module samplers
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number
     use util
 
     implicit none
@@ -49,7 +50,7 @@ contains
         bmax = maxval(bstart)
         bmin = minval(bstart)
 
-        print *, 'bmod00 = ', bmod00, 'bmin = ', bmin, 'bmax = ', bmax
+        print '(3(a,es24.16))', ' bmod00 = ', bmod00, ' bmin = ', bmin, ' bmax = ', bmax
     end subroutine init_starting_surf
 
     subroutine load_starting_points(zstart, filename)
@@ -312,7 +313,7 @@ contains
             zstart(5, ipart) = 2.0d0*(xi - 0.5d0)
         end do
 
-        print *, 'sample_spectre_surface: rho_g = ', rho_g, ' target = ', sbeg(1), &
+ print '(*(1x,g0))', 'sample_spectre_surface: rho_g = ', rho_g, ' target = ', sbeg(1), &
             ' flux_label = ', spectre_sbeg_is_toroidal_flux, ' bmod00 = ', bmod00, &
             ' bmin = ', bmin, ' bmax = ', bmax
         call save_starting_points(zstart)
@@ -356,7 +357,7 @@ contains
         end do
         bmod00 = bsum/real(nr*ntheta*nzeta, dp)
 
-        print *, 'init_spectre_start_bounds: rho = ', rho_lo, rho_hi, &
+        print '(*(1x,g0))', 'init_spectre_start_bounds: rho = ', rho_lo, rho_hi, &
             ' bmod00 = ', bmod00, ' bmin = ', bmin, ' bmax = ', bmax
     end subroutine init_spectre_start_bounds
 

@@ -1,5 +1,6 @@
 program test_deterministic_seed
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number
     use params, only: read_config
 
     implicit none

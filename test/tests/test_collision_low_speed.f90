@@ -4,6 +4,7 @@
 !> further time progress (ierr = 4). The Cartesian substep is regular there.
 program test_collision_low_speed
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_seed
     use collis_alp, only: stost, coleff, efcolf, velrat, enrat, &
                           set_uniform_coeffs, compute_collision_coeffs, &
                           clog_ref, clog_bratio, log_factor, nsorts

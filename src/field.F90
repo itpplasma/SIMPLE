@@ -142,12 +142,12 @@ contains
                 error stop
             case default
                 if (kind == FIELD_FILE_HDF5) then
-                    print *, 'field_from_file: ', trim(filename), ' is HDF5 but ', &
-                        'neither a field on a chartmap, a frozen-current field ', &
-                        '(u, kmax, coil_points), a SPECTRE equilibrium ', &
-                        '(input/physics/Nvol, output/Rbc), a VMEC wout, a ', &
-                        'DESC equilibrium nor a Boozer chartmap'
-                    print *, '  root members: ', hdf5_root_members(filename)
+                    print '(*(a))', ' field_from_file: ', trim(filename), &
+                        ' is HDF5 but neither a field on a chartmap, ', &
+                        'a frozen-current field (u, kmax, coil_points), ', &
+                        'a SPECTRE equilibrium (input/physics/Nvol, output/Rbc), ', &
+                        'a VMEC wout, a DESC equilibrium nor a Boozer chartmap'
+                    print '(2a)', '   root members: ', hdf5_root_members(filename)
                 else
                     print *, 'field_from_file: unknown NetCDF file type: ', &
                         trim(filename)
