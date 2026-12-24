@@ -21,7 +21,8 @@ program test_fo_boris
     fo_energy, fo_mu, fo_to_gc, accept_or_fail, FO_OK, FO_LOCATE_FAIL
   use orbit_fo_field, only: fo_eval_field
   use reference_coordinates, only: ref_coords
-  use params, only: field_input, coord_input, integmode, relerr, dtaumin, orbit_coord
+  use params, only: field_input, coord_input, integmode, relerr, dtaumin, orbit_coord, &
+                      orbit_model, ORBIT_GC, ORBIT_CPP_BORIS
   use velo_mod, only: isw_field_type
   use magfie_sub, only: BOOZER, magfie_refcoords, magfie_vmec
   use alpha_lifetime_sub, only: toroidal_regularized_position_map
@@ -64,7 +65,7 @@ program test_fo_boris
     ! Classical Pauli particle with the same pusher at 64 times the full-orbit step
     ! (256 steps per transit, h omega_c >> 1): the trapped orbit must bounce, which
     ! needs the mirror force, and conserve E = v^2/2 + mu|B|.
-   call run_cpp([0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.1_dp], ro0_bar, 'cpp trapped', nfail)
+    call run_cpp([0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.1_dp], 'cpp trapped', nfail)
 
     ! Runge-Kutta-Nystrom on the same orbits. Full orbit is genuinely
     ! y'' = f(t,y,y'), so RKNG applies directly with no reformulation -- the one
@@ -353,12 +354,14 @@ contains
         call check('rkng-adaptive '//tag//' step never failed', lost == 0, nfail)
     end subroutine rkng_adaptive_energy_error
 
-    subroutine run_cpp(z0, ro0_bar, tag, nfail)
-        real(dp), intent(in) :: z0(5), ro0_bar
+    ! Set up through init_fo, as a production run does, so that the test also covers
+    ! the selection of the mirror force by orbit_model.
+    subroutine run_cpp(z0, tag, nfail)
+        real(dp), intent(in) :: z0(5)
         character(*), intent(in) :: tag
         integer, intent(inout) :: nfail
         type(fo_state_t) :: st
-        real(dp) :: bmod, mu, vpar_bar, vperp0, E0, E, Emax, s, th, ph, vpar, bgc
+        real(dp) :: bmod, mu, vpar_bar, E0, E, Emax, s, th, ph, vpar, bgc
         real(dp) :: Acov(3), dA(3, 3), dBmod(3), hcov(3)
         integer :: it, ierr, nstep, lost, nbounce
         real(dp) :: vpar_prev
@@ -366,9 +369,9 @@ contains
         call fo_eval_field([sqrt(z0(1)), z0(2), z0(3)], Acov, dA, bmod, dBmod, hcov)
         mu = 0.5_dp*z0(4)**2*(1.0_dp - z0(5)**2)/bmod*2.0_dp
         vpar_bar = z0(4)*z0(5)*sqrt(2.0_dp)
-        vperp0 = sqrt(max(2.0_dp*mu*bmod, 0.0_dp))
-        call fo_init(st, z0(1:3), vpar_bar, vperp0, mu, 1.0_dp, 1.0_dp, &
-                     64.0_dp*dtaumin/sqrt(2.0_dp), ro0_bar, z0(4), cpp=.true.)
+        orbit_model = ORBIT_CPP_BORIS
+        call init_fo(st, z0, 64.0_dp*dtaumin)
+        orbit_model = ORBIT_GC
         E0 = 0.5_dp*vpar_bar**2 + mu*bmod
         Emax = 0.0_dp; lost = 0; nbounce = 0; vpar_prev = vpar_bar
         nstep = 20000
