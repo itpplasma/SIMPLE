@@ -500,8 +500,8 @@
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "EXPL_IMPL_EULER",
-          "default_value": "1",
+          "default": "MIDPOINT",
+          "default_value": "3",
           "documentation": "",
           "source": "src/params.f90",
           "validation": {

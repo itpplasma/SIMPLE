@@ -56,7 +56,7 @@ ntimstep = 10000                 ! macrosteps over trace_time (rows of confined_
 npoiper2 = 256                   ! integration microsteps per path length 2*pi*R0 at speed v0
 macrostep_time_grid = 'linear'   ! macrostep spacing: 'linear' or 'log' (last/first interval
 !                                  = 10, same total number of microsteps)
-integmode = 1                    ! integrator: 0 = RK45 (adaptive, non-canonical),
+integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical),
 !                                  1 = symplectic Euler (explicit-implicit),
 !                                  2 = symplectic Euler (implicit-explicit), 3 = midpoint,
 !                                  4-7 = Gauss 1-4 stages, 15 = Lobatto IIIA-IIIB 3 stages,

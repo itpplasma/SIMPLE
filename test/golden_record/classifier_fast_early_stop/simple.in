@@ -11,4 +11,5 @@ tcut = -1.0              ! no fractal cut
 class_plot = .False.     ! without class_plot, regular orbits stop after classification
 fast_class = .True.      ! stop tracing orbits once classified regular
 deterministic = .True.
+integmode = 1            ! symplectic Euler, kept for the stored results
 /
