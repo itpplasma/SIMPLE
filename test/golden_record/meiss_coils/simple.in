@@ -13,4 +13,5 @@ facE_al = 100.0d0        ! Energy scale factor (E_alpha / facE_al)
 canonical_grid_nr = 40
 canonical_grid_ntheta = 41
 canonical_grid_nphi = 42
+integmode = 1            ! symplectic Euler, kept for the stored results
 /

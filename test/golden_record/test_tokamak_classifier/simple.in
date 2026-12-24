@@ -7,4 +7,5 @@ ntestpart = 32           ! number of test particles
 isw_field_type = -1      ! TEST: analytic circular tokamak (no input files needed)
 deterministic = .True.   ! reproducible random walk
 tcut = 0.5d-2            ! classification cut time
+integmode = 1            ! symplectic Euler, kept for the stored results
 /

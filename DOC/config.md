@@ -13,11 +13,19 @@ setting at a time and compare loss statistics, not single trajectories.
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
 
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
-For symplectic Euler, keep `npoiper2 = 256` when strongly passing orbits are
-traced, and always with collisions (`swcoll = .true.`), which scatter markers
-into the passing region. Without collisions and with strongly passing orbits
-excluded (`contr_pp`, `notrace_passing`), 128 is usually enough, 64 only for
-short `trace_time`.
+The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
+second order, and `npoiper2 = 128` is usually enough without collisions.
+Symplectic Euler (`integmode = 1`, the default until December 2026) is of first
+order and can report spurious losses at 256 steps. Lost fraction of 1024 alphas
+(3.5 MeV, start at $s = 0.3$) after 1 s in the coil field of the ATEN stellarator:
+
+| `npoiper2` | 128 | 256 | 512 | 1024 | 2048 |
+|---|---|---|---|---|---|
+| midpoint | 0 | 0 | 0 | 0 | not run |
+| Euler | 0.180 | 0.134 | 0.027 | 0.002 | 0 |
+
+With collisions (`swcoll = .true.`), which scatter markers into the passing
+region, keep `npoiper2 = 256` or more for both.
 
 To check a coarser step, run the same `start.dat` at two values of `npoiper2`
 and compare the loss statistics at the full trace time:

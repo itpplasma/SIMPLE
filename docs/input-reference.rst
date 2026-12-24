@@ -257,7 +257,7 @@ Source: ``src/params.f90``.
      - ``integer``
      - ``default``
      - ``scalar``
-     - ``EXPL_IMPL_EULER``
+     - ``MIDPOINT``
      -
    * - ``orbit_model``
      - ``integer``

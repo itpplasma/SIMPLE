@@ -253,7 +253,7 @@ end module
         config = {v["name"]: v for v in SCHEMA["namelists"]["config"]["variables"]}
         self.assertEqual(poincare["nturns"]["default"], "200")
         self.assertEqual(config["nturns"]["default"], "8")
-        self.assertEqual(config["integmode"]["default_value"], "1")
+        self.assertEqual(config["integmode"]["default_value"], "3")
         self.assertTrue(config["netcdffile"]["source"].startswith("libneo/"))
 
 

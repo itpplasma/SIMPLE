@@ -8,4 +8,5 @@ netcdffile = 'wout.nc'
 isw_field_type = 2
 deterministic = .True.
 swcoll = .True.
+integmode = 1            ! symplectic Euler, kept for the stored results
 /
