@@ -5,7 +5,9 @@ module orbit_newton
     ! argument and runs on the device; the caller evaluates the field there.
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
     use util, only: twopi
-    use orbit_symplectic_base, only: sympl_rmax, rate_converged, &
+    use field_can_base, only: field_can_t
+    use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax, &
+                                     rate_converged, &
                                      SYMPLECTIC_STEP_OK, &
                                      SYMPLECTIC_STEP_OUTSIDE_DOMAIN, &
                                      SYMPLECTIC_STEP_MAXITER, &
@@ -42,7 +44,7 @@ module orbit_newton
         logical :: warning_mode, boundary_limited, step_limited, maxit_reached
     end type newton_state_t
 
-    public :: newton_begin, newton_advance
+    public :: newton_begin, newton_advance, end_radius_update, midpoint_end_pth
     public :: finite_newton_iterate, warning_maxiter_class, axis_crossing_converged
     public :: solve_euler2_system, matrix3_near_singular
     public :: limit_radial_newton_step, radial_boundary_reached
@@ -91,9 +93,8 @@ contains
             state%radial_indices(1) = 1
             state%tolref(2:3) = twopi
         case (SYSTEM_MIDPOINT)
-            state%nradial = 2
+            state%nradial = 1
             state%radial_indices(1) = 1
-            state%radial_indices(2) = 5
             state%tolref(2:3) = twopi
             state%tolref(4) = max(dabs(aphi), dabs(flux_scale))
         case (SYSTEM_RK_GAUSS)
@@ -294,6 +295,53 @@ contains
         if (state%warning == WARNING_ACCEPT) state%status = SYMPLECTIC_STEP_OK
     end subroutine newton_finish
 
+    pure real(dp) function midpoint_end_pth(si, f, x, xlast) result(pth)
+        ! p_theta at the end of a midpoint step: the field f at the last iterate
+        ! xlast, carried to the solution x by its gradient.
+        !$acc routine seq
+        type(symplectic_integrator_t), intent(in) :: si
+        type(field_can_t), intent(in) :: f
+        real(dp), intent(in) :: x(4), xlast(4)
+
+        pth = 2d0*(f%pth + f%dpth(1)*(x(1) - xlast(1))) &
+              + f%dpth(2)*(x(2) - xlast(2)) + f%dpth(3)*(x(3) - xlast(3)) &
+              + f%dpth(4)*(x(4) - xlast(4)) - si%pthold
+    end function midpoint_end_pth
+
+    subroutine end_radius_update(f, r, pth, status)
+        ! One Newton correction of the end radius r of a midpoint step from
+        ! p_theta(r) = pth, with the field values and gradients f at r. status
+        ! stays SYMPLECTIC_STEP_MAXITER until r is found. p_theta grows with r, so
+        ! a larger pth than on the outer boundary means a step that ends outside.
+        !$acc routine seq
+        type(field_can_t), intent(inout) :: f
+        real(dp), intent(inout) :: r
+        real(dp), intent(in) :: pth
+        integer, intent(out) :: status
+
+        ! The field values follow the accepted correction to first order and are
+        ! wrong by its square. The dynamics uses only p_theta, which is exact.
+        real(dp), parameter :: CORRECTION_MAX = 1d-5
+        real(dp) :: dr
+
+        status = SYMPLECTIC_STEP_MAXITER
+        dr = (pth - f%pth)/f%dpth(1)
+        if (.not. abs(dr) <= huge(dr)) then
+            status = SYMPLECTIC_STEP_LINEAR_SOLVE
+        else if (abs(r + dr) > sympl_rmax) then
+            if (abs(r) >= sympl_rmax) status = SYMPLECTIC_STEP_OUTSIDE_DOMAIN
+            r = sign(sympl_rmax, r + dr)
+        else
+            r = r + dr
+            if (abs(dr) >= CORRECTION_MAX) return
+            f%pth = pth
+            f%vpar = f%vpar + f%dvpar(1)*dr
+            f%Bmod = f%Bmod + f%dBmod(1)*dr
+            f%H = f%H + f%dH(1)*dr
+            status = SYMPLECTIC_STEP_OK
+        end if
+    end subroutine end_radius_update
+
     logical function accept_by_rate(xabs, tol, n, step_limited, dnorm_prev)
         ! Rate-based acceptance of the current Newton iterate; dnorm_prev carries
         ! the scaled norm of the previous correction between iterations.
@@ -429,14 +477,14 @@ contains
     pure logical function axis_crossing_converged(warning_mode, radius_start, x, &
                                                   xlast, tolref, rtol, &
                                                   warning_factor)
-        ! Near the polar-coordinate axis, the endpoint and midpoint radii can
-        ! change sign while the physical step and its angular/momentum components
-        ! have converged. Accept only that local chart crossing; the caller
+        ! x = (rmid, thend, phend, pphend). Near the polar-coordinate axis, the
+        ! endpoint and midpoint radii can change sign while the physical step and
+        ! its angular/momentum components have converged. Accept only that local chart crossing; the caller
         ! immediately maps the negative endpoint to the equivalent positive-radius
         ! chart.
         !$acc routine seq
         logical, intent(in) :: warning_mode
-        real(dp), intent(in) :: radius_start, x(5), xlast(5), tolref(5)
+        real(dp), intent(in) :: radius_start, x(4), xlast(4), tolref(4)
         real(dp), intent(in) :: rtol, warning_factor
         real(dp), parameter :: axis_radius = 1.0e-6_dp
 
@@ -446,8 +494,8 @@ contains
         if (.not. finite_newton_iterate(x)) return
         if (.not. finite_newton_iterate(xlast)) return
         if (.not. finite_newton_iterate(tolref)) return
-        if (x(1) >= 0.0_dp) return
-        if (max(abs(x(1)), abs(x(5))) > axis_radius) return
+        if (2.0_dp*x(1) - radius_start >= 0.0_dp) return
+        if (abs(x(1)) > axis_radius) return
         axis_crossing_converged = all(abs(x(2:4) - xlast(2:4)) <= &
                                       warning_factor*rtol*abs(tolref(2:4)))
     end function axis_crossing_converged

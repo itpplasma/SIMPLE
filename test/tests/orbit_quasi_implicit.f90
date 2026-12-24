@@ -178,7 +178,8 @@ contains
         call get_derivatives(fmid, 0.5*(x(4) + si%z(4)))
         call eval_field(f, x(1), x(2), x(3), 0)
         call get_derivatives(f, x(4))
-        call midpoint_residual(si%dt, si%pthold, si%z, x, fmid, f, fvec)
+        fvec(1) = f%pth - (2*fmid%pth - si%pthold)
+        call midpoint_residual(si%dt, si%pthold, si%z, [x(5), x(2:4)], fmid, fvec(2:5))
 
     end subroutine f_midpoint_quasi
 

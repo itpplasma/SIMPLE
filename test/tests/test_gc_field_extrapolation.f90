@@ -70,7 +70,7 @@ end module gc_extrapolation_oracle
 program test_gc_field_extrapolation
     use gc_extrapolation_oracle
     use field_can_mod, only: evaluate, field_can_t
-    use orbit_symplectic, only: orbit_sympl_init, newton_midpoint, &
+    use orbit_symplectic, only: orbit_sympl_init, &
         attempt_midpoint_step, orbit_timestep_sympl_midpoint, &
         newton_rk_gauss, orbit_timestep_sympl_rk_gauss
     use orbit_symplectic_base, only: symplectic_integrator_t, &
@@ -90,10 +90,10 @@ program test_gc_field_extrapolation
         end do
     end do
     axial = .false.
-    call check_midpoint(1.0e-3_dp, .false.)
-    call check_midpoint(1.0e-5_dp, .false.)
-    call check_midpoint(1.0e-3_dp, .true.)
-    call check_midpoint(1.0e-5_dp, .true.)
+    call check_midpoint(1.0e-6_dp, .false.)
+    call check_midpoint(1.0e-12_dp, .false.)
+    call check_midpoint(1.0e-6_dp, .true.)
+    call check_midpoint(1.0e-12_dp, .true.)
     if (failures /= 0) error stop 'GC field extrapolation oracle failed'
 contains
     subroutine initialize(si, f, tolerance, mode)
@@ -148,34 +148,36 @@ contains
     end subroutine check_gauss
 
     subroutine check_midpoint(tolerance, multiple_volume)
+        ! The step must solve the midpoint rule for (theta, phi, p_theta, p_phi),
+        ! with r at the midpoint from the quadratic p_theta(r).
         real(dp), intent(in) :: tolerance
         logical, intent(in) :: multiple_volume
-        type(symplectic_integrator_t) :: si, initial_si
-        type(field_can_t) :: f, initial_f
-        real(dp) :: x(5), previous(5), correction, expected(4), error, bound
+        type(symplectic_integrator_t) :: si
+        type(field_can_t) :: f
+        real(dp) :: start_state(4), end_state(4), mid(4), a, r, error, carried
         integer :: status
         sympl_rmax = merge(2.0_dp, 1.0_dp, multiple_volume)
         call initialize(si, f, tolerance, MIDPOINT)
-        initial_si = si
-        initial_f = f
-        x = [si%z, si%z(1)]
-        call newton_midpoint(si, f, x, si%atol, si%rtol, 32, previous, status)
-        if (status /= 0) error stop 'oracle midpoint stage solve'
-        correction = maxval(abs(x(1:4) - previous(1:4)))
-        si = initial_si
-        f = initial_f
         if (multiple_volume) then
             call orbit_timestep_sympl_midpoint(si, f, status)
         else
             call attempt_midpoint_step(si, f, status)
         end if
         if (status /= 0) error stop 'oracle midpoint production step'
-        expected = canonical_state(si%z)
-        error = abs(f%pth - expected(3))
-        bound = 10*correction**2 + 200*epsilon(1.0_dp)
-        print '(a,l1,a,4es12.3)', 'Midpoint multivolume=', multiple_volume, &
-            ' tol/correction/error/bound ', tolerance, correction, error, bound
-        if (error > bound) failures = failures + 1
+        start_state = canonical_state(START)
+        end_state = canonical_state(si%z)
+        mid = 0.5_dp*(start_state + end_state)
+        a = 0.1_dp*sin(mid(1)) + 0.2_dp*mid(4)
+        r = 2*mid(3)/(1 + sqrt(1 + 4*a*mid(3)))
+        error = maxval(abs(end_state - start_state &
+                           - HSTEP*canonical_rhs([r, mid(1), mid(2), mid(4)])))
+        carried = abs(f%pth - end_state(3))
+        print '(a,l1,a,3es12.3)', 'Midpoint multivolume=', multiple_volume, &
+            ' tol/equation/carried p_theta ', tolerance, error, carried
+        ! Tolerances scale with 2 pi and |p_phi| < 2 pi. The end radius is
+        ! corrected once more from within 1e-5, with |d2 p_theta/dr2| < 1.
+        if (error > 10*tolerance + 1.0e-10_dp) failures = failures + 1
+        if (carried > 1.0e-10_dp) failures = failures + 1
         sympl_rmax = 1.0_dp
     end subroutine check_midpoint
 end program test_gc_field_extrapolation
