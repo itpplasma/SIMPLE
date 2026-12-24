@@ -12,4 +12,5 @@ class_plot = .True.      ! write starting points at phi=const cut for classifica
 cut_in_per = 0d0         ! normalized phi-cut position within field period, [0:1], used if class_plot=.True.
 fast_class = .True.      ! if .True. quit immediately after fast classification
 deterministic = .True.
+integmode = 1            ! symplectic Euler, kept for the stored results
 /
