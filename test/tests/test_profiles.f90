@@ -1,5 +1,6 @@
 program test_profiles
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number, random_seed
     use simple_profiles
     use collis_alp
     use params, only: facE_al, particle_energy_eV, resolve_particle_energy, &
@@ -56,14 +57,11 @@ contains
         call random_seed(size=seedsize)
         allocate (legacy_seed(seedsize))
         call random_seed(get=legacy_seed)
-#ifdef __GFORTRAN__
-        ! Recorded runs rest on it. Other compilers get different seed words.
         if (any(legacy_seed /= ran_seed)) then
             print *, '  FAIL: untagged legacy seed state changed'
             passed = .false.
             nfail = nfail + 1
         end if
-#endif
         call reset_seed_if_deterministic(17)
         call random_number(first)
         call reset_seed_if_deterministic(17)

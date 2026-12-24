@@ -1,5 +1,6 @@
 program test_fusion_birth_equilibrium
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_seed
     use simple_api, only: simple_reset_config, simple_init, simple_sample, &
         simple_trace, simple_write_output
     use params, only: field_input, coord_input, startmode, num_surf, &

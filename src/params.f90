@@ -1,5 +1,6 @@
 module params
     use, intrinsic :: iso_fortran_env, only: int8, int64
+    use neo_random, only: random_number, random_seed
     use util, only: pi, c, e_charge, p_mass, ev
     use parmot_mod, only: ro0, rmu
     use new_vmec_stuff_mod, only: old_axis_healing, old_axis_healing_boundary, &

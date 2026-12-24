@@ -1,5 +1,6 @@
 module simple_main
     use, intrinsic :: iso_fortran_env, only: int8
+    use neo_random, only: random_number
 !$  use omp_lib
     use timing, only: get_wtime
     use util, only: sqrt2, twopi

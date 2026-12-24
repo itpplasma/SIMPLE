@@ -1,5 +1,6 @@
 program test_collision_substeps
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number, random_seed
     use collis_alp, only: stost, coleff, efcolf, velrat, enrat, &
                           set_uniform_coeffs, clog_ref, clog_bratio
     implicit none
@@ -47,7 +48,7 @@ program test_collision_substeps
             if (remaining == 0.0_dp) exit
         end do
         weak_error(k) = max(abs(target1 - exact1), abs(target2 - exact2))
-        seed = [(541 + 7919*i, i=1, nseed)]
+        seed = 541
         call random_seed(put=seed)
         average1 = 0.0_dp
         average2 = 0.0_dp
@@ -92,7 +93,7 @@ program test_collision_substeps
                                10.0_dp*initial(4)**2*exp(-1.0_dp)*variance_component + &
                                 15.0_dp*variance_component**2
             end if
-            seed = [(363 + 7919*i, i=1, nseed)]
+            seed = 363
             call random_seed(put=seed)
             energy = 0.0_dp
             fourth = 0.0_dp
@@ -148,7 +149,7 @@ program test_collision_substeps
     call fill_grid()
     do mode = 1, 4
         z = initial
-        seed = [(541 + 7919*i, i=1, nseed)]
+        seed = 541
         call random_seed(put=seed)
         call stost(z, duration, mode, ierr)
         call random_seed(get=seed_after)

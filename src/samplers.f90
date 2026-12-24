@@ -1,5 +1,6 @@
 module samplers
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use neo_random, only: random_number
     use util
 
     implicit none
