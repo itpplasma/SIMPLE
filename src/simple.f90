@@ -208,12 +208,16 @@ contains
         use orbit_fo_coils, only: fo_coils_cart, fo_coils_field
         use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS, &
                           ORBIT_COORD_BOOZER, ORBIT_COORD_COILS
+        use new_vmec_stuff_mod, only: nper, rmajor
+        use orbit_fo_boris, only: cpp_min_steps
         type(fo_state_t), intent(out) :: fo
         real(dp), intent(in) :: z0(:)
         real(dp), intent(in) :: dtaumin
         real(dp) :: ro0_bar, mu, vpar_bar, vperp0
         real(dp) :: u_gc(3), Bmod, Acov(3), dA(3, 3), dBmod(3), hcov(3)
         real(dp) :: x_gc(3), bvec(3)
+        integer :: min_steps
+        character(200) :: message
         if (z0(1) <= 0d0 .or. z0(1) >= 1d0) error stop &
             'full-orbit initialization requires 0 < s < 1'
 
@@ -229,6 +233,15 @@ contains
         case default
             error stop 'full-orbit tracing supports orbit_coord=1 (Boozer) or 2 (coils)'
         end select
+        if (orbit_model == ORBIT_CPP_BORIS) then
+            min_steps = cpp_min_steps(nper, 1d2*rmajor, ro0/Bmod)
+            if (twopi*1d2*rmajor < min_steps*dtaumin*(1d0 - 1d-9)) then
+                write (message, '(a,i0,a)') &
+                    'orbit_model=8 is unstable at this step, set npoiper2 >= ', &
+                    min_steps, ' (DOC/config.md)'
+                error stop trim(message)
+            end if
+        end if
         mu = .5d0*z0(4)**2*(1.d0 - z0(5)**2)/Bmod*2d0
         ro0_bar = ro0/dsqrt(2d0)
         vpar_bar = z0(4)*z0(5)*dsqrt(2d0)

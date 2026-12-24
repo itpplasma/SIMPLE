@@ -55,6 +55,7 @@ program test_fo_boris
   call check_reference_axis_bridge(nfail)
   call check_toroidal_position_map(nfail)
     call check_full_orbit_wrapper_success(nfail)
+    call check_cpp_min_steps(nfail)
 
   ! passing (lambda=0.9), trapped (lambda=0.2), and an inner orbit driven toward
   ! the axis (small s, lambda=0.7) to exercise the near-axis crossing.
@@ -353,6 +354,22 @@ contains
         end do
         call check('rkng-adaptive '//tag//' step never failed', lost == 0, nfail)
     end subroutine rkng_adaptive_energy_error
+
+    ! Step scans with 192 alphas (3.5 MeV, 5.87 T, minor radius 1.704 m). The guiding
+    ! centre loses none of them.
+    ! LandremanSengupta2019 section 5.4 (nfp 4, R0 124.6 m): 4 lost at 288 steps, 0 at 320.
+    ! DESC HELIOTRON vacuum (nfp 19, R0 17.9 m): 2 lost at 192 steps, 0 at 224.
+    subroutine check_cpp_min_steps(nfail)
+        use orbit_fo_boris, only: cpp_min_steps
+        integer, intent(inout) :: nfail
+        integer :: n
+
+        n = cpp_min_steps(4, 1.246d4, 4.59d0)
+ call check('CPP step limit excludes lossy steps, A = 73', n > 288 .and. n < 384, nfail)
+        n = cpp_min_steps(19, 1.79d3, 4.59d0)
+        call check('CPP step limit excludes lossy steps, 19 periods', &
+                   n > 192 .and. n < 288, nfail)
+    end subroutine check_cpp_min_steps
 
     ! Set up through init_fo, as a production run does, so that the test also covers
     ! the selection of the mirror force by orbit_model.

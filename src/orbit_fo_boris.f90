@@ -48,7 +48,7 @@ module orbit_fo_boris
 
   public :: fo_state_t, fo_init, fo_init_reference, fo_step, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
-              fo_step_rkng_adaptive
+              fo_step_rkng_adaptive, cpp_min_steps
 
 
     type :: fo_state_t
@@ -564,6 +564,22 @@ contains
     eperp = rotz(ew, ca, sa)
     status = FO_OK
   end subroutine locate
+
+    pure function cpp_min_steps(nfp, rmajor_cm, rlarmor_cm) result(n)
+        !> Fewest steps per path length 2 pi R0 at which the Pauli particle is stable.
+        !>
+        !> One Boris step with gyro-angle x = h omega_c >> 1 turns v_perp by pi - 4/x. The
+        !> variation of the field along the orbit, at most v nfp/R0, couples to twice the
+        !> deviation from pi, 8/x per step, and v_perp then grows until the particle is lost.
+        !> This needs h**2 omega_c v nfp/R0 of about 8. The limit used is 4, because
+        !> harmonics of the field period reach the resonance at smaller steps.
+        integer, intent(in) :: nfp
+        real(dp), intent(in) :: rmajor_cm, rlarmor_cm
+        integer :: n
+        real(dp), parameter :: PI = acos(-1.0_dp)
+
+        n = ceiling(PI*sqrt(nfp*rmajor_cm/rlarmor_cm))
+    end function cpp_min_steps
 
   ! Seed from a guiding-centre start record u0=(s, theta_B, phi_B) with parallel
   ! speed vpar0 and perpendicular speed vperp0. Place the particle a Larmor vector
