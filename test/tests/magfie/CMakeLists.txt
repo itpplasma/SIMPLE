@@ -12,6 +12,12 @@ set_tests_properties(test_magfie_coils PROPERTIES
 
 add_executable (test_coils_field_compare.x test_coils_field_compare.f90)
 target_link_libraries(test_coils_field_compare.x simple)
+add_dependencies(test_coils_field_compare.x ncsx_test_data)
+add_test(NAME test_coils_field_compare
+    COMMAND $<TARGET_FILE:test_coils_field_compare.x>
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/..
+)
+set_tests_properties(test_coils_field_compare PROPERTIES LABELS "integration")
 
 add_executable(test_magfie_refcoords_vmec.x test_magfie_refcoords_vmec.f90)
 target_link_libraries(test_magfie_refcoords_vmec.x simple)

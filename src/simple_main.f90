@@ -805,7 +805,14 @@ contains
                     call print_phase_time('Guiding-centre field tables completed')
                     return
                 end if
-                call field_from_file(field_input, field_temp)
+                if (self%integmode > 0 .and. &
+                    (isw_field_type == MEISS .or. isw_field_type == ALBERT)) then
+                    call field_from_file(field_input, field_temp, &
+                                         [canonical_grid_nr, canonical_grid_ntheta, &
+                                          canonical_grid_nphi])
+                else
+                    call field_from_file(field_input, field_temp)
+                end if
                 call print_phase_time('Field from file loading completed')
 
                 if (isw_field_type == REFCOORDS) then

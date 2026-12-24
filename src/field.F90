@@ -6,7 +6,8 @@ module field
     use field_base, only: magnetic_field_t
     use field_vmec, only: vmec_field_t, create_vmec_field
     use field_coils, only: coils_field_t, create_coils_field
-    use field_splined, only: splined_field_t, create_splined_field
+    use field_splined, only: splined_field_t, create_splined_field, &
+                             splined_potential_error
     use field_boozer_chartmap, only: boozer_chartmap_field_t, &
                                      create_boozer_chartmap_field, &
                                      is_boozer_chartmap
@@ -66,10 +67,12 @@ contains
         end select
     end subroutine field_clone
 
-    subroutine field_from_file(filename, field)
+    subroutine field_from_file(filename, field, grid)
         !> Create the field from a file, chosen by the file's content
         !> (field_file_kind). Coil files and fields on a chartmap become a
         !> splined_field_t on the reference coordinates.
+        !> grid sets the points of a coil field spline (default 62 x 63 x 64).
+        use, intrinsic :: iso_fortran_env, only: dp => real64
         use reference_coordinates, only: ref_coords
         ! Imported here, not by the module: fortio's IEEE symbols would make
         ! gfortran save and restore the FP environment in every procedure of
@@ -82,9 +85,11 @@ contains
 
         character(*), intent(in) :: filename
         class(magnetic_field_t), allocatable, intent(out) :: field
+        integer, intent(in), optional :: grid(3)
 
         type(coils_field_t) :: raw_coils
         type(splined_field_t), allocatable :: splined_coils
+        real(dp) :: error
         type(vmec_field_t) :: vmec_field
         type(boozer_chartmap_field_t), allocatable :: bc_temp
         type(spectre_field_t), allocatable :: spectre_temp
@@ -153,7 +158,19 @@ contains
         case (FIELD_FILE_COILS)
             call create_coils_field(filename, raw_coils)
             allocate (splined_coils)
-            call create_splined_field(raw_coils, ref_coords, splined_coils)
+            if (present(grid)) then
+                call create_splined_field(raw_coils, ref_coords, splined_coils, &
+                                          n_r=grid(1), n_th=grid(2), n_phi=grid(3))
+            else
+                call create_splined_field(raw_coils, ref_coords, splined_coils)
+            end if
+            if (splined_coils%regular_cartesian_direction) then
+                call splined_potential_error(raw_coils, splined_coils, error)
+                print '(a,es9.2)', ' Coil field spline: largest relative error of B ', &
+                    error
+                if (error > 1.0e-2_dp) print '(2a)', ' WARNING: the grid does not ', &
+                    'resolve the coil field, increase canonical_grid_*'
+            end if
             call move_alloc(splined_coils, field)
         case default
             print *, 'field_from_file: ', trim(filename), ' is neither HDF5, ', &
