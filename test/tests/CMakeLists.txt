@@ -1341,10 +1341,6 @@ add_test(NAME test_coordinate_refactoring
 set_tests_properties(test_coordinate_refactoring PROPERTIES
     LABELS "integration")
 
-if(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
-    set_tests_properties(test_coordinate_refactoring PROPERTIES WILL_FAIL TRUE)
-endif()
-
 add_executable(test_splined_field_derivatives.x test_splined_field_derivatives.f90)
 target_link_libraries(test_splined_field_derivatives.x simple)
 add_dependencies(test_splined_field_derivatives.x ncsx_test_data)

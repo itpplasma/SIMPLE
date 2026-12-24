@@ -56,11 +56,14 @@ contains
         call random_seed(size=seedsize)
         allocate (legacy_seed(seedsize))
         call random_seed(get=legacy_seed)
+#ifdef __GFORTRAN__
+        ! Recorded runs rest on it. Other compilers get different seed words.
         if (any(legacy_seed /= ran_seed)) then
             print *, '  FAIL: untagged legacy seed state changed'
             passed = .false.
             nfail = nfail + 1
         end if
+#endif
         call reset_seed_if_deterministic(17)
         call random_number(first)
         call reset_seed_if_deterministic(17)
