@@ -205,28 +205,38 @@ contains
   ! the identical particle. fo_init places the Larmor offset itself.
     subroutine init_fo(fo, z0, dtaumin)
         use orbit_fo_field, only: fo_eval_field
-        use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS
+        use orbit_fo_coils, only: fo_coils_cart, fo_coils_field
+        use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS, &
+                          ORBIT_COORD_BOOZER, ORBIT_COORD_COILS
         type(fo_state_t), intent(out) :: fo
         real(dp), intent(in) :: z0(:)
         real(dp), intent(in) :: dtaumin
         real(dp) :: ro0_bar, mu, vpar_bar, vperp0
         real(dp) :: u_gc(3), Bmod, Acov(3), dA(3, 3), dBmod(3), hcov(3)
-
-        if (orbit_coord /= 1) error stop &
-            'full-orbit tracing supports only orbit_coord=1 (Boozer)'
+        real(dp) :: x_gc(3), bvec(3)
         if (z0(1) <= 0d0 .or. z0(1) >= 1d0) error stop &
             'full-orbit initialization requires 0 < s < 1'
 
-        ! |B| at the guiding centre from the chartmap field (rho = sqrt(s)).
-        u_gc = [dsqrt(z0(1)), z0(2), z0(3)]
-        call fo_eval_field(u_gc, Acov, dA, Bmod, dBmod, hcov)
+        ! |B| at the guiding centre u_gc = (rho, theta, phi), rho = sqrt(s).
+        select case (orbit_coord)
+        case (ORBIT_COORD_BOOZER)
+            u_gc = [dsqrt(z0(1)), z0(2), z0(3)]
+            call fo_eval_field(u_gc, Acov, dA, Bmod, dBmod, hcov)
+        case (ORBIT_COORD_COILS)
+            u_gc = z0(1:3)   ! the REFCOORDS chart on VMEC already holds rho
+            call fo_coils_cart(u_gc, x_gc)
+            call fo_coils_field(x_gc, bvec, Bmod, dBmod)
+        case default
+            error stop 'full-orbit tracing supports orbit_coord=1 (Boozer) or 2 (coils)'
+        end select
         mu = .5d0*z0(4)**2*(1.d0 - z0(5)**2)/Bmod*2d0
         ro0_bar = ro0/dsqrt(2d0)
         vpar_bar = z0(4)*z0(5)*dsqrt(2d0)
         vperp0 = dsqrt(max(2d0*mu*Bmod, 0d0))
-        call fo_init(fo, z0(1:3), vpar_bar, vperp0, mu, 1d0, 1d0, &
+        call fo_init(fo, [u_gc(1)**2, u_gc(2:3)], vpar_bar, vperp0, mu, 1d0, 1d0, &
                      dtaumin/dsqrt(2d0), ro0_bar, z0(4), &
-                     cpp=orbit_model == ORBIT_CPP_BORIS)
+                     cpp=orbit_model == ORBIT_CPP_BORIS, &
+                     coil_field=orbit_coord == ORBIT_COORD_COILS)
     end subroutine init_fo
 
   ! Advance the full-orbit Boris pusher one normalized step and write back the
@@ -261,6 +271,12 @@ contains
             return
         end if
         call fo_to_gc(fo, s, th, ph, vpar, status)
+        if (fo%coil_field .and. (status == FO_OK .or. status == FO_LOSS)) then
+            ! The push does not locate the particle, so the reported position seeds
+            ! the next inversion. The chart of the coil run is rho = sqrt(s).
+            s = sqrt(s)
+            fo%u = [s, th, ph]
+        end if
         if (status == FO_LOSS) then
             z(1) = s
             z(2) = th

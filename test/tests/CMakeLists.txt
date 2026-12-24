@@ -1349,6 +1349,19 @@ set_tests_properties(test_bder_from_splines PROPERTIES
     LABELS "integration"
     RESOURCE_GROUPS "mem_gb:1")
 
+# Cartesian coil-field path of orbit_model 7 and 8 (orbit_coord = 2)
+add_executable(test_fo_coils.x test_fo_coils.f90)
+target_link_libraries(test_fo_coils.x test_coarse_coils)
+add_dependencies(test_fo_coils.x ncsx_test_data)
+add_test(NAME test_fo_coils
+    COMMAND test_fo_coils.x
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(test_fo_coils PROPERTIES
+    LABELS "integration"
+    RESOURCE_GROUPS "mem_gb:1"
+    PROCESSORS 8
+    TIMEOUT 180)
+
 add_executable(test_splined_kernel_bench.x test_splined_kernel_bench.f90)
 target_link_libraries(test_splined_kernel_bench.x simple)
 add_dependencies(test_splined_kernel_bench.x ncsx_test_data)
