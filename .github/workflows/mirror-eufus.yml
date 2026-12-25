@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       force:
-        description: 'Allow a one-time main history repair with an exact lease'
+        description: 'Allow a one-time history repair: main with an exact lease, and moved tags'
         type: boolean
         default: false
       expected_main:
@@ -63,12 +63,14 @@ jobs:
         if: steps.credentials.outputs.available == 'true'
         run: |
           lease=()
+          tag_force=()
           if [ "$FORCE_MAIN" = true ]; then
             if [[ ! "$EXPECTED_MAIN" =~ ^[0-9a-f]{40}$ ]]; then
               echo "::error::Force requires the exact current EUFUS main SHA"
               exit 1
             fi
             lease=("--force-with-lease=refs/heads/main:$EXPECTED_MAIN")
+            tag_force=(--force)
           fi
           git fetch --no-tags origin main:refs/remotes/origin/main
           cat > "$RUNNER_TEMP/eufus-askpass" <<'ASKPASS'
@@ -83,10 +85,11 @@ jobs:
             git -c http.version=HTTP/1.1 -c credential.helper= push \
               https://gitlab.eufus.psnc.pl/itpplasma/simple.git \
               "${lease[@]}" refs/remotes/origin/main:refs/heads/main
-          # Tags always use ordinary non-forcing push semantics.
+          # Moved tags are only overwritten by an authorized repair.
           GIT_ASKPASS="$RUNNER_TEMP/eufus-askpass" GIT_TERMINAL_PROMPT=0 \
             git -c http.version=HTTP/1.1 -c credential.helper= push \
-              https://gitlab.eufus.psnc.pl/itpplasma/simple.git --tags
+              https://gitlab.eufus.psnc.pl/itpplasma/simple.git \
+              "${tag_force[@]}" --tags
           expected=$(git rev-parse refs/remotes/origin/main)
           actual=$(GIT_ASKPASS="$RUNNER_TEMP/eufus-askpass" GIT_TERMINAL_PROMPT=0 \
             git -c http.version=HTTP/1.1 -c credential.helper= ls-remote \
