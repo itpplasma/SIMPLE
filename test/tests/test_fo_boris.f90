@@ -1,3 +1,19 @@
+module tilted_field
+    ! A module function: an internal one passed as an argument needs a trampoline.
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    implicit none
+
+contains
+
+    function tilted_strength(u) result(bmod)
+        real(dp), intent(in) :: u(3)
+        real(dp) :: bmod
+
+        bmod = 1.0_dp + 0.3_dp*cos(u(2) - 5.0_dp*u(3)) + 0.01_dp*sin(u(2))
+    end function tilted_strength
+
+end module tilted_field
+
 program test_fo_boris
   ! Validate the full-orbit (FO) Boris pusher (orbit_fo_boris) on the real
   ! reactor-scale Boozer field. The particle is a charged particle in a static B
@@ -377,6 +393,7 @@ contains
 
     subroutine check_stellarator_asymmetry(nfail)
         use orbit_fo_field, only: stellarator_asymmetry
+        use tilted_field, only: tilted_strength
         use new_vmec_stuff_mod, only: nper
         use simple, only: pauli_field_strength
         use util, only: twopi
@@ -391,13 +408,6 @@ contains
         call check('asymmetry is twice the odd part of |B|', &
                    abs(asymmetry - 0.02_dp/0.69_dp) < 1.0e-12_dp, nfail)
     end subroutine check_stellarator_asymmetry
-
-    function tilted_strength(u) result(bmod)
-        real(dp), intent(in) :: u(3)
-        real(dp) :: bmod
-
-        bmod = 1.0_dp + 0.3_dp*cos(u(2) - 5.0_dp*u(3)) + 0.01_dp*sin(u(2))
-    end function tilted_strength
 
     ! Set up through init_fo, as a production run does, so that the test also covers
     ! the selection of the mirror force by orbit_model.
