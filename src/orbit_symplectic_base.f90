@@ -41,12 +41,13 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     ! CASHKARP45 is the classical adaptive workhorse on this same chart.
     ! integmode = 0 also runs a Cash-Karp, but on the 5D drift-kinetic form with
     ! a different right-hand side and coordinates, so its accuracy and cost are
-    ! not commensurable with anything here. CASH_KARP = 8 and DORMAND_PRINCE = 9
+    ! not commensurable with anything here. RK4 is the classical method with fixed steps
+    ! (orbit_rk4), for short traces. CASH_KARP = 8 and DORMAND_PRINCE = 9
     ! above are a different thing again: they select the RK5(4) kernels of the
     ! GPU tracing paths (simple_gpu, simple_cuda_native). CASHKARP45 is the CPU
     ! method on the canonical chart and does not dispatch to them.
     integer, parameter :: RADAU15 = 20, GBS16 = 21, CASHKARP45 = 22, &
-                          TDRK24 = 24, TDRK24A = 25
+                          RK4 = 23, TDRK24 = 24, TDRK24A = 25
     integer, parameter :: SYMPLECTIC_STEP_OK = 0
     integer, parameter :: SYMPLECTIC_STEP_OUTSIDE_DOMAIN = 1
     integer, parameter :: SYMPLECTIC_STEP_MAXITER = 2
@@ -92,6 +93,7 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
         integer :: ntau
         real(dp) :: dt
         real(dp) :: pabs
+        real(dp) :: energy = 0d0  ! H at the start (RK4)
         real(dp) :: last_step_fraction = 1d0
         real(dp) :: last_event_radial_residual = 0d0
         real(dp) :: last_event_fraction_width = 0d0

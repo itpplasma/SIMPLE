@@ -1,5 +1,5 @@
 module gc_step_check
-    !> Step limit of the symplectic guiding-centre integrators from the field alone.
+    !> Step limit of the guiding-centre integrators with a fixed step from the field alone.
     !>
     !> Near an extremum of |B| on a field line a guiding centre oscillates or recedes at
     !> the rate omega = v sqrt(|d2B/dl2|/(2B)). The implicit midpoint rule turns this
@@ -9,13 +9,24 @@ module gc_step_check
 
     implicit none
     private
-    public :: MAX_STEP_RATE, max_bounce_rate
+    public :: MAX_STEP_RATE, max_step_rate_rk4, max_bounce_rate
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
     real(dp), parameter :: MAX_STEP_RATE = 0.4_dp
 
 contains
+
+    !> Largest h omega of RK4 for a trace over the phase omega T. RK4 multiplies the energy of
+    !> an oscillation by 1 - (h omega)**6/72 + ... per step, omega T (h omega)**5/72 in total.
+    !> With this product fixed, (h omega) (omega T)**(1/5) <= 3 keeps the loss statistics of
+    !> the equilibria in DOC/config.md from 1 to 100 ms. Above h omega = 1 the rate is wrong.
+    elemental real(dp) function max_step_rate_rk4(phase)
+        real(dp), intent(in) :: phase
+
+        max_step_rate_rk4 = 1.0_dp
+        if (phase > 3.0_dp**5) max_step_rate_rk4 = 3.0_dp/phase**0.2_dp
+    end function max_step_rate_rk4
 
     !> Largest omega/v = sqrt(|d2B/dl2|/(2B)) (1/cm) on 0.01 <= s <= 0.99 in the active
     !> tracing field. The integration coordinates of s come from ref_to_integ.

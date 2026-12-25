@@ -3,16 +3,16 @@
 
     python tools/loss_fraction.py build/simple.x simple.in --error 0.01
 
-1. SIMPLE names the smallest npoiper2 for the field of simple.in (guiding centre, midpoint
-   rule). The run uses twice that number, at least 32.
+1. SIMPLE names the smallest npoiper2 for the field of simple.in (guiding centre, RK4 with
+   integmode = 23 and the midpoint rule otherwise). The run uses twice that number, at least 32.
 2. A pilot of 256 markers estimates the loss fraction, which gives the number of markers for
    a statistical error of --error (95 %).
 3. The markers are traced at both steps from the same start.dat.
 
 The statistical band is the exact 95 % interval of the loss fraction. The step band limits,
-with 95 % probability, the change of the loss fraction when the step is doubled. The midpoint
-rule is of second order, so the change from half the step is usually smaller, but this is not
-part of the bound. Errors of the equilibrium and of the guiding-centre model are not included.
+with 95 % probability, the change of the loss fraction when the step is doubled. Both
+integrators are at least of second order, so the change from half the step is usually smaller,
+but this is not part of the bound. Errors of the equilibrium and of the guiding-centre model are not included.
 """
 
 import argparse
@@ -69,7 +69,7 @@ def step_limit(simple_x, source, work, text):
     named = re.search(r"guiding-centre losses are wrong .*npoiper2 >= (\d+)", output)
     if code == 0 or not named:
         raise SystemExit(
-            "SIMPLE names no step limit. The tool needs orbit_model = 0 and integmode = 3:\n"
+            "SIMPLE names no step limit. The tool needs orbit_model = 0:\n"
             + output[-1500:]
         )
     return int(named.group(1))
@@ -81,7 +81,8 @@ def loss_fraction(simple_x, source, error, work, max_markers=100000):
         raise SystemExit(
             "collisions differ between two steps, so the runs cannot be paired"
         )
-    text = set_keys(text, integmode=3, orbit_model=0)
+    rk4 = re.search(r"(?im)^\s*integmode\s*=\s*23\b", text)
+    text = set_keys(text, integmode=23 if rk4 else 3, orbit_model=0)
     coarse_steps = max(MIN_STEPS, step_limit(simple_x, source, work / "limit", text))
     coarse = set_keys(text, npoiper2=coarse_steps)
     fine = set_keys(text, npoiper2=2 * coarse_steps)

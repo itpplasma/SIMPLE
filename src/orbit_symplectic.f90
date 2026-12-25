@@ -7,7 +7,8 @@ use field_can_mod, only: field_can_t, get_val, get_derivatives, get_derivatives2
   eval_field => evaluate
 use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
   RK45, EXPL_IMPL_EULER, IMPL_EXPL_EULER, MIDPOINT, GAUSS1, GAUSS2, GAUSS3, GAUSS4, &
-  LOBATTO3, RADAU15, GBS16, CASHKARP45, TDRK24, TDRK24A, S_MAX, orbit_timestep_sympl_i, extrap_field, sympl_rmax, &
+                    LOBATTO3, RADAU15, GBS16, CASHKARP45, RK4, TDRK24, TDRK24A, S_MAX, &
+                                     orbit_timestep_sympl_i, extrap_field, sympl_rmax, &
   coeff_rk_gauss, coeff_rk_lobatto, f_rk_lobatto, &
   SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_OUTSIDE_DOMAIN, &
   SYMPLECTIC_STEP_MAXITER, SYMPLECTIC_STEP_LINEAR_SOLVE, &
@@ -16,6 +17,7 @@ use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_
                       boundary_event_radial_tolerance, symplectic_newton_warning_mode, &
                          history_valid, predict_state, record_history, rate_converged, &
                                      max_retry_depth, retry_split, retry_next
+    use orbit_rk4, only: orbit_timestep_rk4
     use orbit_symplectic_quasi, only: &
                   orbit_timestep_radau15, orbit_timestep_gbs16, orbit_timestep_tdrk24, &
                                     orbit_timestep_tdrk24a, orbit_timestep_cashkarp45, &
@@ -213,10 +215,11 @@ recursive subroutine orbit_sympl_init(si, f, z, dt, ntau, rtol_init, mode_init)
   call eval_field(f, z(1), z(2), z(3), 0)
   call get_val(f, si%z(4)) ! for pth
   si%pthold = f%pth
+        si%energy = f%H
 
         if (.not. any(mode_init == [RK45, EXPL_IMPL_EULER, IMPL_EXPL_EULER, MIDPOINT, &
                                     GAUSS1, GAUSS2, GAUSS3, GAUSS4, LOBATTO3, RADAU15, &
-                                    GBS16, TDRK24, TDRK24A, CASHKARP45])) then
+                                    GBS16, TDRK24, TDRK24A, CASHKARP45, RK4])) then
             print *, 'invalid mode for orbit_timestep_sympl: ', mode_init
             error stop
         end if
@@ -1460,6 +1463,8 @@ end subroutine orbit_timestep_sympl_midpoint
             call orbit_timestep_sympl_tdrk24a(si, f, ierr)
         case (CASHKARP45)
             call orbit_timestep_sympl_cashkarp45(si, f, ierr)
+        case (RK4)
+            call orbit_timestep_rk4(si, f, ierr)
         case default
             error stop 'symplectic timestep implementation is not initialized'
         end select
