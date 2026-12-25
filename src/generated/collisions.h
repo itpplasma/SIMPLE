@@ -5,10 +5,9 @@
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void chandrasekhar_series(const real x2, const real inv_sqrt_pi, real* g)
+void chandrasekhar_series(const real x2, const real inv_sqrt_pi, LOCAL real* g)
 {
 
     const real tc_m_c_x2 = (x2 * (-real(3.0394132479411033e-16))) + real(5.462259808442726e-15);
@@ -42,7 +41,7 @@ struct chandrasekhar_series_out {
     real g;
 };
 template <typename real>
-SIMPLE_KERNEL chandrasekhar_series_out<real> chandrasekhar_series(const chandrasekhar_series_in<real> &in)
+SIMPLE_KERNEL chandrasekhar_series_out<real> chandrasekhar_series(LOCAL const chandrasekhar_series_in<real> &in)
 {
     chandrasekhar_series_out<real> out;
     chandrasekhar_series(in.x2, in.inv_sqrt_pi, &out.g);
@@ -54,10 +53,9 @@ SIMPLE_KERNEL chandrasekhar_series_out<real> chandrasekhar_series(const chandras
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void chandrasekhar_closed(const real x, const real erf_x, const real gauss, real* g)
+void chandrasekhar_closed(const real x, const real erf_x, const real gauss, LOCAL real* g)
 {
 
     const real tx_sq = x * x;
@@ -79,7 +77,7 @@ struct chandrasekhar_closed_out {
     real g;
 };
 template <typename real>
-SIMPLE_KERNEL chandrasekhar_closed_out<real> chandrasekhar_closed(const chandrasekhar_closed_in<real> &in)
+SIMPLE_KERNEL chandrasekhar_closed_out<real> chandrasekhar_closed(LOCAL const chandrasekhar_closed_in<real> &in)
 {
     chandrasekhar_closed_out<real> out;
     chandrasekhar_closed(in.x, in.erf_x, in.gauss, &out.g);
@@ -91,10 +89,9 @@ SIMPLE_KERNEL chandrasekhar_closed_out<real> chandrasekhar_closed(const chandras
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void coulomb_logarithm(const real p, const real x2, const real velrat, const real log_q, const real share, const real offset, const real inv_clog, real* f, real* df)
+void coulomb_logarithm(const real p, const real x2, const real velrat, const real log_q, const real share, const real offset, const real inv_clog, LOCAL real* f, LOCAL real* df)
 {
 
     const real tlog_q_share_m_offset = (log_q * share) + (offset * (-real(1.0)));
@@ -123,7 +120,7 @@ struct coulomb_logarithm_out {
     real df;
 };
 template <typename real>
-SIMPLE_KERNEL coulomb_logarithm_out<real> coulomb_logarithm(const coulomb_logarithm_in<real> &in)
+SIMPLE_KERNEL coulomb_logarithm_out<real> coulomb_logarithm(LOCAL const coulomb_logarithm_in<real> &in)
 {
     coulomb_logarithm_out<real> out;
     coulomb_logarithm(in.p, in.x2, in.velrat, in.log_q, in.share, in.offset, in.inv_clog, &out.f, &out.df);
@@ -135,10 +132,9 @@ SIMPLE_KERNEL coulomb_logarithm_out<real> coulomb_logarithm(const coulomb_logari
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void collision_rates(const real p, const real x2, const real g, const real gauss, const real strength, const real velrat, const real enrat, const real f, const real df, real* dpar, real* dperp, real* drift)
+void collision_rates(const real p, const real x2, const real g, const real gauss, const real strength, const real velrat, const real enrat, const real f, const real df, LOCAL real* dpar, LOCAL real* dperp, LOCAL real* drift)
 {
 
     const real tf_g_strength = f * g * strength;
@@ -173,7 +169,7 @@ struct collision_rates_out {
     real drift;
 };
 template <typename real>
-SIMPLE_KERNEL collision_rates_out<real> collision_rates(const collision_rates_in<real> &in)
+SIMPLE_KERNEL collision_rates_out<real> collision_rates(LOCAL const collision_rates_in<real> &in)
 {
     collision_rates_out<real> out;
     collision_rates(in.p, in.x2, in.g, in.gauss, in.strength, in.velrat, in.enrat, in.f, in.df, &out.dpar, &out.dperp, &out.drift);
@@ -185,10 +181,9 @@ SIMPLE_KERNEL collision_rates_out<real> collision_rates(const collision_rates_in
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void collision_kick(const real p, const real lam, const real perp, const real dpar, const real dperp, const real drift, const real h, const real n1, const real n2, const real n3, real* along, real* across1, real* across2, real* dp2, real* dparallel)
+void collision_kick(const real p, const real lam, const real perp, const real dpar, const real dperp, const real drift, const real h, const real n1, const real n2, const real n3, LOCAL real* along, LOCAL real* across1, LOCAL real* across2, LOCAL real* dp2, LOCAL real* dparallel)
 {
 
     const real tdrift_h = drift * h;
@@ -234,7 +229,7 @@ struct collision_kick_out {
     real dparallel;
 };
 template <typename real>
-SIMPLE_KERNEL collision_kick_out<real> collision_kick(const collision_kick_in<real> &in)
+SIMPLE_KERNEL collision_kick_out<real> collision_kick(LOCAL const collision_kick_in<real> &in)
 {
     collision_kick_out<real> out;
     collision_kick(in.p, in.lam, in.perp, in.dpar, in.dperp, in.drift, in.h, in.n1, in.n2, in.n3, &out.along, &out.across1, &out.across2, &out.dp2, &out.dparallel);

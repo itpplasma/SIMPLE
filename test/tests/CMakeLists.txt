@@ -1228,7 +1228,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         PROCESSORS 3
         TIMEOUT 300)
     set(COLLISION_PATHS vector)
-    if(SIMPLE_ENABLE_CUDA)
+    if(SIMPLE_ENABLE_CUDA OR SIMPLE_ENABLE_METAL)
         list(APPEND COLLISION_PATHS gpu)
     endif()
     foreach(PATH_NAME IN LISTS COLLISION_PATHS)
@@ -1245,7 +1245,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
             PROCESSORS 4
             TIMEOUT 600)
     endforeach()
-    if(SIMPLE_ENABLE_CUDA)
+    if(SIMPLE_ENABLE_CUDA OR SIMPLE_ENABLE_METAL)
         set_tests_properties(test_collision_paths_gpu PROPERTIES
             LABELS "gpu;python;collisions"
             RESOURCE_LOCK gpu)
@@ -1611,15 +1611,6 @@ if(SIMPLE_ENABLE_CUDA)
             LABELS "unit;gpu;cuda"
             TIMEOUT 120)
     endforeach()
-    foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert)
-        add_test(NAME test_cuda_midpoint_${COORDINATES}
-            COMMAND test_orbit_simd.x ${COORDINATES} gpu
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-        set_tests_properties(test_cuda_midpoint_${COORDINATES} PROPERTIES
-            LABELS "unit;gpu;cuda"
-            TIMEOUT 120)
-    endforeach()
-
     add_test(NAME test_cuda_rk4_reference
         COMMAND test_cuda_fixed_step.x reference
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
@@ -1659,6 +1650,17 @@ if(SIMPLE_ENABLE_CUDA)
         ENVIRONMENT "OMP_THREAD_LIMIT=1"
         SKIP_REGULAR_EXPRESSION "native CUDA devices = 1[^0-9]"
         TIMEOUT 120)
+endif()
+
+if(SIMPLE_ENABLE_CUDA OR SIMPLE_ENABLE_METAL)
+    foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert)
+        add_test(NAME test_gpu_midpoint_${COORDINATES}
+            COMMAND test_orbit_simd.x ${COORDINATES} gpu
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        set_tests_properties(test_gpu_midpoint_${COORDINATES} PROPERTIES
+            LABELS "unit;gpu"
+            TIMEOUT 120)
+    endforeach()
 endif()
 
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench)
@@ -1823,7 +1825,7 @@ gpu_mode = 'production'
 gpu_backend = 'cuda-native'
 /
 ")
-if(NOT SIMPLE_ENABLE_CUDA)
+if(NOT SIMPLE_ENABLE_CUDA AND NOT SIMPLE_ENABLE_METAL)
 add_test(NAME test_gpu_production_needs_cuda
     COMMAND $<TARGET_FILE:simple.x> simple.in
     WORKING_DIRECTORY ${GPU_VMEC_DIR})

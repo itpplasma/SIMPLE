@@ -7,7 +7,7 @@
 
 #include "collision_step.h"
 
-namespace {
+SHARED_STEPS {
 
 #include "generated/midpoint_boozer.h"
 #include "generated/midpoint_canonical.h"
@@ -41,7 +41,7 @@ struct System {
 };
 
 template <typename Out>
-AI void unpack(const Out &o, System &m) {
+AI void unpack(LOCAL const Out &o, LOCAL System &m) {
   const V f[4] = {o.fvec1, o.fvec2, o.fvec3, o.fvec4};
   const V g[4] = {o.dpth_r, o.dpth_t, o.dpth_p, o.dpth_pph};
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k) {
@@ -51,7 +51,7 @@ AI void unpack(const Out &o, System &m) {
   m.dpth = o.dpth;
 }
 template <typename Out>
-AI void unpack_settled(const Out &o, System &m) {
+AI void unpack_settled(LOCAL const Out &o, LOCAL System &m) {
   m.dr = o.dr;
   m.vpar = o.vpar_end;
   m.hth = o.hth_end;
@@ -59,7 +59,7 @@ AI void unpack_settled(const Out &o, System &m) {
   m.bmod = o.bmod_end;
 }
 template <typename Out>
-AI void unpack_jacobian(const Out &o, System &m) {
+AI void unpack_jacobian(LOCAL const Out &o, LOCAL System &m) {
   const V j[16] = {o.jac11, o.jac21, o.jac31, o.jac41, o.jac12, o.jac22, o.jac32, o.jac42,
                    o.jac13, o.jac23, o.jac33, o.jac43, o.jac14, o.jac24, o.jac34, o.jac44};
   SIMPLE_UNROLL for (int k = 0; k < 16; ++k) m.jac[k] = j[k];
@@ -80,8 +80,8 @@ struct Select<kSettled, A, B, C> {
 
 // The midpoint equations at the midpoint z with the increments d over the step.
 template <int kind, Result kResult>
-SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
-                                        const V d[4], System &m) {
+SIMPLE_OUTLINE void system_v(LOCAL const SimdField &F, LOCAL const Lanes &S, const D z[4],
+                                        const V d[4], LOCAL System &m) {
   constexpr bool kJacobian = kResult == kSystem;
   constexpr int nq = quantities(kind), np = potentials(kind);
   const D theta = z[1] - dfloor(z[1] * D(1.0 / kTwoPi)) * D(kTwoPi);
@@ -162,7 +162,7 @@ SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
     V a1, a2, a3;
     profile_v<1>(F.aphi, z[0], &aphi, &a1, &a2, &a3);
     field_v<nq, 0, kJacobian>(F, x, nullptr, y, dy, d2y);
-    auto common = [&](auto &in) __attribute__((always_inline)) {
+    auto common = [&](LOCAL auto &in) __attribute__((always_inline)) {
       in.r = low(z[0]);
       in.sigma = V(1.0);
       in.pph = low(z[3] - aphi * S.inv_ro0);
@@ -239,8 +239,8 @@ struct Factors {
   V a[16];
   MT swap[6];
 };
-AI void factor(const V jac[16], Factors &g) {
-  V *a = g.a;
+AI void factor(const V jac[16], LOCAL Factors &g) {
+  LOCAL V *a = g.a;
   SIMPLE_UNROLL for (int k = 0; k < 16; ++k) a[k] = jac[k];
   int s = 0;
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k) {
@@ -260,7 +260,7 @@ AI void factor(const V jac[16], Factors &g) {
     a[5 * k] = inv;
   }
 }
-AI void solve(const Factors &g, V b[4]) {
+AI void solve(LOCAL const Factors &g, V b[4]) {
   int s = 0;
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k)
     SIMPLE_UNROLL for (int i = k + 1; i < 4; ++i, ++s) {
@@ -281,7 +281,7 @@ AI void solve(const Factors &g, V b[4]) {
 // only, so no field is evaluated at the end point: z[0] is an extrapolation. The Jacobian
 // of the first iterate serves the next ones too.
 template <int kind>
-AI M step(const SimdField &F, Lanes &G, const M &take) {
+AI M step(LOCAL const SimdField &F, LOCAL Lanes &G, const M take) {
   constexpr double kTolerance = 1e-8;
   constexpr int kMaxIterations = 8;
   const D rmin(0.5 * F.r_double), rmax(F.rmax);
@@ -375,7 +375,7 @@ AI M step(const SimdField &F, Lanes &G, const M &take) {
 // parallel velocity times the covariant unit vector of the field. Returns the lanes to
 // trace on.
 template <int kind>
-AI M kick(const SimdField &F, Lanes &G, const M &take, const D &steps, const int64_t *index) {
+AI M kick(LOCAL const SimdField &F, LOCAL Lanes &G, const M take, const D steps, LOCAL const int64_t *index) {
   const V zero[4] = {V(0.0), V(0.0), V(0.0), V(0.0)};
   System m;
   system_v<kind, kSettled>(F, G, G.z, zero, m);
@@ -396,7 +396,7 @@ AI M kick(const SimdField &F, Lanes &G, const M &take, const D &steps, const int
   return end.finished & end.fast;
 }
 
-AI void put(const SimdField &F, Lanes &G, int l, const simple_simd_marker &m) {
+AI void put(LOCAL const SimdField &F, LOCAL Lanes &G, int l, LOCAL const simple_simd_marker &m) {
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k) {
     G.z[k].set(l, m.z[k]);
     G.h0[k].set(l, k == 0 ? m.z[0] : 0.0);
@@ -419,7 +419,7 @@ AI void put(const SimdField &F, Lanes &G, int l, const simple_simd_marker &m) {
   G.scale[3].set(l, (float)fabs(m.ro0 / F.momentum));
 }
 
-AI void read(const Lanes &G, int l, simple_simd_marker &m) {
+AI void read(LOCAL const Lanes &G, int l, LOCAL simple_simd_marker &m) {
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k) m.z[k] = G.z[k].get(l);
   m.pth = G.pth.get(l);
   m.mu = G.mu.get(l);

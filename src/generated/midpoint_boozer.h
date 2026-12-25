@@ -5,10 +5,9 @@
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_boozer_step_system(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real bth, const real bth_r, const real bth_rr, const real bph, const real bph_r, const real bph_rr, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, const real bmod_rr, const real bmod_rt, const real bmod_rp, const real bmod_tt, const real bmod_tp, const real bmod_pp, real* fvec1, real* fvec2, real* fvec3, real* fvec4, real* dpth, real* dpth_r, real* dpth_t, real* dpth_p, real* dpth_pph, real* jac11, real* jac21, real* jac31, real* jac41, real* jac12, real* jac22, real* jac32, real* jac42, real* jac13, real* jac23, real* jac33, real* jac43, real* jac14, real* jac24, real* jac34, real* jac44)
+void midpoint_boozer_step_system(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real bth, const real bth_r, const real bth_rr, const real bph, const real bph_r, const real bph_rr, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, const real bmod_rr, const real bmod_rt, const real bmod_rp, const real bmod_tt, const real bmod_tp, const real bmod_pp, LOCAL real* fvec1, LOCAL real* fvec2, LOCAL real* fvec3, LOCAL real* fvec4, LOCAL real* dpth, LOCAL real* dpth_r, LOCAL real* dpth_t, LOCAL real* dpth_p, LOCAL real* dpth_pph, LOCAL real* jac11, LOCAL real* jac21, LOCAL real* jac31, LOCAL real* jac41, LOCAL real* jac12, LOCAL real* jac22, LOCAL real* jac32, LOCAL real* jac42, LOCAL real* jac13, LOCAL real* jac23, LOCAL real* jac33, LOCAL real* jac43, LOCAL real* jac14, LOCAL real* jac24, LOCAL real* jac34, LOCAL real* jac44)
 {
 
     const real tr_sigma = r * sigma;
@@ -293,7 +292,7 @@ struct midpoint_boozer_step_system_out {
     real jac44;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_boozer_step_system_out<real> midpoint_boozer_step_system(const midpoint_boozer_step_system_in<real> &in)
+SIMPLE_KERNEL midpoint_boozer_step_system_out<real> midpoint_boozer_step_system(LOCAL const midpoint_boozer_step_system_in<real> &in)
 {
     midpoint_boozer_step_system_out<real> out;
     midpoint_boozer_step_system(in.r, in.pph, in.sigma, in.mu, in.ro0, in.torflux, in.dt, in.gap, in.gap_r, in.dth, in.dph, in.dpph, in.aphi, in.aphi_r, in.aphi_rr, in.bth, in.bth_r, in.bth_rr, in.bph, in.bph_r, in.bph_rr, in.bmod, in.bmod_r, in.bmod_t, in.bmod_p, in.bmod_rr, in.bmod_rt, in.bmod_rp, in.bmod_tt, in.bmod_tp, in.bmod_pp, &out.fvec1, &out.fvec2, &out.fvec3, &out.fvec4, &out.dpth, &out.dpth_r, &out.dpth_t, &out.dpth_p, &out.dpth_pph, &out.jac11, &out.jac21, &out.jac31, &out.jac41, &out.jac12, &out.jac22, &out.jac32, &out.jac42, &out.jac13, &out.jac23, &out.jac33, &out.jac43, &out.jac14, &out.jac24, &out.jac34, &out.jac44);
@@ -305,10 +304,9 @@ SIMPLE_KERNEL midpoint_boozer_step_system_out<real> midpoint_boozer_step_system(
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_boozer_step_residual(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real bth, const real bth_r, const real bph, const real bph_r, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, real* fvec1, real* fvec2, real* fvec3, real* fvec4, real* dpth, real* dpth_r, real* dpth_t, real* dpth_p, real* dpth_pph)
+void midpoint_boozer_step_residual(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real bth, const real bth_r, const real bph, const real bph_r, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, LOCAL real* fvec1, LOCAL real* fvec2, LOCAL real* fvec3, LOCAL real* fvec4, LOCAL real* dpth, LOCAL real* dpth_r, LOCAL real* dpth_t, LOCAL real* dpth_p, LOCAL real* dpth_pph)
 {
 
     const real tr_sigma = r * sigma;
@@ -398,7 +396,7 @@ struct midpoint_boozer_step_residual_out {
     real dpth_pph;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_boozer_step_residual_out<real> midpoint_boozer_step_residual(const midpoint_boozer_step_residual_in<real> &in)
+SIMPLE_KERNEL midpoint_boozer_step_residual_out<real> midpoint_boozer_step_residual(LOCAL const midpoint_boozer_step_residual_in<real> &in)
 {
     midpoint_boozer_step_residual_out<real> out;
     midpoint_boozer_step_residual(in.r, in.pph, in.sigma, in.mu, in.ro0, in.torflux, in.dt, in.gap, in.gap_r, in.dth, in.dph, in.dpph, in.aphi, in.aphi_r, in.bth, in.bth_r, in.bph, in.bph_r, in.bmod, in.bmod_r, in.bmod_t, in.bmod_p, &out.fvec1, &out.fvec2, &out.fvec3, &out.fvec4, &out.dpth, &out.dpth_r, &out.dpth_t, &out.dpth_p, &out.dpth_pph);
@@ -410,10 +408,9 @@ SIMPLE_KERNEL midpoint_boozer_step_residual_out<real> midpoint_boozer_step_resid
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_boozer_settled(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real bth, const real bth_r, const real bph, const real bph_r, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, real* dr, real* vpar_end, real* hth_end, real* hph_end, real* bmod_end)
+void midpoint_boozer_settled(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real bth, const real bth_r, const real bph, const real bph_r, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, LOCAL real* dr, LOCAL real* vpar_end, LOCAL real* hth_end, LOCAL real* hph_end, LOCAL real* bmod_end)
 {
 
     const real tr_sigma = r * sigma;
@@ -483,7 +480,7 @@ struct midpoint_boozer_settled_out {
     real bmod_end;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_boozer_settled_out<real> midpoint_boozer_settled(const midpoint_boozer_settled_in<real> &in)
+SIMPLE_KERNEL midpoint_boozer_settled_out<real> midpoint_boozer_settled(LOCAL const midpoint_boozer_settled_in<real> &in)
 {
     midpoint_boozer_settled_out<real> out;
     midpoint_boozer_settled(in.r, in.pph, in.sigma, in.mu, in.ro0, in.torflux, in.dt, in.gap, in.gap_r, in.dth, in.dph, in.dpph, in.aphi, in.aphi_r, in.bth, in.bth_r, in.bph, in.bph_r, in.bmod, in.bmod_r, in.bmod_t, in.bmod_p, &out.dr, &out.vpar_end, &out.hth_end, &out.hph_end, &out.bmod_end);

@@ -222,7 +222,7 @@ spectre_ncon_ode_relerr = 1d-2   ! relative tolerance of the per-volume construc
 ! GPU (no wall, orbit output or classification; collisions with 'midpoint')
 gpu_mode = 'off'                 ! 'off' (CPU/OpenMP), 'production', or 'benchmark'
 !                                  (OpenACC kernel against the CPU path)
-gpu_backend = 'cuda-native'      ! 'cuda-native', 'openacc' or 'auto' (= 'cuda-native')
+gpu_backend = 'auto'      ! 'auto' (device of the build), 'cuda-native' or 'metal'
 gpu_method = 'auto'              ! 'midpoint' (integ_coords = 0, 2, 3, 4; single precision),
 !                                  'rk4' (integ_coords = 0, 2, 3, 4, 5), 'euler', 'dopri',
 !                                  'cash-karp' (integ_coords = 2) or 'auto': 'midpoint' where

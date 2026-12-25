@@ -1,21 +1,21 @@
 // Collisions of the markers in the lanes of a vector register or, compiled by nvcc, of a
-// CUDA thread with a Maxwellian background. The velocity takes a drift and a diffusion
+// GPU thread with a Maxwellian background. The velocity takes a drift and a diffusion
 // along its direction and a diffusion across it, a form that stays regular at rest. Every
 // pointwise formula comes from gen/generate_orbit_systems.f90.
 #ifndef SIMPLE_COLLISION_STEP_H
 #define SIMPLE_COLLISION_STEP_H
 
-#ifdef __CUDACC__
+#if defined(__CUDACC__) || defined(__METAL_VERSION__)
 #include "device_vector.h"
 #else
 #include "simd_vector.h"
 #endif
 
-namespace {
+SHARED_STEPS {
 
 #include "generated/collisions.h"
 
-constexpr double kSqrt2 = 1.41421356237309504880;
+CONSTANT double kSqrt2 = PRECISE(1.4142135381698608, 2.420323420895794e-08);
 
 // The kick number `index` of the marker `id` in each lane.
 struct Kick {
@@ -32,7 +32,7 @@ AI uint64_t mix(uint64_t z) {
 
 // Three numbers of mean 0 and variance 1, uniform in +-sqrt(3), so that no kick is large.
 // They depend on the marker and its kick only.
-AI void noise(uint64_t seed, const Kick &kick, uint64_t substep, V n[3]) {
+AI void noise(uint64_t seed, LOCAL const Kick &kick, uint64_t substep, V n[3]) {
   constexpr uint64_t kStream = 1ULL << 32, kMask = (1ULL << 21) - 1;
   constexpr float kScale = 3.46410161513775f / (1 << 21);
   const uint64_t sub = mix(kStream + substep);
@@ -48,7 +48,7 @@ struct Rates {
 };
 
 // Rates at the speed p, summed over the field species, from the row c of the table.
-AI Rates collision_sum(const V c[kCollisionColumns], const V &p) {
+AI Rates collision_sum(const V c[kCollisionColumns], const V p) {
   Rates sum = {V(0.0), V(0.0), V(0.0)};
   SIMPLE_UNROLL for (int s = 0; s < 3; ++s) {
     const V strength = c[5 * s], velrat = c[5 * s + 1], enrat = c[5 * s + 2];
@@ -83,7 +83,7 @@ AI T dot3(const T a[3], const T b[3]) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-constexpr uint64_t kMaxSubsteps = 100000;
+CONSTANT uint64_t kMaxSubsteps = 100000;
 
 // Lanes that reached the end, and those above the energy at which a marker counts as
 // thermal. A lane fails if a rate is negative or not finite, or if its substeps are too
@@ -92,7 +92,7 @@ struct Outcome {
   M finished, fast, valid;
   uint64_t substeps;
 };
-AI int status(const Outcome &end) {
+AI int status(LOCAL const Outcome &end) {
   if (bits(end.finished) & 1) return 0;
   if (!(bits(end.valid) & 1)) return 1;
   return end.substeps < kMaxSubsteps ? 4 : 5;
@@ -105,15 +105,16 @@ AI int status(const Outcome &end) {
 // velocity in a substep is bounded relative to the larger of the speed and the smallest
 // thermal speed.
 template <typename Moved>
-AI Outcome collide(const CollisionTable &T, const V &x, const M &take, const D &tau,
-                const Kick &kick, D &p, D &par, Moved moved) {
+AI Outcome collide(LOCAL const CollisionTable &T, const V x, const M take, const D tau,
+                LOCAL const Kick &kick, LOCAL D &p, LOCAL D &par, Moved moved) {
   V c[kCollisionColumns];
   const V xn = vmin(vmax((x - V(T.x_min)) * V(T.inv_h_step), V(0.0)),
                     V((double)(T.num_points - 1) - 1e-3));
   for (int l = 0; l < L; ++l) {
     const float at = xn.get(l);
     const int i = (int)at;
-    const float t = at - (float)i, *row = T.rows + (size_t)i * kCollisionColumns;
+    const float t = at - (float)i;
+    TABLE const float *row = T.rows + (size_t)i * kCollisionColumns;
     for (int k = 0; k < kCollisionColumns; ++k)
       c[k].set(l, row[k] + t * (row[k + kCollisionColumns] - row[k]));
   }
@@ -167,12 +168,12 @@ AI Outcome collide(const CollisionTable &T, const V &x, const M &take, const D &
 }
 
 // The same for the whole velocity v, sqrt(2) times that over the speed at birth.
-AI Outcome collide(const CollisionTable &T, const V &x, const M &take, const D &tau,
-                   const Kick &kick, D v[3]) {
+AI Outcome collide(LOCAL const CollisionTable &T, const V x, const M take, const D tau,
+                   LOCAL const Kick &kick, D v[3]) {
   D p = sqrt(dot3(v, v)) * D(1.0 / kSqrt2), par(0.0);
   return collide(T, x, take, tau, kick, p, par,
-                 [&](const M &active, const D &before, const collision_kick_out<V> &o,
-                     const D &factor) __attribute__((always_inline)) {
+                 [&](const M active, const D before, LOCAL const collision_kick_out<V> &o,
+                     const D factor) __attribute__((always_inline)) {
                    V n[3], e1[3], e2[3];
                    for (int j = 0; j < 3; ++j) n[j] = low(v[j] / (D(kSqrt2) * before));
                    // Any two unit vectors across n.
@@ -191,13 +192,13 @@ AI Outcome collide(const CollisionTable &T, const V &x, const M &take, const D &
 }
 
 // The same for the magnetic moment mu and the velocity vpar along a field of size bmod.
-AI Outcome collide(const CollisionTable &T, const V &x, const M &take, const D &tau,
-                   const Kick &kick, const D &bmod, D &mu, D &vpar) {
+AI Outcome collide(LOCAL const CollisionTable &T, const V x, const M take, const D tau,
+                   LOCAL const Kick &kick, const D bmod, LOCAL D &mu, LOCAL D &vpar) {
   const D par0 = vpar * D(1.0 / kSqrt2), p0 = sqrt(mu * bmod + par0 * par0);
   D p = p0, par = par0;
   const Outcome end =
       collide(T, x, take, tau, kick, p, par,
-              [](const M &, const D &, const collision_kick_out<V> &, const D &) {});
+              [](M, D, LOCAL const collision_kick_out<V> &, D) {});
   // Differences keep the rounding of the field out of the energy.
   const D dmu = ((p - p0) * (p + p0) - (par - par0) * (par + par0)) / bmod;
   mu = sel(take, dmax(mu + dmu, D(0.0)), mu);

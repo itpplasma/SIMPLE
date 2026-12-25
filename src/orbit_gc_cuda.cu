@@ -1,5 +1,5 @@
 // The midpoint step of the guiding centre on the CUDA device.
-#include "device_trace.h"
+#include "cuda_device.h"
 #include "orbit_gc_step.h"
 #include "orbit_tracers.h"
 
@@ -7,8 +7,8 @@ template <int kind, bool kCollide>
 __global__ void __launch_bounds__(kBlock)
     advance_kernel(const SimdField F, int n, Entry<simple_simd_marker> *entries,
                    Lanes *lanes) {
-  SIMPLE_ADVANCE(simple_simd_marker, Lanes, F, n, entries, lanes,
-                 F.collisions.interval, step<kind>, kick<kind>);
+  SIMPLE_ADVANCE(simple_simd_marker, Lanes, F, blockIdx.x * blockDim.x + threadIdx.x, n,
+                 entries, lanes, F.collisions.interval, step<kind>, kick<kind>);
 }
 
 using Kernel = void (*)(const SimdField, int, Entry<simple_simd_marker> *, Lanes *);
@@ -23,7 +23,7 @@ Kernel kernel_of(int kind) {
   }
 }
 
-extern "C" int simple_simd_trace_cuda(const void *tracer,
+extern "C" int simple_simd_trace_gpu(const void *tracer,
                                       const struct simple_trace_callbacks *callbacks,
                                       int threads, int lanes, void *const *contexts) {
   const GcTracer &t = *static_cast<const GcTracer *>(tracer);
@@ -38,10 +38,11 @@ extern "C" int simple_simd_trace_cuda(const void *tracer,
   field.collisions = copy_collisions(device, field.collisions);
   const int interval = field.collisions.interval;
   const Kernel kernel = interval > 0 ? kernel_of<true>(field.kind) : kernel_of<false>(field.kind);
+  auto *on_device = device.make<Entry<simple_simd_marker>>((size_t)threads * lanes);
   return trace_device<simple_simd_marker>(
-      device, *callbacks, threads, lanes, contexts, interval,
+      *callbacks, threads, lanes, contexts, interval, kDeviceSteps,
       [&](int n, Entry<simple_simd_marker> *entries) {
-        kernel<<<(n + kBlock - 1) / kBlock, kBlock>>>(field, n, entries, state);
+        return run_kernel(device, kernel, field, n, entries, on_device, state);
       },
       [&](simple_simd_marker *marker, int steps, int64_t index) {
         return simple_simd_kick(tracer, marker, steps, index);

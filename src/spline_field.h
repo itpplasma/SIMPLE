@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+#include "trace_types.h"
+
 /* Quintic libneo batch splines with the coefficient arrays in libneo's Fortran
    layout. Boozer field: A_phi(s) (one quantity), B_vartheta and B_varphi (rho)
    (two quantities) and |B|(rho, vartheta, varphi). Canonical flux field:
@@ -28,14 +30,6 @@ struct simple_spline_field {
   double potential_slope; /* dA_2/dx_1 in Albert coordinates */
   int nper;
   int kind; /* SIMPLE_FIELD_* */
-};
-
-enum {
-  SIMPLE_FIELD_BOOZER = 0,
-  SIMPLE_FIELD_FLUX = 1,
-  SIMPLE_FIELD_MEISS = 2,
-  SIMPLE_FIELD_ALBERT = 3,
-  SIMPLE_FIELD_GENERAL = 4,
 };
 
 #endif
