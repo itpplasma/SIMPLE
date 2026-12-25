@@ -279,7 +279,7 @@ build() {
         fi
     fi
 
-    if ! git merge-base --is-ancestor cc5872a855820e6fa2065a5f9aa7e17604e45d77 HEAD; then
+    if ! git merge-base --is-ancestor 96fbb63eca01ab0a826ecf884b3814e011655aab HEAD; then
         local REFERENCE_PATCH
         for REFERENCE_PATCH in \
             "$SCRIPT_DIR/reference_patches/rejected_step_state.patch" \
