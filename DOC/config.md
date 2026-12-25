@@ -12,6 +12,21 @@ setting at a time and compare loss statistics, not single trajectories.
 | `npoiper2` | 256 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps |
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
 
+`tools/loss_fraction.py` chooses the settings from the error you accept and prints error bands:
+
+```console
+$ python tools/loss_fraction.py build/simple.x simple.in --error 0.03
+npoiper2 = 56, ntestpart = 929
+lost fraction       0.2530
+statistical band    0.2253 to 0.2822 (95 %)
+effect of the step  -0.0086 to +0.0107 (95 %)
+```
+
+It takes twice the step limit of the field, finds the number of markers from a pilot run and traces the same
+markers once more at half the step count. The second band limits the change of the loss fraction between the
+two runs. Errors of the equilibrium and of the guiding-centre model are not included. The tool is for
+collisionless guiding centres.
+
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
 The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
 second order. SIMPLE stops guiding-centre runs unless
