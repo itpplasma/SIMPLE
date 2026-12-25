@@ -1,0 +1,77 @@
+! The generated steps for the instruction set @ISA@. CMake writes this file once for each.
+module shared_lanes_@ISA@
+    use, intrinsic :: iso_c_binding, only: c_f_pointer
+    use orbit_kernel_types
+    implicit none
+    private
+    public :: collide, collide_velocity
+    include 'generated/orbit_shared_lanes.inc'
+end module shared_lanes_@ISA@
+
+module gc_lanes_@ISA@
+    use, intrinsic :: iso_c_binding, only: c_f_pointer
+    use orbit_kernel_types
+    use shared_lanes_@ISA@, only: collide
+    implicit none
+    private
+    public :: gc_start
+    public :: gc_step_boozer, gc_step_flux, gc_step_meiss, gc_step_albert
+    public :: gc_kick_boozer, gc_kick_flux, gc_kick_meiss, gc_kick_albert
+    include 'generated/orbit_gc_lanes.inc'
+end module gc_lanes_@ISA@
+
+module fo_lanes_@ISA@
+    use, intrinsic :: iso_c_binding, only: c_f_pointer
+    use orbit_kernel_types
+    use shared_lanes_@ISA@, only: collide, collide_velocity
+    implicit none
+    private
+    public :: fo_start, fo_step_boris, fo_step_pauli, fo_kick_boris, fo_kick_pauli
+    include 'generated/orbit_fo_lanes.inc'
+end module fo_lanes_@ISA@
+
+module kernels_@ISA@
+    use orbit_kernel_types, only: kernels_t
+    use shared_lanes_@ISA@
+    use gc_lanes_@ISA@
+    use fo_lanes_@ISA@
+    implicit none
+    private
+    public :: kernels_of_@ISA@
+
+contains
+
+    !> The steps for the kind of field (0 to 3 as in spline_field), and for a Pauli
+    !> particle instead of a full orbit if `pauli`.
+    function kernels_of_@ISA@(kind, pauli) result(k)
+        integer, intent(in) :: kind
+        logical, intent(in) :: pauli
+        type(kernels_t) :: k
+
+        k%collide => collide
+        k%collide_velocity => collide_velocity
+        k%gc_start => gc_start
+        select case (kind)
+        case (0)
+            k%gc_step => gc_step_boozer
+            k%gc_kick => gc_kick_boozer
+        case (1)
+            k%gc_step => gc_step_flux
+            k%gc_kick => gc_kick_flux
+        case (2)
+            k%gc_step => gc_step_meiss
+            k%gc_kick => gc_kick_meiss
+        case (3)
+            k%gc_step => gc_step_albert
+            k%gc_kick => gc_kick_albert
+        end select
+        k%fo_start => fo_start
+        if (pauli) then
+            k%fo_step => fo_step_pauli
+            k%fo_kick => fo_kick_pauli
+        else
+            k%fo_step => fo_step_boris
+            k%fo_kick => fo_kick_boris
+        end if
+    end function kernels_of_@ISA@
+end module kernels_@ISA@

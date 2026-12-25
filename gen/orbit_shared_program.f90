@@ -320,7 +320,7 @@ contains
         real(sp), intent(out) :: growth
         logical, intent(out) :: fast
         integer, intent(out) :: status
-        real(sp) :: row(COLUMNS), left, p, p0, h, step, step_par, along, across1, across2
+       real(sp) :: row(COLUMNS), left, p, p0, h, step, step_par, along, across1, across2
         real(sp) :: shrink, start(3), change(3), n(3), e1(3), e2(3), dv(3), axis(3)
         real(dp) :: energy, v(3), end(3)
         logical :: valid, upright
@@ -341,7 +341,7 @@ contains
                     exit
                 end if
                 call collision_substep(c, row, id, index, substep, left, p, 0.0_sp, h, &
-                                       step, step_par, along, across1, across2, shrink, &
+                                      step, step_par, along, across1, across2, shrink, &
                                        valid)
                 if (.not. (valid .and. left - h < left)) then
                     status = merge(SUBSTEP_TOO_SHORT, INVALID_RATE, valid)

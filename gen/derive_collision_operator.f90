@@ -115,7 +115,7 @@ call check_identity(suite, engine, 'ASCOT5 K = Ito speed drift at fixed L', a_k 
     call check_identity(suite, engine, 'ASCOT5 fork K = SIMPLE fpeff*v0^2', &
                         (a_q + a_dd + a_dpar*Lp/L + 2*a_dpar/v) - s_fpeff*v0**2)
 
-    ! The kernels of generated/collisions.h, emitted by generate_orbit_systems, use the
+    ! The collision formulas that generate_orbit_systems adds to the orbit steps use the
     ! single function g(x) for all rates and do not cancel at small x.
     g_x = erf(x)/x**3 - 2*(ex/sqpi)/x**2
     a_kick = efcolf

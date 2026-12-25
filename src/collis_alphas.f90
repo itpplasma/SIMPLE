@@ -1,10 +1,12 @@
 module collis_alp
     use, intrinsic :: iso_c_binding, only: c_float, c_int64_t, c_loc
     use, intrinsic :: iso_fortran_env, only: wp => real64
-    use orbit_simd, only: collision_table_t, simple_collide
+    use orbit_kernel_types, only: collisions_t, NO_COLLISIONS
+    use orbit_kernels, only: collide_marker
     implicit none
 
-    !> kCollisionColumns of orbit_simd_params.h, and the mode of the Lorentz operator.
+    !> Columns of the background that the collision kernel reads, and the mode of the
+    !> Lorentz operator.
     integer, parameter :: COLLISION_COLUMNS = 16, COLLISIONS_LORENTZ = 5
 
     integer, parameter :: nsorts = 3
@@ -50,12 +52,13 @@ contains
         real(wp), intent(inout) :: z(5)
         real(wp), intent(in) :: dtauc
         integer, intent(out) :: ierr
-        type(collision_table_t) :: table
+        type(collisions_t) :: table
         real(c_float), target :: rows(COLLISION_COLUMNS, 2)
 
         ierr = 1
         if (abs(z(5)) > 1.0_wp) return
         rows = 0.0_c_float
+        table = NO_COLLISIONS
         table%rows = c_loc(rows)
         table%num_points = 2
         table%mode = COLLISIONS_LORENTZ
@@ -360,8 +363,8 @@ contains
                                       clog_loc, bratio_loc)
     end subroutine get_local_coeffs
 
-    !> Collisions of the state z over the path length dtauc with the kernel of
-    !> collision_step.h and a random stream of its own. iswmode: 1 all terms, 2 without
+    !> Collisions of the state z over the path length dtauc with the generated
+    !> kernel and a random stream of its own. iswmode: 1 all terms, 2 without
     !> pitch scattering, 3 drag only, 4 pitch scattering only.
     subroutine stost(z, dtauc, iswmode, ierr, max_substep_fraction, s_profile)
         use finite_check, only: is_finite
@@ -375,11 +378,12 @@ contains
         !> which is s only for integ_coords TEST, CANFLUX, VMEC and BOOZER;
         !> tracers pass profile_radius%profile_s(z(1:3)).
         real(wp), intent(in), optional :: s_profile
-        type(collision_table_t) :: table
+        type(collisions_t) :: table
         real(c_float), target :: rows(COLLISION_COLUMNS, 2)
         real(wp) :: s
 
         ierr = 1
+        table = NO_COLLISIONS
         if (present(max_substep_fraction)) table%substep_fraction = max_substep_fraction
         s = z(1)
         if (present(s_profile)) s = s_profile
@@ -405,7 +409,7 @@ contains
     !> radius x of the table. z is unchanged if ierr is not 0.
     subroutine collide_state(table, x, tau, id, index, z, ierr)
         use finite_check, only: is_finite
-        type(collision_table_t), intent(in) :: table
+        type(collisions_t), intent(in) :: table
         real(wp), intent(in) :: x, tau
         integer(c_int64_t), intent(in) :: id, index
         real(wp), intent(inout) :: z(5)
@@ -414,7 +418,7 @@ contains
 
         p = z(4)
         par = z(4)*z(5)
-        ierr = simple_collide(table, x, tau, id, index, p, par)
+        call collide_marker(table, x, tau, id, index, p, par, ierr)
        if (ierr == 0 .and. .not. (is_finite(p) .and. is_finite(par) .and. p > 0.0_wp)) &
             ierr = 2
         if (ierr /= 0) return
@@ -430,7 +434,7 @@ contains
         id = int(u*2.0_wp**53, c_int64_t)
     end function random_id
 
-    !> The background at s as collision_step.h reads it.
+    !> The background at s as the collision kernel reads it.
     function collision_row(s) result(row)
         real(wp), intent(in) :: s
         real(c_float) :: row(COLLISION_COLUMNS)
@@ -462,7 +466,7 @@ contains
             end function s_of_x
         end interface
         real(c_float), allocatable, target, intent(out) :: rows(:, :)
-        type(collision_table_t), intent(inout) :: table
+        type(collisions_t), intent(inout) :: table
         integer, parameter :: INTERVALS = 4096
         integer :: i
 

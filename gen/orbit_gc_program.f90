@@ -77,8 +77,11 @@ contains
         do j = 1, 3
             call locate(x(j), f%x_min(j), f%inv_h_step(j), f%num_points(j), at(j), t)
             if (j == 1) t1 = t
-            call bspline5_weights(real(t, wp), w(:, 1, j), w(:, 2, j))
-            if (orders == 3) call bspline5_curvatures(real(t, wp), w(:, 3, j))
+            if (orders == 3) then
+             call bspline5_second_order(real(t, wp), w(:, 1, j), w(:, 2, j), w(:, 3, j))
+            else
+                call bspline5_weights(real(t, wp), w(:, 1, j), w(:, 2, j))
+            end if
         end do
         cell = at(1)
         row = nq*f%node_count(1)
@@ -744,7 +747,7 @@ contains
             if (collisions) then
                 call next_kick(c, range, k, due, steps, index)
                 if (due) then
-                    call gc_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
+                   call gc_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
                     if (.not. good) then
                         range%stopped = TRACE_ENDED
                         exit

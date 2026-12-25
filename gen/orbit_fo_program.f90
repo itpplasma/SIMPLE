@@ -92,7 +92,7 @@ contains
         sine = x + x*y*(-1.6666654611e-1_sp + y*(8.3321608736e-3_sp - &
                                                  y*1.9515295891e-4_sp))
         cosine = 1.0_sp - 0.5_sp*y + y*y*(4.166664568298827e-2_sp + &
-            y*(-1.388731625493765e-3_sp + y*2.443315711809948e-5_sp))
+                               y*(-1.388731625493765e-3_sp + y*2.443315711809948e-5_sp))
         quadrant = int(turns - 4.0_dp*real(floor(turns*0.25_dp), dp))
         s = merge(cosine, sine, quadrant == 1 .or. quadrant == 3)
         c = merge(sine, cosine, quadrant == 1 .or. quadrant == 3)
@@ -117,15 +117,15 @@ contains
             call bspline3_weights(real(t, sp), w(:, 1, j), w(:, 2, j))
         end do
         row = 4*f%node_count(1)
-        call bspline_sums(f%nodes, (cell(3)*f%node_count(2) + cell(2))*row + cell(1)*4, &
+       call bspline_sums(f%nodes, (cell(3)*f%node_count(2) + cell(2))*row + cell(1)*4, &
                           row, row*f%node_count(2), w, sums)
         h = real(f%inv_h_step, sp)
         do k = 1, 4
             dy(:, k) = sums(k, 2:4)*h
         end do
         call sine_cosine(u(3), g%s, g%c)
-        r(1) = real(real(g%c, dp)*x(1) + real(g%s, dp)*x(2) - f%origin(1), sp) - sums(1, 1)
-        r(2) = real(real(g%c, dp)*x(2) - real(g%s, dp)*x(1) - f%origin(2), sp) - sums(2, 1)
+     r(1) = real(real(g%c, dp)*x(1) + real(g%s, dp)*x(2) - f%origin(1), sp) - sums(1, 1)
+     r(2) = real(real(g%c, dp)*x(2) - real(g%s, dp)*x(1) - f%origin(2), sp) - sums(2, 1)
         r(3) = real(x(3) - f%origin(3), sp) - sums(3, 1)
         er = dy(1, 1:3)
         et = dy(2, 1:3)
@@ -164,7 +164,7 @@ contains
         do k = 1, 3
             u(k) = s%u(k)
             if (s%history > 0) u(k) = u(k) + &
-                real(dot_product(s%inverse(k, :), turned) + s%correction(k), dp)
+                        real(dot_product(s%inverse(k, :), turned) + s%correction(k), dp)
         end do
     end subroutine predict
 
@@ -198,7 +198,7 @@ contains
         logical, intent(in) :: take
         logical, intent(out) :: good
         type(fo_chart_t) :: g
-        real(dp) :: half_step, x(3), u(3), v(3), kick(3), t(3), w(3), factor, dv(3), found
+      real(dp) :: half_step, x(3), u(3), v(3), kick(3), t(3), w(3), factor, dv(3), found
         real(sp) :: turned(3), b(3), gradrho(3), grad(3), size, vf(3), offset(3), radius
         real(sp) :: rho_end, larmor2, jump(3), across(3), bound, linear
         integer :: kit, k
@@ -226,8 +226,8 @@ contains
             v = s%v
             kick = 0.0_dp
             if (pauli) then
-                call turn_back(g, g%dbmod(1)*g%inverse(1, :) + g%dbmod(2)*g%inverse(2, :) + &
-                                  g%dbmod(3)*g%inverse(3, :), grad)
+           call turn_back(g, g%dbmod(1)*g%inverse(1, :) + g%dbmod(2)*g%inverse(2, :) + &
+                               g%dbmod(3)*g%inverse(3, :), grad)
                 kick = half_step*s%mu*real(grad, dp)
                 v = v - kick
             end if
@@ -255,8 +255,8 @@ contains
             call cross(b, vf, offset)
             radius = 1.0_sp/(real(s%qm, sp)*g%bmod)
             rho_end = real(u(1), sp) + g%du(1) + &
-                dot_product(gradrho, vf)*real(half_step, sp) - &
-                dot_product(gradrho, offset)*radius
+                      dot_product(gradrho, vf)*real(half_step, sp) - &
+                      dot_product(gradrho, offset)*radius
             larmor2 = dot_product(gradrho, gradrho)*dot_product(vf, vf)*radius*radius
             good = good .and. rho_end + 2.0_sp*larmor2 < real(OUTER, sp)
         end if
@@ -314,10 +314,10 @@ contains
                 par = real(s%v(1)*real(b(1), dp) + s%v(2)*real(b(2), dp) + &
                            s%v(3)*real(b(3), dp), sp)*INV_SQRT2
                 speed = sqrt(real(s%mu, sp)*g%bmod + par*par)
-                call collide(c, x, tau, id, index, take, speed, par, change, change_par, &
+              call collide(c, x, tau, id, index, take, speed, par, change, change_par, &
                              fast, status)
                 s%mu = max(s%mu + real((change*(2.0_sp*speed + change) - &
-                             change_par*(2.0_sp*par + change_par))/g%bmod, dp), 0.0_dp)
+                              change_par*(2.0_sp*par + change_par))/g%bmod, dp), 0.0_dp)
                 s%v = s%v + real(SQRT2*change_par*b, dp)
                 growth = change/speed
             else
