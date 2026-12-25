@@ -387,7 +387,8 @@ contains
                 call sympl_landing_stats_reset
             end block
         end if
-        if (trim(gpu_mode) == 'production') then
+        if (trim(gpu_mode) == 'production' .and. orbit_model == ORBIT_GC .and. &
+            gpu_method /= 'midpoint') then
             call trace_gpu_production(norb)
         else
             if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
@@ -608,7 +609,7 @@ contains
             select case (trim(gpu_method))
             case ('euler')
                 method = EXPL_IMPL_EULER
-            case ('midpoint', 'midpoint64')
+            case ('midpoint')
                 method = MIDPOINT
             case ('rk4')
                 method = RK4
@@ -756,6 +757,16 @@ contains
         use params, only: field_input
 
         if (trim(gpu_mode) /= 'production') return
+        if (any(orbit_model == [ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS])) then
+            if (.not. whole_traces_suffice() .or. len_trim(wall_input) > 0 .or. &
+                run_input_kind() /= INPUT_CHARTMAP) error stop &
+                'gpu_mode=production traces full orbits in a Boozer chartmap '// &
+                'without collisions, wall, orbit output, or classifiers'
+#ifndef SIMPLE_ENABLE_CUDA_NATIVE
+            error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
+#endif
+            return
+        end if
         if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
         if (all(isw_field_type /= [BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS]) .or. &
             swcoll .or. len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
@@ -768,9 +779,13 @@ contains
             "gpu_mode=production needs gpu_method='rk4' and gpu_landreman=.false. "// &
             'in reference coordinates'
         if (any(isw_field_type == [CANFLUX, MEISS, ALBERT]) .and. (gpu_landreman .or. &
-                       all(gpu_method /= ['midpoint  ', 'midpoint64', 'rk4       ']))) &
+                                         all(gpu_method /= ['midpoint', 'rk4     ']))) &
             error stop 'gpu_mode=production traces canonical coordinates '// &
             "with gpu_method='midpoint' or 'rk4' and gpu_landreman=.false."
+        if (gpu_method == 'midpoint' .and. (gpu_start_coordinates /= 'reference' .or. &
+                                            len_trim(gpu_particle_profile) > 0)) &
+            error stop "gpu_method='midpoint' supports neither "// &
+            "gpu_start_coordinates='boozer' nor gpu_particle_profile"
         if (gpu_compact_init .and. all(gpu_method /= ['dopri    ', 'cash-karp'])) &
             error stop "gpu_compact_init needs gpu_method='dopri' or 'cash-karp'"
 #ifndef SIMPLE_ENABLE_CUDA_NATIVE
@@ -1322,6 +1337,9 @@ contains
             call trace_parallel_simd(norb, traced)
             if (traced) return
         end if
+        if (trim(gpu_mode) == 'production') error stop 'gpu_mode=production needs '// &
+            'quintic splines for guiding centres, orbit_coord=1 for full orbits, '// &
+            "cpu_method='midpoint' and no radial electric field"
 
         !$omp parallel firstprivate(norb) private(traj, times, i)
         allocate (traj(5, ntimstep), times(ntimstep))
@@ -1377,7 +1395,7 @@ contains
         use spline_field, only: field_is_quintic
 
         applies = cpu_method == 'midpoint' .and. orbit_model == ORBIT_GC .and. &
-                  integmode == MIDPOINT .and. &
+                  fixed_step_method() == MIDPOINT .and. &
                   any(isw_field_type == [CANFLUX, BOOZER, MEISS, ALBERT])
         if (.not. applies) return
         applies = whole_traces_suffice() .and. radial_electric_potential_slope == 0.0_dp
@@ -1406,60 +1424,126 @@ contains
                                       nbi_tally_enabled .or. ntv_tally_enabled)
     end function whole_traces_suffice
 
-    !> trace_parallel with the vectorised steps: the lanes of each thread take the next
-    !> markers as others finish. traced is false if the splines do not allow it.
+    !> trace_parallel with the steps shared by the vector registers of the CPU and the
+    !> CUDA device: the lanes of each thread take the next markers as others finish.
+    !> traced is false if the splines do not allow it.
     subroutine trace_parallel_simd(norb, traced)
         use, intrinsic :: iso_c_binding, only: c_ptr, c_loc, c_funloc, c_associated
         use batch_interpolate_types, only: BatchSplineData1D
         use spline_field, only: field_c_t, fill_field
         use orbit_symplectic_base, only: sympl_rmax
-        use orbit_simd, only: simd_callbacks_t, simple_simd_lanes, simple_simd_create, &
+       use orbit_simd, only: trace_callbacks_t, simple_simd_lanes, simple_simd_create, &
                               simple_simd_destroy, simple_simd_trace
-        use orbit_fo_simd, only: fo_callbacks_t, create_fo_tracer, &
-                                 simple_fo_destroy, simple_fo_trace
+        use orbit_fo_simd, only: create_fo_tracer, simple_fo_destroy, simple_fo_trace
         type(tracer_t), intent(in) :: norb
         logical, intent(out) :: traced
         type(simd_worker_t), target :: worker
         type(field_c_t) :: field
-        type(simd_callbacks_t) :: callbacks
-        type(fo_callbacks_t) :: fo_callbacks
+        type(trace_callbacks_t) :: callbacks
         type(BatchSplineData1D), target :: pitch
         type(c_ptr) :: tracer
-        integer :: lanes
 
         if (orbit_model == ORBIT_GC) then
             call fill_field(field)
             tracer = simple_simd_create(field, sympl_rmax)
+            callbacks%next = c_funloc(simd_next_marker)
+            callbacks%step = c_funloc(simd_double_step)
+            callbacks%done = c_funloc(simd_finish_marker)
         else
             tracer = create_fo_tracer(pitch, orbit_model == ORBIT_CPP_BORIS)
+            callbacks%next = c_funloc(fo_next_marker)
+            callbacks%step = c_funloc(fo_double_step)
+            callbacks%done = c_funloc(fo_finish_marker)
         end if
         traced = c_associated(tracer)
         if (.not. traced) return
-        lanes = simple_simd_lanes()
-        print '(a,i0,a)', ' Tracing ', lanes, ' markers per thread at once'
-        callbacks%next = c_funloc(simd_next_marker)
-        callbacks%step = c_funloc(simd_double_step)
-        callbacks%done = c_funloc(simd_finish_marker)
-        fo_callbacks%next = c_funloc(fo_next_marker)
-        fo_callbacks%step = c_funloc(fo_double_step)
-        fo_callbacks%done = c_funloc(fo_finish_marker)
         simd_next = mpi_rank + 1 - mpi_ranks
-        !$omp parallel private(worker)
-        allocate (worker%orbit(0:lanes - 1), source=norb)
-        allocate (worker%marker(0:lanes - 1))
-        allocate (worker%traj(5, ntimstep), worker%times(ntimstep))
-        if (orbit_model == ORBIT_GC) then
-            call simple_simd_trace(tracer, callbacks, c_loc(worker))
+        if (trim(gpu_mode) == 'production') then
+            call trace_on_devices(tracer, callbacks, norb)
         else
-            call simple_fo_trace(tracer, fo_callbacks, c_loc(worker))
+            print '(a,i0,a)', ' Tracing ', simple_simd_lanes(), &
+                ' markers per thread at once'
+            !$omp parallel private(worker)
+            call allocate_worker(worker, norb, int(simple_simd_lanes()))
+            if (orbit_model == ORBIT_GC) then
+                call simple_simd_trace(tracer, callbacks, c_loc(worker))
+            else
+                call simple_fo_trace(tracer, callbacks, c_loc(worker))
+            end if
+            !$omp end parallel
         end if
-        !$omp end parallel
         if (orbit_model == ORBIT_GC) then
             call simple_simd_destroy(tracer)
         else
             call simple_fo_destroy(tracer)
         end if
     end subroutine trace_parallel_simd
+
+    subroutine allocate_worker(worker, norb, lanes)
+        type(simd_worker_t), intent(out) :: worker
+        type(tracer_t), intent(in) :: norb
+        integer, intent(in) :: lanes
+
+        allocate (worker%orbit(0:lanes - 1), source=norb)
+        allocate (worker%marker(0:lanes - 1))
+        allocate (worker%traj(5, ntimstep), worker%times(ntimstep))
+    end subroutine allocate_worker
+
+    !> Trace on every device in use. The host threads are shared out among the devices, and
+    !> each serves its part of the markers that its device holds at once.
+    subroutine trace_on_devices(tracer, callbacks, norb)
+        use, intrinsic :: iso_c_binding, only: c_ptr, c_loc
+        use orbit_simd, only: trace_callbacks_t
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+        use orbit_simd, only: simple_simd_trace_cuda
+        use orbit_fo_simd, only: simple_fo_trace_cuda
+       use simple_cuda_native, only: cuda_native_select_device, cuda_native_device_count
+#endif
+        type(c_ptr), intent(in) :: tracer
+        type(trace_callbacks_t), intent(in) :: callbacks
+        type(tracer_t), intent(in) :: norb
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+        integer, parameter :: MAX_MARKERS = 65536
+        type(simd_worker_t), allocatable, target :: worker(:)
+        type(c_ptr), allocatable :: context(:)
+        integer :: dev, ndev, first, team, i, threads, lanes, markers, ierr
+
+        markers = mpi_owned_count(mpi_rank, ntestpart)
+        ndev = cuda_native_device_count(markers, huge(1.0_dp))
+        threads = 1
+!$      threads = max(1, omp_get_max_threads()/ndev)
+!$      if (ndev > 1) call omp_set_max_active_levels(2)
+        lanes = (min((markers - 1)/ndev + 1, MAX_MARKERS) - 1)/threads + 1
+        !$omp parallel num_threads(ndev) if(ndev > 1) default(shared) &
+        !$omp&   private(worker, context, dev, first, team, i, ierr)
+        first = 0
+        team = 1
+!$      first = omp_get_thread_num()
+!$      team = omp_get_num_threads()
+        ! OpenMP may grant fewer threads than devices, so threads share them.
+        do dev = first, ndev - 1, team
+            allocate (worker(threads), context(threads))
+            do i = 1, threads
+                call allocate_worker(worker(i), norb, lanes)
+                context(i) = c_loc(worker(i))
+            end do
+            call cuda_native_select_device(dev, ndev)
+            if (orbit_model == ORBIT_GC) then
+               ierr = simple_simd_trace_cuda(tracer, callbacks, threads, lanes, context)
+            else
+                ierr = simple_fo_trace_cuda(tracer, callbacks, threads, lanes, context)
+            end if
+            if (ierr /= 0) then
+                print *, 'CUDA error ', ierr
+                error stop 'gpu_mode=production: the trace on the device failed'
+            end if
+            deallocate (worker, context)
+        end do
+        !$omp end parallel
+#else
+        error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
+#endif
+    end subroutine trace_on_devices
 
     !> Start the next marker of this rank on a lane and return the number of its steps, or
     !> 0 if none is left.
@@ -1706,7 +1790,7 @@ contains
                               build_rk_tables_from_boozer
         use boozer_rk_tables, only: rk_tables_ready
         use magfie_sub, only: BOOZER, REFCOORDS
-        use orbit_symplectic_base, only: EXPL_IMPL_EULER, MIDPOINT, &
+        use orbit_symplectic_base, only: EXPL_IMPL_EULER, &
                                          CASH_KARP, DORMAND_PRINCE
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
         use simple_cuda_native, only: trace_orbits_cuda_native_landreman, &
@@ -1766,8 +1850,6 @@ contains
         select case (trim(gpu_method))
         case ('euler')
             method = EXPL_IMPL_EULER
-        case ('midpoint', 'midpoint64')
-            method = MIDPOINT
         case ('rk4')
             method = RK4
         case ('cash-karp', 'cash_karp', 'ck')
@@ -1857,7 +1939,7 @@ contains
         landreman_mode = gpu_landreman
         if (cuda_native_backend .and. (landreman_mode .eqv. &
                                        (method == EXPL_IMPL_EULER .or. &
-                                        method == MIDPOINT .or. method == RK4))) &
+                                        method == RK4))) &
             error stop 'native CUDA traces euler, midpoint and rk4 without '// &
             'gpu_landreman, cash-karp and dopri with it'
 

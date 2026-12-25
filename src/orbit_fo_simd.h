@@ -20,14 +20,6 @@ struct simple_fo_marker {
   int64_t history;  /* number of steps before, up to 2 */
 };
 
-/* As simple_simd_callbacks. */
-struct simple_fo_callbacks {
-  int64_t (*next)(void *context, int lane, struct simple_fo_marker *marker);
-  int (*step)(void *context, int lane, struct simple_fo_marker *marker);
-  void (*done)(void *context, int lane, const struct simple_fo_marker *marker,
-               int64_t steps);
-};
-
 /* The chart and |B| on a grid over (rho, theta, phi) as values(4, i, j, k): the position in
    the frame that rotates by phi about z, and |B|. The angles span a period with both ends.
    The field line direction dtheta/dphi is a quintic spline over rho. */
@@ -45,8 +37,10 @@ void *simple_fo_create(const struct simple_fo_field *field);
 void simple_fo_destroy(void *tracer);
 
 /* Trace markers until next returns 0. Each thread calls it with its own context. */
-void simple_fo_trace(const void *tracer, const struct simple_fo_callbacks *callbacks,
+void simple_fo_trace(const void *tracer, const struct simple_trace_callbacks *callbacks,
                      void *context);
+int simple_fo_trace_cuda(const void *tracer, const struct simple_trace_callbacks *callbacks,
+                         int threads, int lanes, void *const *contexts);
 
 #ifdef __cplusplus
 }

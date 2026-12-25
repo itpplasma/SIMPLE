@@ -6,16 +6,12 @@
 #include <new>
 #include <vector>
 
+#include "orbit_tracers.h"
 #include "simd_isa.h"
 
 namespace {
 
 constexpr int kQuantities = 4;
-
-struct Tracer {
-  std::vector<float> nodes;
-  FoField field;
-};
 
 // Coefficients c(-1..n) of the cubic B-splines through f(0..n-1), stored in c[0..n+1].
 // They solve c(j-1) + 4 c(j) + c(j+1) = 6 f(j). A periodic f has f(n-1) = f(0). Otherwise
@@ -80,7 +76,7 @@ std::vector<double> cubic_nodes(const simple_fo_field &f) {
 }  // namespace
 
 extern "C" void *simple_fo_create(const struct simple_fo_field *f) {
-  Tracer *t = new (std::nothrow) Tracer();
+  FoTracer *t = new (std::nothrow) FoTracer();
   if (!t) return nullptr;
   const std::vector<double> nodes = cubic_nodes(*f);
   double mean[kQuantities] = {};
@@ -107,12 +103,12 @@ extern "C" void *simple_fo_create(const struct simple_fo_field *f) {
   return t;
 }
 
-extern "C" void simple_fo_destroy(void *tracer) { delete static_cast<Tracer *>(tracer); }
+extern "C" void simple_fo_destroy(void *tracer) { delete static_cast<FoTracer *>(tracer); }
 
 extern "C" void simple_fo_trace(const void *tracer,
-                                const struct simple_fo_callbacks *callbacks,
+                                const struct simple_trace_callbacks *callbacks,
                                 void *context) {
-  const FoField &f = static_cast<const Tracer *>(tracer)->field;
+  const FoField &f = static_cast<const FoTracer *>(tracer)->field;
 #ifdef SIMPLE_SIMD_X86
   if (best_isa() == kAvx512) return simd_avx512::kFoTrace(f, *callbacks, context);
   if (best_isa() == kAvx2) return simd_avx2::kFoTrace(f, *callbacks, context);

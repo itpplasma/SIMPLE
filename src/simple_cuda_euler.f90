@@ -1,5 +1,5 @@
 module simple_cuda_euler
-    ! Bridge to the direct-CUDA Euler, midpoint and Runge-Kutta tracer
+    ! Bridge to the direct-CUDA Euler and Runge-Kutta tracer
     ! (simple_cuda_euler.cu) on the quintic splines of the Boozer, except for
     ! the Euler step the canonical flux and for the Runge-Kutta step also the Meiss, Albert
     ! or reference coordinate field.
@@ -8,7 +8,7 @@ module simple_cuda_euler
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use field_can_mod, only: field_can_t, eval_field => evaluate
     use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax
-    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, MIDPOINT, RK4
+ use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, RK4, EXPL_IMPL_EULER
     use orbit_symplectic_base, only: SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_MAXITER, &
                                      SYMPLECTIC_STEP_LINEAR_SOLVE
     use orbit_symplectic_base, only: sympl_stop_kappa, symplectic_newton_warning_mode
@@ -16,7 +16,6 @@ module simple_cuda_euler
     use spline_field, only: field_c_t, fill_field, covariant_field, &
                             field_is_quintic
     use velo_mod, only: isw_field_type
-    use params, only: gpu_method
     use simple_cuda_native, only: cuda_native_device_count, cuda_native_select_device
 !$  use omp_lib, only: omp_get_thread_num, omp_get_num_threads
 
@@ -67,8 +66,8 @@ contains
     logical function cuda_euler_supported(mode)
         integer, intent(in) :: mode
 
-        cuda_euler_supported = isw_field_type == BOOZER .or. mode == RK4 .or. &
-                               (mode == MIDPOINT .and. isw_field_type /= REFCOORDS)
+        cuda_euler_supported = mode == RK4 .or. &
+                               (isw_field_type == BOOZER .and. mode == EXPL_IMPL_EULER)
         if (cuda_euler_supported) cuda_euler_supported = field_is_quintic()
     end function cuda_euler_supported
 
@@ -92,9 +91,7 @@ contains
         integer :: i, ndev, dev, first_dev, team_size
 
         if (.not. cuda_euler_supported(si(1)%mode)) error stop &
-            'native CUDA euler, midpoint and rk4 need quintic splines, euler of a '// &
-            'Boozer field, midpoint of a Boozer, canonical flux, Meiss or Albert '// &
-            'field and rk4 also of a splined VMEC field'
+            'native CUDA euler and rk4 need quintic splines, euler of a Boozer field'
         call fill_field(field)
         controls%rmax = sympl_rmax
         controls%stop_kappa = sympl_stop_kappa
@@ -102,8 +99,6 @@ contains
         controls%stop_rule = sympl_stop_rule
         controls%warning_mode = merge(1, 0, symplectic_newton_warning_mode)
         controls%scheme = 0
-        if (si(1)%mode == MIDPOINT) controls%scheme = 1
-        if (si(1)%mode == MIDPOINT .and. gpu_method /= 'midpoint64') controls%scheme = 3
         if (si(1)%mode == RK4) controls%scheme = 2
 
         ! last(it) is the number of steps up to the end of macro step it.

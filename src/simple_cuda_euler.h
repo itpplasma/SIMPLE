@@ -27,13 +27,10 @@ enum {
 enum { SIMPLE_CUDA_EULER_STATE_COUNT = 27 };
 
 /* z(4) is v_par instead of p_phi for the Runge-Kutta step in Meiss, Albert and general
-   coordinates. The Euler step takes the Boozer field, the midpoint step all but the
-   general one, the Runge-Kutta step all of them. */
+   coordinates. The Euler step takes the Boozer field, the Runge-Kutta step all. */
 enum {
   SIMPLE_CUDA_EULER_SCHEME_EULER = 0, /* explicit-implicit Euler */
-  SIMPLE_CUDA_EULER_SCHEME_MIDPOINT = 1,
   SIMPLE_CUDA_EULER_SCHEME_RK4 = 2, /* fixed step, energy restored */
-  SIMPLE_CUDA_EULER_SCHEME_MIDPOINT_REAL32 = 3, /* rates in single precision */
 };
 
 struct simple_cuda_euler_controls {

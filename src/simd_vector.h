@@ -39,6 +39,7 @@ struct V {
   AI V() {}
   AI V(double x) : v(VT{} + (float)x) {}
   AI V(VT x) : v(x) {}
+  AI void set(int l, float x) { v[l] = x; }
 };
 AI V operator+(V a, V b) { return V(a.v + b.v); }
 AI V operator-(V a, V b) { return V(a.v - b.v); }
@@ -149,6 +150,9 @@ AI MT narrow(const M &m) {
 }
 
 #define SIMPLE_KERNEL static AI
+#define SIMPLE_BOTH
+#define SIMPLE_UNROLL
+#define SIMPLE_OUTLINE __attribute__((noinline))
 #include "generated/quintic.h"
 
 constexpr double kTwoPi = 6.28318530717958;  // as in libneo and SIMPLE util
@@ -346,8 +350,8 @@ AI void profile_v(const SimdProfile &s, const D &x, D *y, V *y_r, V *y_rr, V *y_
 
 // Trace markers on the lanes until call.next returns 0. put loads a marker into a lane,
 // read stores it, and step advances the lanes of a mask and returns those that it moved.
-template <typename Marker, typename Callbacks, typename Put, typename Read, typename Step>
-AI void trace_lanes(const Callbacks &call, void *context, Put put, Read read, Step step) {
+template <typename Marker, typename Put, typename Read, typename Step>
+AI void trace_lanes(const simple_trace_callbacks &call, void *context, Put put, Read read, Step step) {
   Marker marker[L];
   int64_t left[L], done[L];
   unsigned live = 0;

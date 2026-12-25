@@ -1,10 +1,11 @@
 !> The single-precision steps of cpu_method='midpoint' against 'midpoint64' in one of the
 !> canonical coordinates, with markers that start next to the axis and that are lost.
+!> With the second argument gpu, the same steps on the CUDA device.
 program test_orbit_simd
     use, intrinsic :: iso_fortran_env, only: dp => real64
 !$  use omp_lib, only: omp_set_num_threads
     use params, only: orbit_exit_code, confpart_trap, confpart_pass, cpu_method, &
-                      kt_macro, ntimstep
+                      gpu_mode, gpu_method, kt_macro, ntimstep
     use simple_api, only: simple_reset_config, simple_set_config, simple_init, &
                           simple_set_start, simple_trace, simple_get_results
     use simple_main, only: simd_tracing_applies
@@ -24,6 +25,7 @@ program test_orbit_simd
     real(dp) :: start(5, N), distance, rounding
     integer :: k, i, failures
     character(6) :: coordinates
+    character(3) :: device
 
     failures = 0
     do i = 1, N
@@ -37,8 +39,9 @@ program test_orbit_simd
     start(5, :NAXIS) = sign(0.9_dp, start(5, :NAXIS))
 
     call get_command_argument(1, coordinates)
+    call get_command_argument(2, device)
     k = findloc(FIELD, coordinates, dim=1)
-    if (k == 0) error stop 'usage: test_orbit_simd.x flux|Boozer|Meiss|Albert'
+    if (k == 0) error stop 'usage: test_orbit_simd.x flux|Boozer|Meiss|Albert [gpu]'
     call configure(INTEG_COORDS(k))
     call trace('midpoint64', 3, double)
     if (simd_tracing_applies()) call fail('midpoint64 took the vector path')
@@ -86,6 +89,9 @@ contains
 
 !$      call omp_set_num_threads(nthreads)
         cpu_method = method
+        gpu_mode = merge('production', 'off       ', &
+                         device == 'gpu' .and. method == 'midpoint')
+        gpu_method = 'midpoint'
         call simple_set_start(N, start)
         call simple_trace
         call simple_get_results(N, res%z, res%time, trap, perp)

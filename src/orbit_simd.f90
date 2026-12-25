@@ -6,9 +6,12 @@ module orbit_simd
     implicit none
     private
 
-    public :: simd_marker_t, simd_callbacks_t
+    public :: simd_marker_t, trace_callbacks_t
     public :: simple_simd_lanes, simple_simd_create, simple_simd_destroy, &
               simple_simd_trace
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+    public :: simple_simd_trace_cuda
+#endif
 
     !> A marker between two steps: z = (r, theta, phi, p_phi) with an extrapolated r,
     !> which p_theta = pth decides.
@@ -16,9 +19,9 @@ module orbit_simd
         real(c_double) :: z(4), pth, mu, ro0, dt
     end type simd_marker_t
 
-    type, bind(c) :: simd_callbacks_t
+    type, bind(c) :: trace_callbacks_t
         type(c_funptr) :: next, step, done
-    end type simd_callbacks_t
+    end type trace_callbacks_t
 
     interface
         integer(c_int) function simple_simd_lanes() bind(c, name='simple_simd_lanes')
@@ -39,9 +42,21 @@ module orbit_simd
 
         subroutine simple_simd_trace(tracer, callbacks, context) &
             bind(c, name='simple_simd_trace')
-            import :: c_ptr, simd_callbacks_t
+            import :: c_ptr, trace_callbacks_t
             type(c_ptr), value :: tracer, context
-            type(simd_callbacks_t), intent(in) :: callbacks
+            type(trace_callbacks_t), intent(in) :: callbacks
         end subroutine simple_simd_trace
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+
+        integer(c_int) function simple_simd_trace_cuda(tracer, callbacks, threads, &
+                                                       lanes, contexts) &
+            bind(c, name='simple_simd_trace_cuda')
+            import :: c_int, c_ptr, trace_callbacks_t
+            type(c_ptr), value :: tracer
+            type(trace_callbacks_t), intent(in) :: callbacks
+            integer(c_int), value :: threads, lanes
+            type(c_ptr), intent(in) :: contexts(*)
+        end function simple_simd_trace_cuda
+#endif
     end interface
 end module orbit_simd

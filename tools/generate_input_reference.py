@@ -26,7 +26,6 @@ RULES = {
             "auto",
             "euler",
             "midpoint",
-            "midpoint64",
             "rk4",
             "cash-karp",
             "dopri",

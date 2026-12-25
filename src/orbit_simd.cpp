@@ -4,20 +4,9 @@
 
 #include <algorithm>
 #include <new>
-#include <vector>
 
-#include "bspline_form.h"
+#include "orbit_tracers.h"
 #include "simd_isa.h"
-
-namespace {
-
-struct Tracer {
-  BsplineForm form;
-  std::vector<float> nodes;
-  SimdField field;
-};
-
-}  // namespace
 
 extern "C" int simple_simd_lanes(void) {
 #ifdef SIMPLE_SIMD_X86
@@ -35,7 +24,7 @@ extern "C" void *simple_simd_create(const struct simple_spline_field *field, dou
   const int potentials = field->kind == SIMPLE_FIELD_MEISS    ? 2
                          : field->kind == SIMPLE_FIELD_ALBERT ? 1
                                                               : 0;
-  Tracer *t = new (std::nothrow) Tracer;
+  GcTracer *t = new (std::nothrow) GcTracer;
   if (!t) return nullptr;
   if (!bspline_form(field, nq, potentials, t->form)) {
     delete t;
@@ -70,12 +59,12 @@ extern "C" void *simple_simd_create(const struct simple_spline_field *field, dou
   return t;
 }
 
-extern "C" void simple_simd_destroy(void *tracer) { delete static_cast<Tracer *>(tracer); }
+extern "C" void simple_simd_destroy(void *tracer) { delete static_cast<GcTracer *>(tracer); }
 
 extern "C" void simple_simd_trace(const void *tracer,
-                                  const struct simple_simd_callbacks *callbacks,
+                                  const struct simple_trace_callbacks *callbacks,
                                   void *context) {
-  const SimdField &f = static_cast<const Tracer *>(tracer)->field;
+  const SimdField &f = static_cast<const GcTracer *>(tracer)->field;
 #ifdef SIMPLE_SIMD_X86
   if (best_isa() == kAvx512) return simd_avx512::kTrace(f, *callbacks, context);
   if (best_isa() == kAvx2) return simd_avx2::kTrace(f, *callbacks, context);

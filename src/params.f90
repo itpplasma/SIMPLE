@@ -636,9 +636,9 @@ contains
             error stop 'cpu_method must be midpoint or midpoint64'
 
         select case (trim(gpu_method))
-        case ('auto', 'euler', 'midpoint', 'midpoint64', 'rk4', 'cash-karp', 'dopri')
+        case ('auto', 'euler', 'midpoint', 'rk4', 'cash-karp', 'dopri')
         case default
-            error stop 'gpu_method must be auto, euler, midpoint, midpoint64, rk4, '// &
+            error stop 'gpu_method must be auto, euler, midpoint, rk4, '// &
                 'cash-karp, or dopri'
         end select
 
