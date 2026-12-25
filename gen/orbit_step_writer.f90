@@ -64,6 +64,7 @@ contains
         character(6), parameter :: KINDS(4) = ['boozer', 'flux  ', 'meiss ', 'albert']
         integer, parameter :: QUANTITIES(4) = [1, 3, 5, 5], POTENTIALS(4) = [0, 0, 2, 1]
         character(:), allocatable :: kind
+        type(str_t), allocatable :: bind(:)
         integer :: k
 
         call open_files(w, stem, 'gc')
@@ -77,16 +78,23 @@ contains
                                bound('np', POTENTIALS(k))]
             w%instance%external = [str('gc_start=gc_start'), str('collide=collide'), &
                                    str('double_step=double_step'//kind), &
-                                   str('gc_step=gc_step'//kind), &
                                    str('gc_kick=gc_kick'//kind)]
             w%instance%kinds = [str('wp=dp')]
             w%instance%out_of_line = .true.
             call add_procedure(w, 'double_step', kind)
             w%instance%kinds = [str('wp=sp')]
             w%instance%out_of_line = .false.
-            call add_procedure(w, 'gc_step', kind)
+            call add_procedure(w, 'gc_step', kind, device=.false.)
             call add_procedure(w, 'gc_kick', kind)
+            w%instance%external = [w%instance%external, &
+                                   str('midpoint_step=midpoint_step'//kind)]
+            call add_procedure(w, 'midpoint_step', kind, lanes=.false.)
+            ! A device without double precision leaves these steps to the CPU.
+            bind = w%instance%bind
+            w%instance%bind = [bind, bound('doubles', 1)]
             call add_device_loops(w, 'gc_advance', kind)
+            w%instance%bind = [bind, bound('doubles', 0)]
+            call add_device_loops(w, 'gc_advance', kind//'_single')
         end do
         call close_files(w)
     end subroutine write_guiding_centre
@@ -193,12 +201,12 @@ contains
         call put(w%device, source)
     end subroutine add_type
 
-    !> The instance of `procedure` named procedure//suffix, for the device only if lanes is
-    !> false.
-    subroutine add_procedure(w, procedure, suffix, lanes)
+    !> The instance of `procedure` named procedure//suffix, but not for lanes or not for a
+    !> device if that is false.
+    subroutine add_procedure(w, procedure, suffix, lanes, device)
         type(writer_t), intent(inout) :: w
         character(*), intent(in) :: procedure, suffix
-        logical, intent(in), optional :: lanes
+        logical, intent(in), optional :: lanes, device
         type(flat_t), allocatable :: parts(:)
         character(:), allocatable :: source, message
         integer :: k, i
@@ -218,6 +226,7 @@ contains
                 call emit_program_lanes(parts(k), source)
                 call put(w%lanes, source)
             end if
+            if (present(device) .and. .not. parts(k)%leaf) cycle
             call emit_program_device(parts(k), source)
             call put(w%device, source)
         end do

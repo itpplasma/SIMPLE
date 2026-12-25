@@ -933,8 +933,176 @@ FG_DEVICE void bspline5_second_order_sp(const float t, FG_LOCAL float *w, FG_LOC
   e[5] = 0.16666667f * tt_cube;
 }
 
-FG_DEVICE void gc_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
-    const bool take, FG_LOCAL bool &good) {
+FG_DEVICE void bspline5_weights_sp(const float t, FG_LOCAL float *w, FG_LOCAL float *d)
+    {
+  w[0] = t * (t * (t * (t * (0.041666668f - 0.008333334f * t) - 0.083333336f) +
+      0.083333336f) - 0.041666668f) + 0.008333334f;
+  const float t1 = 0.041666668f * t;
+  w[1] = t * (t * (t * (t * (t1 - 0.16666667f) + 0.16666667f) + 0.16666667f) -
+      0.41666666f) + 0.21666667f;
+  const float tt_sq = t * t;
+  const float t2 = 0.083333336f * t;
+  w[2] = tt_sq * (tt_sq * (0.25f - t2) - 0.5f) + 0.55f;
+  w[3] = t * (t * (t * (t * (t2 - 0.16666667f) - 0.16666667f) + 0.16666667f) +
+      0.41666666f) + 0.21666667f;
+  w[4] = t * (t * (t * (t * (0.041666668f - t1) + 0.083333336f) + 0.083333336f) +
+      0.041666668f) + 0.008333334f;
+  const float tt_pow4 = t * (t * tt_sq);
+  w[5] = 0.008333334f * (t * tt_pow4);
+  d[0] = t * (t * (t * (0.16666667f - t1) - 0.25f) + 0.16666667f) - 0.041666668f;
+  const float t3 = 0.20833333f * t;
+  d[1] = t * (t * (t * (t3 - 0.6666667f) + 0.5f) + 0.33333334f) - 0.41666666f;
+  const float t4 = 0.41666666f * t;
+  d[2] = t * (tt_sq * (1.0f - t4) - 1.0f);
+  d[3] = t * (t * (t * (t4 - 0.6666667f) - 0.5f) + 0.33333334f) + 0.41666666f;
+  d[4] = t * (t * (t * (0.16666667f - t3) + 0.25f) + 0.16666667f) + 0.041666668f;
+  d[5] = 0.041666668f * tt_pow4;
+}
+
+FG_DEVICE void gc_kick_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
+    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
+    FG_LOCAL bool &good, FG_LOCAL int &status) {
+  float change, change_par, sums_1_1, sums_1_2;
+  bool fast;
+  good = false;
+  status = 0;
+  if (take) {
+    // look_up
+    const float p_r = (float)s.z[0];
+    const float root = sqrt(p_r);
+    const fg_double x_1 = (fg_double)root;
+    const fg_double x_1b = x_1 + (fg_double)((float)(s.z[0] - x_1 * x_1) *
+        (0.5f / root));
+    const fg_double t = f.inv_h_step[0] * (x_1b - f.x_min[0]);
+    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
+    const float t_2 = (float)(t - (fg_double)at_1);
+    float w_1_1[6];
+    float w_2_1[6];
+    bspline5_weights_sp(t_2, w_1_1, w_2_1);
+    const fg_double tb = f.inv_h_step[1] * (s.z[1] -
+        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
+        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
+    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tb));
+    const float t_3 = (float)(tb - (fg_double)at_2);
+    float w_1_2[6];
+    float w_2_2[6];
+    bspline5_weights_sp(t_3, w_1_2, w_2_2);
+    const fg_double tc = f.inv_h_step[2] * (s.z[2] - f.phi_period *
+        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
+    const int at_3 = max(0, min(f.num_points[2] - 2, (int)tc));
+    const float t_4 = (float)(tc - (fg_double)at_3);
+    float w_1_3[6];
+    float w_2_3[6];
+    bspline5_weights_sp(t_4, w_1_3, w_2_3);
+    const int corner = at_1 + f.node_count[0] * (at_2 + f.node_count[1] * at_3);
+    const int corner_3 = f.node_count[0] * f.node_count[1];
+    {
+      float sum[4] = {};
+      FG_UNROLL for (int k = 0; k < 6; ++k) {
+        float plane[3] = {};
+        FG_UNROLL for (int j = 0; j < 6; ++j) {
+          float c[6];
+          fg_load<6>(f.nodes + corner + k * corner_3 + j * f.node_count[0], c);
+          const float line0 = fma(w_1_1[5], c[5], fma(w_1_1[4], c[4],
+              fma(w_1_1[3], c[3], fma(w_1_1[2], c[2], fma(w_1_1[1], c[1], w_1_1[0] *
+              c[0])))));
+          const float line1 = fma(w_2_1[5], c[5], fma(w_2_1[4], c[4],
+              fma(w_2_1[3], c[3], fma(w_2_1[2], c[2], fma(w_2_1[1], c[1], w_2_1[0] *
+              c[0])))));
+          plane[0] = fma(w_1_2[j], line0, plane[0]);
+          plane[1] = fma(w_1_2[j], line1, plane[1]);
+          plane[2] = fma(w_2_2[j], line0, plane[2]);
+        }
+        sum[0] = fma(w_1_3[k], plane[0], sum[0]);
+        sum[1] = fma(w_1_3[k], plane[1], sum[1]);
+        sum[2] = fma(w_1_3[k], plane[2], sum[2]);
+        sum[3] = fma(w_2_3[k], plane[0], sum[3]);
+      }
+      sums_1_1 = sum[0];
+      sums_1_2 = sum[1];
+    }
+    const fg_double t_5 = f.aphi_grid[2] * (s.z[0] - f.aphi_grid[0]);
+    const int cell_2 = max(0, min(f.aphi_points - 2, (int)t_5));
+    // evaluate_profiles
+    const int t1 = cell_2 * 6;
+    const float at = (float)(t_5 - (fg_double)cell_2) * (float)f.aphi_grid[1];
+    const float c_1 = (float)f.aphi[t1 + 1];
+    const float c_2 = (float)f.aphi[t1 + 2];
+    const float c_3 = (float)f.aphi[t1 + 3];
+    const float c_4 = (float)f.aphi[t1 + 4];
+    const float tc5_x = at * (float)f.aphi[t1 + 5];
+    const fg_double t2 = s.inv_ro0 * (f.aphi[t1] +
+        (fg_double)(at * (c_1 + at * (c_2 + at * (c_3 + at * (c_4 + tc5_x))))));
+    const fg_double t_6 = f.bcov_grid[2] * (x_1b - f.bcov_grid[0]);
+    const int cell_3 = max(0, min(f.bcov_points - 2, (int)t_6));
+    const int t3 = cell_3 * 12;
+    const float at_4 = (float)(t_6 - (fg_double)cell_3) * (float)f.bcov_grid[1];
+    const float c_1_2 = (float)f.bcov[t3 + 3];
+    const float c_2_2 = (float)f.bcov[t3 + 5];
+    const float c_3_2 = (float)f.bcov[t3 + 7];
+    const float c_4_2 = (float)f.bcov[t3 + 9];
+    const float tc5_x_3 = at_4 * (float)f.bcov[t3 + 11];
+    const float p_b_2 = (float)(f.bcov[t3 + 1] +
+        (fg_double)(at_4 * (c_1_2 + at_4 * (c_2_2 + at_4 *
+        (c_3_2 + at_4 * (c_4_2 + tc5_x_3))))));
+    const float p_y_1 = f.mean[0] + sums_1_1;
+    // midpoint_boozer_settled
+    const float tinv_bmod = 1.0f / p_y_1;
+    const float tbph_inv_bmod = p_b_2 * tinv_bmod;
+    const float t4 = 1.0f / tbph_inv_bmod;
+    const float t5 = (float)(s.z[3] - t2) * t4;
+    const float t6 = 1.0f / (2.0f * root);
+    const float t7 = tinv_bmod * t6;
+    // evaluate_profiles
+    const float c_1_2b = (float)f.bcov[t3 + 2];
+    const float c_2_2b = (float)f.bcov[t3 + 4];
+    const float c_3_2b = (float)f.bcov[t3 + 6];
+    const float c_4_2b = (float)f.bcov[t3 + 8];
+    const float tc5_x_2 = at_4 * (float)f.bcov[t3 + 10];
+    const float p_dy_1_1 = sums_1_2 * (float)f.inv_h_step[0];
+    const float p_b_1 = (float)(f.bcov[t3] + (fg_double)(at_4 *
+        (c_1_2b + at_4 * (c_2_2b + at_4 * (c_3_2b + at_4 * (c_4_2b + tc5_x_2))))));
+    // midpoint_boozer_settled
+    const float tbth_inv_bmod = p_b_1 * tinv_bmod;
+    const float t8 = c_1_2b + at_4 * (2.0f * c_2_2b + at_4 *
+        (3.0f * c_3_2b + at_4 * (4.0f * c_4_2b + 5.0f * tc5_x_2))) - p_dy_1_1 *
+        tbth_inv_bmod;
+    const float t9 = t7 * t8;
+    const float tinv_ro0 = 1.0f / s.ro0_sp;
+    const float t10 = c_1_2 + at_4 * (2.0f * c_2_2 + at_4 *
+        (3.0f * c_3_2 + at_4 * (4.0f * c_4_2 + 5.0f * tc5_x_3))) - p_dy_1_1 * tbph_inv_bmod;
+    const float t11 = t10 * t7;
+    const float t12 = (c_1 + at * (2.0f * c_2 + at *
+        (3.0f * c_3 + at * (4.0f * c_4 + 5.0f * tc5_x)))) * tinv_ro0 + t5 * t11;
+    const float t13 = t4 * t12;
+    const float t14 = 1.0f / (t5 * t9 - tbth_inv_bmod * t13 + (float)f.torflux *
+        tinv_ro0) * ((float)(s.z[0] * (f.torflux * s.inv_ro0) - s.pth) + tbth_inv_bmod *
+        t5);
+    const float radius = p_r - t14;
+    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
+    const float bmod = p_y_1 - t6 * (p_dy_1_1 * t14);
+    const float vpar = t5 + t13 * t14;
+    const float par = 0.70710677f * vpar;
+    const float speed = sqrt(s.mu_sp * bmod + par * par);
+    {
+      collide(c, radius, tau, s.id, index, take, speed, par, change, change_par, fast,
+          status);
+    }
+    // gc_kick
+    s.z[0] = s.z[0] + (fg_double)(-t14);
+    const float t15 = 1.4142135f * change_par;
+    s.z[3] = s.z[3] + (fg_double)((tbph_inv_bmod - t11 * t14) * t15);
+    s.pth = s.pth + (fg_double)((tbth_inv_bmod - t9 * t14) * t15);
+    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
+        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
+    s.mu = s_mu;
+    s.mu_sp = (float)s_mu;
+    good = fast && status == 0;
+  }
+}
+
+FG_DEVICE void midpoint_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t
+    &s, const bool take, FG_LOCAL bool &good) {
   float p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1;
   float p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_da_1_1, p_da_2_1, p_da_3_1, p_b_1;
   float p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap;
@@ -945,8 +1113,7 @@ FG_DEVICE void gc_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t 
   float sums_1_1, sums_1_2, sums_1_3, sums_1_4, sums_1_5, sums_1_6, sums_1_7;
   float sums_1_8, sums_1_9, sums_1_10;
   fg_double r;
-  bool repeated, swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3;
-  bool refresh;
+  bool swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3, refresh;
   const float s_r_change_1 = s.r_change[0];
   const float s_increments_1_1 = s.increments[0];
   const float s_increments_2_1 = s.increments[1];
@@ -1507,183 +1674,6 @@ FG_DEVICE void gc_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t 
     s.history = min(s.history + 1, 3);
   }
   good = goodb;
-  const bool again = take && !goodb;
-  if (again) {
-    {
-      gc_state_t s_copy = s;
-      double_step_boozer(f, s_copy, again, repeated);
-      s = s_copy;
-    }
-    good = repeated;
-  }
-}
-
-FG_DEVICE void bspline5_weights_sp(const float t, FG_LOCAL float *w, FG_LOCAL float *d)
-    {
-  w[0] = t * (t * (t * (t * (0.041666668f - 0.008333334f * t) - 0.083333336f) +
-      0.083333336f) - 0.041666668f) + 0.008333334f;
-  const float t1 = 0.041666668f * t;
-  w[1] = t * (t * (t * (t * (t1 - 0.16666667f) + 0.16666667f) + 0.16666667f) -
-      0.41666666f) + 0.21666667f;
-  const float tt_sq = t * t;
-  const float t2 = 0.083333336f * t;
-  w[2] = tt_sq * (tt_sq * (0.25f - t2) - 0.5f) + 0.55f;
-  w[3] = t * (t * (t * (t * (t2 - 0.16666667f) - 0.16666667f) + 0.16666667f) +
-      0.41666666f) + 0.21666667f;
-  w[4] = t * (t * (t * (t * (0.041666668f - t1) + 0.083333336f) + 0.083333336f) +
-      0.041666668f) + 0.008333334f;
-  const float tt_pow4 = t * (t * tt_sq);
-  w[5] = 0.008333334f * (t * tt_pow4);
-  d[0] = t * (t * (t * (0.16666667f - t1) - 0.25f) + 0.16666667f) - 0.041666668f;
-  const float t3 = 0.20833333f * t;
-  d[1] = t * (t * (t * (t3 - 0.6666667f) + 0.5f) + 0.33333334f) - 0.41666666f;
-  const float t4 = 0.41666666f * t;
-  d[2] = t * (tt_sq * (1.0f - t4) - 1.0f);
-  d[3] = t * (t * (t * (t4 - 0.6666667f) - 0.5f) + 0.33333334f) + 0.41666666f;
-  d[4] = t * (t * (t * (0.16666667f - t3) + 0.25f) + 0.16666667f) + 0.041666668f;
-  d[5] = 0.041666668f * tt_pow4;
-}
-
-FG_DEVICE void gc_kick_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
-    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
-    FG_LOCAL bool &good, FG_LOCAL int &status) {
-  float change, change_par, sums_1_1, sums_1_2;
-  bool fast;
-  good = false;
-  status = 0;
-  if (take) {
-    // look_up
-    const float p_r = (float)s.z[0];
-    const float root = sqrt(p_r);
-    const fg_double x_1 = (fg_double)root;
-    const fg_double x_1b = x_1 + (fg_double)((float)(s.z[0] - x_1 * x_1) *
-        (0.5f / root));
-    const fg_double t = f.inv_h_step[0] * (x_1b - f.x_min[0]);
-    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
-    const float t_2 = (float)(t - (fg_double)at_1);
-    float w_1_1[6];
-    float w_2_1[6];
-    bspline5_weights_sp(t_2, w_1_1, w_2_1);
-    const fg_double tb = f.inv_h_step[1] * (s.z[1] -
-        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
-        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
-    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tb));
-    const float t_3 = (float)(tb - (fg_double)at_2);
-    float w_1_2[6];
-    float w_2_2[6];
-    bspline5_weights_sp(t_3, w_1_2, w_2_2);
-    const fg_double tc = f.inv_h_step[2] * (s.z[2] - f.phi_period *
-        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
-    const int at_3 = max(0, min(f.num_points[2] - 2, (int)tc));
-    const float t_4 = (float)(tc - (fg_double)at_3);
-    float w_1_3[6];
-    float w_2_3[6];
-    bspline5_weights_sp(t_4, w_1_3, w_2_3);
-    const int corner = at_1 + f.node_count[0] * (at_2 + f.node_count[1] * at_3);
-    const int corner_3 = f.node_count[0] * f.node_count[1];
-    {
-      float sum[4] = {};
-      FG_UNROLL for (int k = 0; k < 6; ++k) {
-        float plane[3] = {};
-        FG_UNROLL for (int j = 0; j < 6; ++j) {
-          float c[6];
-          fg_load<6>(f.nodes + corner + k * corner_3 + j * f.node_count[0], c);
-          const float line0 = fma(w_1_1[5], c[5], fma(w_1_1[4], c[4],
-              fma(w_1_1[3], c[3], fma(w_1_1[2], c[2], fma(w_1_1[1], c[1], w_1_1[0] *
-              c[0])))));
-          const float line1 = fma(w_2_1[5], c[5], fma(w_2_1[4], c[4],
-              fma(w_2_1[3], c[3], fma(w_2_1[2], c[2], fma(w_2_1[1], c[1], w_2_1[0] *
-              c[0])))));
-          plane[0] = fma(w_1_2[j], line0, plane[0]);
-          plane[1] = fma(w_1_2[j], line1, plane[1]);
-          plane[2] = fma(w_2_2[j], line0, plane[2]);
-        }
-        sum[0] = fma(w_1_3[k], plane[0], sum[0]);
-        sum[1] = fma(w_1_3[k], plane[1], sum[1]);
-        sum[2] = fma(w_1_3[k], plane[2], sum[2]);
-        sum[3] = fma(w_2_3[k], plane[0], sum[3]);
-      }
-      sums_1_1 = sum[0];
-      sums_1_2 = sum[1];
-    }
-    const fg_double t_5 = f.aphi_grid[2] * (s.z[0] - f.aphi_grid[0]);
-    const int cell_2 = max(0, min(f.aphi_points - 2, (int)t_5));
-    // evaluate_profiles
-    const int t1 = cell_2 * 6;
-    const float at = (float)(t_5 - (fg_double)cell_2) * (float)f.aphi_grid[1];
-    const float c_1 = (float)f.aphi[t1 + 1];
-    const float c_2 = (float)f.aphi[t1 + 2];
-    const float c_3 = (float)f.aphi[t1 + 3];
-    const float c_4 = (float)f.aphi[t1 + 4];
-    const float tc5_x = at * (float)f.aphi[t1 + 5];
-    const fg_double t2 = s.inv_ro0 * (f.aphi[t1] +
-        (fg_double)(at * (c_1 + at * (c_2 + at * (c_3 + at * (c_4 + tc5_x))))));
-    const fg_double t_6 = f.bcov_grid[2] * (x_1b - f.bcov_grid[0]);
-    const int cell_3 = max(0, min(f.bcov_points - 2, (int)t_6));
-    const int t3 = cell_3 * 12;
-    const float at_4 = (float)(t_6 - (fg_double)cell_3) * (float)f.bcov_grid[1];
-    const float c_1_2 = (float)f.bcov[t3 + 3];
-    const float c_2_2 = (float)f.bcov[t3 + 5];
-    const float c_3_2 = (float)f.bcov[t3 + 7];
-    const float c_4_2 = (float)f.bcov[t3 + 9];
-    const float tc5_x_3 = at_4 * (float)f.bcov[t3 + 11];
-    const float p_b_2 = (float)(f.bcov[t3 + 1] +
-        (fg_double)(at_4 * (c_1_2 + at_4 * (c_2_2 + at_4 *
-        (c_3_2 + at_4 * (c_4_2 + tc5_x_3))))));
-    const float p_y_1 = f.mean[0] + sums_1_1;
-    // midpoint_boozer_settled
-    const float tinv_bmod = 1.0f / p_y_1;
-    const float tbph_inv_bmod = p_b_2 * tinv_bmod;
-    const float t4 = 1.0f / tbph_inv_bmod;
-    const float t5 = (float)(s.z[3] - t2) * t4;
-    const float t6 = 1.0f / (2.0f * root);
-    const float t7 = tinv_bmod * t6;
-    // evaluate_profiles
-    const float c_1_2b = (float)f.bcov[t3 + 2];
-    const float c_2_2b = (float)f.bcov[t3 + 4];
-    const float c_3_2b = (float)f.bcov[t3 + 6];
-    const float c_4_2b = (float)f.bcov[t3 + 8];
-    const float tc5_x_2 = at_4 * (float)f.bcov[t3 + 10];
-    const float p_dy_1_1 = sums_1_2 * (float)f.inv_h_step[0];
-    const float p_b_1 = (float)(f.bcov[t3] + (fg_double)(at_4 *
-        (c_1_2b + at_4 * (c_2_2b + at_4 * (c_3_2b + at_4 * (c_4_2b + tc5_x_2))))));
-    // midpoint_boozer_settled
-    const float tbth_inv_bmod = p_b_1 * tinv_bmod;
-    const float t8 = c_1_2b + at_4 * (2.0f * c_2_2b + at_4 *
-        (3.0f * c_3_2b + at_4 * (4.0f * c_4_2b + 5.0f * tc5_x_2))) - p_dy_1_1 *
-        tbth_inv_bmod;
-    const float t9 = t7 * t8;
-    const float tinv_ro0 = 1.0f / s.ro0_sp;
-    const float t10 = c_1_2 + at_4 * (2.0f * c_2_2 + at_4 *
-        (3.0f * c_3_2 + at_4 * (4.0f * c_4_2 + 5.0f * tc5_x_3))) - p_dy_1_1 * tbph_inv_bmod;
-    const float t11 = t10 * t7;
-    const float t12 = (c_1 + at * (2.0f * c_2 + at *
-        (3.0f * c_3 + at * (4.0f * c_4 + 5.0f * tc5_x)))) * tinv_ro0 + t5 * t11;
-    const float t13 = t4 * t12;
-    const float t14 = 1.0f / (t5 * t9 - tbth_inv_bmod * t13 + (float)f.torflux *
-        tinv_ro0) * ((float)(s.z[0] * (f.torflux * s.inv_ro0) - s.pth) + tbth_inv_bmod *
-        t5);
-    const float radius = p_r - t14;
-    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
-    const float bmod = p_y_1 - t6 * (p_dy_1_1 * t14);
-    const float vpar = t5 + t13 * t14;
-    const float par = 0.70710677f * vpar;
-    const float speed = sqrt(s.mu_sp * bmod + par * par);
-    {
-      collide(c, radius, tau, s.id, index, take, speed, par, change, change_par, fast,
-          status);
-    }
-    // gc_kick
-    s.z[0] = s.z[0] + (fg_double)(-t14);
-    const float t15 = 1.4142135f * change_par;
-    s.z[3] = s.z[3] + (fg_double)((tbph_inv_bmod - t11 * t14) * t15);
-    s.pth = s.pth + (fg_double)((tbth_inv_bmod - t9 * t14) * t15);
-    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
-        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
-    s.mu = s_mu;
-    s.mu_sp = (float)s_mu;
-    good = fast && status == 0;
-  }
 }
 
 FG_DEVICE void gc_advance_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
@@ -1703,8 +1693,16 @@ FG_DEVICE void gc_advance_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_boozer(f, s_copy, t1, good);
+      midpoint_step_boozer(f, s_copy, t1, good);
       s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_boozer(f, s_copy, t2, good);
+        s = s_copy;
+      }
     }
     if (!good) {
       range.stopped = 1;
@@ -1739,7 +1737,104 @@ FG_DEVICE void gc_advance_boozer_collide(const FG_LOCAL gc_field_t &f, const FG_
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_boozer(f, s_copy, t1, good);
+      midpoint_step_boozer(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_boozer(f, s_copy, t2, good);
+        s = s_copy;
+      }
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
+        interval;
+    if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
+        (FG_ULONG)(FG_LONG)1l)) || done == range.total) {
+      const int steps = (int)(FG_LONG)((FG_ULONG)done -
+          (FG_ULONG)(FG_LONG)((FG_ULONG)interval * (FG_ULONG)index));
+      const bool t3 = true;
+      {
+        gc_state_t s_copy = s;
+        gc_kick_boozer(f, c, s_copy, steps, index, t3, good, status);
+        s = s_copy;
+      }
+      if (!good) {
+        range.stopped = 2;
+        break;
+      }
+    }
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_boozer_single(const FG_LOCAL gc_field_t &f, const FG_LOCAL
+    collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range, FG_LOCAL
+    gc_state_t &s) {
+  int taken;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_boozer(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_boozer_single_collide(const FG_LOCAL gc_field_t &f, const
+    FG_LOCAL collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range,
+    FG_LOCAL gc_state_t &s) {
+  int taken, status;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  const FG_LONG interval = (FG_LONG)c.interval;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_boozer(f, s_copy, t1, good);
       s = s_copy;
     }
     if (!good) {
@@ -2530,8 +2625,144 @@ FG_OUTLINE void double_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state
   }
 }
 
-FG_DEVICE void gc_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s, const
-    bool take, FG_LOCAL bool &good) {
+FG_DEVICE void gc_kick_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
+    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
+    FG_LOCAL bool &good, FG_LOCAL int &status) {
+  float change, change_par, sums_1_1, sums_2_1, sums_3_1, sums_1_2, sums_2_2;
+  float sums_3_2;
+  bool fast;
+  good = false;
+  status = 0;
+  if (take) {
+    // look_up
+    const float p_r = (float)s.z[0];
+    const float root = sqrt(p_r);
+    const fg_double x_1 = (fg_double)root;
+    const fg_double t = f.inv_h_step[0] * (x_1 +
+        (fg_double)((float)(s.z[0] - x_1 * x_1) * (0.5f / root)) - f.x_min[0]);
+    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
+    const float t_2 = (float)(t - (fg_double)at_1);
+    float w_1_1[6];
+    float w_2_1[6];
+    bspline5_weights_sp(t_2, w_1_1, w_2_1);
+    const fg_double tb = f.inv_h_step[1] * (s.z[1] -
+        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
+        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
+    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tb));
+    const float t_3 = (float)(tb - (fg_double)at_2);
+    float w_1_2[6];
+    float w_2_2[6];
+    bspline5_weights_sp(t_3, w_1_2, w_2_2);
+    const fg_double tc = f.inv_h_step[2] * (s.z[2] - f.phi_period *
+        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
+    const int at_3 = max(0, min(f.num_points[2] - 2, (int)tc));
+    const float t_4 = (float)(tc - (fg_double)at_3);
+    float w_1_3[6];
+    float w_2_3[6];
+    bspline5_weights_sp(t_4, w_1_3, w_2_3);
+    // evaluate_field
+    const int row = 3 * f.node_count[0];
+    const int corner = row * (at_2 + f.node_count[1] * at_3) + at_1 * 3;
+    const int corner_3 = f.node_count[1] * row;
+    {
+      float sum[3][4] = {};
+      FG_UNROLL for (int k = 0; k < 6; ++k) {
+        float plane[3][3] = {};
+        FG_UNROLL for (int j = 0; j < 6; ++j) {
+          float c[18];
+          fg_load<18>(f.nodes + corner + k * corner_3 + j * row, c);
+          FG_UNROLL for (int q = 0; q < 3; ++q) {
+            const float line0 = fma(w_1_1[5], c[15 + q],
+                fma(w_1_1[4], c[12 + q], fma(w_1_1[3], c[9 + q],
+                fma(w_1_1[2], c[6 + q], fma(w_1_1[1], c[3 + q], w_1_1[0] * c[0 + q])))));
+            const float line1 = fma(w_2_1[5], c[15 + q],
+                fma(w_2_1[4], c[12 + q], fma(w_2_1[3], c[9 + q],
+                fma(w_2_1[2], c[6 + q], fma(w_2_1[1], c[3 + q], w_2_1[0] * c[0 + q])))));
+            plane[q][0] = fma(w_1_2[j], line0, plane[q][0]);
+            plane[q][1] = fma(w_1_2[j], line1, plane[q][1]);
+            plane[q][2] = fma(w_2_2[j], line0, plane[q][2]);
+          }
+        }
+        FG_UNROLL for (int q = 0; q < 3; ++q) {
+          sum[q][0] = fma(w_1_3[k], plane[q][0], sum[q][0]);
+          sum[q][1] = fma(w_1_3[k], plane[q][1], sum[q][1]);
+          sum[q][2] = fma(w_1_3[k], plane[q][2], sum[q][2]);
+          sum[q][3] = fma(w_2_3[k], plane[q][0], sum[q][3]);
+        }
+      }
+      sums_1_1 = sum[0][0];
+      sums_1_2 = sum[0][1];
+      sums_2_1 = sum[1][0];
+      sums_2_2 = sum[1][1];
+      sums_3_1 = sum[2][0];
+      sums_3_2 = sum[2][1];
+    }
+    const fg_double t_5 = f.aphi_grid[2] * (s.z[0] - f.aphi_grid[0]);
+    const int cell_2 = max(0, min(f.aphi_points - 2, (int)t_5));
+    // evaluate_profiles
+    const int t1 = cell_2 * 6;
+    const float at = (float)(t_5 - (fg_double)cell_2) * (float)f.aphi_grid[1];
+    const float c_1 = (float)f.aphi[t1 + 1];
+    const float c_2 = (float)f.aphi[t1 + 2];
+    const float c_3 = (float)f.aphi[t1 + 3];
+    const float c_4 = (float)f.aphi[t1 + 4];
+    const float tc5_x = at * (float)f.aphi[t1 + 5];
+    const fg_double t2 = s.inv_ro0 * (f.aphi[t1] +
+        (fg_double)(at * (c_1 + at * (c_2 + at * (c_3 + at * (c_4 + tc5_x))))));
+    const float p_y_3 = f.mean[2] + sums_3_1;
+    const float tinv_sqg = 1.0f / (f.mean[0] + sums_1_1);
+    const float torflux = (float)f.torflux;
+    const float p_y_2 = f.mean[1] + sums_2_1;
+    const float tc2_two = 2.0f * c_2;
+    const float p_da_1_1 = c_1 + at * (tc2_two + at *
+        (3.0f * c_3 + at * (4.0f * c_4 + 5.0f * tc5_x)));
+    // midpoint_flux_settled
+    const float t3 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1);
+    const float t4 = sqrt(t3);
+    const float t5 = 1.0f / t4;
+    const float t6 = p_y_3 * t5;
+    const float t7 = 1.0f / t6;
+    const float t8 = (float)(s.z[3] - t2) * t7;
+    const float h_1 = (float)f.inv_h_step[0];
+    const float p_dy_1_2 = sums_2_2 * h_1;
+    const float t9 = 1.0f / (2.0f * root);
+    const float t10 = p_y_2 * t5;
+    const float p_dy_1_3 = sums_3_2 * h_1;
+    const float t11 = t9 * (p_dy_1_3 * torflux -
+        (p_dy_1_2 * p_da_1_1 + sums_1_2 * h_1 * t3)) - p_y_2 *
+        (tc2_two + at * (6.0f * c_3 + at * (12.0f * c_4 + 20.0f * tc5_x)));
+    const float t12 = t11 * (tinv_sqg * (1.0f / (2.0f * t4)));
+    const float t13 = t5 * (p_dy_1_2 * t9 - t10 * t12);
+    const float tinv_ro0 = 1.0f / s.ro0_sp;
+    const float t14 = t5 * (p_dy_1_3 * t9 - t6 * t12);
+    const float t15 = t7 * (p_da_1_1 * tinv_ro0 + t8 * t14);
+    const float t16 = 1.0f / (t8 * t13 - t10 * t15 + torflux * tinv_ro0) *
+        ((float)(s.z[0] * (f.torflux * s.inv_ro0) - s.pth) + t10 * t8);
+    const float radius = p_r - t16;
+    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
+    const float bmod = t4 - t12 * t16;
+    const float vpar = t8 + t15 * t16;
+    const float par = 0.70710677f * vpar;
+    const float speed = sqrt(s.mu_sp * bmod + par * par);
+    {
+      collide(c, radius, tau, s.id, index, take, speed, par, change, change_par, fast,
+          status);
+    }
+    // gc_kick
+    s.z[0] = s.z[0] + (fg_double)(-t16);
+    const float t17 = 1.4142135f * change_par;
+    s.z[3] = s.z[3] + (fg_double)((t6 - t14 * t16) * t17);
+    s.pth = s.pth + (fg_double)((t10 - t13 * t16) * t17);
+    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
+        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
+    s.mu = s_mu;
+    s.mu_sp = (float)s_mu;
+    good = fast && status == 0;
+  }
+}
+
+FG_DEVICE void midpoint_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
+    const bool take, FG_LOCAL bool &good) {
   float p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2;
   float p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1;
   float p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2;
@@ -2547,8 +2778,7 @@ FG_DEVICE void gc_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s
   float sums_1_8, sums_2_8, sums_3_8, sums_1_9, sums_2_9, sums_3_9, sums_1_10;
   float sums_2_10, sums_3_10;
   fg_double r;
-  bool repeated, swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3;
-  bool refresh;
+  bool swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3, refresh;
   const float s_r_change_1 = s.r_change[0];
   const float s_increments_1_1 = s.increments[0];
   const float s_increments_2_1 = s.increments[1];
@@ -3185,151 +3415,6 @@ FG_DEVICE void gc_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s
     s.history = min(s.history + 1, 3);
   }
   good = goodb;
-  const bool again = take && !goodb;
-  if (again) {
-    {
-      gc_state_t s_copy = s;
-      double_step_flux(f, s_copy, again, repeated);
-      s = s_copy;
-    }
-    good = repeated;
-  }
-}
-
-FG_DEVICE void gc_kick_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
-    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
-    FG_LOCAL bool &good, FG_LOCAL int &status) {
-  float change, change_par, sums_1_1, sums_2_1, sums_3_1, sums_1_2, sums_2_2;
-  float sums_3_2;
-  bool fast;
-  good = false;
-  status = 0;
-  if (take) {
-    // look_up
-    const float p_r = (float)s.z[0];
-    const float root = sqrt(p_r);
-    const fg_double x_1 = (fg_double)root;
-    const fg_double t = f.inv_h_step[0] * (x_1 +
-        (fg_double)((float)(s.z[0] - x_1 * x_1) * (0.5f / root)) - f.x_min[0]);
-    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
-    const float t_2 = (float)(t - (fg_double)at_1);
-    float w_1_1[6];
-    float w_2_1[6];
-    bspline5_weights_sp(t_2, w_1_1, w_2_1);
-    const fg_double tb = f.inv_h_step[1] * (s.z[1] -
-        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
-        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
-    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tb));
-    const float t_3 = (float)(tb - (fg_double)at_2);
-    float w_1_2[6];
-    float w_2_2[6];
-    bspline5_weights_sp(t_3, w_1_2, w_2_2);
-    const fg_double tc = f.inv_h_step[2] * (s.z[2] - f.phi_period *
-        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
-    const int at_3 = max(0, min(f.num_points[2] - 2, (int)tc));
-    const float t_4 = (float)(tc - (fg_double)at_3);
-    float w_1_3[6];
-    float w_2_3[6];
-    bspline5_weights_sp(t_4, w_1_3, w_2_3);
-    // evaluate_field
-    const int row = 3 * f.node_count[0];
-    const int corner = row * (at_2 + f.node_count[1] * at_3) + at_1 * 3;
-    const int corner_3 = f.node_count[1] * row;
-    {
-      float sum[3][4] = {};
-      FG_UNROLL for (int k = 0; k < 6; ++k) {
-        float plane[3][3] = {};
-        FG_UNROLL for (int j = 0; j < 6; ++j) {
-          float c[18];
-          fg_load<18>(f.nodes + corner + k * corner_3 + j * row, c);
-          FG_UNROLL for (int q = 0; q < 3; ++q) {
-            const float line0 = fma(w_1_1[5], c[15 + q],
-                fma(w_1_1[4], c[12 + q], fma(w_1_1[3], c[9 + q],
-                fma(w_1_1[2], c[6 + q], fma(w_1_1[1], c[3 + q], w_1_1[0] * c[0 + q])))));
-            const float line1 = fma(w_2_1[5], c[15 + q],
-                fma(w_2_1[4], c[12 + q], fma(w_2_1[3], c[9 + q],
-                fma(w_2_1[2], c[6 + q], fma(w_2_1[1], c[3 + q], w_2_1[0] * c[0 + q])))));
-            plane[q][0] = fma(w_1_2[j], line0, plane[q][0]);
-            plane[q][1] = fma(w_1_2[j], line1, plane[q][1]);
-            plane[q][2] = fma(w_2_2[j], line0, plane[q][2]);
-          }
-        }
-        FG_UNROLL for (int q = 0; q < 3; ++q) {
-          sum[q][0] = fma(w_1_3[k], plane[q][0], sum[q][0]);
-          sum[q][1] = fma(w_1_3[k], plane[q][1], sum[q][1]);
-          sum[q][2] = fma(w_1_3[k], plane[q][2], sum[q][2]);
-          sum[q][3] = fma(w_2_3[k], plane[q][0], sum[q][3]);
-        }
-      }
-      sums_1_1 = sum[0][0];
-      sums_1_2 = sum[0][1];
-      sums_2_1 = sum[1][0];
-      sums_2_2 = sum[1][1];
-      sums_3_1 = sum[2][0];
-      sums_3_2 = sum[2][1];
-    }
-    const fg_double t_5 = f.aphi_grid[2] * (s.z[0] - f.aphi_grid[0]);
-    const int cell_2 = max(0, min(f.aphi_points - 2, (int)t_5));
-    // evaluate_profiles
-    const int t1 = cell_2 * 6;
-    const float at = (float)(t_5 - (fg_double)cell_2) * (float)f.aphi_grid[1];
-    const float c_1 = (float)f.aphi[t1 + 1];
-    const float c_2 = (float)f.aphi[t1 + 2];
-    const float c_3 = (float)f.aphi[t1 + 3];
-    const float c_4 = (float)f.aphi[t1 + 4];
-    const float tc5_x = at * (float)f.aphi[t1 + 5];
-    const fg_double t2 = s.inv_ro0 * (f.aphi[t1] +
-        (fg_double)(at * (c_1 + at * (c_2 + at * (c_3 + at * (c_4 + tc5_x))))));
-    const float p_y_3 = f.mean[2] + sums_3_1;
-    const float tinv_sqg = 1.0f / (f.mean[0] + sums_1_1);
-    const float torflux = (float)f.torflux;
-    const float p_y_2 = f.mean[1] + sums_2_1;
-    const float tc2_two = 2.0f * c_2;
-    const float p_da_1_1 = c_1 + at * (tc2_two + at *
-        (3.0f * c_3 + at * (4.0f * c_4 + 5.0f * tc5_x)));
-    // midpoint_flux_settled
-    const float t3 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1);
-    const float t4 = sqrt(t3);
-    const float t5 = 1.0f / t4;
-    const float t6 = p_y_3 * t5;
-    const float t7 = 1.0f / t6;
-    const float t8 = (float)(s.z[3] - t2) * t7;
-    const float h_1 = (float)f.inv_h_step[0];
-    const float p_dy_1_2 = sums_2_2 * h_1;
-    const float t9 = 1.0f / (2.0f * root);
-    const float t10 = p_y_2 * t5;
-    const float p_dy_1_3 = sums_3_2 * h_1;
-    const float t11 = t9 * (p_dy_1_3 * torflux -
-        (p_dy_1_2 * p_da_1_1 + sums_1_2 * h_1 * t3)) - p_y_2 *
-        (tc2_two + at * (6.0f * c_3 + at * (12.0f * c_4 + 20.0f * tc5_x)));
-    const float t12 = t11 * (tinv_sqg * (1.0f / (2.0f * t4)));
-    const float t13 = t5 * (p_dy_1_2 * t9 - t10 * t12);
-    const float tinv_ro0 = 1.0f / s.ro0_sp;
-    const float t14 = t5 * (p_dy_1_3 * t9 - t6 * t12);
-    const float t15 = t7 * (p_da_1_1 * tinv_ro0 + t8 * t14);
-    const float t16 = 1.0f / (t8 * t13 - t10 * t15 + torflux * tinv_ro0) *
-        ((float)(s.z[0] * (f.torflux * s.inv_ro0) - s.pth) + t10 * t8);
-    const float radius = p_r - t16;
-    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
-    const float bmod = t4 - t12 * t16;
-    const float vpar = t8 + t15 * t16;
-    const float par = 0.70710677f * vpar;
-    const float speed = sqrt(s.mu_sp * bmod + par * par);
-    {
-      collide(c, radius, tau, s.id, index, take, speed, par, change, change_par, fast,
-          status);
-    }
-    // gc_kick
-    s.z[0] = s.z[0] + (fg_double)(-t16);
-    const float t17 = 1.4142135f * change_par;
-    s.z[3] = s.z[3] + (fg_double)((t6 - t14 * t16) * t17);
-    s.pth = s.pth + (fg_double)((t10 - t13 * t16) * t17);
-    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
-        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
-    s.mu = s_mu;
-    s.mu_sp = (float)s_mu;
-    good = fast && status == 0;
-  }
 }
 
 FG_DEVICE void gc_advance_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL
@@ -3349,8 +3434,16 @@ FG_DEVICE void gc_advance_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_flux(f, s_copy, t1, good);
+      midpoint_step_flux(f, s_copy, t1, good);
       s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_flux(f, s_copy, t2, good);
+        s = s_copy;
+      }
     }
     if (!good) {
       range.stopped = 1;
@@ -3385,7 +3478,104 @@ FG_DEVICE void gc_advance_flux_collide(const FG_LOCAL gc_field_t &f, const FG_LO
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_flux(f, s_copy, t1, good);
+      midpoint_step_flux(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_flux(f, s_copy, t2, good);
+        s = s_copy;
+      }
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
+        interval;
+    if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
+        (FG_ULONG)(FG_LONG)1l)) || done == range.total) {
+      const int steps = (int)(FG_LONG)((FG_ULONG)done -
+          (FG_ULONG)(FG_LONG)((FG_ULONG)interval * (FG_ULONG)index));
+      const bool t3 = true;
+      {
+        gc_state_t s_copy = s;
+        gc_kick_flux(f, c, s_copy, steps, index, t3, good, status);
+        s = s_copy;
+      }
+      if (!good) {
+        range.stopped = 2;
+        break;
+      }
+    }
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_flux_single(const FG_LOCAL gc_field_t &f, const FG_LOCAL
+    collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range, FG_LOCAL
+    gc_state_t &s) {
+  int taken;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_flux(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_flux_single_collide(const FG_LOCAL gc_field_t &f, const
+    FG_LOCAL collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range,
+    FG_LOCAL gc_state_t &s) {
+  int taken, status;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  const FG_LONG interval = (FG_LONG)c.interval;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_flux(f, s_copy, t1, good);
       s = s_copy;
     }
     if (!good) {
@@ -4191,7 +4381,167 @@ FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
   }
 }
 
-FG_DEVICE void gc_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
+FG_DEVICE void gc_kick_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
+    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
+    FG_LOCAL bool &good, FG_LOCAL int &status) {
+  float change, change_par, sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_5_1;
+  float sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_5_2;
+  bool fast;
+  good = false;
+  status = 0;
+  if (take) {
+    // locate
+    const fg_double t = f.inv_h_step[0] * (s.z[0] - f.x_min[0]);
+    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
+    const fg_double tb = t - (fg_double)at_1;
+    const float t_2 = (float)tb;
+    float w_1_1[6];
+    float w_2_1[6];
+    bspline5_weights_sp(t_2, w_1_1, w_2_1);
+    const fg_double tc = f.inv_h_step[1] * (s.z[1] -
+        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
+        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
+    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tc));
+    const float t_3 = (float)(tc - (fg_double)at_2);
+    float w_1_2[6];
+    float w_2_2[6];
+    bspline5_weights_sp(t_3, w_1_2, w_2_2);
+    const fg_double td = f.inv_h_step[2] * (s.z[2] - f.phi_period *
+        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
+    const int at_3 = max(0, min(f.num_points[2] - 2, (int)td));
+    const float t_4 = (float)(td - (fg_double)at_3);
+    float w_1_3[6];
+    float w_2_3[6];
+    bspline5_weights_sp(t_4, w_1_3, w_2_3);
+    // evaluate_field
+    const int row = 5 * f.node_count[0];
+    const int corner = row * (at_2 + f.node_count[1] * at_3) + at_1 * 5;
+    const int corner_3 = f.node_count[1] * row;
+    {
+      float sum[5][4] = {};
+      FG_UNROLL for (int k = 0; k < 6; ++k) {
+        float plane[5][3] = {};
+        FG_UNROLL for (int j = 0; j < 6; ++j) {
+          float c[30];
+          fg_load<30>(f.nodes + corner + k * corner_3 + j * row, c);
+          FG_UNROLL for (int q = 0; q < 5; ++q) {
+            const float line0 = fma(w_1_1[5], c[25 + q],
+                fma(w_1_1[4], c[20 + q], fma(w_1_1[3], c[15 + q],
+                fma(w_1_1[2], c[10 + q], fma(w_1_1[1], c[5 + q], w_1_1[0] * c[0 + q])))));
+            const float line1 = fma(w_2_1[5], c[25 + q],
+                fma(w_2_1[4], c[20 + q], fma(w_2_1[3], c[15 + q],
+                fma(w_2_1[2], c[10 + q], fma(w_2_1[1], c[5 + q], w_2_1[0] * c[0 + q])))));
+            plane[q][0] = fma(w_1_2[j], line0, plane[q][0]);
+            plane[q][1] = fma(w_1_2[j], line1, plane[q][1]);
+            plane[q][2] = fma(w_2_2[j], line0, plane[q][2]);
+          }
+        }
+        FG_UNROLL for (int q = 0; q < 5; ++q) {
+          sum[q][0] = fma(w_1_3[k], plane[q][0], sum[q][0]);
+          sum[q][1] = fma(w_1_3[k], plane[q][1], sum[q][1]);
+          sum[q][2] = fma(w_1_3[k], plane[q][2], sum[q][2]);
+          sum[q][3] = fma(w_2_3[k], plane[q][0], sum[q][3]);
+        }
+      }
+      sums_1_1 = sum[0][0];
+      sums_1_2 = sum[0][1];
+      sums_2_1 = sum[1][0];
+      sums_2_2 = sum[1][1];
+      sums_3_1 = sum[2][0];
+      sums_3_2 = sum[2][1];
+      sums_4_1 = sum[3][0];
+      sums_4_2 = sum[3][1];
+      sums_5_1 = sum[4][0];
+      sums_5_2 = sum[4][1];
+    }
+    const float h_1 = (float)f.inv_h_step[0];
+    // add_profiles
+    const fg_double first = f.profiles[at_1];
+    const fg_double change_2 = f.profiles[at_1 + 1] - first;
+    const fg_double change_3 = f.profiles[at_1 + 2] - first;
+    const fg_double change_4 = f.profiles[at_1 + 3] - first;
+    const fg_double change_5 = f.profiles[at_1 + 4] - first;
+    const fg_double change_6 = f.profiles[at_1 + 5] - first;
+    const float t1 = w_2_1[1] * (float)change_2 + w_2_1[2] * (float)change_3 + w_2_1[3]
+        * (float)change_4 + w_2_1[4] * (float)change_5 + w_2_1[5] * (float)change_6;
+    const float tinv_ro0 = 1.0f / s.ro0_sp;
+    const float p_y_3 = f.mean[2] + sums_3_1;
+    const float p_y_4 = f.mean[3] + sums_4_1;
+    const float tinv_hph = 1.0f / p_y_4;
+    const int t2 = f.node_count[0] + at_1;
+    const fg_double firstb = f.profiles[t2];
+    const fg_double change_2b = f.profiles[t2 + 1] - firstb;
+    const fg_double change_3b = f.profiles[t2 + 2] - firstb;
+    const fg_double change_4b = f.profiles[t2 + 3] - firstb;
+    const fg_double change_5b = f.profiles[t2 + 4] - firstb;
+    const fg_double change_6b = f.profiles[t2 + 5] - firstb;
+    const float t3 = w_2_1[1] * (float)change_2b + w_2_1[2] * (float)change_3b +
+        w_2_1[3] * (float)change_4b + w_2_1[4] * (float)change_5b + w_2_1[5] *
+        (float)change_6b;
+    const float p_dy_1_4 = sums_4_2 * h_1;
+    // bspline5_values_dp
+    const fg_double t4 = FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f) *
+        tb;
+    const fg_double weight_2 = tb * (tb * (tb *
+        (tb * (t4 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
+        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
+        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f);
+    const fg_double tt_sq = tb * tb;
+    const fg_double t5 = FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f) * tb;
+    const fg_double weight_3 = tt_sq * (tt_sq * (FG_DP(0.25, 0.25f, 0.0f) - t5) -
+        FG_DP(0.5, 0.5f, 0.0f)) + FG_DP(0.55, 0.55f, -1.1920929e-8f);
+    const fg_double weight_4 = tb * (tb * (tb *
+        (tb * (t5 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
+        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f);
+    const fg_double weight_5 = tb * (tb * (tb *
+        (tb * (FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f) - t4) +
+        FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
+        FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
+        FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f)) +
+        FG_DP(0.008333333333333333, 0.008333334f, -4.346172e-10f);
+    const fg_double weight_6 = FG_DP(0.008333333333333333, 0.008333334f,
+        -4.346172e-10f) * (tb * (tb * (tb * tt_sq)));
+    const fg_double t6 = s.inv_ro0 * (firstb + (weight_2 * change_2b + weight_3 *
+        change_3b + weight_4 * change_4b + weight_5 * change_5b + weight_6 * change_6b) +
+        (fg_double)sums_2_1);
+    const float t7 = (float)(s.z[3] - t6) * tinv_hph;
+    const float t8 = tinv_hph * ((sums_2_2 * h_1 + h_1 * t3) * tinv_ro0 + p_dy_1_4 *
+        t7);
+    const float p_dy_1_3 = sums_3_2 * h_1;
+    const fg_double t9 = s.inv_ro0 * (first + (weight_2 * change_2 + weight_3 *
+        change_3 + weight_4 * change_4 + weight_5 * change_5 + weight_6 * change_6) +
+        (fg_double)sums_1_1);
+    const float t10 = 1.0f / ((sums_1_2 * h_1 + h_1 * t1) * tinv_ro0 - p_y_3 * t8 +
+        p_dy_1_3 * t7) * ((float)(t9 - s.pth) + p_y_3 * t7);
+    const float radius = (float)s.z[0] - t10;
+    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
+    const float bmod = f.mean[4] + sums_5_1 - sums_5_2 * h_1 * t10;
+    const float vpar = t7 + t8 * t10;
+    const float par = 0.70710677f * vpar;
+    const float speed = sqrt(s.mu_sp * bmod + par * par);
+    {
+      collide(c, radius, tau, s.id, index, take, speed, par, change, change_par, fast,
+          status);
+    }
+    // gc_kick
+    s.z[0] = s.z[0] + (fg_double)(-t10);
+    const float t11 = 1.4142135f * change_par;
+    s.z[3] = s.z[3] + (fg_double)((p_y_4 - p_dy_1_4 * t10) * t11);
+    s.pth = s.pth + (fg_double)((p_y_3 - p_dy_1_3 * t10) * t11);
+    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
+        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
+    s.mu = s_mu;
+    s.mu_sp = (float)s_mu;
+    good = fast && status == 0;
+  }
+}
+
+FG_DEVICE void midpoint_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
     const bool take, FG_LOCAL bool &good) {
   float p_y_3, p_y_4, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2;
   float p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5;
@@ -4213,8 +4563,7 @@ FG_DEVICE void gc_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &
   float sums_4_9, sums_5_9, sums_1_10, sums_2_10, sums_3_10, sums_4_10;
   float sums_5_10;
   fg_double r;
-  bool repeated, swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3;
-  bool refresh;
+  bool swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3, refresh;
   const float s_r_change_1 = s.r_change[0];
   const float s_increments_1_1 = s.increments[0];
   const float s_increments_2_1 = s.increments[1];
@@ -4826,175 +5175,6 @@ FG_DEVICE void gc_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &
     s.history = min(s.history + 1, 3);
   }
   good = goodb;
-  const bool again = take && !goodb;
-  if (again) {
-    {
-      gc_state_t s_copy = s;
-      double_step_meiss(f, s_copy, again, repeated);
-      s = s_copy;
-    }
-    good = repeated;
-  }
-}
-
-FG_DEVICE void gc_kick_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
-    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
-    FG_LOCAL bool &good, FG_LOCAL int &status) {
-  float change, change_par, sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_5_1;
-  float sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_5_2;
-  bool fast;
-  good = false;
-  status = 0;
-  if (take) {
-    // locate
-    const fg_double t = f.inv_h_step[0] * (s.z[0] - f.x_min[0]);
-    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
-    const fg_double tb = t - (fg_double)at_1;
-    const float t_2 = (float)tb;
-    float w_1_1[6];
-    float w_2_1[6];
-    bspline5_weights_sp(t_2, w_1_1, w_2_1);
-    const fg_double tc = f.inv_h_step[1] * (s.z[1] -
-        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
-        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
-    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tc));
-    const float t_3 = (float)(tc - (fg_double)at_2);
-    float w_1_2[6];
-    float w_2_2[6];
-    bspline5_weights_sp(t_3, w_1_2, w_2_2);
-    const fg_double td = f.inv_h_step[2] * (s.z[2] - f.phi_period *
-        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
-    const int at_3 = max(0, min(f.num_points[2] - 2, (int)td));
-    const float t_4 = (float)(td - (fg_double)at_3);
-    float w_1_3[6];
-    float w_2_3[6];
-    bspline5_weights_sp(t_4, w_1_3, w_2_3);
-    // evaluate_field
-    const int row = 5 * f.node_count[0];
-    const int corner = row * (at_2 + f.node_count[1] * at_3) + at_1 * 5;
-    const int corner_3 = f.node_count[1] * row;
-    {
-      float sum[5][4] = {};
-      FG_UNROLL for (int k = 0; k < 6; ++k) {
-        float plane[5][3] = {};
-        FG_UNROLL for (int j = 0; j < 6; ++j) {
-          float c[30];
-          fg_load<30>(f.nodes + corner + k * corner_3 + j * row, c);
-          FG_UNROLL for (int q = 0; q < 5; ++q) {
-            const float line0 = fma(w_1_1[5], c[25 + q],
-                fma(w_1_1[4], c[20 + q], fma(w_1_1[3], c[15 + q],
-                fma(w_1_1[2], c[10 + q], fma(w_1_1[1], c[5 + q], w_1_1[0] * c[0 + q])))));
-            const float line1 = fma(w_2_1[5], c[25 + q],
-                fma(w_2_1[4], c[20 + q], fma(w_2_1[3], c[15 + q],
-                fma(w_2_1[2], c[10 + q], fma(w_2_1[1], c[5 + q], w_2_1[0] * c[0 + q])))));
-            plane[q][0] = fma(w_1_2[j], line0, plane[q][0]);
-            plane[q][1] = fma(w_1_2[j], line1, plane[q][1]);
-            plane[q][2] = fma(w_2_2[j], line0, plane[q][2]);
-          }
-        }
-        FG_UNROLL for (int q = 0; q < 5; ++q) {
-          sum[q][0] = fma(w_1_3[k], plane[q][0], sum[q][0]);
-          sum[q][1] = fma(w_1_3[k], plane[q][1], sum[q][1]);
-          sum[q][2] = fma(w_1_3[k], plane[q][2], sum[q][2]);
-          sum[q][3] = fma(w_2_3[k], plane[q][0], sum[q][3]);
-        }
-      }
-      sums_1_1 = sum[0][0];
-      sums_1_2 = sum[0][1];
-      sums_2_1 = sum[1][0];
-      sums_2_2 = sum[1][1];
-      sums_3_1 = sum[2][0];
-      sums_3_2 = sum[2][1];
-      sums_4_1 = sum[3][0];
-      sums_4_2 = sum[3][1];
-      sums_5_1 = sum[4][0];
-      sums_5_2 = sum[4][1];
-    }
-    const float h_1 = (float)f.inv_h_step[0];
-    // add_profiles
-    const fg_double first = f.profiles[at_1];
-    const fg_double change_2 = f.profiles[at_1 + 1] - first;
-    const fg_double change_3 = f.profiles[at_1 + 2] - first;
-    const fg_double change_4 = f.profiles[at_1 + 3] - first;
-    const fg_double change_5 = f.profiles[at_1 + 4] - first;
-    const fg_double change_6 = f.profiles[at_1 + 5] - first;
-    const float t1 = w_2_1[1] * (float)change_2 + w_2_1[2] * (float)change_3 + w_2_1[3]
-        * (float)change_4 + w_2_1[4] * (float)change_5 + w_2_1[5] * (float)change_6;
-    const float tinv_ro0 = 1.0f / s.ro0_sp;
-    const float p_y_3 = f.mean[2] + sums_3_1;
-    const float p_y_4 = f.mean[3] + sums_4_1;
-    const float tinv_hph = 1.0f / p_y_4;
-    const int t2 = f.node_count[0] + at_1;
-    const fg_double firstb = f.profiles[t2];
-    const fg_double change_2b = f.profiles[t2 + 1] - firstb;
-    const fg_double change_3b = f.profiles[t2 + 2] - firstb;
-    const fg_double change_4b = f.profiles[t2 + 3] - firstb;
-    const fg_double change_5b = f.profiles[t2 + 4] - firstb;
-    const fg_double change_6b = f.profiles[t2 + 5] - firstb;
-    const float t3 = w_2_1[1] * (float)change_2b + w_2_1[2] * (float)change_3b +
-        w_2_1[3] * (float)change_4b + w_2_1[4] * (float)change_5b + w_2_1[5] *
-        (float)change_6b;
-    const float p_dy_1_4 = sums_4_2 * h_1;
-    // bspline5_values_dp
-    const fg_double t4 = FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f) *
-        tb;
-    const fg_double weight_2 = tb * (tb * (tb *
-        (tb * (t4 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
-        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
-        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f);
-    const fg_double tt_sq = tb * tb;
-    const fg_double t5 = FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f) * tb;
-    const fg_double weight_3 = tt_sq * (tt_sq * (FG_DP(0.25, 0.25f, 0.0f) - t5) -
-        FG_DP(0.5, 0.5f, 0.0f)) + FG_DP(0.55, 0.55f, -1.1920929e-8f);
-    const fg_double weight_4 = tb * (tb * (tb *
-        (tb * (t5 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
-        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f);
-    const fg_double weight_5 = tb * (tb * (tb *
-        (tb * (FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f) - t4) +
-        FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
-        FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
-        FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f)) +
-        FG_DP(0.008333333333333333, 0.008333334f, -4.346172e-10f);
-    const fg_double weight_6 = FG_DP(0.008333333333333333, 0.008333334f,
-        -4.346172e-10f) * (tb * (tb * (tb * tt_sq)));
-    const fg_double t6 = s.inv_ro0 * (firstb + (weight_2 * change_2b + weight_3 *
-        change_3b + weight_4 * change_4b + weight_5 * change_5b + weight_6 * change_6b) +
-        (fg_double)sums_2_1);
-    const float t7 = (float)(s.z[3] - t6) * tinv_hph;
-    const float t8 = tinv_hph * ((sums_2_2 * h_1 + h_1 * t3) * tinv_ro0 + p_dy_1_4 *
-        t7);
-    const float p_dy_1_3 = sums_3_2 * h_1;
-    const fg_double t9 = s.inv_ro0 * (first + (weight_2 * change_2 + weight_3 *
-        change_3 + weight_4 * change_4 + weight_5 * change_5 + weight_6 * change_6) +
-        (fg_double)sums_1_1);
-    const float t10 = 1.0f / ((sums_1_2 * h_1 + h_1 * t1) * tinv_ro0 - p_y_3 * t8 +
-        p_dy_1_3 * t7) * ((float)(t9 - s.pth) + p_y_3 * t7);
-    const float radius = (float)s.z[0] - t10;
-    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
-    const float bmod = f.mean[4] + sums_5_1 - sums_5_2 * h_1 * t10;
-    const float vpar = t7 + t8 * t10;
-    const float par = 0.70710677f * vpar;
-    const float speed = sqrt(s.mu_sp * bmod + par * par);
-    {
-      collide(c, radius, tau, s.id, index, take, speed, par, change, change_par, fast,
-          status);
-    }
-    // gc_kick
-    s.z[0] = s.z[0] + (fg_double)(-t10);
-    const float t11 = 1.4142135f * change_par;
-    s.z[3] = s.z[3] + (fg_double)((p_y_4 - p_dy_1_4 * t10) * t11);
-    s.pth = s.pth + (fg_double)((p_y_3 - p_dy_1_3 * t10) * t11);
-    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
-        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
-    s.mu = s_mu;
-    s.mu_sp = (float)s_mu;
-    good = fast && status == 0;
-  }
 }
 
 FG_DEVICE void gc_advance_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL
@@ -5014,8 +5194,16 @@ FG_DEVICE void gc_advance_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_meiss(f, s_copy, t1, good);
+      midpoint_step_meiss(f, s_copy, t1, good);
       s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_meiss(f, s_copy, t2, good);
+        s = s_copy;
+      }
     }
     if (!good) {
       range.stopped = 1;
@@ -5050,7 +5238,104 @@ FG_DEVICE void gc_advance_meiss_collide(const FG_LOCAL gc_field_t &f, const FG_L
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_meiss(f, s_copy, t1, good);
+      midpoint_step_meiss(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_meiss(f, s_copy, t2, good);
+        s = s_copy;
+      }
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
+        interval;
+    if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
+        (FG_ULONG)(FG_LONG)1l)) || done == range.total) {
+      const int steps = (int)(FG_LONG)((FG_ULONG)done -
+          (FG_ULONG)(FG_LONG)((FG_ULONG)interval * (FG_ULONG)index));
+      const bool t3 = true;
+      {
+        gc_state_t s_copy = s;
+        gc_kick_meiss(f, c, s_copy, steps, index, t3, good, status);
+        s = s_copy;
+      }
+      if (!good) {
+        range.stopped = 2;
+        break;
+      }
+    }
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_meiss_single(const FG_LOCAL gc_field_t &f, const FG_LOCAL
+    collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range, FG_LOCAL
+    gc_state_t &s) {
+  int taken;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_meiss(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_meiss_single_collide(const FG_LOCAL gc_field_t &f, const
+    FG_LOCAL collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range,
+    FG_LOCAL gc_state_t &s) {
+  int taken, status;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  const FG_LONG interval = (FG_LONG)c.interval;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_meiss(f, s_copy, t1, good);
       s = s_copy;
     }
     if (!good) {
@@ -5782,8 +6067,153 @@ FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
   }
 }
 
-FG_DEVICE void gc_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
-    const bool take, FG_LOCAL bool &good) {
+FG_DEVICE void gc_kick_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
+    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
+    FG_LOCAL bool &good, FG_LOCAL int &status) {
+  float change, change_par, sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_5_1;
+  float sums_1_2, sums_2_2, sums_3_2, sums_4_2;
+  bool fast;
+  good = false;
+  status = 0;
+  if (take) {
+    // locate
+    const fg_double t = f.inv_h_step[0] * (s.z[0] - f.x_min[0]);
+    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
+    const fg_double tb = t - (fg_double)at_1;
+    const float t_2 = (float)tb;
+    float w_1_1_1_3[6];
+    float w_1_2_1_3[6];
+    bspline5_weights_sp(t_2, w_1_1_1_3, w_1_2_1_3);
+    const fg_double tc = f.inv_h_step[1] * (s.z[1] -
+        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
+        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
+    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tc));
+    const float t_3 = (float)(tc - (fg_double)at_2);
+    float w_1_1_2_3[6];
+    float w_1_2_2_3[6];
+    bspline5_weights_sp(t_3, w_1_1_2_3, w_1_2_2_3);
+    const fg_double td = f.inv_h_step[2] * (s.z[2] - f.phi_period *
+        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
+    const int at_3 = max(0, min(f.num_points[2] - 2, (int)td));
+    const float t_4 = (float)(td - (fg_double)at_3);
+    float w_1_1_3_3[6];
+    float w_1_2_3_3[6];
+    bspline5_weights_sp(t_4, w_1_1_3_3, w_1_2_3_3);
+    // evaluate_field
+    const int row = 5 * f.node_count[0];
+    const int corner = row * (at_2 + f.node_count[1] * at_3) + at_1 * 5;
+    const int corner_3 = f.node_count[1] * row;
+    {
+      float sum[5][4] = {};
+      FG_UNROLL for (int k = 0; k < 6; ++k) {
+        float plane[5][3] = {};
+        FG_UNROLL for (int j = 0; j < 6; ++j) {
+          float c[30];
+          fg_load<30>(f.nodes + corner + k * corner_3 + j * row, c);
+          FG_UNROLL for (int q = 0; q < 5; ++q) {
+            const float line0 = fma(w_1_1_1_3[5], c[25 + q],
+                fma(w_1_1_1_3[4], c[20 + q], fma(w_1_1_1_3[3], c[15 + q],
+                fma(w_1_1_1_3[2], c[10 + q], fma(w_1_1_1_3[1], c[5 + q], w_1_1_1_3[0] * c[0
+                + q])))));
+            const float line1 = fma(w_1_2_1_3[5], c[25 + q],
+                fma(w_1_2_1_3[4], c[20 + q], fma(w_1_2_1_3[3], c[15 + q],
+                fma(w_1_2_1_3[2], c[10 + q], fma(w_1_2_1_3[1], c[5 + q], w_1_2_1_3[0] * c[0
+                + q])))));
+            plane[q][0] = fma(w_1_1_2_3[j], line0, plane[q][0]);
+            plane[q][1] = fma(w_1_1_2_3[j], line1, plane[q][1]);
+            plane[q][2] = fma(w_1_2_2_3[j], line0, plane[q][2]);
+          }
+        }
+        FG_UNROLL for (int q = 0; q < 5; ++q) {
+          sum[q][0] = fma(w_1_1_3_3[k], plane[q][0], sum[q][0]);
+          sum[q][1] = fma(w_1_1_3_3[k], plane[q][1], sum[q][1]);
+          sum[q][2] = fma(w_1_1_3_3[k], plane[q][2], sum[q][2]);
+          sum[q][3] = fma(w_1_2_3_3[k], plane[q][0], sum[q][3]);
+        }
+      }
+      sums_1_1 = sum[0][0];
+      sums_1_2 = sum[0][1];
+      sums_2_1 = sum[1][0];
+      sums_2_2 = sum[1][1];
+      sums_3_1 = sum[2][0];
+      sums_3_2 = sum[2][1];
+      sums_4_1 = sum[3][0];
+      sums_4_2 = sum[3][1];
+      sums_5_1 = sum[4][0];
+    }
+    const float v_5 = f.mean[4] + sums_5_1;
+    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
+    const float h_1 = (float)f.inv_h_step[0];
+    const float tinv_ro0 = 1.0f / s.ro0_sp;
+    const float v_2 = f.mean[1] + sums_2_1;
+    const float v_3 = f.mean[2] + sums_3_1;
+    const float tinv_hph = 1.0f / v_3;
+    // add_profiles
+    const fg_double first = f.profiles[at_1];
+    const fg_double change_2 = f.profiles[at_1 + 1] - first;
+    const fg_double change_3 = f.profiles[at_1 + 2] - first;
+    const fg_double change_4 = f.profiles[at_1 + 3] - first;
+    const fg_double change_5 = f.profiles[at_1 + 4] - first;
+    const fg_double change_6 = f.profiles[at_1 + 5] - first;
+    const float t1 = w_1_2_1_3[1] * (float)change_2 + w_1_2_1_3[2] * (float)change_3 +
+        w_1_2_1_3[3] * (float)change_4 + w_1_2_1_3[4] * (float)change_5 + w_1_2_1_3[5] *
+        (float)change_6;
+    const float dv_1_3 = sums_3_2 * h_1;
+    // bspline5_values_dp
+    const fg_double t2 = FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f) *
+        tb;
+    const fg_double tt_sq = tb * tb;
+    const fg_double t3 = FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f) * tb;
+    const fg_double t4 = (tb * (tb * (tb * (tb *
+        (t2 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
+        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
+        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f)) * change_2 +
+        (tt_sq * (tt_sq * (FG_DP(0.25, 0.25f, 0.0f) - t3) - FG_DP(0.5, 0.5f, 0.0f)) +
+        FG_DP(0.55, 0.55f, -1.1920929e-8f)) * change_3;
+    const fg_double t5 = t4 + (tb * (tb * (tb *
+        (tb * (t3 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
+        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
+        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f)) * change_4 +
+        (tb * (tb * (tb * (tb * (FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f)
+        - t2) + FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
+        FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
+        FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f)) +
+        FG_DP(0.008333333333333333, 0.008333334f, -4.346172e-10f)) * change_5;
+    const float t6 = (float)(s.z[3] - s.inv_ro0 *
+        (first + (t5 + FG_DP(0.008333333333333333, 0.008333334f, -4.346172e-10f) *
+        (tb * (tb * (tb * tt_sq))) * change_6) + (fg_double)sums_1_1)) * tinv_hph;
+    const float t7 = tinv_hph * ((sums_1_2 * h_1 + h_1 * t1) * tinv_ro0 + dv_1_3 * t6);
+    const float dv_1_2 = sums_2_2 * h_1;
+    // midpoint_canonical_settled
+    const float t8 = 1.0f / ((float)f.potential_slope * tinv_ro0 - v_2 * t7 + dv_1_2 *
+        t6) * ((float)(s.z[0] * (f.potential_slope * s.inv_ro0) - s.pth) + v_2 * t6);
+    const float bmod = f.mean[3] + sums_4_1 - sums_4_2 * h_1 * t8;
+    const float vpar = t6 + t7 * t8;
+    const float par = 0.70710677f * vpar;
+    const float speed = sqrt(s.mu_sp * bmod + par * par);
+    {
+      collide(c, v_5, tau, s.id, index, take, speed, par, change, change_par, fast,
+          status);
+    }
+    // gc_kick
+    s.z[0] = s.z[0] + (fg_double)(-t8);
+    const float t9 = 1.4142135f * change_par;
+    s.z[3] = s.z[3] + (fg_double)((v_3 - dv_1_3 * t8) * t9);
+    s.pth = s.pth + (fg_double)((v_2 - dv_1_2 * t8) * t9);
+    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
+        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
+    s.mu = s_mu;
+    s.mu_sp = (float)s_mu;
+    good = fast && status == 0;
+  }
+}
+
+FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t
+    &s, const bool take, FG_LOCAL bool &good) {
   float p_y_3, p_y_4, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2;
   float p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5;
   float p_dy_2_5, p_dy_3_5, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2;
@@ -5805,8 +6235,7 @@ FG_DEVICE void gc_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t 
   float sums_3_9, sums_4_9, sums_5_9, sums_1_10, sums_2_10, sums_3_10, sums_4_10;
   float sums_5_10;
   fg_double r;
-  bool repeated, swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3;
-  bool refresh;
+  bool swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3, refresh;
   const float s_r_change_1 = s.r_change[0];
   const float s_increments_1_1 = s.increments[0];
   const float s_increments_2_1 = s.increments[1];
@@ -6394,160 +6823,6 @@ FG_DEVICE void gc_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t 
     s.history = min(s.history + 1, 3);
   }
   good = goodb;
-  const bool again = take && !goodb;
-  if (again) {
-    {
-      gc_state_t s_copy = s;
-      double_step_albert(f, s_copy, again, repeated);
-      s = s_copy;
-    }
-    good = repeated;
-  }
-}
-
-FG_DEVICE void gc_kick_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL collisions_t
-    &c, FG_LOCAL gc_state_t &s, const int steps, const FG_LONG index, const bool take,
-    FG_LOCAL bool &good, FG_LOCAL int &status) {
-  float change, change_par, sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_5_1;
-  float sums_1_2, sums_2_2, sums_3_2, sums_4_2;
-  bool fast;
-  good = false;
-  status = 0;
-  if (take) {
-    // locate
-    const fg_double t = f.inv_h_step[0] * (s.z[0] - f.x_min[0]);
-    const int at_1 = max(0, min(f.num_points[0] - 2, (int)t));
-    const fg_double tb = t - (fg_double)at_1;
-    const float t_2 = (float)tb;
-    float w_1_1_1_3[6];
-    float w_1_2_1_3[6];
-    bspline5_weights_sp(t_2, w_1_1_1_3, w_1_2_1_3);
-    const fg_double tc = f.inv_h_step[1] * (s.z[1] -
-        FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
-        floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * s.z[1]) - f.x_min[1]);
-    const int at_2 = max(0, min(f.num_points[1] - 2, (int)tc));
-    const float t_3 = (float)(tc - (fg_double)at_2);
-    float w_1_1_2_3[6];
-    float w_1_2_2_3[6];
-    bspline5_weights_sp(t_3, w_1_1_2_3, w_1_2_2_3);
-    const fg_double td = f.inv_h_step[2] * (s.z[2] - f.phi_period *
-        floor(f.inv_phi_period * s.z[2]) - f.x_min[2]);
-    const int at_3 = max(0, min(f.num_points[2] - 2, (int)td));
-    const float t_4 = (float)(td - (fg_double)at_3);
-    float w_1_1_3_3[6];
-    float w_1_2_3_3[6];
-    bspline5_weights_sp(t_4, w_1_1_3_3, w_1_2_3_3);
-    // evaluate_field
-    const int row = 5 * f.node_count[0];
-    const int corner = row * (at_2 + f.node_count[1] * at_3) + at_1 * 5;
-    const int corner_3 = f.node_count[1] * row;
-    {
-      float sum[5][4] = {};
-      FG_UNROLL for (int k = 0; k < 6; ++k) {
-        float plane[5][3] = {};
-        FG_UNROLL for (int j = 0; j < 6; ++j) {
-          float c[30];
-          fg_load<30>(f.nodes + corner + k * corner_3 + j * row, c);
-          FG_UNROLL for (int q = 0; q < 5; ++q) {
-            const float line0 = fma(w_1_1_1_3[5], c[25 + q],
-                fma(w_1_1_1_3[4], c[20 + q], fma(w_1_1_1_3[3], c[15 + q],
-                fma(w_1_1_1_3[2], c[10 + q], fma(w_1_1_1_3[1], c[5 + q], w_1_1_1_3[0] * c[0
-                + q])))));
-            const float line1 = fma(w_1_2_1_3[5], c[25 + q],
-                fma(w_1_2_1_3[4], c[20 + q], fma(w_1_2_1_3[3], c[15 + q],
-                fma(w_1_2_1_3[2], c[10 + q], fma(w_1_2_1_3[1], c[5 + q], w_1_2_1_3[0] * c[0
-                + q])))));
-            plane[q][0] = fma(w_1_1_2_3[j], line0, plane[q][0]);
-            plane[q][1] = fma(w_1_1_2_3[j], line1, plane[q][1]);
-            plane[q][2] = fma(w_1_2_2_3[j], line0, plane[q][2]);
-          }
-        }
-        FG_UNROLL for (int q = 0; q < 5; ++q) {
-          sum[q][0] = fma(w_1_1_3_3[k], plane[q][0], sum[q][0]);
-          sum[q][1] = fma(w_1_1_3_3[k], plane[q][1], sum[q][1]);
-          sum[q][2] = fma(w_1_1_3_3[k], plane[q][2], sum[q][2]);
-          sum[q][3] = fma(w_1_2_3_3[k], plane[q][0], sum[q][3]);
-        }
-      }
-      sums_1_1 = sum[0][0];
-      sums_1_2 = sum[0][1];
-      sums_2_1 = sum[1][0];
-      sums_2_2 = sum[1][1];
-      sums_3_1 = sum[2][0];
-      sums_3_2 = sum[2][1];
-      sums_4_1 = sum[3][0];
-      sums_4_2 = sum[3][1];
-      sums_5_1 = sum[4][0];
-    }
-    const float v_5 = f.mean[4] + sums_5_1;
-    const float tau = 1.4142135f * (s.dt_sp * (float)steps);
-    const float h_1 = (float)f.inv_h_step[0];
-    const float tinv_ro0 = 1.0f / s.ro0_sp;
-    const float v_2 = f.mean[1] + sums_2_1;
-    const float v_3 = f.mean[2] + sums_3_1;
-    const float tinv_hph = 1.0f / v_3;
-    // add_profiles
-    const fg_double first = f.profiles[at_1];
-    const fg_double change_2 = f.profiles[at_1 + 1] - first;
-    const fg_double change_3 = f.profiles[at_1 + 2] - first;
-    const fg_double change_4 = f.profiles[at_1 + 3] - first;
-    const fg_double change_5 = f.profiles[at_1 + 4] - first;
-    const fg_double change_6 = f.profiles[at_1 + 5] - first;
-    const float t1 = w_1_2_1_3[1] * (float)change_2 + w_1_2_1_3[2] * (float)change_3 +
-        w_1_2_1_3[3] * (float)change_4 + w_1_2_1_3[4] * (float)change_5 + w_1_2_1_3[5] *
-        (float)change_6;
-    const float dv_1_3 = sums_3_2 * h_1;
-    // bspline5_values_dp
-    const fg_double t2 = FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f) *
-        tb;
-    const fg_double tt_sq = tb * tb;
-    const fg_double t3 = FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f) * tb;
-    const fg_double t4 = (tb * (tb * (tb * (tb *
-        (t2 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
-        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
-        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f)) * change_2 +
-        (tt_sq * (tt_sq * (FG_DP(0.25, 0.25f, 0.0f) - t3) - FG_DP(0.5, 0.5f, 0.0f)) +
-        FG_DP(0.55, 0.55f, -1.1920929e-8f)) * change_3;
-    const fg_double t5 = t4 + (tb * (tb * (tb *
-        (tb * (t3 - FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) -
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.16666666666666666, 0.16666667f, -4.967054e-9f)) +
-        FG_DP(0.4166666666666667, 0.41666666f, 9.9341075e-9f)) +
-        FG_DP(0.21666666666666667, 0.21666667f, -1.98682149e-9f)) * change_4 +
-        (tb * (tb * (tb * (tb * (FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f)
-        - t2) + FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
-        FG_DP(0.08333333333333333, 0.083333336f, -2.483527e-9f)) +
-        FG_DP(0.041666666666666664, 0.041666668f, -1.24176344e-9f)) +
-        FG_DP(0.008333333333333333, 0.008333334f, -4.346172e-10f)) * change_5;
-    const float t6 = (float)(s.z[3] - s.inv_ro0 *
-        (first + (t5 + FG_DP(0.008333333333333333, 0.008333334f, -4.346172e-10f) *
-        (tb * (tb * (tb * tt_sq))) * change_6) + (fg_double)sums_1_1)) * tinv_hph;
-    const float t7 = tinv_hph * ((sums_1_2 * h_1 + h_1 * t1) * tinv_ro0 + dv_1_3 * t6);
-    const float dv_1_2 = sums_2_2 * h_1;
-    // midpoint_canonical_settled
-    const float t8 = 1.0f / ((float)f.potential_slope * tinv_ro0 - v_2 * t7 + dv_1_2 *
-        t6) * ((float)(s.z[0] * (f.potential_slope * s.inv_ro0) - s.pth) + v_2 * t6);
-    const float bmod = f.mean[3] + sums_4_1 - sums_4_2 * h_1 * t8;
-    const float vpar = t6 + t7 * t8;
-    const float par = 0.70710677f * vpar;
-    const float speed = sqrt(s.mu_sp * bmod + par * par);
-    {
-      collide(c, v_5, tau, s.id, index, take, speed, par, change, change_par, fast,
-          status);
-    }
-    // gc_kick
-    s.z[0] = s.z[0] + (fg_double)(-t8);
-    const float t9 = 1.4142135f * change_par;
-    s.z[3] = s.z[3] + (fg_double)((v_3 - dv_1_3 * t8) * t9);
-    s.pth = s.pth + (fg_double)((v_2 - dv_1_2 * t8) * t9);
-    const fg_double s_mu = fmax(s.mu + (fg_double)((change * (change + 2.0f * speed) -
-        change_par * (change_par + 1.4142135f * vpar)) / bmod), FG_DP(0.0, 0.0f, 0.0f));
-    s.mu = s_mu;
-    s.mu_sp = (float)s_mu;
-    good = fast && status == 0;
-  }
 }
 
 FG_DEVICE void gc_advance_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
@@ -6567,8 +6842,16 @@ FG_DEVICE void gc_advance_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_albert(f, s_copy, t1, good);
+      midpoint_step_albert(f, s_copy, t1, good);
       s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_albert(f, s_copy, t2, good);
+        s = s_copy;
+      }
     }
     if (!good) {
       range.stopped = 1;
@@ -6603,7 +6886,104 @@ FG_DEVICE void gc_advance_albert_collide(const FG_LOCAL gc_field_t &f, const FG_
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
-      gc_step_albert(f, s_copy, t1, good);
+      midpoint_step_albert(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      const bool t2 = true;
+      {
+        gc_state_t s_copy = s;
+        double_step_albert(f, s_copy, t2, good);
+        s = s_copy;
+      }
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
+        interval;
+    if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
+        (FG_ULONG)(FG_LONG)1l)) || done == range.total) {
+      const int steps = (int)(FG_LONG)((FG_ULONG)done -
+          (FG_ULONG)(FG_LONG)((FG_ULONG)interval * (FG_ULONG)index));
+      const bool t3 = true;
+      {
+        gc_state_t s_copy = s;
+        gc_kick_albert(f, c, s_copy, steps, index, t3, good, status);
+        s = s_copy;
+      }
+      if (!good) {
+        range.stopped = 2;
+        break;
+      }
+    }
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_albert_single(const FG_LOCAL gc_field_t &f, const FG_LOCAL
+    collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range, FG_LOCAL
+    gc_state_t &s) {
+  int taken;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_albert(f, s_copy, t1, good);
+      s = s_copy;
+    }
+    if (!good) {
+      range.stopped = 1;
+      break;
+    }
+    taken = turn;
+  }
+  m.z[0] = s.z[0];
+  m.z[1] = s.z[1];
+  m.z[2] = s.z[2];
+  m.z[3] = s.z[3];
+  m.pth = s.pth;
+  m.mu = s.mu;
+  range.steps = taken;
+}
+
+FG_DEVICE void gc_advance_albert_single_collide(const FG_LOCAL gc_field_t &f, const
+    FG_LOCAL collisions_t &c, FG_LOCAL gc_marker_t &m, FG_LOCAL trace_range_t &range,
+    FG_LOCAL gc_state_t &s) {
+  int taken, status;
+  bool good;
+  const bool take = range.fresh != 0;
+  {
+    gc_state_t s_copy = s;
+    gc_start(f, m, take, s_copy);
+    s = s_copy;
+  }
+  range.stopped = 0;
+  taken = 0;
+  const FG_LONG interval = (FG_LONG)c.interval;
+  for (int turn = 1; turn <= range.steps; ++turn) {
+    const bool t1 = true;
+    {
+      gc_state_t s_copy = s;
+      midpoint_step_albert(f, s_copy, t1, good);
       s = s_copy;
     }
     if (!good) {

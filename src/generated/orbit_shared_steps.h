@@ -13,6 +13,7 @@ struct alignas(8) fg_double {
   fg_double(int a) : h(a), l(a - (int)h) {}
   fg_double(long a) : h(a), l(a - (long)h) {}
   explicit operator float() const { return h; }
+  explicit operator float() const device { return h; }
   // Towards zero, for whole numbers and for the numbers of grid cells.
   explicit operator int() const {
     return (int)h - (metal::trunc(h) == h && h * l < 0.0f);

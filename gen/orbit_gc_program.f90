@@ -718,10 +718,12 @@ contains
     end subroutine gc_kick
 
     !> The steps of one call of the kernel of a device, with collisions after every
-    !> c%interval steps of the trace and after its last one.
-    pure subroutine gc_advance(kind, nq, np, collisions, f, c, m, range, s)
+    !> c%interval steps of the trace and after its last one. Without `doubles` a marker
+    !> that needs double_step goes to the CPU: emulated on the device it would hold up all
+    !> threads of its group.
+    pure subroutine gc_advance(kind, nq, np, doubles, collisions, f, c, m, range, s)
         integer, intent(in) :: kind, nq, np
-        logical, intent(in) :: collisions
+        logical, intent(in) :: doubles, collisions
         type(gc_field_t), intent(in) :: f
         type(collisions_t), intent(in) :: c
         type(gc_marker_t), intent(inout) :: m
@@ -738,7 +740,8 @@ contains
         range%stopped = 0
         taken = 0
         do k = 1, allowed
-            call gc_step(kind, nq, np, f, s, take, good)
+            call midpoint_step(kind, nq, np, f, s, take, good)
+            if (doubles .and. .not. good) call double_step(kind, nq, np, f, s, take, good)
             if (.not. good) then
                 range%stopped = STEP_REJECTED
                 exit

@@ -98,7 +98,8 @@ extern "C" simple_device *simple_device_open(int full_orbit, int kind, const voi
                                              size_t nodes, size_t profiles,
                                              const collisions_t *collisions, int markers,
                                              int *steps, int *error) {
-  static const char *const kKinds[2][4] = {{"boozer", "flux", "meiss", "albert"},
+  static const char *const kKinds[2][4] = {{"boozer_single", "flux_single", "meiss_single",
+                                            "albert_single"},
                                            {"boris", "pauli"}};
   @autoreleasepool {
     simple_device *d = new simple_device;
