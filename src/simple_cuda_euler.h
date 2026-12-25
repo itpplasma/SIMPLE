@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "spline_field.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -24,42 +26,9 @@ enum {
    istate[i] = ntau, istate[n + i] = nhist. */
 enum { SIMPLE_CUDA_EULER_STATE_COUNT = 27 };
 
-/* Quintic libneo batch splines with the coefficient arrays in libneo's Fortran
-   layout. Boozer field: A_phi(s) (one quantity), B_vartheta and B_varphi (rho)
-   (two quantities) and |B|(rho, vartheta, varphi). Canonical flux field:
-   A_phi(s) and sqrt(g), B_vartheta and B_varphi (rho, vartheta, varphi) (three
-   quantities), without bcov. Without the one-dimensional splines, in the coordinates x of
-   the field: Meiss A_2, A_3, h_2, h_3, |B|. Albert A_3, h_2, h_3, |B| and the radius that
-   is 1 on the boundary. General A_i, h_i, |B|. There z(4) is v_par instead of p_phi. */
-struct simple_cuda_euler_field {
-  const double *aphi_coeff;
-  size_t aphi_count;
-  int aphi_num_points, aphi_periodic;
-  double aphi_x_min, aphi_h_step;
-  const double *bcov_coeff;
-  size_t bcov_count;
-  int bcov_num_points, bcov_periodic;
-  double bcov_x_min, bcov_h_step;
-  const double *field_coeff;
-  size_t field_count;
-  int field_num_points[3], field_periodic[3];
-  double field_x_min[3], field_h_step[3], field_inv_h_step[3], field_period[3];
-  double torflux;
-  double potential_slope; /* dA_2/dx_1 in Albert coordinates */
-  int nper;
-  int kind; /* SIMPLE_CUDA_EULER_FIELD_* */
-};
-
-/* The Euler step takes the Boozer field, the midpoint step also the canonical flux field,
-   the Runge-Kutta step all of them. */
-enum {
-  SIMPLE_CUDA_EULER_FIELD_BOOZER = 0,
-  SIMPLE_CUDA_EULER_FIELD_FLUX = 1,
-  SIMPLE_CUDA_EULER_FIELD_MEISS = 2,
-  SIMPLE_CUDA_EULER_FIELD_ALBERT = 3,
-  SIMPLE_CUDA_EULER_FIELD_GENERAL = 4,
-};
-
+/* z(4) is v_par instead of p_phi for the Runge-Kutta step in Meiss, Albert and general
+   coordinates. The Euler step takes the Boozer field, the midpoint step all but the
+   general one, the Runge-Kutta step all of them. */
 enum {
   SIMPLE_CUDA_EULER_SCHEME_EULER = 0, /* explicit-implicit Euler */
   SIMPLE_CUDA_EULER_SCHEME_MIDPOINT = 1,
@@ -81,7 +50,7 @@ struct simple_cuda_euler_controls {
 enum { SIMPLE_CUDA_EULER_SPLINE_NOT_SMOOTH = -1, SIMPLE_CUDA_EULER_UNSUPPORTED = -2 };
 
 int simple_cuda_euler_trace(
-    int n, const struct simple_cuda_euler_field *field,
+    int n, const struct simple_spline_field *field,
     const struct simple_cuda_euler_controls *controls, double *state,
     int *istate, int64_t nsteps, int *status, int64_t *stopped, int64_t *nfev,
     double profile_ms[SIMPLE_CUDA_EULER_PROFILE_COUNT]);
@@ -97,7 +66,7 @@ enum {
 };
 
 int simple_cuda_euler_system_probe(
-    int n, const struct simple_cuda_euler_field *field, const double *in,
+    int n, const struct simple_spline_field *field, const double *in,
     double *out);
 
 #ifdef __cplusplus

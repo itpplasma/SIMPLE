@@ -54,6 +54,20 @@ Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the 
 up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
 statistical error. Use twice the limit for an error below 1 %.
 
+`cpu_method = 'midpoint'` (default) steps 4 to 16 markers at once in the vector registers and evaluates the
+field in single precision. The state stays in double precision, and steps with $s < 0.01$, at the edge or without
+convergence are done in double precision. It applies to plain loss runs in canonical flux, Boozer,
+Meiss and Albert coordinates. Runs with collisions, a wall, a radial electric field, orbit output, classification or
+tallies, and `cpu_method = 'midpoint64'`, take the double-precision step. The rounding errors of $n$ steps add up like a random walk to
+$1.2\cdot 10^{-7}\sqrt{n}$ in $s$, $3\cdot 10^{-5}$ after 1 ms with 256 steps and $9\cdot 10^{-4}$ after 1 s. 512 alphas for 3 ms on 5 threads of a
+Ryzen 9 5950X:
+
+| Coordinates | `midpoint64` | `midpoint` |
+|---|---|---|
+| canonical flux | 17.0 s | 2.9 s |
+| Boozer | 13.6 s | 2.3 s |
+| Meiss | 24.6 s | 3.0 s |
+
 RK4 with the energy restored after each step (`integmode = 23`) needs no iteration. At its step limit it is
 1.1 to 1.3 times faster than the midpoint rule on the CPU for 10 ms and slower for longer traces. It is not
 symplectic: a step of plain RK4 multiplies the energy of an oscillation by
@@ -80,8 +94,8 @@ Use twice the limit for an error below 1 %, as for the midpoint rule.
 
 ### GPU
 
-`gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer and canonical flux
-coordinates and RK4 in Meiss, Albert and reference coordinates. Both evaluate the field in single precision
+`gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer, canonical flux,
+Meiss and Albert coordinates and RK4 in reference coordinates. Both evaluate the field in single precision
 and keep the state in double precision. The midpoint step takes two field evaluations and falls back to
 double precision for $s < 0.01$. `gpu_method = 'midpoint64'` computes everything in double precision. `gpu_method = 'rk4'` is
 RK4 as above. Lost fraction and kernel time on an RTX 5060 Ti for alphas (3.5 MeV, start at $s = 0.3$) in

@@ -477,6 +477,16 @@ if (ENABLE_OPENMP)
     set_tests_properties(test_quasi_gauss_threads PROPERTIES
         LABELS "integration" TIMEOUT 120 PROCESSORS 4
         ENVIRONMENT "OMP_DYNAMIC=FALSE")
+    add_executable (test_orbit_simd.x test_orbit_simd.f90)
+    target_link_libraries(test_orbit_simd.x simple)
+    file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
+    file(CREATE_LINK ${WOUT_FILE}
+        ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd/wout.nc SYMBOLIC)
+    add_test(NAME test_orbit_simd COMMAND test_orbit_simd.x
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
+    set_tests_properties(test_orbit_simd PROPERTIES
+        LABELS "integration" TIMEOUT 120 PROCESSORS 3
+        ENVIRONMENT "OMP_DYNAMIC=FALSE")
     # Field-evaluation cost ratio between mode_secders=0 and mode_secders=2.
     # Built but deliberately not registered with ctest: it is a timing
     # measurement, so its result is hardware-dependent and must not gate CI.
@@ -1550,7 +1560,7 @@ if(SIMPLE_ENABLE_CUDA)
 
     add_executable(test_cuda_fixed_step.x test_cuda_fixed_step.f90)
     target_link_libraries(test_cuda_fixed_step.x simple)
-    foreach(field boozer flux)
+    foreach(field boozer flux meiss albert)
         foreach(method midpoint midpoint64 rk4)
             add_test(NAME test_cuda_${method}_${field}
                 COMMAND test_cuda_fixed_step.x ${field} ${method}
@@ -1561,14 +1571,12 @@ if(SIMPLE_ENABLE_CUDA)
         endforeach()
     endforeach()
 
-    foreach(field meiss albert reference)
-        add_test(NAME test_cuda_rk4_${field}
-            COMMAND test_cuda_fixed_step.x ${field} rk4
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-        set_tests_properties(test_cuda_rk4_${field} PROPERTIES
-            LABELS "unit;gpu;cuda"
-            TIMEOUT 120)
-    endforeach()
+    add_test(NAME test_cuda_rk4_reference
+        COMMAND test_cuda_fixed_step.x reference rk4
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_cuda_rk4_reference PROPERTIES
+        LABELS "unit;gpu;cuda"
+        TIMEOUT 120)
 
     # #569: a VMEC field on the native CUDA path matches the CPU marker by marker.
     add_test(NAME test_cuda_native_vmec

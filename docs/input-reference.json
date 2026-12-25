@@ -573,6 +573,24 @@
           }
         },
         {
+          "name": "cpu_method",
+          "type": "character",
+          "kind": "",
+          "length": "16",
+          "shape": [],
+          "extent": [],
+          "default": "'midpoint'",
+          "default_value": "'midpoint'",
+          "documentation": "'midpoint' steps many markers at once in single precision wherever the run allows it, 'midpoint64' traces every marker in double precision.",
+          "source": "src/params.f90",
+          "validation": {
+            "choices": [
+              "midpoint",
+              "midpoint64"
+            ]
+          }
+        },
+        {
           "name": "gpu_mode",
           "type": "character",
           "kind": "",

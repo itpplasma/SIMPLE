@@ -1,4 +1,5 @@
 module simple_main
+    use, intrinsic :: iso_c_binding, only: c_ptr, c_int, c_int64_t, c_f_pointer
     use, intrinsic :: iso_fortran_env, only: int8
     use neo_random, only: random_number
 !$  use omp_lib
@@ -64,6 +65,7 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
                              EVT_SYMPLECTIC_RESUME, EVT_TOROIDAL_REGULARIZATION, &
                              EVT_AXIS_FO_BRIDGE
     use progress_monitor, only: progress_init, progress_tick, progress_finalize
+    use orbit_simd, only: simd_marker_t
     use restart_mod, only: particle_done, read_restart_data, restore_confined_counts
     use chartmap_metadata, only: chartmap_metadata_t, read_chartmap_metadata
     use reference_coordinates, only: ref_coords
@@ -87,6 +89,15 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     integer, parameter :: WALL_HIT_EXIT = 77
 
     logical, save :: wall_enabled = .false.
+
+    !> The markers on the lanes of one thread of trace_parallel_simd.
+    type :: simd_worker_t
+        type(tracer_t), allocatable :: orbit(:)
+        integer, allocatable :: marker(:)
+        real(dp), allocatable :: traj(:, :), times(:)
+    end type simd_worker_t
+    !> Last marker given to a lane.
+    integer, save :: simd_next = 0
     integer, save :: map_boundary_exit_code = ORBIT_EXIT_LCFS
     real(dp), save :: chartmap_cart_scale_to_m = -1.0d0
     real(dp), save :: invariant_edge_radius = 1.0_dp
@@ -609,16 +620,12 @@ contains
 
     !> The cheapest method for the accuracy that exists for the field on the GPU.
     function automatic_gpu_method() result(method)
-        use magfie_sub, only: BOOZER, CANFLUX
+        use magfie_sub, only: REFCOORDS
         character(16) :: method
 
-        if (gpu_landreman) then
-            method = 'dopri'
-        else if (isw_field_type == BOOZER .or. isw_field_type == CANFLUX) then
-            method = 'midpoint'
-        else
-            method = 'rk4'
-        end if
+        method = 'midpoint'
+        if (isw_field_type == REFCOORDS) method = 'rk4'
+        if (gpu_landreman) method = 'dopri'
     end function automatic_gpu_method
 
     subroutine check_guiding_centre_step
@@ -744,13 +751,13 @@ contains
             error stop 'gpu_mode=production requires GC loss tracing in Boozer, '// &
             'canonical flux, Meiss, Albert or reference coordinates without '// &
             'collisions, wall, orbit output, or classifiers'
-        if (any(isw_field_type == [MEISS, ALBERT, REFCOORDS]) .and. &
+        if (isw_field_type == REFCOORDS .and. &
             (gpu_landreman .or. gpu_method /= 'rk4')) error stop &
             "gpu_mode=production needs gpu_method='rk4' and gpu_landreman=.false. "// &
-            'in Meiss, Albert and reference coordinates'
-        if (isw_field_type == CANFLUX .and. (gpu_landreman .or. &
+            'in reference coordinates'
+        if (any(isw_field_type == [CANFLUX, MEISS, ALBERT]) .and. (gpu_landreman .or. &
                        all(gpu_method /= ['midpoint  ', 'midpoint64', 'rk4       ']))) &
-            error stop 'gpu_mode=production traces canonical flux coordinates '// &
+            error stop 'gpu_mode=production traces canonical coordinates '// &
             "with gpu_method='midpoint' or 'rk4' and gpu_landreman=.false."
         if (gpu_compact_init .and. all(gpu_method /= ['dopri    ', 'cash-karp'])) &
             error stop "gpu_compact_init needs gpu_method='dopri' or 'cash-karp'"
@@ -1289,6 +1296,7 @@ contains
 
         type(tracer_t), intent(inout) :: norb
         integer :: i
+        logical :: traced
         real(dp), allocatable :: traj(:, :), times(:)
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
         integer :: debug_thread
@@ -1296,6 +1304,11 @@ contains
 
         if (output_orbits_macrostep) then
             call init_orbit_netcdf(ntestpart, ntimstep)
+        end if
+
+        if (simd_tracing_applies()) then
+            call trace_parallel_simd(norb, traced)
+            if (traced) return
         end if
 
         !$omp parallel firstprivate(norb) private(traj, times, i)
@@ -1342,6 +1355,158 @@ contains
             call close_orbit_netcdf()
         end if
     end subroutine trace_parallel
+
+    !> Runs that trace midpoint losses only can take the vectorised step.
+    logical function simd_tracing_applies() result(applies)
+        use params, only: cpu_method
+        use magfie_sub, only: BOOZER, CANFLUX, MEISS
+        use orbit_symplectic_base, only: MIDPOINT
+        use field_can_meiss, only: any_line_cut
+        use spline_field, only: field_is_quintic
+
+        applies = cpu_method == 'midpoint' .and. orbit_model == ORBIT_GC .and. &
+                  integmode == MIDPOINT .and. &
+                  any(isw_field_type == [CANFLUX, BOOZER, MEISS, ALBERT])
+        if (.not. applies) return
+        applies = .not. (swcoll .or. wall_enabled .or. output_orbits_macrostep .or. &
+                         classification_enabled() .or. nbi_tally_enabled .or. &
+                       ntv_tally_enabled .or. radial_electric_potential_slope /= 0.0_dp)
+        if (any(isw_field_type == [MEISS, ALBERT])) &
+            applies = applies .and. .not. any_line_cut
+        if (applies) applies = field_is_quintic()
+    end function simd_tracing_applies
+
+    !> trace_parallel with the vectorised step: the lanes of each thread take the next
+    !> markers as others finish. traced is false if the splines do not allow it.
+    subroutine trace_parallel_simd(norb, traced)
+        use, intrinsic :: iso_c_binding, only: c_ptr, c_loc, c_funloc, c_associated
+        use spline_field, only: field_c_t, fill_field
+        use orbit_symplectic_base, only: sympl_rmax
+        use orbit_simd, only: simd_callbacks_t, simple_simd_lanes, simple_simd_create, &
+                              simple_simd_destroy, simple_simd_trace
+        type(tracer_t), intent(in) :: norb
+        logical, intent(out) :: traced
+        type(simd_worker_t), target :: worker
+        type(field_c_t) :: field
+        type(simd_callbacks_t) :: callbacks
+        type(c_ptr) :: tracer
+        integer :: lanes
+
+        call fill_field(field)
+        tracer = simple_simd_create(field, sympl_rmax)
+        traced = c_associated(tracer)
+        if (traced) then
+            lanes = simple_simd_lanes()
+            print '(a,i0,a)', ' Tracing ', lanes, ' markers per thread at once'
+            callbacks%next = c_funloc(simd_next_marker)
+            callbacks%step = c_funloc(simd_double_step)
+            callbacks%done = c_funloc(simd_finish_marker)
+            simd_next = mpi_rank + 1 - mpi_ranks
+            !$omp parallel private(worker)
+            allocate (worker%orbit(0:lanes - 1), source=norb)
+            allocate (worker%marker(0:lanes - 1))
+            allocate (worker%traj(5, ntimstep), worker%times(ntimstep))
+            call simple_simd_trace(tracer, callbacks, c_loc(worker))
+            !$omp end parallel
+            call simple_simd_destroy(tracer)
+        end if
+    end subroutine trace_parallel_simd
+
+    !> Start the next marker of this rank on a lane and return the number of its steps.
+    integer(c_int64_t) function simd_next_marker(context, lane, state) result(nsteps) &
+        bind(c)
+        type(c_ptr), value :: context
+        integer(c_int), value :: lane
+        type(simd_marker_t), intent(out) :: state
+        type(simd_worker_t), pointer :: worker
+        real(dp) :: z(5)
+        logical :: passing
+        integer :: i
+
+        call c_f_pointer(context, worker)
+        nsteps = sum(int(ntau_macro(2:ntimstep), c_int64_t))
+        associate (orbit => worker%orbit(lane))
+            do
+                !$omp atomic capture
+                simd_next = simd_next + mpi_ranks
+                i = simd_next
+                !$omp end atomic
+                if (i > ntestpart) then
+                    nsteps = 0
+                    return
+                end if
+                if (allocated(particle_done)) then
+                    if (particle_done(i)) then
+                        call progress_tick
+                        cycle
+                    end if
+                end if
+                call ref_to_integ(zstart(1:3, i), z(1:3))
+                z(4:5) = zstart(4:5, i)
+              call init_sympl(orbit%si, orbit%f, z, dtaumin, dtaumin, relerr, integmode)
+                call compute_pitch_angle_params(z, passing, trap_par(i), perp_inv(i))
+                if (nsteps > 0 .and. .not. (passing .and. should_skip(i))) exit
+                call trace_orbit(orbit, i, worker%traj, worker%times)
+                call progress_tick
+            end do
+            worker%marker(lane) = i
+            state%z = orbit%si%z
+            state%pth = orbit%f%pth
+            state%mu = orbit%f%mu
+            state%ro0 = orbit%f%ro0
+            state%dt = orbit%si%dt
+        end associate
+    end function simd_next_marker
+
+    !> One accepted step of the double-precision path, or nonzero without a change of
+    !> state if the marker reaches the boundary or the step fails.
+    integer(c_int) function simd_double_step(context, lane, state) result(rejected) &
+        bind(c)
+        use orbit_symplectic, only: advance_symplectic_with_retry, &
+                                    orbit_timestep_sympl, settle_symplectic_radius
+        type(c_ptr), value :: context
+        integer(c_int), value :: lane
+        type(simd_marker_t), intent(inout) :: state
+        type(simd_worker_t), pointer :: worker
+        type(symplectic_integrator_t) :: si_start
+        real(dp) :: z_start(5), z_end(5), z(5), fraction
+        logical :: reference_boundary
+        integer :: ierr
+
+        call c_f_pointer(context, worker)
+        associate (orbit => worker%orbit(lane))
+            orbit%si%z = state%z
+            call settle_symplectic_radius(orbit%si, orbit%f, state%pth)
+            si_start = orbit%si
+            call to_standard_z_coordinates(orbit, z_start)
+           call advance_symplectic_with_retry(orbit%si, orbit%f, orbit_timestep_sympl, &
+                                               ierr, fraction)
+            if (ierr == 0) then
+                call to_standard_z_coordinates(orbit, z_end)
+                z = z_end
+                call validate_symplectic_endpoint(si_start, orbit, z_start, z_end, z, &
+                                                  fraction, ierr, reference_boundary)
+            end if
+            rejected = merge(0, 1, ierr == 0)
+            if (rejected /= 0) return
+            state%z = orbit%si%z
+            state%pth = orbit%f%pth
+        end associate
+    end function simd_double_step
+
+    !> Record a marker, whose last step, if it was rejected, trace_orbit repeats.
+    subroutine simd_finish_marker(context, lane, state, nsteps) bind(c)
+        type(c_ptr), value :: context
+        integer(c_int), value :: lane
+        type(simd_marker_t), intent(in) :: state
+        integer(c_int64_t), value :: nsteps
+        type(simd_worker_t), pointer :: worker
+
+        call c_f_pointer(context, worker)
+        call trace_orbit(worker%orbit(lane), worker%marker(lane), worker%traj, &
+                         worker%times, state, int(nsteps, 8))
+        call progress_tick
+    end subroutine simd_finish_marker
 
     subroutine validate_mpi_config
         ! Several ranks write no per-particle files while tracing; rank 0
@@ -2767,24 +2932,29 @@ contains
             normalized_flux_s < NUMERICAL_CONFINED_S_MAX
     end function should_classify_numerically_confined
 
-    subroutine trace_orbit(anorb, ipart, orbit_traj, orbit_times)
+    !> Trace marker ipart. resume is its state after resume_steps accepted steps, whose
+    !> trajectory is not known.
+    subroutine trace_orbit(anorb, ipart, orbit_traj, orbit_times, resume, resume_steps)
         use classification, only: trace_orbit_with_classifiers, &
                                   classification_result_t, &
                                   write_classification_results
         use magfie_sub, only: SPECTRE
         use orbit_symplectic_base, only: symplectic_spectre_newton_warning_factor
         use finite_check, only: quiet_nan
+        use orbit_symplectic, only: settle_symplectic_radius
 
         type(tracer_t), intent(inout) :: anorb
         integer, intent(in) :: ipart
         real(dp), intent(out) :: orbit_traj(:, :) ! (5, ntimstep)
         real(dp), intent(out) :: orbit_times(:) ! (ntimstep)
+        type(simd_marker_t), intent(in), optional :: resume
+        integer(8), intent(in), optional :: resume_steps
 
         real(dp), dimension(5) :: z
         real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step
         integer :: it, ierr_orbit, it_final, it_f
         integer :: first_unresolved_it, hold_streak
-        integer(8) :: kt
+        integer(8) :: kt, kt_end
         logical :: passing, faulted, numerical_hold, physical_exit
         logical :: numerically_confined, thermalized_exit, recovery_storm
         type(rk_recovery_state_t) :: rk_recovery
@@ -2862,20 +3032,28 @@ contains
         end if
 
         kt = 0
+        kt_end = 0
         it_final = 0
+        if (present(resume)) then
+            kt = resume_steps
+            anorb%si%z = resume%z
+            call settle_symplectic_radius(anorb%si, anorb%f, resume%pth)
+            call to_standard_z_coordinates(anorb, z)
+        end if
         if (nbi_tally_enabled) call nbi_tally_begin(ipart, z)
         if (ntv_tally_enabled) call ntv_tally_begin(ipart, z)
         do it = 1, ntimstep
-            if (it >= 2) then
+            if (it >= 2) kt_end = kt_end + ntau_macro(it)
+            if (kt < kt_end) then
                 if (wall_enabled) then
                     ! Use microstep-level wall checking for STL walls
-                    call macrostep(anorb, z, kt, ierr_orbit, ntau_macro(it), &
+                    call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
                                    exit_step, hold_streak=hold_streak, &
                                    numerical_hold_any=numerical_hold, &
                                    rk_recovery=rk_recovery, ipart=ipart, &
                                    x_prev_m=x_prev_m)
                 else
-                    call macrostep(anorb, z, kt, ierr_orbit, ntau_macro(it), &
+                    call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
                                    exit_step, hold_streak=hold_streak, &
                                    numerical_hold_any=numerical_hold, &
                                    rk_recovery=rk_recovery, ipart=ipart)

@@ -277,6 +277,12 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``1d-13``
      -
+   * - ``cpu_method``
+     - ``character(len=16)``
+     - ``default``
+     - ``scalar``
+     - ``'midpoint'``
+     - 'midpoint' steps many markers at once in single precision wherever the run allows it, 'midpoint64' traces every marker in double precision.
    * - ``gpu_mode``
      - ``character(len=16)``
      - ``default``

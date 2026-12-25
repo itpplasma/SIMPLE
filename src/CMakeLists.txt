@@ -89,6 +89,9 @@
     timing.f90
     simple_mpi.F90
     simple_gpu.f90
+    spline_field.f90
+    orbit_simd.f90
+    orbit_simd.cpp
     simple_main.f90
     simple_api.f90
     simple_entry.f90
@@ -126,7 +129,31 @@ list(APPEND SOURCES
     diag/diag_orbit.f90
 )
 
+    # The vectorised tracer, once per instruction set and chosen at run time.
+    set(SIMPLE_SIMD_SETS "baseline")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+        list(APPEND SIMPLE_SIMD_SETS "avx2\;-march=x86-64-v3"
+            "avx512\;-march=x86-64-v4\;-mprefer-vector-width=512")
+        set_source_files_properties(orbit_simd.cpp PROPERTIES
+            COMPILE_DEFINITIONS SIMPLE_SIMD_X86)
+    endif()
+    foreach(set IN LISTS SIMPLE_SIMD_SETS)
+        list(POP_FRONT set isa)
+        add_library(orbit_simd_${isa} OBJECT orbit_simd_kernels.cpp)
+        target_compile_definitions(orbit_simd_${isa} PRIVATE
+            SIMPLE_SIMD_ISA=simd_${isa})
+        target_compile_features(orbit_simd_${isa} PRIVATE cxx_std_17)
+        # Optimised in every build type: without inlining the vector types cost more
+        # than the scalar step.
+        target_compile_options(orbit_simd_${isa} PRIVATE -O3 -fno-math-errno
+            -fno-trapping-math -ffp-contract=fast -Wno-psabi ${set})
+        set_target_properties(orbit_simd_${isa} PROPERTIES
+            INTERPROCEDURAL_OPTIMIZATION OFF)
+        list(APPEND SOURCES $<TARGET_OBJECTS:orbit_simd_${isa}>)
+    endforeach()
+
     add_library (simple STATIC ${SOURCES})
+    target_compile_features(simple PRIVATE cxx_std_17)
 
     # The automatic arrays of the Newton kernels hold a few dozen doubles; keep
     # them off the heap. Not global, since larger automatic arrays elsewhere
