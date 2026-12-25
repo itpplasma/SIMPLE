@@ -260,8 +260,9 @@ contains
   ! (FO_LOCATE_FAIL -> ierr=3, counted fo_fault) is a numerical fault, reported
   ! but NEVER counted as a physical loss.
     subroutine orbit_timestep_fo(fo, z, ierr)
-        use diag_counters, only: count_event, EVT_FO_LOSS, EVT_FO_FAULT
-        use orbit_fo_boris, only: FO_OK, FO_LOSS
+        use diag_counters, only: count_event, EVT_FO_LOSS, EVT_FO_FAULT, &
+                                 EVT_CPP_RESTART
+        use orbit_fo_boris, only: FO_OK, FO_LOSS, FO_PARASITIC, cpp_restart
         type(fo_state_t), intent(inout) :: fo
         real(dp), intent(inout) :: z(:)
         integer, intent(out) :: ierr
@@ -272,6 +273,11 @@ contains
         fo_start = fo
         z_start = z
         call fo_step(fo, status)
+        if (status == FO_PARASITIC) then
+            call count_event(EVT_CPP_RESTART)
+            call cpp_restart(fo, status)
+            if (status == FO_OK) call fo_step(fo, status)
+        end if
         if (status /= FO_OK) then
             ! Inversion unresolved (near-axis below chartmap resolution, or a field-period
             ! seam). NOT a physical loss; fo_step left the state at the last resolved
