@@ -23,6 +23,7 @@ struct V {
   AI V(double x) : v((float)x) {}
   AI V(VT x) : v(x) {}
   AI void set(int, float x) { v = x; }
+  AI float get(int) const { return v; }
 };
 AI V operator+(V a, V b) { return V(a.v + b.v); }
 AI V operator-(V a, V b) { return V(a.v - b.v); }
@@ -34,6 +35,11 @@ AI V sqrt(V a) { return V(sqrtf(a.v)); }
 AI V sel(MT m, V a, V b) { return m ? a : b; }
 AI V vabs(V a) { return V(fabsf(a.v)); }
 AI V vmax(V a, V b) { return V(a.v > b.v ? a.v : b.v); }
+AI V vmin(V a, V b) { return V(a.v < b.v ? a.v : b.v); }
+AI MT vless(V a, V b) { return a.v < b.v; }
+AI V vexp(V a) { return V(expf(a.v)); }
+AI V vlog(V a) { return V(logf(a.v)); }
+AI V verf_above_1(V x, V) { return V(erff(x.v)); }
 
 struct M {
   bool p;
@@ -58,6 +64,7 @@ AI M operator~(M a) { return M{!a.p}; }
 AI D sel(M m, D a, D b) { return m.p ? a : b; }
 AI D dmin(D a, D b) { return a.p < b.p ? a : b; }
 AI D dmax(D a, D b) { return a.p > b.p ? a : b; }
+AI D sqrt(D a) { return D(sqrt(a.p)); }
 AI D dfloor(D a) { return D(floor(a.p)); }
 AI unsigned bits(M m) { return m.p; }
 AI V low(D a) { return V((float)a.p); }

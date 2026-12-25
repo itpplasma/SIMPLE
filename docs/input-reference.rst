@@ -487,6 +487,12 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``'random'``
      - Noise of the 'euler' scheme: 'random' (the marker's stream), 'counter' (shared with ASCOT5: a function of collision_noise_seed, marker index and microstep) or 'zero' (drift only)
+   * - ``collision_interval``
+     - ``integer``
+     - ``default``
+     - ``scalar``
+     - ``0``
+     - Steps between two collisions of a marker, 0 = npoiper2/16
    * - ``collision_noise_seed``
      - ``integer``
      - ``8``

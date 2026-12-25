@@ -28,7 +28,7 @@ program derive_collision_operator
     type(expr_t) :: mu0, mu1, dmu0, a_dpar, a_dperp, a_dd, a_q, a_k, a_nu
     type(expr_t) :: tb, zero_flux, dpar_total_dv
     type(expr_t) :: p, velrat, c_ref, efcolf, dp, dh, dpd, enrat, f, df
-    type(expr_t) :: s_dpp, s_dhh, s_fpeff
+    type(expr_t) :: s_dpp, s_dhh, s_fpeff, g_x, a_kick
     character(4096) :: out
 
     out = 'collision_operator_identities.json'
@@ -114,6 +114,19 @@ call check_identity(suite, engine, 'ASCOT5 K = Ito speed drift at fixed L', a_k 
     ! makes its K the zero-flux drift and equal to SIMPLE's.
     call check_identity(suite, engine, 'ASCOT5 fork K = SIMPLE fpeff*v0^2', &
                         (a_q + a_dd + a_dpar*Lp/L + 2*a_dpar/v) - s_fpeff*v0**2)
+
+    ! The kernels of generated/collisions.h, emitted by generate_orbit_systems, use the
+    ! single function g(x) for all rates and do not cancel at small x.
+    g_x = erf(x)/x**3 - 2*(ex/sqpi)/x**2
+    a_kick = efcolf
+    call check_identity(suite, engine, 'kernel dpar*v0^3 = D_par', &
+                        a_kick*f*g_x*v0**3 - dpar)
+    call check_identity(suite, engine, 'kernel dperp*v0^3 = D_perp', &
+                        a_kick*f*((x**2 - num(arena, 1)/num(arena, 2))*g_x &
+                                  + 2*ex/sqpi)*v0**3 - dperp)
+    call check_identity(suite, engine, 'kernel drift = drift of the velocity vector', &
+                        a_kick*g_x*(df - 2*f*p*(velrat**2 + enrat))*v0**2 &
+                        - (friction + dpar*Lp/L))
 
     call suite_end(suite, trim(out))
 end program derive_collision_operator

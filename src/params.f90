@@ -226,6 +226,8 @@ module params
     ! > or 'euler', one Euler-Maruyama step per microstep in (p, lambda), term
     ! > for term ASCOT5's mccc_gc_euler step, for marker-wise comparison.
     character(16) :: collision_scheme = 'adaptive'
+    !> Steps between two collisions of a marker, 0 = npoiper2/16
+    integer :: collision_interval = 0
     ! > Noise of the 'euler' scheme: 'random' (the marker's stream),
     ! > 'counter' (shared with ASCOT5: a function of collision_noise_seed,
     ! > marker index and microstep) or 'zero' (drift only)
@@ -341,6 +343,7 @@ module params
         tcut, nturns, debug, &
         class_plot, cut_in_per, fast_class, vmec_B_scale, &
         vmec_RZ_scale, swcoll, collision_model, collision_scheme, collision_noise, &
+        collision_interval, &
         collision_noise_seed, thermal_stop_factor, nu_star_standard, &
         lorentz_major_radius_cm, lorentz_iota, radial_electric_potential_slope, &
         deterministic, allow_poor_equilibrium, poor_equilibrium_reason, &
@@ -572,6 +575,7 @@ contains
             error stop 'collision_model must be full, full_no_pitch, pitch_only, '// &
                 'drag_only or lorentz_nustar'
         end select
+        if (collision_interval < 0) error stop 'collision_interval must be nonnegative'
         select case (trim(collision_scheme))
         case ('adaptive')
             if (trim(collision_noise) /= 'random') &

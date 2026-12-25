@@ -144,7 +144,8 @@ cut_in_per = 0d0                 ! cut phi as a fraction of one field period, [0
 
 ! Collisions (&config scalars)
 swcoll = .false.                 ! .true.: collisions with the background plasma (&profiles);
-!                                  incompatible with classification and full orbit
+!                                  incompatible with classification
+collision_interval = 0           ! orbit steps per collision step; 0 = npoiper2/16
 collision_model = 'full'         ! 'full': Coulomb operator; 'lorentz_nustar': monoenergetic
 !                                  pitch-angle scattering, p_abs unchanged;
 !                                  'full_no_pitch', 'pitch_only', 'drag_only':
@@ -218,7 +219,7 @@ spectre_ncon_order = 5           ! spline order of the per-volume construction
 spectre_ncon_ode_max_steps = 1000000 ! step limit of the per-volume construction ODE
 spectre_ncon_ode_relerr = 1d-2   ! relative tolerance of the per-volume construction ODE
 
-! GPU (no collisions, wall, orbit output or classification)
+! GPU (no wall, orbit output or classification; collisions with 'midpoint')
 gpu_mode = 'off'                 ! 'off' (CPU/OpenMP), 'production', or 'benchmark'
 !                                  (OpenACC kernel against the CPU path)
 gpu_backend = 'cuda-native'      ! 'cuda-native', 'openacc' or 'auto' (= 'cuda-native')

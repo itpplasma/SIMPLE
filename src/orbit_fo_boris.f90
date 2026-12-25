@@ -53,7 +53,7 @@ module orbit_fo_boris
     public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
               fo_step_rkng_adaptive, cpp_min_steps, fo_min_steps, &
-              fo_is_inside, field_period
+              fo_is_inside, field_period, fo_collide
 
 
     type :: fo_state_t
@@ -820,6 +820,41 @@ contains
         call w_to_u(st%w_last(:, 1) + dw, u)
         if (u(1) > RHO_INSIDE) u = st%u
     end function extrapolated_position
+
+    !> Collisions over the path length tau: number `index` of the marker `id` with the
+    !> background tabulated over s. A full orbit has the whole velocity, a Pauli particle
+    !> that along the field and the magnetic moment. st is unchanged unless ierr is 0.
+    subroutine fo_collide(st, table, tau, id, index, ierr)
+        use, intrinsic :: iso_c_binding, only: c_int64_t
+        use orbit_simd, only: collision_table_t, simple_collide, simple_collide_velocity
+        type(fo_state_t), intent(inout) :: st
+        type(collision_table_t), intent(in) :: table
+        real(dp), intent(in) :: tau
+        integer(c_int64_t), intent(in) :: id, index
+        integer, intent(out) :: ierr
+        real(dp), parameter :: SQRT2 = sqrt(2.0_dp)
+        real(dp) :: u(3), b(3), eperp(3), bmod, v(3), p, par, par_start
+
+        if (.not. st%cpp) then
+            v = st%v
+            ierr = simple_collide_velocity(table, st%u(1)**2, tau, id, index, v)
+            if (ierr /= 0) return
+            st%v = v
+            st%pabs = norm2(v)/SQRT2
+            return
+        end if
+        call locate(st%x, st%u, u, b, eperp, bmod, ierr, st%reference_field, &
+                    st%coil_field)
+        if (ierr /= FO_OK) return
+        par_start = dot_product(st%v, b)/SQRT2
+        p = sqrt(st%mu/st%mass*bmod + par_start**2)
+        par = par_start
+        ierr = simple_collide(table, u(1)**2, tau, id, index, p, par)
+        if (ierr /= 0) return
+        st%v = st%v + SQRT2*(par - par_start)*b
+        st%mu = st%mass*max(p**2 - par**2, 0.0_dp)/bmod
+        st%pabs = p
+    end subroutine fo_collide
 
     ! Restart a Pauli particle on its guiding centre. A Boris step of any size
     ! rotates x about x - (m/qB) b x v_perp, so the parasitic gyration ends without

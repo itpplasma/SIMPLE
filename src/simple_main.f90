@@ -1,5 +1,5 @@
 module simple_main
-    use, intrinsic :: iso_c_binding, only: c_ptr, c_int, c_int64_t, c_f_pointer
+    use, intrinsic :: iso_c_binding, only: c_ptr, c_int, c_int64_t, c_f_pointer, c_float
     use, intrinsic :: iso_fortran_env, only: int8
     use neo_random, only: random_number
 !$  use omp_lib
@@ -11,7 +11,9 @@ module simple_main
     use diag_mod, only: icounter
     use collis_alp, only: loacol_alpha, stost, init_collision_profiles, &
                           configure_lorentz_nustar, stost_lorentz, stost_euler, &
-                          collision_noise_normal
+                          collision_noise_normal, collide_state, tabulate_collisions, &
+                          lorentz_dhh, COLLISIONS_LORENTZ
+    use orbit_simd, only: collision_table_t
     use magfie_sub, only: ALBERT, SPECTRE
     use samplers, only: sample
     use simple_mpi, only: mpi_rank, mpi_ranks, mpi_is_root, mpi_owned_count, &
@@ -160,6 +162,12 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     !> scattering, 4 pitch scattering only (collision_model full_no_pitch,
     !> pitch_only), for isolating one term against another code.
     integer :: full_operator_mode = 1
+    !> The background over s for the scalar path and over the radius of the tracer for the
+    !> vector paths, and the number of steps of a trace.
+    type(collision_table_t) :: collisions_of_s, collisions_of_radius
+    real(c_float), allocatable, target :: background_of_s(:, :), &
+                                          background_of_radius(:, :)
+    integer(8) :: trace_steps = 0
 
 contains
 
@@ -761,7 +769,7 @@ contains
             if (.not. whole_traces_suffice() .or. len_trim(wall_input) > 0 .or. &
                 run_input_kind() /= INPUT_CHARTMAP) error stop &
                 'gpu_mode=production traces full orbits in a Boozer chartmap '// &
-                'without collisions, wall, orbit output, or classifiers'
+                'without wall, orbit output, or classifiers'
 #ifndef SIMPLE_ENABLE_CUDA_NATIVE
             error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
 #endif
@@ -769,11 +777,13 @@ contains
         end if
         if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
         if (all(isw_field_type /= [BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS]) .or. &
-            swcoll .or. len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
+            (swcoll .and. gpu_method /= 'midpoint') .or. &
+            len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
             error stop 'gpu_mode=production requires GC loss tracing in Boozer, '// &
             'canonical flux, Meiss, Albert or reference coordinates without '// &
-            'collisions, wall, orbit output, or classifiers'
+            'wall, orbit output or classifiers, and with collisions '// &
+            "gpu_method='midpoint'"
         if (isw_field_type == REFCOORDS .and. &
             (gpu_landreman .or. gpu_method /= 'rk4')) error stop &
             "gpu_mode=production needs gpu_method='rk4' and gpu_landreman=.false. "// &
@@ -1333,13 +1343,15 @@ contains
             call init_orbit_netcdf(ntestpart, ntimstep)
         end if
 
+        trace_steps = sum(int(ntau_macro(2:ntimstep), 8))
         if (simd_tracing_applies() .or. fo_simd_tracing_applies()) then
             call trace_parallel_simd(norb, traced)
             if (traced) return
         end if
         if (trim(gpu_mode) == 'production') error stop 'gpu_mode=production needs '// &
             'quintic splines for guiding centres, orbit_coord=1 for full orbits, '// &
-            "cpu_method='midpoint' and no radial electric field"
+            "cpu_method='midpoint', no radial electric field and with collisions "// &
+            "collision_scheme='adaptive' and profiles over the radius"
 
         !$omp parallel firstprivate(norb) private(traj, times, i)
         allocate (traj(5, ntimstep), times(ntimstep))
@@ -1418,10 +1430,11 @@ contains
 
     !> True if nothing acts on or records the markers between the start and the end.
     logical function whole_traces_suffice()
-        whole_traces_suffice = .not. (swcoll .or. wall_enabled .or. &
+        whole_traces_suffice = .not. (wall_enabled .or. &
                                       output_orbits_macrostep .or. &
                                       classification_enabled() .or. &
                                       nbi_tally_enabled .or. ntv_tally_enabled)
+       if (swcoll) whole_traces_suffice = whole_traces_suffice .and. vector_collisions()
     end function whole_traces_suffice
 
     !> trace_parallel with the steps shared by the vector registers of the CPU and the
@@ -1445,12 +1458,13 @@ contains
 
         if (orbit_model == ORBIT_GC) then
             call fill_field(field)
-            tracer = simple_simd_create(field, sympl_rmax)
+            tracer = simple_simd_create(field, sympl_rmax, collisions_of_radius)
             callbacks%next = c_funloc(simd_next_marker)
             callbacks%step = c_funloc(simd_double_step)
             callbacks%done = c_funloc(simd_finish_marker)
         else
-            tracer = create_fo_tracer(pitch, orbit_model == ORBIT_CPP_BORIS)
+            tracer = create_fo_tracer(pitch, orbit_model == ORBIT_CPP_BORIS, &
+                                      collisions_of_radius)
             callbacks%next = c_funloc(fo_next_marker)
             callbacks%step = c_funloc(fo_double_step)
             callbacks%done = c_funloc(fo_finish_marker)
@@ -1603,6 +1617,8 @@ contains
             state%mu = orbit%f%mu
             state%ro0 = orbit%f%ro0
             state%dt = orbit%si%dt
+            state%id = 0
+            if (nsteps > 0) state%id = particle_stream_id(worker%marker(lane))
         end associate
     end function simd_next_marker
 
@@ -1616,7 +1632,8 @@ contains
 
         call c_f_pointer(context, worker)
         call start_next_marker(worker, int(lane), nsteps)
-        state = marker_of_state(worker%orbit(lane)%fo)
+        state = marker_of_state(worker%orbit(lane)%fo, 0_c_int64_t)
+        if (nsteps > 0) state%id = particle_stream_id(worker%marker(lane))
     end function fo_next_marker
 
     !> As simd_double_step for full orbits and Pauli particles.
@@ -1640,7 +1657,7 @@ contains
         rejected = merge(0, 1, status == FO_OK)
         if (rejected /= 0) return
         if (restarted) call count_event(EVT_CPP_RESTART)
-        state = marker_of_state(fo)
+        state = marker_of_state(fo, state%id)
     end function fo_double_step
 
     subroutine fo_finish_marker(context, lane, state, nsteps) bind(c)
@@ -1676,6 +1693,7 @@ contains
         call c_f_pointer(context, worker)
         associate (orbit => worker%orbit(lane))
             orbit%si%z = state%z
+            orbit%f%mu = state%mu
             call settle_symplectic_radius(orbit%si, orbit%f, state%pth)
             si_start = orbit%si
             call to_standard_z_coordinates(orbit, z_start)
@@ -2564,7 +2582,7 @@ contains
     end subroutine read_profiles_config
 
     subroutine init_collisions
-        use profile_radius, only: init_profile_radius
+        use profile_radius, only: init_profile_radius, profile_s_of_radius
         use params, only: am1, am2, Z1, Z2, particle_energy_eV_effective, &
                           collision_model, nu_star_standard, lorentz_major_radius_cm, &
                           lorentz_iota, lorentz_nu, dchichi, slowrate, &
@@ -2580,6 +2598,7 @@ contains
         if (trim(collision_model) == 'full_no_pitch') full_operator_mode = 2
         if (trim(collision_model) == 'pitch_only') full_operator_mode = 4
         if (trim(collision_model) == 'drag_only') full_operator_mode = 3
+        call set_collision_interval
         if (trim(collision_scheme) == 'euler') &
             print '(a,es24.17,a)', ' collision step h = ', dtaumin/v0, &
             ' s (one euler collision step per microstep)'
@@ -2593,6 +2612,10 @@ contains
             slowrate = 0.0_dp
             dchichi_norm = lorentz_nu/v0
             slowrate_norm = 0.0_dp
+            collisions_of_s%mode = COLLISIONS_LORENTZ
+            collisions_of_s%lorentz_rate = lorentz_dhh
+            call tabulate_collisions(same_radius, background_of_s, collisions_of_s)
+            collisions_of_radius = collisions_of_s
             return
         end if
         call get_plasma_params(0.0_dp, tempe, tempi1, tempi2, densi1, densi2)
@@ -2613,7 +2636,66 @@ contains
         call init_collision_profiles(am1, am2, Z1, Z2, ealpha, v0, &
                                      n_d, real(n_e, dp))
         call init_profile_radius
+        collisions_of_s%mode = full_operator_mode
+        collisions_of_s%thermal_stop = thermal_stop_factor
+        call tabulate_collisions(same_radius, background_of_s, collisions_of_s)
+        if (.not. vector_collisions()) return
+        collisions_of_radius = collisions_of_s
+        if (orbit_model == ORBIT_GC) then
+            call tabulate_collisions(profile_s_of_radius, background_of_radius, &
+                                     collisions_of_radius)
+        else
+            call tabulate_collisions(square, background_of_radius, collisions_of_radius)
+        end if
     end subroutine init_collisions
+
+    !> The collisions act after every collision_interval steps, by default 16 times per
+    !> field period and thus often against the structure of the field.
+    subroutine set_collision_interval
+      use params, only: collision_interval, collision_scheme, deterministic, npoiper2, &
+                          ran_seed
+        real(dp) :: u
+
+        collisions_of_s%interval = collision_interval
+        if (collision_interval == 0) collisions_of_s%interval = max(1, npoiper2/16)
+        if (trim(collision_scheme) == 'euler') collisions_of_s%interval = 1
+        collisions_of_s%seed = ran_seed
+        if (.not. deterministic) then
+            call random_number(u)
+            collisions_of_s%seed = int(u*2.0_dp**53, c_int64_t)
+        end if
+    end subroutine set_collision_interval
+
+    !> True after the step number `steps` of a marker if its collisions follow.
+    logical function collisions_due(steps)
+        integer(8), intent(in) :: steps
+
+        collisions_due = .false.
+        if (.not. swcoll) return
+        collisions_due = mod(steps, int(collisions_of_s%interval, 8)) == 0 .or. &
+                         steps == trace_steps
+    end function collisions_due
+
+    !> True if the vector paths apply the collisions of this run.
+    logical function vector_collisions()
+        use params, only: collision_scheme
+        use profile_radius, only: radius_is_enough
+
+       vector_collisions = trim(collision_scheme) == 'adaptive' .and. radius_is_enough()
+    end function vector_collisions
+
+    function same_radius(x) result(s)
+        real(dp), intent(in) :: x
+        real(dp) :: s
+        s = x
+    end function same_radius
+
+    !> The chart of the full orbits has the radius sqrt(s).
+    function square(x) result(s)
+        real(dp), intent(in) :: x
+        real(dp) :: s
+        s = x**2
+    end function square
 
     subroutine sample_particles(xstart_is_integ_coords)
         use samplers, only: sample, START_FILE, sample_grid, &
@@ -3196,8 +3278,6 @@ contains
         if (orbit_model == ORBIT_FULL_ORBIT .or. orbit_model == ORBIT_CPP_BORIS) then
             if (wall_enabled) error stop &
                 'orbit_model=ORBIT_FULL_ORBIT does not support wall loss yet'
-            if (swcoll) error stop &
-                'orbit_model=ORBIT_FULL_ORBIT does not support collisions yet'
             if (.not. present(resume_steps)) call init_fo(anorb%fo, z, dtaumin)
         else if (integmode > 0) then
             call init_sympl(anorb%si, anorb%f, z, dtaumin, dtaumin, relerr, integmode)
@@ -3239,8 +3319,10 @@ contains
             ierr_orbit = 0
         else if (present(resume)) then
             anorb%si%z = resume%z
+            anorb%f%mu = resume%mu
             call settle_symplectic_radius(anorb%si, anorb%f, resume%pth)
             call to_standard_z_coordinates(anorb, z)
+            if (swcoll) anorb%si%pabs = z(4)
         end if
         if (nbi_tally_enabled) call nbi_tally_begin(ipart, z)
         if (ntv_tally_enabled) call ntv_tally_begin(ipart, z)
@@ -3860,7 +3942,7 @@ contains
         real(dp) :: z_nbi_drift(5)
         real(dp) :: u_ref_prev(3), u_ref_cur(3), x_cur_m(3)
         real(dp) :: segment_duration, wall_exit_step
-        logical :: hit, wall_query, numerical_hold, numerical_hold_any_local
+        logical :: kick, hit, wall_query, numerical_hold, numerical_hold_any_local
         logical :: reference_boundary, symplectic_accepted, tally_nbi_step
         type(rk_recovery_state_t) :: rk_recovery_local
         type(symplectic_integrator_t) :: si_step_start
@@ -3887,7 +3969,8 @@ contains
             hit = .false.
             segment_duration = 1.0_dp
             z_step_start = z
-            if (swcoll) then
+            kick = collisions_due(kt + 1)
+            if (kick) then
                 collision_si_start = anorb%si
                 collision_field_start = anorb%f
                 collision_fo_start = anorb%fo
@@ -3919,6 +4002,20 @@ contains
                     cycle
                 end if
                 hold_streak_local = 0
+                if (kick) then
+                    call collide_full_orbit(anorb%fo, z, kt + 1, ipart, ierr_orbit)
+                    if (ierr_orbit /= 0) then
+                        z = z_step_start
+                        anorb%fo = collision_fo_start
+                        ierr_orbit = ORBIT_FO_NUMERICAL
+                        exit
+                    end if
+                    if (thermalized(z, z(1))) then
+                        ierr_orbit = THERMALIZED_EXIT
+                        kt = kt + 1
+                        exit
+                    end if
+                end if
                 kt = kt + 1
                 cycle
             end if
@@ -3973,7 +4070,6 @@ contains
                                                        numerical_hold_any_local)
                 end if
             else
-                if (swcoll) call update_momentum(anorb, z)
                 si_step_start = anorb%si
                 f_step_start = anorb%f
                 call advance_symplectic_with_retry(anorb%si, anorb%f, &
@@ -4003,6 +4099,7 @@ contains
                 if (ierr_orbit == SYMPLECTIC_STEP_BOUNDARY) then
                     if (.not. reference_boundary) &
                         call to_standard_z_coordinates(anorb, z)
+                    if (swcoll) call carried_momentum(anorb, z)
                     if (wall_query) then
                         segment_duration = anorb%si%last_step_fraction
                         call query_wall_segment(z, z_step_start, ipart, x_prev_m, &
@@ -4096,6 +4193,7 @@ contains
                                         anorb%fper, real(kt, dp), segment_duration, &
                                         hit, wall_exit_step, x_cur_m, u_ref_cur)
                 if (hit) then
+                   if (swcoll .and. symplectic_accepted) call carried_momentum(anorb, z)
                     rk_recovery_local%symplectic_steps = 0
                     ierr_orbit = WALL_HIT_EXIT
                     if (present(exit_step)) exit_step = wall_exit_step
@@ -4113,13 +4211,14 @@ contains
             if (ntv_tally_enabled .and. present(ipart)) &
                 call ntv_tally_drift(ipart, z, real(kt + 1, dp)*dtaumin/v0, &
                                      anorb%si%z(4))
-            if (swcoll) then
+            if (kick) then
+                if (symplectic_accepted) call carried_z_coordinates(anorb, z)
                 if (tally_nbi_step) z_nbi_drift = z
                 ! Collisions change only the momentum, so the profile radius
                 ! of this position serves both the collision and the stop test.
                 s_collision = 0.0_dp
                 if (collision_kind == COLLISIONS_FULL) s_collision = profile_s(z(1:3))
-                call collide(z, dtaumin, s_collision, ierr_coll, ipart, kt)
+                call collide(z, s_collision, ierr_coll, ipart, kt + 1)
                 if (ierr_coll /= 0) then
                     ! Reject the complete drift-plus-collision microstep.
                     ! A collision fault is numerical, never a boundary or hold.
@@ -4136,6 +4235,8 @@ contains
                 if (rk_recovery_local%active) then
                     rk_recovery_local%momentum_reference = z(4)
                 end if
+                if (integmode > 0 .and. .not. rk_recovery_local%active) &
+                    call update_momentum(anorb, z)
                 ! A failed collision rejects the drift as well.
                 if (tally_nbi_step) then
                     call nbi_tally_drift(ipart, z_nbi_drift, dtaumin/v0)
@@ -4359,18 +4460,38 @@ contains
     end subroutine reseed_recovery_sympl
 
     subroutine to_standard_z_coordinates(anorb, z)
-        use orbit_symplectic, only: get_val
+        type(tracer_t), intent(in) :: anorb
+        real(dp), intent(inout) :: z(5)
 
+        z(1:3) = anorb%si%z(1:3)
+        z(4) = dsqrt(anorb%f%mu*anorb%f%Bmod + 0.5d0*anorb%f%vpar**2)
+        z(5) = anorb%f%vpar/(z(4)*sqrt2)
+    end subroutine to_standard_z_coordinates
+
+    !> The state before a collision from the canonical momenta at the carried position.
+    subroutine carried_z_coordinates(anorb, z)
+        use orbit_symplectic, only: settle_symplectic_radius
+        use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER
+
+        type(tracer_t), intent(inout) :: anorb
+        real(dp), intent(inout) :: z(5)
+
+        ! The radius of the Euler schemes belongs to other angles or to the momentum
+        ! before the step. A kick there would replace the p_theta of the step by that of
+        ! this radius.
+        if (any(integmode == [EXPL_IMPL_EULER, IMPL_EXPL_EULER])) &
+            call settle_symplectic_radius(anorb%si, anorb%f, (anorb%f%pth))
+        z(1:3) = anorb%si%z(1:3)
+        call carried_momentum(anorb, z)
+    end subroutine carried_z_coordinates
+
+    !> p and lambda from the canonical momenta at the carried position.
+    subroutine carried_momentum(anorb, z)
+        use orbit_symplectic, only: get_val
         type(tracer_t), intent(in) :: anorb
         real(dp), intent(inout) :: z(5)
         type(field_can_t) :: f
 
-        z(1:3) = anorb%si%z(1:3)
-        if (.not. swcoll) then
-            z(4) = dsqrt(anorb%f%mu*anorb%f%Bmod + 0.5d0*anorb%f%vpar**2)
-            z(5) = anorb%f%vpar/(z(4)*sqrt2)
-            return
-        end if
         ! The field cache of the Euler scheme holds an intermediate point.
         ! update_momentum encodes the collision kick at the carried position,
         ! so read p and lambda there too; otherwise each kick adds the gap.
@@ -4386,7 +4507,7 @@ contains
         call get_val(f, anorb%si%z(4))
         z(4) = dsqrt(f%mu*f%Bmod + 0.5d0*f%vpar**2)
         z(5) = f%vpar/(z(4)*sqrt2)
-    end subroutine to_standard_z_coordinates
+    end subroutine carried_momentum
 
     subroutine increase_confined_count(it, passing)
         integer, intent(in) :: it
@@ -4461,27 +4582,25 @@ contains
         anorb%si%pthold = anorb%f%pth
     end subroutine update_momentum
 
-    !> s_profile is profile_s(z(1:3)); the Lorentz model does not use it.
-    !> The counter-based noise of the euler scheme needs the marker index and
-    !> the number of microsteps the marker has completed.
-    subroutine collide(z, dt, s_profile, ierr_coll, ipart, step)
+    !> The collisions of the steps up to the number `steps` since the last ones, on
+    !> momentum and pitch. s_profile is profile_s(z(1:3)); the Lorentz model does not use
+    !> it.
+    subroutine collide(z, s_profile, ierr_coll, ipart, steps)
         use params, only: collision_scheme, collision_noise, collision_noise_seed
         real(dp), intent(inout) :: z(5)
-        real(dp), intent(in) :: dt, s_profile
+        real(dp), intent(in) :: s_profile
         integer, intent(out) :: ierr_coll
-        integer, intent(in), optional :: ipart
-        integer(8), intent(in), optional :: step
+        integer, intent(in) :: ipart
+        integer(8), intent(in) :: steps
 
-        real(dp) :: w(2), u(2)
-        integer(8) :: marker
+        real(dp) :: w(2), u(2), dt
+        integer(8) :: marker, step
 
-        if (collision_kind == COLLISIONS_LORENTZ_NUSTAR) then
-            call stost_lorentz(z, dt, ierr_coll)
-        else if (trim(collision_scheme) == 'euler') then
+        dt = dtaumin
+        step = steps - 1
+        if (trim(collision_scheme) == 'euler') then
             select case (trim(collision_noise))
             case ('counter')
-                if (.not. (present(ipart) .and. present(step))) error stop &
-                    'collision_noise counter needs the marker index (a wall run)'
                 ! Components 3 and 4 are ASCOT5's speed and pitch noise.
                 marker = int(particle_stream_id(ipart), 8)
                 w(1) = collision_noise_normal(collision_noise_seed, marker, step, 3_8)
@@ -4497,12 +4616,33 @@ contains
             call stost_euler(z, dt, full_operator_mode, w, ierr_coll, &
                              s_profile=s_profile)
         else
-            call stost(z, dt, full_operator_mode, ierr_coll, s_profile=s_profile)
+            step = step/collisions_of_s%interval
+            dt = dtaumin*real(steps - step*collisions_of_s%interval, dp)
+            call collide_state(collisions_of_s, s_profile, dt, &
+                               int(particle_stream_id(ipart), c_int64_t), step, z, &
+                               ierr_coll)
         end if
         if (ierr_coll /= 0) then
             print *, 'Error in stost: ', ierr_coll, 'z = ', z, 'dtaumin = ', dtaumin
         end if
     end subroutine collide
+
+    !> As collide for a full orbit or Pauli particle, whose guiding centre is z.
+    subroutine collide_full_orbit(fo, z, steps, ipart, ierr)
+        use orbit_fo_boris, only: fo_collide, fo_state_t
+        type(fo_state_t), intent(inout) :: fo
+        real(dp), intent(inout) :: z(5)
+        integer(8), intent(in) :: steps
+        integer, intent(in) :: ipart
+        integer, intent(out) :: ierr
+        integer(8) :: index
+
+        index = (steps - 1)/collisions_of_s%interval
+        call fo_collide(fo, collisions_of_s, &
+                        dtaumin*real(steps - index*collisions_of_s%interval, dp), &
+                        int(particle_stream_id(ipart), c_int64_t), index, ierr)
+        z(4) = fo%pabs
+    end subroutine collide_full_orbit
 
     !> True once a collisional marker's kinetic energy is below
     !> thermal_stop_factor times the local main-ion temperature.

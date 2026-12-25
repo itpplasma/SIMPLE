@@ -165,7 +165,10 @@ Limits that change results:
 * ``n_d`` and ``n_e`` select the test-ion mass and charge. Energy is set by
   ``particle_energy_eV`` or ``facE_al``.
 * Collisions cannot be combined with classification (``tcut > 0``,
-  ``class_plot``, ``fast_class``), full orbits or GPU tracing.
+  ``class_plot``, ``fast_class``). On the GPU they need
+  ``gpu_method = 'midpoint'``, full orbits or Pauli particles.
+* They act every ``collision_interval`` steps, by default 16 times per field
+  period (:doc:`/model/collisions`).
 * ``trace_time`` must cover the slowing-down time for complete heat loads.
   The marker energy at loss is :math:`(v/v_0)^2 E_0`, from column 4 of the end
   state.
