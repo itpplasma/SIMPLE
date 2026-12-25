@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thermal markers with collisions keep their energy under the Euler scheme.
+"""Collisions change the energy alike under the Euler, midpoint and RK4 schemes.
 
 usage: test_collision_euler_heating.py SIMPLE_X CHARTMAP
 
@@ -9,6 +9,10 @@ explicit-implicit Euler scheme (integmode 1) and the implicit midpoint scheme
 (integmode 3) share the collision random streams, so the paired difference of
 their final E/T isolates the integrator. Reading p and lambda from the Euler
 field cache at its intermediate point heated the markers by 0.24 T in 3 ms.
+
+Alphas of 3.5 MeV slow down in a cold dense plasma under RK4 (integmode 23) as under
+the midpoint scheme. RK4 holds the energy between collisions and undid their energy
+loss as long as it held the energy at birth.
 """
 import subprocess
 import sys
@@ -46,14 +50,20 @@ ni1_scale = 2d19
 ni2_scale = 0d0
 /
 """
+ALPHAS = [("1500d0\nn_d = 2\nn_e = 1", "3.5d6"), ("3d-3", "3d-4"), ("2048", "256"),
+          ("1.5d3", "1d3"), ("ni1_scale = 2d19", "ni1_scale = 2d21")]
 
 
-def final_energy(simple_x, chartmap, start, integmode, root):
-    work = root / f"integmode{integmode}"
+def final_energy(simple_x, chartmap, start, integmode, root, changes=()):
+    work = root / f"integmode{integmode}{'_alphas' if changes else ''}"
     work.mkdir()
     (work / "chartmap.nc").symlink_to(chartmap)
     np.savetxt(work / "start.dat", start, fmt="%.17e")
-    (work / "simple.in").write_text(CONFIG.format(integmode=integmode, n=N))
+    config = CONFIG.format(integmode=integmode, n=len(start))
+    for old, new in changes:
+        assert old in config
+        config = config.replace(old, new)
+    (work / "simple.in").write_text(config)
     proc = subprocess.run([simple_x, "simple.in"], cwd=work,
                           capture_output=True, text=True, timeout=900)
     assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-1500:]
@@ -75,6 +85,10 @@ def main():
         root = Path(tmp)
         euler = final_energy(simple_x, chartmap, start, 1, root)
         midpoint = final_energy(simple_x, chartmap, start, 3, root)
+        alphas = start[:32].copy()
+        alphas[:, 3] = 1.0
+        slowed = [final_energy(simple_x, chartmap, alphas, mode, root, ALPHAS).mean()
+                  for mode in (3, 23)]
     traced = (euler > 0) & (midpoint > 0)
     gap = euler[traced] - midpoint[traced]
     error = gap.std() / np.sqrt(traced.sum())
@@ -82,7 +96,12 @@ def main():
           f"{midpoint[traced].mean():.3f}, paired gap {gap.mean():.3f} "
           f"+- {error:.3f}")
     assert abs(gap.mean()) < 0.1, "Euler heats thermal markers with collisions"
-    print("collision Euler heating PASS")
+    print(f"<E/E_birth> of the alphas: midpoint {slowed[0]:.4f}, RK4 {slowed[1]:.4f}")
+    loss = 1.0 - slowed[0]
+    assert loss > 0.1, "the alphas do not slow down"
+    # The kicks are the same. The rest is the energy error of the midpoint step.
+    assert abs(slowed[1] - slowed[0]) < 0.02 * loss, "RK4 changes the energy loss"
+    print("collision energy PASS")
 
 
 if __name__ == "__main__":

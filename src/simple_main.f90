@@ -4255,6 +4255,8 @@ contains
         carried_field_valid = .false.
         anorb%si%pabs = z(4)
         anorb%f%vpar = z(4)*z(5)*sqrt2
+        ! RK4 holds the energy at this value.
+        anorb%si%energy = z(4)**2
         anorb%f%mu = z(4)**2*(1.d0 - z(5)**2)/anorb%f%Bmod
         anorb%si%z(4) = anorb%f%vpar*anorb%f%hph + anorb%f%Aph/anorb%f%ro0
         call get_val(anorb%f, anorb%si%z(4)) ! for pth
