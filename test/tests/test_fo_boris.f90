@@ -57,6 +57,7 @@ program test_fo_boris
   call check_toroidal_position_map(nfail)
     call check_full_orbit_wrapper_success(nfail)
     call check_cpp_min_steps(nfail)
+    call check_stellarator_asymmetry(nfail)
 
   ! passing (lambda=0.9), trapped (lambda=0.2), and an inner orbit driven toward
   ! the axis (small s, lambda=0.7) to exercise the near-axis crossing.
@@ -373,6 +374,30 @@ contains
         call check('CPP step limit excludes lossy steps, 19 periods', &
                    n > 192 .and. n < 288, nfail)
     end subroutine check_cpp_min_steps
+
+    subroutine check_stellarator_asymmetry(nfail)
+        use orbit_fo_field, only: stellarator_asymmetry
+        use new_vmec_stuff_mod, only: nper
+        use simple, only: pauli_field_strength
+        use util, only: twopi
+        integer, intent(inout) :: nfail
+        real(dp) :: asymmetry
+
+        asymmetry = stellarator_asymmetry(pauli_field_strength, twopi/nper)
+    call check('stellarator-symmetric equilibrium passes', asymmetry < 1.0e-5_dp, nfail)
+        ! B = 1 + 0.3 cos(theta - 5 phi) + 0.01 sin(theta): the odd part counts twice,
+        ! relative to the smallest B = 1 - 0.3 - 0.01 at theta = -pi/2, 5 phi = pi/2.
+        asymmetry = stellarator_asymmetry(tilted_strength, twopi/5)
+        call check('asymmetry is twice the odd part of |B|', &
+                   abs(asymmetry - 0.02_dp/0.69_dp) < 1.0e-12_dp, nfail)
+    end subroutine check_stellarator_asymmetry
+
+    function tilted_strength(u) result(bmod)
+        real(dp), intent(in) :: u(3)
+        real(dp) :: bmod
+
+        bmod = 1.0_dp + 0.3_dp*cos(u(2) - 5.0_dp*u(3)) + 0.01_dp*sin(u(2))
+    end function tilted_strength
 
     ! Set up through init_fo, as a production run does, so that the test also covers
     ! the selection of the mirror force by orbit_model.
