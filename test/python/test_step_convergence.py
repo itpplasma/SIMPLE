@@ -119,3 +119,20 @@ def test_bias_bound_coverage():
 def test_markers_for_error():
     # sqrt(f (1 - f)/N) = 0.01/1.96 for f = 0.1 and N = 3457.4
     assert sc.markers_for(0.01, 0.1) == 3458
+
+
+def test_fraction_interval():
+    # Clopper and Pearson, 10 of 100 at 95 %: 0.0490 to 0.1762. No event in n: 1 - (alpha/2)^(1/n).
+    np.testing.assert_allclose(sc.fraction_interval(10, 100), (0.0490, 0.1762), atol=5e-5)
+    assert abs(sc.fraction_interval(0, 1024)[1] - (1 - 0.025 ** (1 / 1024))) < 1e-9
+
+
+def test_markers_without_result_are_left_out(tmp_path):
+    _write_cfg(tmp_path)
+    t = np.full(100, -1.0)
+    t[:10] = 0.3
+    t[10:15] = np.nan
+    _write(tmp_path / "c.dat", t)
+    r = sc.compare(tmp_path / "c.dat", tmp_path / "c.dat")
+    assert (r["n"], r["n_unresolved"]) == (95, 5)
+    assert abs(r["cf_fine"] - 85 / 95) < 1e-12

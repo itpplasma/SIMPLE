@@ -1167,6 +1167,16 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         LABELS "integration;python"
         TIMEOUT 120
         FIXTURES_REQUIRED boozer_chartmap_test_data)
+    add_test(NAME test_loss_fraction
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_loss_fraction.py
+            $<TARGET_FILE:simple.x>
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc)
+    set_tests_properties(test_loss_fraction PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        LABELS "integration;python"
+        TIMEOUT 300
+        FIXTURES_REQUIRED boozer_chartmap_test_data)
     add_test(NAME test_cpp_step_limit
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_cpp_step_limit.py
