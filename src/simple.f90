@@ -209,7 +209,7 @@ contains
         use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS, &
                           ORBIT_COORD_BOOZER, ORBIT_COORD_COILS
         use new_vmec_stuff_mod, only: nper, rmajor
-        use orbit_fo_boris, only: cpp_min_steps
+        use orbit_fo_boris, only: cpp_min_steps, fo_min_steps
         type(fo_state_t), intent(out) :: fo
         real(dp), intent(in) :: z0(:)
         real(dp), intent(in) :: dtaumin
@@ -235,12 +235,15 @@ contains
         end select
         if (orbit_model == ORBIT_CPP_BORIS) then
             min_steps = cpp_min_steps(nper, 1d2*rmajor, ro0/Bmod)
-            if (twopi*1d2*rmajor < min_steps*dtaumin*(1d0 - 1d-9)) then
-                write (message, '(a,i0,a)') &
-                    'orbit_model=8 is unstable at this step, set npoiper2 >= ', &
-                    min_steps, ' (DOC/config.md)'
-                error stop trim(message)
-            end if
+            message = 'orbit_model=8 is unstable at this step'
+        else
+            min_steps = fo_min_steps(1d2*rmajor, ro0/Bmod)
+            message = 'orbit_model=7 does not resolve the gyration at this step'
+        end if
+        if (twopi*1d2*rmajor < min_steps*dtaumin*(1d0 - 1d-9)) then
+            write (message, '(2a,i0,a)') trim(message), ', set npoiper2 >= ', &
+                min_steps, ' (DOC/config.md)'
+            error stop trim(message)
         end if
         mu = .5d0*z0(4)**2*(1.d0 - z0(5)**2)/Bmod*2d0
         ro0_bar = ro0/dsqrt(2d0)

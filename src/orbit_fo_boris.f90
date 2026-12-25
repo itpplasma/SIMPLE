@@ -52,7 +52,8 @@ module orbit_fo_boris
 
     public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
-              fo_step_rkng_adaptive, cpp_min_steps, fo_is_inside
+              fo_step_rkng_adaptive, cpp_min_steps, fo_min_steps, &
+              fo_is_inside
 
 
     type :: fo_state_t
@@ -594,6 +595,19 @@ contains
 
         n = ceiling(PI*sqrt(nfp*rmajor_cm/rlarmor_cm))
     end function cpp_min_steps
+
+    pure function fo_min_steps(rmajor_cm, rlarmor_cm) result(n)
+        !> Fewest steps per path length 2 pi R0 at which a full orbit resolves its gyration.
+        !>
+        !> In a uniform field the positions stay on the gyration circle at every step, but
+        !> fo_step takes the field on a circle larger by sqrt(1 + (h omega_c/2)**2). The
+        !> excess is limited to MAX_EXCESS.
+        real(dp), intent(in) :: rmajor_cm, rlarmor_cm
+        integer :: n
+        real(dp), parameter :: PI = acos(-1.0_dp), MAX_EXCESS = 0.1_dp
+
+        n = ceiling(PI*rmajor_cm/rlarmor_cm/sqrt((1.0_dp + MAX_EXCESS)**2 - 1.0_dp))
+    end function fo_min_steps
 
   ! Seed from a guiding-centre start record u0=(s, theta_B, phi_B) with parallel
   ! speed vpar0 and perpendicular speed vperp0. Place the particle a Larmor vector
