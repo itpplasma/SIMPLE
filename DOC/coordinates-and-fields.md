@@ -468,8 +468,8 @@ $A_\vartheta = A_\text{norm}\psi$ and $\partial_\psi A_\vartheta = A_\text{norm}
 are exact. $A_\vartheta$ is not a flux function, so the $\psi$ grid runs up to
 the largest edge value over all angles, with at most the spacing of the range
 that every angle covers (up to $4 n_r$ points); it contains the whole plasma,
-and at angles whose edge $\psi$ is smaller the components beyond the edge are
-extrapolated. `diag_albert.x` plots the four stored components at three radii
+and at angles whose edge $\psi$ is smaller the components continue linearly beyond
+the edge. `diag_albert.x` plots the four stored components at three radii
 with fortplot (disabled without fortplot).
 
 ## 6. SPECTRE

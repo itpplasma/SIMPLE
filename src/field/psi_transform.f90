@@ -24,7 +24,7 @@ module psi_transform
       real(dp) :: h_psi
       integer  :: n_psi
 !
-      integer, parameter  :: nder = 0 !(no derivatives)
+        integer, parameter  :: nder = 1
 ! ***** This should be the input variable:
 !        integer, intent(in) :: nplagr
 ! ***** For the moment it is a local parameter:
@@ -33,7 +33,7 @@ module psi_transform
       logical :: reverse
       integer :: i_r, i_psi, ibeg, iend, nshift
       integer :: i_th, i_phi
-      real(dp) :: psi_fix
+        real(dp) :: psi_fix, psi_known
       real(dp), dimension(:),   allocatable :: xp, psi_loc, r
       real(dp), dimension(:,:), allocatable :: coef
 !
@@ -84,7 +84,12 @@ module psi_transform
               ibeg = max(1, iend-nplagr+1)
             endif
 !
-            call plag_coeff(nplagr,nder,psi_fix,psi_loc(ibeg:iend),coef)
+                    ! Beyond the outer surface the field continues linearly. The polynomial of
+                    ! degree nplagr-1 diverges there, and the splines over psi would carry its
+                    ! values into the plasma.
+                    psi_known = min(max(psi_fix, psi_loc(1)), psi_loc(n_r))
+                    call plag_coeff(nplagr, nder, psi_known, psi_loc(ibeg:iend), coef)
+                    coef(0, :) = coef(0, :) + (psi_fix - psi_known)*coef(1, :)
 !
             if(reverse) then
               ibeg = n_r - ibeg +1

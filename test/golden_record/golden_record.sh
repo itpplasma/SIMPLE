@@ -201,6 +201,16 @@ main() {
            2>/dev/null; then
         baseline_set=albert_plasma_grid
     fi
+    # A reference that extrapolates the Albert tables beyond the outer surface
+    # with a polynomial of degree five is compared through the records of the
+    # linear continuation, only for a candidate that has it.
+    local continuation_marker=src/field/psi_transform.f90
+    if [ -z "$baseline_set" ] && \
+       grep -q psi_known "$PROJECT_ROOT_CUR/$continuation_marker" && \
+       ! grep -q psi_known "$PROJECT_ROOT_REF/$continuation_marker" \
+           2>/dev/null; then
+        baseline_set=albert_edge_continuation
+    fi
     # A reference that solves the midpoint step together with its end radius
     # leaves the end point less converged, so its SPECTRE losses depend on the
     # Newton tolerance. Compare them through the records of the 4-equation
