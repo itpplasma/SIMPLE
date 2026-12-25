@@ -252,6 +252,54 @@ contains
                      coil_field=orbit_coord == ORBIT_COORD_COILS)
     end subroutine init_fo
 
+    !> Stop if the spurious gyration of Pauli particles runs away at the step of the run,
+    !> and name a step count at which it does not.
+    subroutine check_pauli_step(z, dtaumin)
+        use new_vmec_stuff_mod, only: rmajor
+        real(dp), intent(in) :: z(:, :)
+        real(dp), intent(in) :: dtaumin
+        real(dp), parameter :: REFINE = 1.1_dp
+        integer, parameter :: MAX_REFINE = 20
+        real(dp) :: dtau
+        integer :: k, n_runaway, n_first
+        character(200) :: message
+
+        n_first = pauli_runaways(z, dtaumin)
+        if (n_first == 0) return
+        dtau = dtaumin
+        do k = 1, MAX_REFINE
+            dtau = dtau/REFINE
+            n_runaway = pauli_runaways(z, dtau)
+            if (n_runaway == 0) exit
+        end do
+       write (message, '(a,i0,a,i0,a)') 'orbit_model=8 is unstable at this step for ', &
+            n_first, ' test particles, set npoiper2 >= ', &
+            ceiling(twopi*1d2*rmajor/dtau), ' (DOC/config.md)'
+        error stop trim(message)
+    end subroutine check_pauli_step
+
+    !> Number of test particles whose gyration runs away within 200 field periods. The
+    !> test particles are markers of the run in integration coordinates.
+    integer function pauli_runaways(z, dtau) result(n_runaway)
+        use new_vmec_stuff_mod, only: nper, rmajor
+        use pauli_step_check, only: gyration_runs_away
+        real(dp), intent(in) :: z(:, :), dtau
+        integer, parameter :: MAX_MARKERS = 128, PERIODS = 200
+        type(fo_state_t) :: fo
+        integer :: i, stride, n_steps
+
+        stride = (size(z, 2) - 1)/MAX_MARKERS + 1
+        n_steps = ceiling(PERIODS*twopi*1d2*rmajor/(nper*dtau))
+        n_runaway = 0
+        !$omp parallel do schedule(dynamic) private(fo) reduction(+:n_runaway)
+        do i = 1, size(z, 2), stride
+            if (z(1, i) <= 0d0 .or. z(1, i) >= 1d0) cycle
+            call init_fo(fo, z(:, i), dtau)
+            if (gyration_runs_away(fo, n_steps)) n_runaway = n_runaway + 1
+        end do
+        !$omp end parallel do
+    end function pauli_runaways
+
     !> The Boris scheme of the Pauli particle is not symplectic. Its secular drift of
     !> second order in the step cancels over an orbit only under stellarator symmetry.
     subroutine warn_pauli_asymmetry

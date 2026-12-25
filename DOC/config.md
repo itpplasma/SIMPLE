@@ -49,6 +49,14 @@ can resonate with the field period, and markers are then lost spuriously. For 3.
 19 field periods and aspect ratio 10.5 needs 270, and a device with four field
 periods and aspect ratio 73 needs 328.
 
+The limit is necessary, not sufficient, because it contains only one scale of the
+field. Before tracing, SIMPLE therefore pushes up to 128 markers of the run over 200
+field periods with $v_\perp$ increased by $0.02\,v$. If the gyration of one of them grows
+above $0.1\,v$ inside the plasma, SIMPLE stops and names a step count at which none does.
+W7-X as above is refused up to 165 steps and needs 189. A tokamak with aspect ratio 3
+and $\rho_L/R_0 = 0.028$ passes the limit with 27 steps but needs 78. The test takes
+about 1 s.
+
 The $v_\perp$ of a Pauli particle is the drift velocity, of order $v\rho_L/R_0$.
 A field that varies within one step can also excite the undamped odd-even mode of the
 Boris scheme, a spurious gyration. When $v_\perp$ exceeds $0.1\,v$, SIMPLE restarts
