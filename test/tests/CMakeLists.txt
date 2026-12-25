@@ -487,6 +487,12 @@ if (ENABLE_OPENMP)
     set_tests_properties(test_orbit_simd PROPERTIES
         LABELS "integration" TIMEOUT 120 PROCESSORS 3
         ENVIRONMENT "OMP_DYNAMIC=FALSE")
+    add_executable (test_separation_step_limit.x test_separation_step_limit.f90)
+    target_link_libraries(test_separation_step_limit.x simple)
+    add_test(NAME test_separation_step_limit COMMAND test_separation_step_limit.x
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
+    set_tests_properties(test_separation_step_limit PROPERTIES
+        LABELS "integration" TIMEOUT 120)
     # Field-evaluation cost ratio between mode_secders=0 and mode_secders=2.
     # Built but deliberately not registered with ctest: it is a timing
     # measurement, so its result is hardware-dependent and must not gate CI.

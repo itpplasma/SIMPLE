@@ -5,15 +5,24 @@ module gc_step_check
     !> the rate omega = v sqrt(|d2B/dl2|/(2B)). The implicit midpoint rule turns this
     !> into the rate omega (1 +- (h omega)**2/12 + ...). A solve with h omega > 2 can
     !> have several solutions.
+    !>
+    !> Where the field lines are not straight in the integration coordinates, neighbouring
+    !> lines d theta/d phi = h^theta/h^phi approach and separate in theta at the rate
+    !> h^phi d(h^theta/h^phi)/d theta. The midpoint map is chaotic if a step does not resolve
+    !> it. The rate vanishes in canonical flux and Boozer coordinates.
     use, intrinsic :: iso_fortran_env, only: dp => real64
 
     implicit none
     private
-    public :: MAX_STEP_RATE, MAX_TOLERANCE_PHASE, max_step_rate_rk4, max_bounce_rate
+    public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE
+    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
     real(dp), parameter :: MAX_STEP_RATE = 0.4_dp
+
+    ! Largest step times the separation rate for the same.
+    real(dp), parameter :: MAX_STEP_SEPARATION = 0.15_dp
 
     ! Largest relerr omega T of RK45. Its error of the invariants grows by up to relerr
     ! per step, linearly in the time T (DOC/config.md).
@@ -58,6 +67,42 @@ contains
         !$omp end parallel do
         rate = sqrt(square)
     end function max_bounce_rate
+
+    !> Largest |h^phi d(h^theta/h^phi)/d theta| (1/cm) in the integration coordinates on
+    !> 0.1 <= s <= 0.9, with the contravariant components h^i of B/|B|.
+    real(dp) function max_separation_rate(nfp) result(rate)
+        use field_can_mod, only: ref_to_integ
+        integer, intent(in) :: nfp
+        integer, parameter :: NS = 9, NT = 48, NP = 48
+        real(dp), parameter :: TWOPI = 2.0_dp*acos(-1.0_dp), STEP = 1.0e-4_dp
+        real(dp) :: x_ref(3), x(3), ahead(3), behind(3), h(3)
+        integer :: i, j, k
+
+        rate = 0.0_dp
+        !$omp parallel do collapse(3) private(x_ref, x, ahead, behind, h) reduction(max:rate)
+        do i = 1, NS
+            do j = 1, NT
+                do k = 1, NP
+                    x_ref = [0.1_dp*i, TWOPI*j/NT, TWOPI*k/(NP*nfp)]
+                    call ref_to_integ(x_ref, x)
+                    h = direction(x)
+                    ahead = direction(x + [0.0_dp, STEP, 0.0_dp])
+                    behind = direction(x - [0.0_dp, STEP, 0.0_dp])
+                   rate = max(rate, abs(h(3)*(ahead(2)/ahead(3) - behind(2)/behind(3)) &
+                                         /(2.0_dp*STEP)))
+                end do
+            end do
+        end do
+        !$omp end parallel do
+    end function max_separation_rate
+
+    function direction(x) result(h)
+        use magfie_sub, only: magfie
+        real(dp), intent(in) :: x(3)
+        real(dp) :: h(3), bmod, sqrtg, bder(3), hcov(3), hcurl(3)
+
+        call magfie(x, bmod, sqrtg, bder, hcov, h, hcurl)
+    end function direction
 
     !> d2B/dl2 / B along the field line at x, from dB/dl at the distance dl to both sides.
     real(dp) function curvature(x, dl)

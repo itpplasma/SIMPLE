@@ -629,8 +629,8 @@ contains
     end function automatic_gpu_method
 
     subroutine check_guiding_centre_step
-        use gc_step_check, only: MAX_STEP_RATE, MAX_TOLERANCE_PHASE, &
-                                 max_step_rate_rk4, max_bounce_rate
+     use gc_step_check, only: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, &
+                                 max_step_rate_rk4, max_bounce_rate, max_separation_rate
         use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: dtaumin
         real(dp) :: rate, limit
@@ -649,7 +649,11 @@ contains
             return
         end if
         limit = MAX_STEP_RATE
-        if (fixed_step_method() == RK4) limit = max_step_rate_rk4(rate*trace_time*v0)
+        if (fixed_step_method() == RK4) then
+            limit = max_step_rate_rk4(rate*trace_time*v0)
+        else
+            rate = max(rate, limit/MAX_STEP_SEPARATION*max_separation_rate(nper))
+        end if
         min_steps = ceiling(twopi*1d2*rmajor*rate/limit)
         print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
         if (dtaumin*rate > limit*(1d0 + 1d-9)) then
