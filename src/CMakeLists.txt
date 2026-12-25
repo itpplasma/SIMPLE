@@ -102,6 +102,7 @@
     set_source_files_properties(version.F90 PROPERTIES
         COMPILE_DEFINITIONS "SIMPLE_VERSION_STRING=\"${SIMPLE_VERSION}\"")
     set_source_files_properties(magfie.f90 simple_main.f90
+        orbit_simd.f90 orbit_fo_simd.f90
         PROPERTIES Fortran_PREPROCESS ON)
     if(SIMPLE_ENABLE_VMECPP)
         list(APPEND SOURCES field/field_vmecpp.f90)

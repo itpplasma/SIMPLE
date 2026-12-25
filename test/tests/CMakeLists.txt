@@ -1581,18 +1581,24 @@ if(SIMPLE_ENABLE_CUDA)
     add_executable(test_cuda_fixed_step.x test_cuda_fixed_step.f90)
     target_link_libraries(test_cuda_fixed_step.x simple)
     foreach(field boozer flux meiss albert)
-        foreach(method midpoint midpoint64 rk4)
-            add_test(NAME test_cuda_${method}_${field}
-                COMMAND test_cuda_fixed_step.x ${field} ${method}
-                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-            set_tests_properties(test_cuda_${method}_${field} PROPERTIES
-                LABELS "unit;gpu;cuda"
-                TIMEOUT 120)
-        endforeach()
+        add_test(NAME test_cuda_rk4_${field}
+            COMMAND test_cuda_fixed_step.x ${field}
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        set_tests_properties(test_cuda_rk4_${field} PROPERTIES
+            LABELS "unit;gpu;cuda"
+            TIMEOUT 120)
+    endforeach()
+    foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert)
+        add_test(NAME test_cuda_midpoint_${COORDINATES}
+            COMMAND test_orbit_simd.x ${COORDINATES} gpu
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        set_tests_properties(test_cuda_midpoint_${COORDINATES} PROPERTIES
+            LABELS "unit;gpu;cuda"
+            TIMEOUT 120)
     endforeach()
 
     add_test(NAME test_cuda_rk4_reference
-        COMMAND test_cuda_fixed_step.x reference rk4
+        COMMAND test_cuda_fixed_step.x reference
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_cuda_rk4_reference PROPERTIES
         LABELS "unit;gpu;cuda"
@@ -1771,21 +1777,6 @@ set_tests_properties(test_gpu_midpoint_axis PROPERTIES
     FAIL_REGULAR_EXPRESSION "final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis
     TIMEOUT 120)
-
-if(SIMPLE_ENABLE_CUDA)
-    # The same runs through the generated direct-CUDA midpoint step: the retry
-    # across the axis and p_theta near the axis, against the CPU.
-    foreach(case bench axis)
-        add_test(NAME test_cuda_midpoint_${case}
-            COMMAND $<TARGET_FILE:simple.x> test_gpu_midpoint_${case}.in
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_${case})
-        set_tests_properties(test_cuda_midpoint_${case} PROPERTIES
-            LABELS "unit;gpu;cuda"
-            PASS_REGULAR_EXPRESSION "CUDA loss-step mismatches = *0"
-            FAIL_REGULAR_EXPRESSION "z_cuda\\| \\(final state\\) = +[1-9][0-9.]*E([+]|-0[0-9]|-10)"
-            TIMEOUT 120)
-    endforeach()
-endif()
 
 # The former segmented Landreman test exercised the loss-threshold protocol
 # described at https://arxiv.org/abs/2606.19523 and the legacy OpenACC production

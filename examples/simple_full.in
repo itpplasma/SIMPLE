@@ -223,8 +223,7 @@ gpu_mode = 'off'                 ! 'off' (CPU/OpenMP), 'production', or 'benchma
 !                                  (OpenACC kernel against the CPU path)
 gpu_backend = 'cuda-native'      ! 'cuda-native', 'openacc' or 'auto' (= 'cuda-native')
 gpu_method = 'auto'              ! 'midpoint' (integ_coords = 0, 2, 3, 4; single precision),
-!                                  'midpoint64' (same in double precision), 'rk4'
-!                                  (integ_coords = 0, 2, 3, 4, 5), 'euler', 'dopri',
+!                                  'rk4' (integ_coords = 0, 2, 3, 4, 5), 'euler', 'dopri',
 !                                  'cash-karp' (integ_coords = 2) or 'auto': 'midpoint' where
 !                                  it exists, else 'rk4', 'dopri' with gpu_landreman
 gpu_start_coordinates = 'reference' ! start.dat positions: 'reference' or 'boozer'

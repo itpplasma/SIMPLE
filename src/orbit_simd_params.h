@@ -34,8 +34,8 @@ struct FoField {
   bool pauli;
 };
 
-using FoTrace = void (*)(const FoField &, const simple_fo_callbacks &, void *);
-using SimdTrace = void (*)(const SimdField &, const simple_simd_callbacks &, void *);
+using FoTrace = void (*)(const FoField &, const simple_trace_callbacks &, void *);
+using SimdTrace = void (*)(const SimdField &, const simple_trace_callbacks &, void *);
 
 #define SIMPLE_SIMD_DECLARE(isa) \
   namespace isa {                \
