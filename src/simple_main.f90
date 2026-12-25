@@ -629,8 +629,10 @@ contains
     end function automatic_gpu_method
 
     subroutine check_guiding_centre_step
-     use gc_step_check, only: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, &
+        use gc_step_check, only: MAX_STEP_RATE, MAX_STEP_SEPARATION, &
+                                 MAX_TOLERANCE_PHASE, EULER_STEP_RATE, &
                                  max_step_rate_rk4, max_bounce_rate, max_separation_rate
+        use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER
         use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: dtaumin
         real(dp) :: rate, limit
@@ -661,6 +663,11 @@ contains
                 &set npoiper2 >= ', min_steps, ' (DOC/config.md)'
             error stop trim(message)
         end if
+        if (any(fixed_step_method() == [EXPL_IMPL_EULER, IMPL_EXPL_EULER]) .and. &
+            dtaumin*rate > EULER_STEP_RATE) print '(a,i0,a)', &
+            ' WARNING: symplectic Euler is of first order and can report spurious '// &
+            'losses at this step, use integmode = 3 or npoiper2 >= ', &
+            ceiling(twopi*1d2*rmajor*rate/EULER_STEP_RATE), ' (DOC/config.md)'
     end subroutine check_guiding_centre_step
 
     subroutine check_pauli_markers
