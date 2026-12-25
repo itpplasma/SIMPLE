@@ -14,7 +14,7 @@ module orbit_step_writer
     implicit none
     private
 
-    public :: write_gc_steps
+    public :: write_orbit_steps
 
     type :: writer_t
         type(program_t) :: program
@@ -24,25 +24,51 @@ module orbit_step_writer
 
 contains
 
-    !> The guiding centre for each kind of field.
-    subroutine write_gc_steps(source, formulas, directory)
+    !> The steps of the program `source`, with the procedures of `formulas`, in the files
+    !> orbit_NAME_types.inc, orbit_NAME_lanes.inc, which ends a module, and
+    !> orbit_NAME_steps.h of `directory`, where NAME is shared, gc or fo.
+    subroutine write_orbit_steps(source, formulas, directory)
         character(*), intent(in) :: source, formulas, directory
+        type(writer_t) :: w
+        character(:), allocatable :: message
+        logical :: ok
+
+        call parse_program(source//'module formulas'//new_line('a')//'contains'// &
+                           new_line('a')//formulas, w%program, ok, message)
+        call require(ok, message)
+        w%instance%uniform = [str('f'), str('c')]
+        w%instance%kinds = [str('wp=sp')]
+        call write_shared(w, trim(directory)//'/orbit_')
+        call write_guiding_centre(w, trim(directory)//'/orbit_')
+        call write_full_orbit(w, trim(directory)//'/orbit_')
+    end subroutine write_orbit_steps
+
+    subroutine write_shared(w, stem)
+        type(writer_t), intent(inout) :: w
+        character(*), intent(in) :: stem
+
+        call open_files(w, stem, 'shared')
+        call add_type(w, 'collisions_t')
+        call add_type(w, 'trace_range_t')
+        call add_procedure(w, 'collide', '')
+        call add_procedure(w, 'collide_velocity', '')
+        call close_files(w)
+    end subroutine write_shared
+
+    !> The guiding centre for each kind of field.
+    subroutine write_guiding_centre(w, stem)
+        type(writer_t), intent(inout) :: w
+        character(*), intent(in) :: stem
         character(6), parameter :: KINDS(4) = ['boozer', 'flux  ', 'meiss ', 'albert']
         integer, parameter :: QUANTITIES(4) = [1, 3, 5, 5], POTENTIALS(4) = [0, 0, 2, 1]
-        type(writer_t) :: w
         character(:), allocatable :: kind
         integer :: k
 
-        call open_writer(w, source, formulas, trim(directory)//'/orbit_gc')
+        call open_files(w, stem, 'gc')
         call add_type(w, 'gc_field_t')
-        call add_type(w, 'collisions_t')
         call add_type(w, 'gc_marker_t', lanes=.true.)
-        call add_type(w, 'trace_range_t')
         call add_type(w, 'gc_state_t', lanes=.true.)
-        w%instance%uniform = [str('f'), str('c')]
-        w%instance%kinds = [str('wp=sp')]
         call add_procedure(w, 'gc_start', '')
-        call add_procedure(w, 'collide', '')
         do k = 1, size(KINDS)
             kind = '_'//trim(KINDS(k))
             w%instance%bind = [bound('kind', k - 1), bound('nq', QUANTITIES(k)), &
@@ -58,34 +84,80 @@ contains
             w%instance%out_of_line = .false.
             call add_procedure(w, 'gc_step', kind)
             call add_procedure(w, 'gc_kick', kind)
-            w%instance%bind = [w%instance%bind, bound('collisions', 0)]
-            call add_procedure(w, 'gc_advance', kind, lanes=.false.)
-            w%instance%bind(4) = bound('collisions', 1)
-            call add_procedure(w, 'gc_advance', kind//'_collide', lanes=.false.)
+            call add_device_loops(w, 'gc_advance', kind)
         end do
+        call close_files(w)
+    end subroutine write_guiding_centre
+
+    !> The full orbit and the Pauli particle.
+    subroutine write_full_orbit(w, stem)
+        type(writer_t), intent(inout) :: w
+        character(*), intent(in) :: stem
+        character(5), parameter :: MODELS(0:1) = ['boris', 'pauli']
+        character(:), allocatable :: model
+        integer :: k
+
+        call open_files(w, stem, 'fo')
+        call add_type(w, 'fo_field_t')
+        call add_type(w, 'fo_marker_t', lanes=.true.)
+        call add_type(w, 'fo_state_t', lanes=.true.)
+        call add_procedure(w, 'fo_start', '')
+        do k = 0, 1
+            model = '_'//MODELS(k)
+            w%instance%bind = [bound('pauli', k)]
+            w%instance%external = [str('fo_start=fo_start'), str('collide=collide'), &
+                                   str('collide_velocity=collide_velocity'), &
+                                   str('fo_step=fo_step'//model), &
+                                   str('fo_kick=fo_kick'//model)]
+            call add_procedure(w, 'fo_step', model)
+            call add_procedure(w, 'fo_kick', model)
+            call add_device_loops(w, 'fo_advance', model)
+        end do
+        call close_files(w)
+    end subroutine write_full_orbit
+
+    !> The loop over the steps of a kernel, NAME without and NAME_collide with collisions.
+    subroutine add_device_loops(w, procedure, suffix)
+        type(writer_t), intent(inout) :: w
+        character(*), intent(in) :: procedure, suffix
+        type(str_t), allocatable :: bind(:)
+
+        bind = w%instance%bind
+        w%instance%bind = [bind, bound('collisions', 0)]
+        call add_procedure(w, procedure, suffix, lanes=.false.)
+        w%instance%bind = [bind, bound('collisions', 1)]
+        call add_procedure(w, procedure, suffix//'_collide', lanes=.false.)
+        w%instance%bind = bind
+    end subroutine add_device_loops
+
+    subroutine open_files(w, stem, name)
+        type(writer_t), intent(inout) :: w
+        character(*), intent(in) :: stem, name
+        character(:), allocatable :: interfaces, procedures
+
+        call open_file(w%types, stem//name//'_types.inc', '!')
+        call open_file(w%lanes, stem//name//'_lanes.inc', '!')
+        call open_file(w%device, stem//name//'_steps.h', '//')
+        call emit_lanes_support(interfaces, procedures)
+        write (w%lanes, '(a)') interfaces, 'contains', '', procedures
+        write (w%device, '(a)') '#pragma once'
+        if (name == 'shared') then
+            write (w%device, '(a)') emit_device_prelude()
+        else
+            write (w%device, '(a)') '#include "orbit_shared_steps.h"', ''
+        end if
+        if (allocated(w%instance%bind)) deallocate (w%instance%bind)
+        if (allocated(w%instance%external)) deallocate (w%instance%external)
+        w%instance%out_of_line = .false.
+    end subroutine open_files
+
+    subroutine close_files(w)
+        type(writer_t), intent(in) :: w
+
         close (w%types)
         close (w%lanes)
         close (w%device)
-    end subroutine write_gc_steps
-
-    !> Files stem_types.inc and stem_lanes.inc in Fortran, of which the second ends a
-    !> module, and stem_steps.h.
-    subroutine open_writer(w, source, formulas, stem)
-        type(writer_t), intent(out) :: w
-        character(*), intent(in) :: source, formulas, stem
-        character(:), allocatable :: interfaces, procedures, message
-        logical :: ok
-
-        call parse_program(source//'module formulas'//new_line('a')//'contains'// &
-                           new_line('a')//formulas, w%program, ok, message)
-        call require(ok, message)
-        call open_file(w%types, stem//'_types.inc', '!')
-        call open_file(w%lanes, stem//'_lanes.inc', '!')
-        call open_file(w%device, stem//'_steps.h', '//')
-        call emit_lanes_support(interfaces, procedures)
-        write (w%lanes, '(a)') interfaces, 'contains', '', procedures
-        write (w%device, '(a)') '#pragma once', emit_device_prelude()
-    end subroutine open_writer
+    end subroutine close_files
 
     subroutine open_file(unit, name, comment)
         integer, intent(out) :: unit

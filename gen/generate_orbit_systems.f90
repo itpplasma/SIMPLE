@@ -22,7 +22,7 @@ program generate_orbit_systems
     use fortgen_horner_emit, only: horner_kernel_spec_t, emit_horner_kernel
     use fortgen_kernel_target, only: HORNER_CUDA => TARGET_CUDA, TARGET_FORTRAN_CPU
     use fortgen_layout, only: rename_identifiers
-    use orbit_step_writer, only: write_gc_steps
+    use orbit_step_writer, only: write_orbit_steps
     use fortgen_string, only: fg_str => str, fg_chars => chars
     use fortsym_string, only: str_t, str, chars, itoa, indexed, words
     implicit none
@@ -97,7 +97,9 @@ program generate_orbit_systems
     call emit_cuda_rates_covariant(output_dir)
     call emit_shared_quintic(output_dir)
     call emit_shared_collisions(output_dir)
-    call write_gc_steps(file_text('gen/orbit_gc_program.f90'), formulas, output_dir)
+    call write_orbit_steps(file_text('gen/shared_program.f90')// &
+                           file_text('gen/orbit_gc_program.f90')// &
+                           file_text('gen/orbit_fo_program.f90'), formulas, output_dir)
 
     open (newunit=unit, file=trim(output_dir)//'/field_can_derivatives.inc', &
           status='replace', action='write')
@@ -1215,6 +1217,12 @@ contains
                          ['real(wp), intent(in) :: t    ', &
                           'real(wp), intent(out) :: e(6)'], &
                          numbered('e', 0, 5), elements('e', 6))
+        call add_formula('bspline3_weights', cubic, words('t'), &
+                         [words('w0 w1 w2 w3'), words('d0 d1 d2 d3')], 't, w, d', &
+                         ['real(wp), intent(in) :: t          ', &
+                          'real(wp), intent(out) :: w(4), d(4)'], &
+                         [numbered('w', 0, 3), numbered('d', 0, 3)], &
+                         [elements('w', 4), elements('d', 4)])
         call add_formula('quintic_profile', profile, words('x c1 c2 c3 c4 c5'), &
                          words('dy y_r y_rr y_rrr'), 'x, c, dy, y', &
                          ['real(wp), intent(in) :: x, c(5)  ', &

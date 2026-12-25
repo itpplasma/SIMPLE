@@ -7,12 +7,11 @@ module orbit_gc_program
     ! and the equations for the increments are evaluated in wp, single precision, except
     ! in double_step, which the generator writes with wp = dp.
     use, intrinsic :: iso_fortran_env, only: sp => real32, dp => real64, i8 => int64
+    use shared_program
     implicit none
 
     integer, parameter :: wp = sp
     integer, parameter :: BOOZER = 0, FLUX = 1, MEISS = 2, ALBERT = 3
-    real(dp), parameter :: TWOPI = 6.28318530717958_dp  ! as in libneo and SIMPLE util
-    real(dp), parameter :: INV_TWOPI = 1.0_dp/TWOPI
     real(wp), parameter :: TOLERANCE = 1.0e-8_dp
 
     !> Quintic splines of the field. nodes are B-spline coefficients (quantity, x_1, x_2,
@@ -59,53 +58,7 @@ module orbit_gc_program
         real(wp) :: gap, dgap(3), pph, r, rho, sigma, label, dlabel(3), d2label(6)
     end type gc_point_t
 
-    !> What a call of the kernel of a device does with a marker: up to `steps` of its
-    !> `total` steps, of which it has taken `done`, starting without history if `fresh` is
-    !> not 0. The kernel returns the number of steps taken in `steps` and the reason for an
-    !> earlier end in `stopped`: STEP_REJECTED or TRACE_ENDED. The history stays in
-    !> element `slot` of an array on the device.
-    type :: trace_range_t
-        integer(i8) :: done, total
-        integer :: slot, steps, stopped, fresh
-    end type trace_range_t
-
-    integer, parameter :: STEP_REJECTED = 1, TRACE_ENDED = 2
-
-    !> Collisions with a Maxwellian background. rows(:, point) over a uniform radial grid
-    !> are for each of the three field species strength, speed ratio, energy ratio, log_ratio
-    !> and the inverse of the Coulomb logarithm, and last the smallest thermal speed, with
-    !> speeds over that at birth. mode is 1 for the full operator, 2 without pitch
-    !> scattering, 3 for drag only, 4 for pitch scattering only and 5 for the Lorentz
-    !> operator of the constant rate lorentz_rate. substep_fraction is the largest relative
-    !> change of the velocity in a substep. A trace ends below E/T = thermal_stop of the
-    !> first species.
-    type :: collisions_t
-        real(sp), pointer :: rows(:)
-        real(dp) :: x_min, inv_h_step, lorentz_rate, substep_fraction, thermal_stop
-        integer(i8) :: seed
-        integer :: num_points, interval, mode
-    end type collisions_t
-
-    integer, parameter :: COLUMNS = 16, MAX_SUBSTEPS = 100000
-    integer, parameter :: DONE = 0, INVALID_RATE = 1, SUBSTEP_TOO_SHORT = 4, &
-                          TOO_MANY_SUBSTEPS = 5
-    real(sp), parameter :: SQRT2 = 1.4142135623730951_dp, &
-                           INV_SQRT2 = 0.70710678118654752_dp, &
-                           INV_SQRT_PI = 0.564189583547756287_dp
-
 contains
-
-    !> Cell and position t in it of x on a uniform grid.
-    pure subroutine locate(x, x_min, inv_h_step, num_points, cell, t)
-        real(dp), intent(in) :: x, x_min, inv_h_step
-        integer, intent(in) :: num_points
-        integer, intent(out) :: cell
-        real(dp), intent(out) :: t
-
-        t = (x - x_min)*inv_h_step
-        cell = max(0, min(num_points - 2, int(t)))
-        t = t - real(cell, dp)
-    end subroutine locate
 
     !> Values, gradients and with orders = 3 the second derivatives (rr, rt, rp, tt, tp,
     !> pp) of nq quantities at x, of which the first np are potentials without their
@@ -171,30 +124,6 @@ contains
                                          real(f%inv_h_step(1)*f%inv_h_step(1), wp)
         end do
     end subroutine add_profiles
-
-    !> nq quintic profiles over grid = (first point, spacing, inverse spacing) at x, with
-    !> three derivatives.
-    pure subroutine evaluate_profiles(nq, table, grid, num_points, x, y, dy)
-        integer, intent(in) :: nq
-        real(dp), pointer, intent(in) :: table(:)
-        real(dp), intent(in) :: grid(3), x
-        integer, intent(in) :: num_points
-        real(dp), intent(out) :: y(nq)
-        real(wp), intent(out) :: dy(3, nq)
-        real(dp) :: t
-        real(wp) :: c(5), at, change
-        integer :: cell, q, i
-
-        call locate(x, grid(1), grid(3), num_points, cell, t)
-        at = real(t, wp)*real(grid(2), wp)
-        do q = 1, nq
-            do i = 1, 5
-                c(i) = real(table(cell*(6*nq) + i*nq + q), wp)
-            end do
-            call quintic_profile(at, c, change, dy(:, q))
-            y(q) = table(cell*(6*nq) + q) + real(change, dp)
-        end do
-    end subroutine evaluate_profiles
 
     !> The marker m without a history if `take`.
     pure subroutine gc_start(f, m, take, s)
@@ -716,233 +645,6 @@ contains
         end if
     end subroutine gc_step
 
-    ! The exponential function and the logarithm have the same rounding on all devices.
-
-    pure function exp_sp(a) result(y)
-        real(sp), intent(in) :: a
-        real(sp) :: y
-        real(sp) :: x, k, r
-        integer :: n
-
-        x = max(a, -87.0_sp)
-        n = int(x*1.44269504_sp - 0.5_sp)
-        k = real(n, sp)
-        r = (x - k*0.693359375_sp) + k*2.12194440e-4_sp
-        y = 1.0_sp + r + r*r*(((((1.9875691500e-4_sp*r + 1.3981999507e-3_sp)*r + &
-               8.3334519073e-3_sp)*r + 4.1665795894e-2_sp)*r + 1.6666665459e-1_sp)*r + &
-                              5.0000001201e-1_sp)
-        y = transfer(transfer(y, 1) + shiftl(n, 23), 1.0_sp)
-        y = merge(0.0_sp, y, a < -87.0_sp)
-    end function exp_sp
-
-    !> log(a) of a normal number a = 2**n m with sqrt(1/2) <= m < sqrt(2).
-    pure function log_sp(a) result(y)
-        real(sp), intent(in) :: a
-        real(sp) :: y
-        integer, parameter :: SQRT_HALF = 1060439283  ! its bits
-        real(sp) :: k, r, z
-        integer :: bits, n
-
-        bits = transfer(a, 1) - SQRT_HALF
-        ! Rounded down also for negative n.
-        n = shiftr(bits + 1073741824, 23) - 128
-        k = real(n, sp)
-        r = transfer(transfer(a, 1) - shiftl(n, 23), 1.0_sp) - 1.0_sp
-        z = r*r
-        y = ((((((((7.0376836292e-2_sp*r - 1.1514610310e-1_sp)*r + &
-               1.1676998740e-1_sp)*r - 1.2420140846e-1_sp)*r + 1.4249322787e-1_sp)*r - &
-               1.6668057665e-1_sp)*r + 2.0000714765e-1_sp)*r - 2.4999993993e-1_sp)*r + &
-             3.3333331174e-1_sp)*r*z
-        y = k*0.693359375_sp + (r + (y - k*2.12194440e-4_sp - 0.5_sp*z))
-    end function log_sp
-
-    pure function mix(a) result(z)
-        integer(i8), intent(in) :: a
-        integer(i8) :: z
-
-        z = a + (-7046029254386353131_i8)
-        z = ieor(z, shiftr(z, 30))*(-4658895280553007687_i8)
-        z = ieor(z, shiftr(z, 27))*(-7723592293110705685_i8)
-        z = ieor(z, shiftr(z, 31))
-    end function mix
-
-    !> Three numbers of mean 0 and variance 1, uniform in +-sqrt(3), so that no kick is
-    !> large. They depend on the marker, its kick and the substep only.
-    pure subroutine noise(seed, id, index, substep, n)
-        integer(i8), intent(in) :: seed, id, index
-        integer, intent(in) :: substep
-        real(sp), intent(out) :: n(3)
-        integer(i8), parameter :: STREAM = 4294967296_i8, MASK = 2097151_i8
-        real(sp), parameter :: SCALE = 3.46410161513775_dp/2097152.0_dp
-        integer(i8) :: r
-        integer :: k
-
-        r = mix(STREAM + int(substep, i8))
-        r = mix(mix(ieor(seed, mix(ieor(id, mix(ieor(index, r)))))))
-        do k = 1, 3
-          n(k) = (real(int(iand(shiftr(r, 21*(k - 1)), MASK)), sp) - 1048575.5_sp)*SCALE
-        end do
-    end subroutine noise
-
-    !> The row of the table at the radius x.
-    pure subroutine background(c, x, row)
-        type(collisions_t), intent(in) :: c
-        real(sp), intent(in) :: x
-        real(sp), intent(out) :: row(COLUMNS)
-        real(sp) :: at, low
-        integer :: i, k
-
-        at = min(max((x - real(c%x_min, sp))*real(c%inv_h_step, sp), 0.0_sp), &
-                 real(real(c%num_points - 1, dp) - 1.0e-3_dp, sp))
-        i = int(at)
-        at = at - real(i, sp)
-        do k = 1, COLUMNS
-            low = c%rows(i*COLUMNS + k)
-            row(k) = low + at*(c%rows((i + 1)*COLUMNS + k) - low)
-        end do
-    end subroutine background
-
-    !> Diffusion along and across the velocity and drift at the speed p over that at birth.
-    pure subroutine sum_rates(row, p, dpar, dperp, drift)
-        real(sp), intent(in) :: row(COLUMNS), p
-        real(sp), intent(out) :: dpar, dperp, drift
-        real(sp) :: velrat, log_ratio, x, x2, gauss, t, small, large, log_q, f, df
-        real(sp) :: along, across, slowing
-        logical :: classical
-        integer :: k
-
-        dpar = 0.0_sp
-        dperp = 0.0_sp
-        drift = 0.0_sp
-        do k = 0, 2
-            velrat = row(5*k + 2)
-            log_ratio = row(5*k + 4)
-            x = p*velrat
-            x2 = x*x
-            gauss = exp_sp(-x2)
-            call chandrasekhar_series(x2, INV_SQRT_PI, small)
-            ! erf(x) for x >= 1 to 1.5e-7, Abramowitz and Stegun 7.1.26.
-            t = 1.0_sp/(1.0_sp + 0.3275911_sp*x)
-           t = 1.0_sp - ((((1.061405429_sp*t - 1.453152027_sp)*t + 1.421413741_sp)*t - &
-                           0.284496736_sp)*t + 0.254829592_sp)*t*gauss
-            gauss = gauss*INV_SQRT_PI
-            call chandrasekhar_closed(x, t, gauss, large)
-            log_q = log_sp((1.0_sp + x2)/(1.0_sp + velrat*velrat))
-            classical = 0.5_sp*log_q < log_ratio
-        call coulomb_logarithm(p, x2, velrat, log_q, merge(1.0_sp, 0.5_sp, classical), &
-           merge(log_ratio, 0.0_sp, classical) - max(log_ratio, 0.0_sp), row(5*k + 5), &
-                                   f, df)
-            call collision_rates(p, x2, merge(small, large, x < 1.0_sp), gauss, &
-                      row(5*k + 1), velrat, row(5*k + 3), f, df, along, across, slowing)
-            dpar = dpar + along
-            dperp = dperp + across
-            drift = drift + slowing
-        end do
-    end subroutine sum_rates
-
-    !> Size h of the next substep and its changes of a velocity of size p, whose
-    !> component along the field is lam*p: dp of the size, dlam_p of that component,
-    !> along, across1 and across2 in its own direction and the two perpendicular ones,
-    !> before the velocity is scaled by factor. The change is bounded relative to the
-    !> larger of p and the smallest thermal speed.
-   pure subroutine collision_substep(c, row, id, index, substep, left, p, lam, h, dp_, &
-                                      dpar_, along, across1, across2, factor, valid)
-        type(collisions_t), intent(in) :: c
-        real(sp), intent(in) :: row(COLUMNS), left, p, lam
-        integer(i8), intent(in) :: id, index
-        integer, intent(in) :: substep
-        real(sp), intent(out) :: h, dp_, dpar_, along, across1, across2, factor
-        logical, intent(out) :: valid
-        real(sp), parameter :: TINY = 1.0e-30_sp
-        real(sp) :: dpar, dperp, drift, size, fastest, n(3), dp2, fraction
-        logical :: speed_kept
-
-        speed_kept = c%mode >= 4
-        if (c%mode == 5) then
-            dpar = 0.0_sp
-            dperp = real(c%lorentz_rate, sp)*p*p
-            drift = 0.0_sp
-        else
-            call sum_rates(row, p, dpar, dperp, drift)
-        end if
-        valid = dpar > -TINY .and. dperp > -TINY .and. abs(drift) < 1.0e30_sp
-        fraction = real(c%substep_fraction, sp)
-        size = merge(p, max(p, row(COLUMNS)), speed_kept)
-        fastest = merge(dperp, max(dpar, dperp), speed_kept)
-        h = min(left, fraction*fraction*(1.0_sp/6.0_sp)*size*size/(fastest + TINY))
-        h = merge(h, min(h, fraction*size/(abs(drift) + TINY)), speed_kept)
-        call noise(c%seed, id, index, substep, n)
-        if (c%mode == 3) then
-            drift = drift + 2.0_sp*dperp/p
-            dpar = 0.0_sp
-            dperp = 0.0_sp
-        end if
-        call collision_kick(p, lam, sqrt(max(0.0_sp, 1.0_sp - lam*lam)), dpar, dperp, &
-                            drift, h, n(1), n(2), n(3), along, across1, across2, dp2, &
-                            dpar_)
-        dp_ = dp2/(p + sqrt(max(p*p + dp2, 0.0_sp)))
-        factor = 1.0_sp
-        if (speed_kept) then
-            factor = p/(p + dp_)
-            dpar_ = (dpar_ - lam*dp_)*factor
-            dp_ = 0.0_sp
-        end if
-        if (c%mode == 2 .or. c%mode == 3) then
-            dpar_ = lam*dp_
-            along = dp_
-            across1 = 0.0_sp
-            across2 = 0.0_sp
-        end if
-    end subroutine collision_substep
-
-    !> Changes of the speed p0 over that at birth and of its component par0 along the
-    !> field by collisions over the path length tau, if `take`. The changes are summed, so
-    !> that single precision suffices for them.
-    pure subroutine collide(c, x, tau, id, index, take, p0, par0, change, change_par, fast, &
-                            status)
-        type(collisions_t), intent(in) :: c
-        real(sp), intent(in) :: x, tau, p0, par0
-        integer(i8), intent(in) :: id, index
-        logical, intent(in) :: take
-        real(sp), intent(out) :: change, change_par
-        logical, intent(out) :: fast
-        integer, intent(out) :: status
-        real(sp) :: row(COLUMNS), left, p, h, step, step_par, along, across1, across2
-        real(sp) :: factor, end_par
-        logical :: valid
-        integer :: substep
-
-        change = 0.0_sp
-        change_par = 0.0_sp
-        left = tau
-        status = TOO_MANY_SUBSTEPS
-        call background(c, x, row)
-        if (take) then
-            do substep = 0, MAX_SUBSTEPS - 1
-                if (.not. left > 0.0_sp) then
-                    status = DONE
-                    exit
-                end if
-                p = p0 + change
-                call collision_substep(c, row, id, index, substep, left, p, &
-                  min(max((par0 + change_par)/p, -1.0_sp), 1.0_sp), h, step, step_par, &
-                                       along, across1, across2, factor, valid)
-                if (.not. (valid .and. left - h < left)) then
-                    status = merge(SUBSTEP_TOO_SHORT, INVALID_RATE, valid)
-                    exit
-                end if
-                change = change + step
-                change_par = change_par + step_par
-                p = p0 + change
-                end_par = par0 + change_par
-                if (abs(end_par) > p) change_par = merge(p, -p, end_par > 0.0_sp) - par0
-                left = left - h
-            end do
-        end if
-        p = p0 + change
-        fast = .not. p*p*row(3) < real(c%thermal_stop, sp)
-    end subroutine collide
-
     !> The marker at the radius that p_theta decides: the change dr of that of p, the
     !> parallel velocity, the covariant unit vector of the field and its size.
     pure subroutine settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
@@ -1023,13 +725,12 @@ contains
         type(trace_range_t), intent(inout) :: range
         type(gc_state_t), intent(inout) :: s
         integer :: k, taken, steps, status, allowed
-        integer(i8) :: done, index, interval
-        logical :: good, take
+        integer(i8) :: index
+        logical :: good, take, due
 
         take = range%fresh /= 0
         call gc_start(f, m, take, s)
         take = .true.
-        interval = int(c%interval, i8)
         allowed = range%steps
         range%stopped = 0
         taken = 0
@@ -1041,10 +742,8 @@ contains
             end if
             taken = k
             if (collisions) then
-                done = range%done + int(k, i8)
-                index = (done - 1_i8)/interval
-                if (done == (index + 1_i8)*interval .or. done == range%total) then
-                    steps = int(done - index*interval)
+                call next_kick(c, range, k, due, steps, index)
+                if (due) then
                     call gc_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
                     if (.not. good) then
                         range%stopped = TRACE_ENDED
