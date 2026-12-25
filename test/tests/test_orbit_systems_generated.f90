@@ -1,6 +1,6 @@
 program test_orbit_systems_generated
     ! The generated residuals and Jacobians of the implicit symplectic schemes
-    ! against the hand-derived formulas they replaced (SIMPLE af9c3346), on
+    ! against the hand-derived formulas they replaced (SIMPLE 48efa57c), on
     ! random field values. Every field_can_t entry is drawn independently, so
     ! a missing, extra or misindexed term changes the result at O(1).
     use, intrinsic :: iso_fortran_env, only: dp => real64
@@ -654,7 +654,7 @@ contains
     end subroutine check_field_derivatives
 
     !> The hand-written get_val, get_derivatives and get_derivatives2 of
-    !> SIMPLE 7460ae9d through `order`.
+    !> SIMPLE 36b9cf92 through `order`.
     subroutine old_derivatives2(f, pphi, order)
         type(field_can_t), intent(inout) :: f
         real(dp), intent(in) :: pphi
@@ -699,7 +699,7 @@ contains
     end subroutine old_derivatives2
 
     !> The generated h_theta = B_theta/B and h_phi = B_phi/B kernels against
-    !> the hand-written chain of SIMPLE 7460ae9d. Untouched Hessian entries
+    !> the hand-written chain of SIMPLE 36b9cf92. Untouched Hessian entries
     !> must keep their previous values.
     subroutine check_boozer_h()
         type(field_can_t) :: f, new, old
@@ -741,7 +741,7 @@ contains
                                          old%dhph, old%d2hph])
     end subroutine compare_h
 
-    !> The hand-written chain of eval_field_booz, SIMPLE 7460ae9d, with
+    !> The hand-written chain of eval_field_booz, SIMPLE 36b9cf92, with
     !> b = (B_theta, dB_theta/dr, d2B_theta/dr2, B_phi, ...), restricted to
     !> the packed Hessian entries `hessian`.
     subroutine old_boozer_h(f, b, hessian)
@@ -777,7 +777,7 @@ contains
         f%d2hph(hessian) = d2ph(hessian)
     end subroutine old_boozer_h
 
-    !> The hand-written OpenACC subset of SIMPLE d5111a87, which omits
+    !> The hand-written OpenACC subset of SIMPLE 0b5c0e0f, which omits
     !> d2Phie: SIMPLE's electric potential is linear in s.
     subroutine old_radial_mixed(f, pphi)
         type(field_can_t), intent(inout) :: f
@@ -803,7 +803,7 @@ contains
     end subroutine old_radial_mixed
 
     !> The generated Boozer rates against the hand-written OpenACC rates of
-    !> SIMPLE d5111a87, including p_phi with v_par close to zero.
+    !> SIMPLE 0b5c0e0f, including p_phi with v_par close to zero.
     subroutine check_rates_boozer()
         real(dp) :: pph, mu, ro0, torflux, aphi, daphi, btheta, dbtheta, bphi
         real(dp) :: dbphi, bmod, dbmod(3), rates(4), ref(4)

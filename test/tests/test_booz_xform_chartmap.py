@@ -330,7 +330,7 @@ def check_e2e_orbits(workdir: Path, chartmap: Path) -> None:
     # Microstep: rmajor is now the geometry-derived axis-average R, which for
     # QA differs from the wout volume-based Rmajor_p by 1.2 percent; dtaumin
     # and ntau inherit that difference linearly. 5 percent bounds it with
-    # margin while still catching order-of-magnitude rmajor bugs (350b0f2).
+    # margin while still catching order-of-magnitude rmajor bugs (b746110).
     tau_tol = 5.0e-2
     ref_dtaumin, ref_ntau = parse_tau_line(vmec_stdout)
     new_dtaumin, new_ntau = parse_tau_line(chart_stdout)

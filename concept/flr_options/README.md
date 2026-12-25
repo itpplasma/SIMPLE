@@ -22,4 +22,4 @@ Bessel/ring averaging alone does not reproduce the phase-dependent sheet reset.
 KIM/KiLCA source observations and citation verification are historical research,
 not newly repeated audits. The Neishtadt 1986 source limitation is retained.
 `verify_citations.py` is an optional network tool; it was not rerun during this
-recovery. See `PLAN.md` at 146b574c for how these ideas relate to W3–W6.
+recovery. See `PLAN.md` at 1544807a for how these ideas relate to W3–W6.
