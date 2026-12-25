@@ -33,6 +33,11 @@ module alpha_lifetime_sub
     real(dp), parameter :: polar_ode_scale_floor(axis_rhs_count) = &
                            [1.0_dp, 1.0_dp, 1.0_dp, 0.0_dp, 1.0_dp]
 
+    ! Magnetic field at a point in the units and components of magfie.
+    type :: gc_field_t
+        real(dp) :: bmod, sqrtg, bder(3), hcovar(3), hctrvr(3), hcurl(3)
+    end type gc_field_t
+
 contains
 
     subroutine bstar_parallel_factor(z, factor)
@@ -364,58 +369,59 @@ contains
         !
         !  Called routines: magfie, elefie_can
         !
-        use parmot_mod, only : rmu,ro0
-        use magfie_sub, only : magfie
-        use field_can_base, only: count_field_evaluation
         !
         implicit none
-        !
-        integer :: i
         !
         real(dp), intent(in) :: tau
         real(dp), intent(in) :: z(:)
         real(dp), intent(out) :: vz(:)
-        real(dp) x,bmod,sqrtg,bder,hcovar,hctrvr,hcurl
+        type(gc_field_t) :: field
+        !
+        call gc_field_at(z(1:3), field)
+        call velo_in_field(z, field, vz)
+        !
+    end subroutine velo_can
+
+    subroutine gc_field_at(x, field)
+        use magfie_sub, only: magfie
+        use field_can_base, only: count_field_evaluation
+        real(dp), intent(in) :: x(3)
+        type(gc_field_t), intent(out) :: field
+
+        call magfie(x, field%bmod, field%sqrtg, field%bder, field%hcovar, &
+                    field%hctrvr, field%hcurl)
+        ! The magfie path carries its own counter. The canonical backends
+        ! bump n_field_evaluations inside field_can, but this drift-kinetic
+        ! right-hand side goes straight to magfie and was previously
+        ! invisible, so any cost comparison between the RK and symplectic
+        ! paths was counting only one of them. magfie supplies first
+        ! derivatives only, so it counts as a d1 evaluation.
+        call count_field_evaluation(0)
+    end subroutine gc_field_at
+
+    !> Velocity of velo_can at the state z, where the magnetic field is already known.
+    subroutine velo_in_field(z, field, vz)
+        use parmot_mod, only: rmu, ro0
+        real(dp), intent(in) :: z(:)
+        type(gc_field_t), intent(in) :: field
+        real(dp), intent(out) :: vz(:)
+        integer :: i
         real(dp) derphi
         real(dp) p,alambd,p2,ovmu,gamma2,gamma,ppar,vpa,coala
         real(dp) rmumag,rovsqg,rosqgb,rovbm
         real(dp) a_phi,a_b,a_c,hstar
         real(dp) s_hc,hpstar,phidot,blodot,bra
         !
-        dimension x(3),bder(3),hcovar(3),hctrvr(3),hcurl(3)
         dimension derphi(3)
         dimension a_phi(3),a_b(3),a_c(3),hstar(3)
         !
-        do 1 i=1,3
-            x(i)=z(i)
-            1    continue
-            !
-            ! in magfie: x(i)   - set of 3 curvilinear space coordinates (input)
-            !            bmod   - dimensionless magnetic field module: bmod=B/B_ref
-            !            sqrtg  - Jacobian of space coordinates (square root of
-            !                     metric tensor
-            !            bder   - derivatives of logarithm of bmod over space coords
-            !                     (covariant vector)
-            !            hcovar - covariant components of the unit vector along
-            !                     the magnetic field
-            !            hctrvr - contravariant components of the unit vector along
-            !                     the magnetic field
-            !            hcurl  - contravariant components of the curl of this vector
-            !
-            call magfie(x,bmod,sqrtg,bder,hcovar,hctrvr,hcurl)
-            ! The magfie path carries its own counter. The canonical backends
-            ! bump n_field_evaluations inside field_can, but this drift-kinetic
-            ! right-hand side goes straight to magfie and was previously
-            ! invisible, so any cost comparison between the RK and symplectic
-            ! paths was counting only one of them. magfie supplies first
-            ! derivatives only, so it counts as a d1 evaluation.
-            call count_field_evaluation(0)
-            !
+        associate (bmod => field%bmod, sqrtg => field%sqrtg, bder => field%bder, &
+                   hcovar => field%hcovar, hctrvr => field%hctrvr, hcurl => field%hcurl)
             ! in elefie: x(i)   - space coords (input, see above)
             !            derphi - derivatives of the dimensionless electric potential
             !                     phihat=e*phi/T over space coords (covar. vector)
             !
-            call elefie_can(x,derphi)
+            call elefie_can(z(1:3), derphi)
             !
             p=z(4)
             alambd=z(5)
@@ -469,8 +475,8 @@ contains
             !      vz(5)=coala/(alambd+dsign(1.d-32,alambd))*(vz(4)/p-0.5d0*blodot)
             vz(5)=-(0.5d0*coala/hpstar)*(sum(hstar*derphi)/p                 &
                 + p*sum(hstar*bder)/gamma+alambd*sum(a_phi*bder))
-            !
-        end subroutine velo_can
+        end associate
+    end subroutine velo_in_field
         !
         !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         !
