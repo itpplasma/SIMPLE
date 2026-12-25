@@ -74,6 +74,10 @@ Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the 
 up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
 statistical error. Use twice the limit for an error below 1 %.
 
+Symplectic Euler (`integmode = 1` and `2`) is of first order. At the limit it loses more alphas than the midpoint
+rule, for example 206 instead of 182 of 2048 in the 2-period field above at $N=24$. SIMPLE warns above
+$h\omega = 0.06$, where the difference is within the statistical error.
+
 `cpu_method = 'midpoint'` (default) steps 4 to 16 markers at once in the vector registers and evaluates the
 field in single precision. The state stays in double precision, and steps with $s < 0.01$, at the edge or without
 convergence are done in double precision. It applies to plain loss runs in canonical flux, Boozer,
