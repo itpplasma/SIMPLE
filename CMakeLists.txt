@@ -7,7 +7,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)
 
 project (SIMPLE)
-enable_language(C Fortran)
+enable_language(C CXX Fortran)
 include(${PROJECT_SOURCE_DIR}/cmake/ItpDeps.cmake)
 
 # Optional: enable CGAL-based STL wall intersection support.
@@ -201,12 +201,17 @@ if(SIMPLE_ENABLE_CUDA)
     add_library(simple_cuda_euler STATIC
         src/simple_cuda_euler.cu
         src/simple_cuda_euler.h
+        src/bspline_form.h
+        src/spline_field.h
         src/generated/cuda_euler1_boozer.cuh
         src/generated/cuda_midpoint_boozer.cuh
         src/generated/cuda_midpoint_flux.cuh
-        src/generated/cuda_quintic.cuh
         src/generated/cuda_rates_boozer.cuh
-        src/generated/cuda_rates_flux.cuh)
+        src/generated/cuda_rates_flux.cuh
+        src/generated/midpoint_boozer.h
+        src/generated/midpoint_canonical.h
+        src/generated/midpoint_flux.h
+        src/generated/quintic.h)
     target_include_directories(simple_cuda_euler PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(simple_cuda_euler PUBLIC CUDA::cudart)

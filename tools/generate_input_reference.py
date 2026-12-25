@@ -18,6 +18,7 @@ from pathlib import Path
 
 RULES = {
     # Conservative checks from params::finalize_config and its callees.
+    "cpu_method": {"choices": ["midpoint", "midpoint64"]},
     "gpu_mode": {"choices": ["off", "production", "benchmark"]},
     "gpu_backend": {"choices": ["openacc", "cuda-native", "auto"]},
     "gpu_method": {

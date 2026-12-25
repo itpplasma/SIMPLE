@@ -1357,6 +1357,34 @@ subroutine locate_symplectic_boundary(accepted_integrator, accepted_field, &
   fraction_width = fraction_ceiling - fraction_low
 end subroutine locate_symplectic_boundary
 
+!> Resume from a state whose p_theta = pth is accurate and whose radius si%z(1) is not:
+!> solve p_theta(r) = pth and drop the history of the steps before.
+    subroutine settle_symplectic_radius(si, f, pth)
+        use field_can_mod, only: get_derivatives
+        type(symplectic_integrator_t), intent(inout) :: si
+        type(field_can_t), intent(inout) :: f
+        real(dp), intent(in) :: pth
+        integer, parameter :: MAX_ITERATIONS = 32
+        real(dp), parameter :: TOLERANCE = 1d-13
+        real(dp) :: dr
+        integer :: kit
+
+        si%z(1) = min(si%z(1), sympl_rmax)
+        do kit = 1, MAX_ITERATIONS
+            call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
+            call get_derivatives(f, si%z(4))
+            dr = (pth - f%pth)/f%dpth(1)
+            if (.not. abs(dr) <= huge(dr)) exit
+            si%z(1) = min(max(si%z(1) + dr, 0.5d0*si%z(1)), sympl_rmax)
+            if (abs(dr) < TOLERANCE) exit
+        end do
+        call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
+        call get_val(f, si%z(4))
+        f%pth = pth
+        si%pthold = pth
+        si%nhist = 0
+    end subroutine settle_symplectic_radius
+
 recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
   type(symplectic_integrator_t), intent(inout) :: si
   type(field_can_t), intent(inout) :: f

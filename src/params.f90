@@ -109,6 +109,9 @@ module params
     integer(8), allocatable :: kt_macro(:)
 
     integer :: integmode = MIDPOINT
+    !> 'midpoint' steps many markers at once in single precision wherever the run allows
+    !> it, 'midpoint64' traces every marker in double precision.
+    character(16) :: cpu_method = 'midpoint'
 
     ! GPU execution is configured in the same namelist as the CPU run. Native
     ! CUDA with the midpoint step is the default production path. The legacy
@@ -327,7 +330,7 @@ module params
         ntv_tally, ntv_drive, ntv_temperature_eV, ntv_bin, ntv_window_start, &
         ntv_flux_drive, &
         special_ants_file, integmode, orbit_model, orbit_coord, relerr, &
-        gpu_mode, gpu_backend, gpu_method, gpu_start_coordinates, &
+        cpu_method, gpu_mode, gpu_backend, gpu_method, gpu_start_coordinates, &
         gpu_landreman, gpu_compact_init, gpu_work_order, gpu_num_devices, &
         gpu_t_block, gpu_loss_tau, gpu_maxloss, gpu_min_timestep, &
         gpu_pilot_fraction, gpu_particle_profile, &
@@ -440,6 +443,7 @@ contains
 
         gpu_mode = to_lower(trim(gpu_mode))
         gpu_backend = to_lower(trim(gpu_backend))
+        cpu_method = to_lower(trim(cpu_method))
         gpu_method = to_lower(trim(gpu_method))
         gpu_start_coordinates = to_lower(trim(gpu_start_coordinates))
         collision_model = to_lower(trim(collision_model))
@@ -627,6 +631,9 @@ contains
         case default
             error stop 'gpu_backend must be openacc, cuda-native, or auto'
         end select
+
+        if (all(cpu_method /= ['midpoint  ', 'midpoint64'])) &
+            error stop 'cpu_method must be midpoint or midpoint64'
 
         select case (trim(gpu_method))
         case ('auto', 'euler', 'midpoint', 'midpoint64', 'rk4', 'cash-karp', 'dopri')

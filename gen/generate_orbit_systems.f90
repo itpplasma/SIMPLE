@@ -84,12 +84,13 @@ program generate_orbit_systems
     call emit_cuda_euler1_boozer(output_dir)
     call emit_cuda_midpoint(output_dir, 'boozer')
     call emit_cuda_midpoint(output_dir, 'flux')
-    call emit_cuda_midpoint_real32(output_dir, 'boozer')
-    call emit_cuda_midpoint_real32(output_dir, 'flux')
+    call emit_shared_midpoint(output_dir, 'boozer')
+    call emit_shared_midpoint(output_dir, 'flux')
+    call emit_shared_midpoint(output_dir, 'canonical')
     call emit_cuda_rates(output_dir, 'boozer')
     call emit_cuda_rates(output_dir, 'flux')
     call emit_cuda_rates_covariant(output_dir)
-    call emit_cuda_quintic(output_dir)
+    call emit_shared_quintic(output_dir)
 
     open (newunit=unit, file=trim(output_dir)//'/field_can_derivatives.inc', &
           status='replace', action='write')
@@ -701,7 +702,8 @@ contains
         type(chain_t) :: c
         type(kernel_t) :: k
         type(stage_t) :: q
-        type(expr_t) :: splines(4), dt, pthold, pph_old
+        type(expr_t), allocatable :: splines(:)
+        type(expr_t) :: dt, pthold, pph_old
         type(expr_t) :: dh(3), dpth(3), res(2), roots(21)
         type(str_t), allocatable :: inputs(:), args(:), outputs(:)
         integer :: i, unit
@@ -749,7 +751,7 @@ contains
     subroutine boozer_chain(c, q, splines)
         type(chain_t), intent(inout) :: c
         type(stage_t), intent(out) :: q
-        type(expr_t), intent(out) :: splines(4)
+        type(expr_t), allocatable, intent(out) :: splines(:)
         type(expr_t) :: x(4), s, rho
 
         x = [sym('r'), sym('th'), sym('ph'), sym('pph')]
@@ -772,7 +774,7 @@ contains
     subroutine flux_chain(c, q, splines)
         type(chain_t), intent(inout) :: c
         type(stage_t), intent(out) :: q
-        type(expr_t), intent(out) :: splines(4)
+        type(expr_t), allocatable, intent(out) :: splines(:)
         type(expr_t) :: x(4), s, rho, bmod
 
         x = [sym('r'), sym('th'), sym('ph'), sym('pph')]
@@ -789,17 +791,38 @@ contains
                            bmod, num(0), sym('mu'), sym('ro0'), q%vpar, q%H, q%pth)
     end subroutine flux_chain
 
+    !> Field quantities at the state (r, th, ph, pph) in canonical coordinates with
+    !> A_r = h_r = 0 from the splines A_theta, A_phi, h_theta, h_phi and |B| of
+    !> (r, th, ph), returned in this order in `splines`.
+    subroutine canonical_chain(c, q, splines)
+        type(chain_t), intent(inout) :: c
+        type(stage_t), intent(out) :: q
+        type(expr_t), allocatable, intent(out) :: splines(:)
+        type(expr_t) :: x(4)
+
+        x = [sym('r'), sym('th'), sym('ph'), sym('pph')]
+        call c%init(x)
+        splines = [func('ath', x(1:3)), func('aphi', x(1:3)), func('hth', x(1:3)), &
+                   func('hph', x(1:3)), func('bmod', x(1:3))]
+        q%hth = splines(3)
+        q%hph = splines(4)
+        call gc_quantities(c, x(4), splines(2), splines(1), q%hth, q%hph, splines(5), &
+                           num(0), sym('mu'), sym('ro0'), q%vpar, q%H, q%pth)
+    end subroutine canonical_chain
+
     subroutine field_chain(field, c, q, splines)
         character(*), intent(in) :: field
         type(chain_t), intent(inout) :: c
         type(stage_t), intent(out) :: q
-        type(expr_t), intent(out) :: splines(4)
+        type(expr_t), allocatable, intent(out) :: splines(:)
 
         select case (field)
         case ('boozer')
             call boozer_chain(c, q, splines)
         case ('flux')
             call flux_chain(c, q, splines)
+        case ('canonical')
+            call canonical_chain(c, q, splines)
         case default
             error stop 'field_chain: unknown field'
         end select
@@ -810,20 +833,21 @@ contains
     !> `radial` keeps only the second derivatives with a radial index. In flux
     !> coordinates A_phi enters differentiated and needs one order more.
     function spline_inputs(splines, field, radial, order) result(inputs)
-        type(expr_t), intent(in) :: splines(4)
+        type(expr_t), intent(in) :: splines(:)
         character(*), intent(in) :: field
         logical, intent(in) :: radial
         integer, intent(in) :: order
         type(str_t), allocatable :: inputs(:)
-        character(4) :: names(4)
+        character(4), allocatable :: names(:)
         type(jet_names_t) :: partial_names
         type(derivative_set_t) :: set
         integer :: i
 
         names = ['aphi', 'bth ', 'bph ', 'bmod']
         if (field == 'flux') names = ['aphi', 'sqg ', 'bth ', 'bph ']
+        if (field == 'canonical') names = ['ath ', 'aphi', 'hth ', 'hph ', 'bmod']
         allocate (inputs(0))
-        do i = 1, 4
+        do i = 1, size(names)
             set = partials(splines(i)%nargs(), order)
             if (field == 'flux' .and. i == 1) set = partials(1, order + 1)
             if (radial) set = radial_mixed(splines(i)%nargs())
@@ -845,7 +869,8 @@ contains
         type(kernel_t) :: k
         type(stage_t) :: q
         type(derivative_set_t) :: value_and_dr
-        type(expr_t) :: splines(4), dh(3), dpth(3), dz(3), res(4), entry
+        type(expr_t), allocatable :: splines(:)
+        type(expr_t) :: dh(3), dpth(3), dz(3), res(4), entry
         type(str_t), allocatable :: inputs(:), args(:), outputs(:)
         integer :: i, j, unit
 
@@ -911,17 +936,18 @@ contains
         close (unit)
     end subroutine emit_cuda_midpoint
 
-    !> The midpoint system of emit_cuda_midpoint in single precision, with its Jacobian and
-    !> without. The caller forms the differences of large terms in double precision:
-    !> gap = A_theta/ro0 - pthold at the midpoint with its derivative, and p_phi - A_phi/ro0, passed as pph with
-    !> aphi = 0. dpth is p_theta - pthold.
-    subroutine emit_cuda_midpoint_real32(output_dir, field)
+    !> The midpoint system of emit_cuda_midpoint, with its Jacobian and without, in a
+    !> form for single precision. The caller forms the differences of large terms in
+    !> double precision: gap = A_theta/ro0 - pthold at the midpoint, with its derivatives,
+    !> and p_phi - A_phi/ro0, passed as pph with aphi = 0. dpth is p_theta - pthold.
+    subroutine emit_shared_midpoint(output_dir, field)
         character(*), intent(in) :: output_dir, field
         type(chain_t) :: c
         type(kernel_t) :: system, residual
         type(stage_t) :: q
         type(stage_t) :: from_start
-        type(expr_t) :: splines(4), dh(3), dpth(3), dz(3), res(4), entry, gap
+        type(expr_t), allocatable :: splines(:)
+        type(expr_t) :: dh(3), dpth(3), dz(3), res(4), entry, gap
         type(str_t), allocatable :: args(:), outputs(:), entries(:), inputs(:)
         integer :: i, j, unit
 
@@ -932,13 +958,18 @@ contains
             dh(i) = c%d(q%H, i)
             dpth(i) = c%d(q%pth, i)
         end do
-        gap = func('gap', [sym('r')])
-        call bind(gap, suffixed('gap', ['r', 't', 'p']), partials(1, 1))
+        if (field == 'canonical') then
+            gap = func('gap', [sym('r'), sym('th'), sym('ph')])
+            args = words('pph mu ro0 dt gap gap_r gap_t gap_p dth dph dpph')
+        else
+            gap = func('gap', [sym('r')])
+            args = words('r pph sigma mu ro0 torflux dt gap gap_r dth dph dpph')
+        end if
+        call bind(gap, suffixed('gap', ['r', 't', 'p']), partials(gap%nargs(), 1))
         from_start = q
         from_start%pth = q%hth*q%vpar + gap
         res = midpoint_residual(from_start, dh, dpth, dz)
         inputs = spline_inputs(splines, field, .false., 2)
-        args = words('r pph sigma mu ro0 torflux dt gap gap_r dth dph dpph')
         outputs = words('fvec1 fvec2 fvec3 fvec4 dpth dpth_r dpth_t dpth_p dpth_pph')
         do i = 1, 4
             call system%assign('fvec'//itoa(i), fold_numbers(res(i)))
@@ -962,19 +993,19 @@ contains
         call system%substitute([sym('pthold')], [num(0)])
         call residual%substitute([sym('pthold')], [num(0)])
 
-        open (newunit=unit, file=trim(output_dir)//'/cuda_midpoint_'//field// &
-              '_real32.cuh', status='replace', action='write')
+        open (newunit=unit, file=trim(output_dir)//'/midpoint_'//field//'.h', &
+              status='replace', action='write')
         first_in_file = .true.
         write (unit, '(a)') '// Generated by gen/generate_orbit_systems.f90. '// &
             'Do not edit.'
         write (unit, '(a)') '#pragma once'
-        call emit_cuda(unit, 'midpoint_'//field//'_system_real32', system, &
-                       [args, inputs], [outputs, entries], c, PRECISION_REAL32)
+        call emit_cuda(unit, 'midpoint_'//field//'_step_system', system, &
+                       [args, inputs], [outputs, entries], c, shared=.true.)
         inputs = spline_inputs(splines, field, .false., 1)
-        call emit_cuda(unit, 'midpoint_'//field//'_residual_real32', residual, &
-                       [args, inputs], outputs, c, PRECISION_REAL32)
+        call emit_cuda(unit, 'midpoint_'//field//'_step_residual', residual, &
+                       [args, inputs], outputs, c, shared=.true.)
         close (unit)
-    end subroutine emit_cuda_midpoint_real32
+    end subroutine emit_shared_midpoint
 
     !> CUDA device kernels of the explicit step in single precision: the
     !> guiding-centre rates with v_par, H and h_phi, by which the step restores the
@@ -985,7 +1016,8 @@ contains
         type(chain_t) :: c
         type(kernel_t) :: k
         type(stage_t) :: q
-        type(expr_t) :: splines(4), dh(3), dpth(3), rates(4)
+        type(expr_t), allocatable :: splines(:)
+        type(expr_t) :: dh(3), dpth(3), rates(4)
         type(str_t), allocatable :: inputs(:)
         integer :: i, unit
 
@@ -1097,11 +1129,11 @@ contains
         e = sym(text)
     end subroutine add_argument
 
-    !> CUDA device kernels in single precision for the splines of the explicit step:
+    !> Kernels for the splines of the single-precision steps:
     !> the six quintic B-spline weights of a uniform cell with 0 <= t <= 1 and their
     !> two derivatives, and the increment of a quintic cell polynomial over its value at
     !> x = 0 with the first three derivatives.
-    subroutine emit_cuda_quintic(output_dir)
+    subroutine emit_shared_quintic(output_dir)
         character(*), intent(in) :: output_dir
         type(kernel_t) :: weights, curvature, profile
         type(expr_t) :: c(0:5)
@@ -1132,22 +1164,22 @@ contains
         call profile%assign('y_rrr', &
                             horner(derivative(derivative(derivative(c))), sym('x')))
 
-        open (newunit=unit, file=trim(output_dir)//'/cuda_quintic.cuh', &
+        open (newunit=unit, file=trim(output_dir)//'/quintic.h', &
               status='replace', action='write')
         first_in_file = .true.
         write (unit, '(a)') '// Generated by gen/generate_orbit_systems.f90. '// &
             'Do not edit.'
         write (unit, '(a)') '#pragma once'
-        call emit_cuda(unit, 'bspline5_weights_real32', weights, words('t'), &
+        call emit_cuda(unit, 'bspline5_weights', weights, words('t'), &
                        [words('w0 w1 w2 w3 w4 w5'), words('d0 d1 d2 d3 d4 d5')], &
-                       precision=PRECISION_REAL32)
-        call emit_cuda(unit, 'bspline5_curvatures_real32', curvature, words('t'), &
-                       words('e0 e1 e2 e3 e4 e5'), precision=PRECISION_REAL32)
-        call emit_cuda(unit, 'quintic_profile_real32', profile, &
+                       shared=.true.)
+        call emit_cuda(unit, 'bspline5_curvatures', curvature, words('t'), &
+                       words('e0 e1 e2 e3 e4 e5'), shared=.true.)
+        call emit_cuda(unit, 'quintic_profile', profile, &
                        words('x c1 c2 c3 c4 c5'), words('dy y_r y_rr y_rrr'), &
-                       precision=PRECISION_REAL32)
+                       shared=.true.)
         close (unit)
-    end subroutine emit_cuda_quintic
+    end subroutine emit_shared_quintic
 
     function horner(c, x) result(p)
         type(expr_t), intent(in) :: c(0:), x
@@ -1179,7 +1211,8 @@ contains
         type(chain_t) :: c
         type(kernel_t) :: k
         type(stage_t) :: q
-        type(expr_t) :: splines(4), dpth_r
+        type(expr_t), allocatable :: splines(:)
+        type(expr_t) :: dpth_r
         type(str_t), allocatable :: inputs(:), args(:)
 
         call new_kernel()
@@ -1280,13 +1313,16 @@ contains
         call write_source(unit, source)
     end subroutine emit_horner
 
-    subroutine emit_cuda(unit, name, k, args, outputs, c, precision)
+    !> `shared` emits templates over the real type for the CUDA and the vectorised CPU
+    !> tracer.
+    subroutine emit_cuda(unit, name, k, args, outputs, c, precision, shared)
         integer, intent(in) :: unit
         character(*), intent(in) :: name
         type(kernel_t), intent(in) :: k
         type(str_t), intent(in) :: args(:), outputs(:)
         type(chain_t), intent(in), optional :: c
         integer, intent(in), optional :: precision
+        logical, intent(in), optional :: shared
         type(kernel_emit_spec_t) :: spec
         type(str_t), allocatable :: sources(:)
 
@@ -1296,8 +1332,79 @@ contains
         spec%args = args
         spec%outputs = outputs
         sources = emit(k, spec, [TARGET_CUDA], chain=c, share_products=.true.)
-        call write_source(unit, chars(sources(1)))
+        if (present(shared)) then
+            call write_source(unit, as_template(chars(sources(1)), name))
+        else
+            call write_source(unit, chars(sources(1)))
+        end if
     end subroutine emit_cuda
+
+    !> The CUDA source of the kernel `name` as a template over the type `real`, with
+    !> SIMPLE_KERNEL for its qualifiers.
+    function as_template(source, name) result(text)
+        character(*), intent(in) :: source, name
+        character(:), allocatable :: text
+        character(*), parameter :: QUALIFIERS = '__device__ __forceinline__'
+        character(*), parameter :: HEAD = 'template <typename real>'//new_line('a')
+
+        text = with_typed_literals(source)
+        text = replaced(text, 'extern "C" '//QUALIFIERS, HEAD//'SIMPLE_KERNEL')
+        text = replaced(text, QUALIFIERS//' '//name//'_out', &
+                        HEAD//'SIMPLE_KERNEL '//name//'_out<real>')
+        text = replaced(text, 'struct '//name, HEAD//'struct '//name)
+        text = replaced(text, '    '//name//'_out out;', &
+                        '    '//name//'_out<real> out;')
+       text = replaced(text, 'const '//name//'_in &in', 'const '//name//'_in<real> &in')
+        text = replaced(text, 'double', 'real')
+    end function as_template
+
+    !> Wrap the floating-point literals of a C source: 0.5 becomes real(0.5).
+    function with_typed_literals(source) result(text)
+        character(*), intent(in) :: source
+        character(:), allocatable :: text
+        character(*), parameter :: DIGITS = '0123456789'
+        character(*), parameter :: WORD = DIGITS//'_abcdefghijklmnopqrstuvwxyz'// &
+                                   'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        integer :: first, last, n
+        logical :: starts
+
+        text = ''
+        first = 1
+        do while (first <= len(source))
+            starts = scan(source(first:first), DIGITS) > 0
+            if (starts .and. first > 1) &
+                starts = scan(source(first - 1:first - 1), WORD) == 0
+            n = 1
+            if (starts) then
+                n = verify(source(first:)//' ', WORD//'.') - 1
+                last = first + n
+                if (scan(source(last - 1:last - 1), 'eE') > 0) &
+                    n = n + 1 + verify(source(last + 1:)//' ', DIGITS) - 1
+            end if
+            if (starts .and. index(source(first:first + n - 1), '.') > 0) then
+                text = text//'real('//source(first:first + n - 1)//')'
+            else
+                text = text//source(first:first + n - 1)
+            end if
+            first = first + n
+        end do
+    end function with_typed_literals
+
+    function replaced(source, old, new) result(text)
+        character(*), intent(in) :: source, old, new
+        character(:), allocatable :: text
+        integer :: first, at
+
+        text = ''
+        first = 1
+        do
+            at = index(source(first:), old)
+            if (at == 0) exit
+            text = text//source(first:first + at - 2)//new
+            first = first + at - 1 + len(old)
+        end do
+        text = text//source(first:)
+    end function replaced
 
     !> Name, temporaries and provenance shared by every Fortran leaf.
     function spec_of(name) result(spec)
