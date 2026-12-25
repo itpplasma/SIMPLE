@@ -1,12 +1,15 @@
 module simple_cuda_euler
     ! Bridge to the direct-CUDA Euler, midpoint and Runge-Kutta tracer
-    ! (simple_cuda_euler.cu) on the quintic splines of the Boozer or, except for
-    ! the Euler step, the canonical flux field.
+    ! (simple_cuda_euler.cu) on the quintic splines of the Boozer, except for
+    ! the Euler step the canonical flux and for the Runge-Kutta step also the Meiss, Albert
+    ! or reference coordinate field.
     ! The particle state crosses as structure-of-arrays.
     use, intrinsic :: iso_c_binding, only: c_double, c_int, c_int64_t
     use, intrinsic :: iso_c_binding, only: c_size_t, c_ptr, c_loc, c_null_ptr
     use, intrinsic :: iso_fortran_env, only: dp => real64
-    use field_can_mod, only: field_can_t
+    use field_can_mod, only: field_can_t, eval_field => evaluate
+    use field_can_meiss, only: spl_field_batch
+    use field_can_albert, only: albert_loss_splines, Ath_norm
     use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax
     use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, MIDPOINT, RK4
     use orbit_symplectic_base, only: SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_MAXITER, &
@@ -14,8 +17,11 @@ module simple_cuda_euler
     use orbit_symplectic_base, only: sympl_stop_kappa, symplectic_newton_warning_mode
     use boozer_sub, only: boozer_state, get_boozer_batch_splines
     use get_can_sub, only: get_canflux_batch_splines
-    use magfie_sub, only: BOOZER, CANFLUX
+    use magfie_sub, only: BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS, refcoords_splines
+    use new_vmec_stuff_mod, only: nper
+    use interpolate, only: destroy_batch_splines_3d
     use velo_mod, only: isw_field_type
+    use params, only: gpu_method
     use simple_cuda_native, only: cuda_native_device_count, cuda_native_select_device
 !$  use omp_lib, only: omp_get_thread_num, omp_get_num_threads
     use batch_interpolate_types, only: BatchSplineData1D, BatchSplineData3D
@@ -26,6 +32,7 @@ module simple_cuda_euler
     public :: trace_orbits_cuda_euler, cuda_euler_supported, cuda_euler_system_probe
 
     integer, parameter :: NSTATE = 27
+    type(BatchSplineData3D), target :: albert_splines
 
     type, bind(c) :: field_c_t
         type(c_ptr) :: aphi_coeff
@@ -41,8 +48,8 @@ module simple_cuda_euler
         integer(c_int) :: field_num_points(3), field_periodic(3)
         real(c_double) :: field_x_min(3), field_h_step(3), field_inv_h_step(3)
         real(c_double) :: field_period(3)
-        real(c_double) :: torflux
-        integer(c_int) :: nper, canonical_flux
+        real(c_double) :: torflux, potential_slope
+        integer(c_int) :: nper, kind
     end type field_c_t
 
     type, bind(c) :: controls_c_t
@@ -96,6 +103,12 @@ contains
             cuda_euler_supported = aphi%order == 5 .and. all(field3d%order == 5)
             return
         end if
+        if (covariant_field()) then
+            call covariant_splines(field3d)
+            if (.not. associated(field3d) .or. mode /= RK4) return
+            cuda_euler_supported = all(field3d%order == 5)
+            return
+        end if
         if (isw_field_type /= BOOZER) return
         call get_boozer_batch_splines(aphi, bcov, field3d, ready)
         cuda_euler_supported = ready
@@ -106,6 +119,26 @@ contains
         cuda_euler_supported = cuda_euler_supported .and. all(field3d%order == 5) &
                                .and. field3d%num_quantities == 1
     end function cuda_euler_supported
+
+    !> Fields whose Runge-Kutta state on the device is (x_1, x_2, x_3, v_par).
+    logical function covariant_field()
+        covariant_field = any(isw_field_type == [MEISS, ALBERT, REFCOORDS])
+    end function covariant_field
+
+    subroutine covariant_splines(splines)
+        type(BatchSplineData3D), pointer, intent(out) :: splines
+
+        select case (isw_field_type)
+        case (MEISS)
+            splines => spl_field_batch
+        case (ALBERT)
+            if (.not. allocated(albert_splines%coeff)) &
+                call albert_loss_splines(albert_splines)
+            splines => albert_splines
+        case default
+            splines => refcoords_splines()
+        end select
+    end subroutine covariant_splines
 
     !> Trace over the macro steps 2 to ntimstep on every device in use, to which the
     !> markers are dealt cyclically. loss_step is ntimstep for a confined marker, the
@@ -129,7 +162,7 @@ contains
         if (.not. cuda_euler_supported(si(1)%mode)) error stop &
             'native CUDA euler, midpoint and rk4 need quintic splines of a Boozer '// &
             'field with one |B| quantity, midpoint and rk4 also take a canonical '// &
-            'flux field'
+            'flux field and rk4 a Meiss, Albert or splined VMEC field'
         call fill_field(field)
         controls%rmax = sympl_rmax
         controls%stop_kappa = sympl_stop_kappa
@@ -138,6 +171,7 @@ contains
         controls%warning_mode = merge(1, 0, symplectic_newton_warning_mode)
         controls%scheme = 0
         if (si(1)%mode == MIDPOINT) controls%scheme = 1
+        if (si(1)%mode == MIDPOINT .and. gpu_method /= 'midpoint64') controls%scheme = 3
         if (si(1)%mode == RK4) controls%scheme = 2
 
         ! last(it) is the number of steps up to the end of macro step it.
@@ -165,6 +199,7 @@ contains
             !$omp end critical (cuda_euler_team)
         end do
         !$omp end parallel
+        if (isw_field_type == ALBERT) call destroy_batch_splines_3d(albert_splines)
         if (present(profile_ms)) profile_ms = profile
     end subroutine trace_orbits_cuda_euler
 
@@ -193,6 +228,7 @@ contains
         do k = 1, n
             i = first + (k - 1)*stride
             state(k, 1:4) = si(i)%z
+            if (covariant_field()) state(k, 4) = f(i)%vpar
             state(k, 5) = si(i)%pthold
             state(k, 6) = f(i)%pth
             state(k, 7) = si(i)%dt
@@ -222,8 +258,16 @@ contains
             i = first + (k - 1)*stride
             si(i)%z = state(k, 1:4)
             si(i)%pthold = state(k, 5)
-            f(i)%pth = state(k, 6)
-            f(i)%Aph = state(k, 26)
+            if (covariant_field()) then
+                f(i)%vpar = state(k, 4)
+                if (isw_field_type /= REFCOORDS) then
+                    call eval_field(f(i), si(i)%z(1), si(i)%z(2), si(i)%z(3), 0)
+                    si(i)%z(4) = f(i)%vpar*f(i)%hph + f(i)%Aph/f(i)%ro0
+                end if
+            else
+                f(i)%pth = state(k, 6)
+                f(i)%Aph = state(k, 26)
+            end if
             si(i)%hist_dt = state(k, 13)
             si(i)%hist_z = state(k, 14:17)
             si(i)%hist_dz(:, 1) = state(k, 18:21)
@@ -264,19 +308,30 @@ contains
 
     subroutine fill_field(field)
         use vector_potentail_mod, only: canflux_torflux => torflux
-        use new_vmec_stuff_mod, only: canflux_nper => nper
         type(field_c_t), intent(out) :: field
         type(BatchSplineData1D), pointer :: aphi, bcov
         type(BatchSplineData3D), pointer :: field3d
         logical :: ready
 
-        field%canonical_flux = merge(1, 0, isw_field_type == CANFLUX)
+        field%bcov_coeff = c_null_ptr
+        field%bcov_count = 0
+        field%potential_slope = 0.0_dp
+        field%kind = findloc([BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS], &
+                             isw_field_type, dim=1) - 1
+        if (covariant_field()) then
+            call covariant_splines(field3d)
+            field%aphi_coeff = c_null_ptr
+            field%aphi_count = 0
+            field%torflux = 0.0_dp
+            field%potential_slope = Ath_norm
+            field%nper = nper
+            call fill_field_3d(field, field3d)
+            return
+        end if
         if (isw_field_type == CANFLUX) then
             call get_canflux_batch_splines(aphi, field3d, ready)
-            field%bcov_coeff = c_null_ptr
-            field%bcov_count = 0
             field%torflux = canflux_torflux
-            field%nper = canflux_nper
+            field%nper = nper
         else
             call get_boozer_batch_splines(aphi, bcov, field3d, ready)
             field%bcov_coeff = c_loc(bcov%coeff)
@@ -295,6 +350,13 @@ contains
         field%aphi_periodic = merge(1, 0, aphi%periodic)
         field%aphi_x_min = aphi%x_min
         field%aphi_h_step = aphi%h_step
+        call fill_field_3d(field, field3d)
+    end subroutine fill_field
+
+    subroutine fill_field_3d(field, field3d)
+        type(field_c_t), intent(inout) :: field
+        type(BatchSplineData3D), pointer, intent(in) :: field3d
+
         field%field_coeff = c_loc(field3d%coeff)
         field%field_count = size(field3d%coeff, kind=c_size_t)
         field%field_num_points = field3d%num_points
@@ -303,6 +365,6 @@ contains
         field%field_h_step = field3d%h_step
         field%field_inv_h_step = field3d%inv_h_step
         field%field_period = field3d%period
-    end subroutine fill_field
+    end subroutine fill_field_3d
 
 end module simple_cuda_euler

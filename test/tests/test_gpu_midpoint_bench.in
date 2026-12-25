@@ -8,4 +8,5 @@ netcdffile = '../wout.nc'
 isw_field_type = 2
 integmode = 3
 gpu_mode = 'benchmark'
+gpu_method = 'midpoint64'
 /

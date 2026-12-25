@@ -213,14 +213,17 @@ spectre_ncon_order = 5           ! spline order of the per-volume construction
 spectre_ncon_ode_max_steps = 1000000 ! step limit of the per-volume construction ODE
 spectre_ncon_ode_relerr = 1d-2   ! relative tolerance of the per-volume construction ODE
 
-! GPU (requires integ_coords = 2, with 'midpoint' and 'rk4' also 0, no collisions, wall, orbit output or classification)
+! GPU (no collisions, wall, orbit output or classification)
 gpu_mode = 'off'                 ! 'off' (CPU/OpenMP), 'production', or 'benchmark'
 !                                  (OpenACC kernel against the CPU path)
 gpu_backend = 'cuda-native'      ! 'cuda-native', 'openacc' or 'auto' (= 'cuda-native')
-gpu_method = 'dopri'             ! 'dopri', 'cash-karp', 'euler', 'midpoint', 'rk4' or 'auto';
-!                                  'auto': 'midpoint' if gpu_landreman = .false.
+gpu_method = 'auto'              ! 'midpoint' (integ_coords = 0, 2; single precision),
+!                                  'midpoint64' (same in double precision), 'rk4'
+!                                  (integ_coords = 0, 2, 3, 4, 5), 'euler', 'dopri',
+!                                  'cash-karp' (integ_coords = 2) or 'auto': 'midpoint' where
+!                                  it exists, else 'rk4', 'dopri' with gpu_landreman
 gpu_start_coordinates = 'reference' ! start.dat positions: 'reference' or 'boozer'
-gpu_landreman = .true.           ! segmented loss objective (arXiv:2606.19523); losses
+gpu_landreman = .false.          ! segmented loss objective (arXiv:2606.19523); losses
 !                                  weighted by exp(-t/gpu_loss_tau); needs 'dopri' or 'cash-karp'
 gpu_compact_init = .false.       ! compact initializer: cuda-native, Boozer chartmap
 !                                  field_input, gpu_start_coordinates = 'boozer', no wall

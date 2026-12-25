@@ -282,7 +282,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``'off'``
-     - GPU execution is configured in the same namelist as the CPU run. Native CUDA with tuned DOPRI is the default production path. The legacy OpenACC path remains available only when selected explicitly.
+     - GPU execution is configured in the same namelist as the CPU run. Native CUDA with the midpoint step is the default production path. The legacy OpenACC path remains available only when selected explicitly.
    * - ``gpu_backend``
      - ``character(len=16)``
      - ``default``
@@ -293,7 +293,7 @@ Source: ``src/params.f90``.
      - ``character(len=16)``
      - ``default``
      - ``scalar``
-     - ``'dopri'``
+     - ``'auto'``
      -
    * - ``gpu_start_coordinates``
      - ``character(len=16)``
@@ -305,7 +305,7 @@ Source: ``src/params.f90``.
      - ``logical``
      - ``default``
      - ``scalar``
-     - ``.true.``
+     - ``.false.``
      -
    * - ``gpu_compact_init``
      - ``logical``

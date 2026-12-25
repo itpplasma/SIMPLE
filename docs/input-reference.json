@@ -581,7 +581,7 @@
           "extent": [],
           "default": "'off'",
           "default_value": "'off'",
-          "documentation": "GPU execution is configured in the same namelist as the CPU run. Native CUDA with tuned DOPRI is the default production path. The legacy OpenACC path remains available only when selected explicitly.",
+          "documentation": "GPU execution is configured in the same namelist as the CPU run. Native CUDA with the midpoint step is the default production path. The legacy OpenACC path remains available only when selected explicitly.",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -617,8 +617,8 @@
           "length": "16",
           "shape": [],
           "extent": [],
-          "default": "'dopri'",
-          "default_value": "'dopri'",
+          "default": "'auto'",
+          "default_value": "'auto'",
           "documentation": "",
           "source": "src/params.f90",
           "validation": {
@@ -626,6 +626,8 @@
               "auto",
               "euler",
               "midpoint",
+              "midpoint64",
+              "rk4",
               "cash-karp",
               "dopri"
             ]
@@ -656,8 +658,8 @@
           "length": "",
           "shape": [],
           "extent": [],
-          "default": ".true.",
-          "default_value": ".true.",
+          "default": ".false.",
+          "default_value": ".false.",
           "documentation": "",
           "source": "src/params.f90"
         },

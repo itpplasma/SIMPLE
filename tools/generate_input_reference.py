@@ -20,7 +20,17 @@ RULES = {
     # Conservative checks from params::finalize_config and its callees.
     "gpu_mode": {"choices": ["off", "production", "benchmark"]},
     "gpu_backend": {"choices": ["openacc", "cuda-native", "auto"]},
-    "gpu_method": {"choices": ["auto", "euler", "midpoint", "cash-karp", "dopri"]},
+    "gpu_method": {
+        "choices": [
+            "auto",
+            "euler",
+            "midpoint",
+            "midpoint64",
+            "rk4",
+            "cash-karp",
+            "dopri",
+        ]
+    },
     "gpu_start_coordinates": {"choices": ["reference", "boozer"]},
     "wall_units": {"choices": ["m", "mm"]},
     "collision_model": {"choices": ["full", "lorentz_nustar"]},

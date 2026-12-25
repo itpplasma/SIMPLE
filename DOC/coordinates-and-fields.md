@@ -431,6 +431,21 @@ For Boozer chartmaps the Boozer splines come from the chartmap
 $s \to \rho = \sqrt s$. The RK45 GPU path evaluates the same Boozer splines
 on the device; `test_gpu_orbit_bench` compares it with the host.
 
+**Radial component in Boozer coordinates.** The canonical form of Boozer coordinates needs $B_s = 0$.
+SIMPLE leaves $B_s$ out, which is exact in vacuum fields and does not change the losses of an exactly
+quasisymmetric field. Canonical flux (the default for equilibrium files), Meiss and Albert coordinates keep
+it. At start SIMPLE prints a bound of the effect or a warning that none exists. The effect can be large:
+in a two-period quasi-isodynamic configuration at 0.5 % beta, 1024 alpha particles (3.5 MeV,
+start at $s = 0.3$) lose within 20 ms
+
+| Integration coordinates | lost |
+|---|---|
+| canonical flux | 41 |
+| Meiss | 41 |
+| Boozer | 57 |
+
+A Boozer chartmap holds no $B_s$, so finite-beta loss studies should start from the equilibrium file.
+
 **Regular near-axis Boozer field.** With `field_can_mod`
 `set_regular_axis_field(.true.)` before `init_field_can`, the libneo Boozer
 builders (internal VMEC conversion and `load_boozer_from_chartmap`) also

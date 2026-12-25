@@ -62,7 +62,7 @@ real(dp) :: xmax(3) = [1d0, twopi, twopi]
 real(dp) :: h_r, h_th, h_phi
 
 ! Batch spline for optimized field evaluation (5 components: Ath, Aph, hth, hph, Bmod)
-type(BatchSplineData3D) :: spl_field_batch
+    type(BatchSplineData3D), target :: spl_field_batch
 logical :: batch_splines_initialized = .false.
 
 ! For splining lambda (difference between canonical and toroidal cylinder angle)

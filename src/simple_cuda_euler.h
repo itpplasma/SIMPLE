@@ -28,7 +28,9 @@ enum { SIMPLE_CUDA_EULER_STATE_COUNT = 27 };
    layout. Boozer field: A_phi(s) (one quantity), B_vartheta and B_varphi (rho)
    (two quantities) and |B|(rho, vartheta, varphi). Canonical flux field:
    A_phi(s) and sqrt(g), B_vartheta and B_varphi (rho, vartheta, varphi) (three
-   quantities), without bcov. */
+   quantities), without bcov. Without the one-dimensional splines, in the coordinates x of
+   the field: Meiss A_2, A_3, h_2, h_3, |B|. Albert A_3, h_2, h_3, |B| and the radius that
+   is 1 on the boundary. General A_i, h_i, |B|. There z(4) is v_par instead of p_phi. */
 struct simple_cuda_euler_field {
   const double *aphi_coeff;
   size_t aphi_count;
@@ -43,14 +45,26 @@ struct simple_cuda_euler_field {
   int field_num_points[3], field_periodic[3];
   double field_x_min[3], field_h_step[3], field_inv_h_step[3], field_period[3];
   double torflux;
+  double potential_slope; /* dA_2/dx_1 in Albert coordinates */
   int nper;
-  int canonical_flux; /* 1 for the canonical flux field, not for the Euler step */
+  int kind; /* SIMPLE_CUDA_EULER_FIELD_* */
+};
+
+/* The Euler step takes the Boozer field, the midpoint step also the canonical flux field,
+   the Runge-Kutta step all of them. */
+enum {
+  SIMPLE_CUDA_EULER_FIELD_BOOZER = 0,
+  SIMPLE_CUDA_EULER_FIELD_FLUX = 1,
+  SIMPLE_CUDA_EULER_FIELD_MEISS = 2,
+  SIMPLE_CUDA_EULER_FIELD_ALBERT = 3,
+  SIMPLE_CUDA_EULER_FIELD_GENERAL = 4,
 };
 
 enum {
   SIMPLE_CUDA_EULER_SCHEME_EULER = 0, /* explicit-implicit Euler */
   SIMPLE_CUDA_EULER_SCHEME_MIDPOINT = 1,
   SIMPLE_CUDA_EULER_SCHEME_RK4 = 2, /* fixed step, energy restored */
+  SIMPLE_CUDA_EULER_SCHEME_MIDPOINT_REAL32 = 3, /* rates in single precision */
 };
 
 struct simple_cuda_euler_controls {
@@ -62,8 +76,9 @@ struct simple_cuda_euler_controls {
 /* Trace n markers over nsteps steps. status is 0 for a marker that completed
    them, else its SYMPLECTIC_STEP_* code, and stopped the number of the step in
    which it stopped, counted from 1. */
-/* Returned if the Runge-Kutta step finds no B-spline form of the field splines. */
-enum { SIMPLE_CUDA_EULER_SPLINE_NOT_SMOOTH = -1 };
+/* Returned if the Runge-Kutta step finds no B-spline form of the field splines and if the
+   scheme does not take the field. */
+enum { SIMPLE_CUDA_EULER_SPLINE_NOT_SMOOTH = -1, SIMPLE_CUDA_EULER_UNSUPPORTED = -2 };
 
 int simple_cuda_euler_trace(
     int n, const struct simple_cuda_euler_field *field,

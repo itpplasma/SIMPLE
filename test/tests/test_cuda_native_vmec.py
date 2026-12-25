@@ -27,6 +27,7 @@ contr_pp = -1d10
 GPU = """gpu_mode = 'production'
 gpu_backend = 'cuda-native'
 gpu_method = 'dopri'
+gpu_landreman = .true.
 gpu_maxloss = 1d0
 """
 

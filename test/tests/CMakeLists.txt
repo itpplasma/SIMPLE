@@ -1551,7 +1551,7 @@ if(SIMPLE_ENABLE_CUDA)
     add_executable(test_cuda_fixed_step.x test_cuda_fixed_step.f90)
     target_link_libraries(test_cuda_fixed_step.x simple)
     foreach(field boozer flux)
-        foreach(method midpoint rk4)
+        foreach(method midpoint midpoint64 rk4)
             add_test(NAME test_cuda_${method}_${field}
                 COMMAND test_cuda_fixed_step.x ${field} ${method}
                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
@@ -1559,6 +1559,15 @@ if(SIMPLE_ENABLE_CUDA)
                 LABELS "unit;gpu;cuda"
                 TIMEOUT 120)
         endforeach()
+    endforeach()
+
+    foreach(field meiss albert reference)
+        add_test(NAME test_cuda_rk4_${field}
+            COMMAND test_cuda_fixed_step.x ${field} rk4
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        set_tests_properties(test_cuda_rk4_${field} PROPERTIES
+            LABELS "unit;gpu;cuda"
+            TIMEOUT 120)
     endforeach()
 
     # #569: a VMEC field on the native CUDA path matches the CPU marker by marker.
