@@ -38,7 +38,7 @@ module orbit_gc_program
     type :: gc_state_t
         real(dp) :: z(4), pth, mu, inv_ro0, dt, r_mid
         ! The names with _sp are rounded copies, because conversions are slow on a GPU.
-        real(sp) :: r_change(2), increments(3, 3), scale, mu_sp, ro0_sp, inv_ro0_sp, dt_sp
+      real(sp) :: r_change(2), increments(3, 3), scale, mu_sp, ro0_sp, inv_ro0_sp, dt_sp
         integer :: history
         integer(i8) :: id
     end type gc_state_t
@@ -51,6 +51,28 @@ module orbit_gc_program
         real(wp) :: y(5), dy(3, 5), d2y(6, 5), da(3, 1), b(2), db(3, 2)
         real(wp) :: gap, dgap(3), pph, r, rho, sigma, label, dlabel(3), d2label(6)
     end type gc_point_t
+
+    !> Collisions with a Maxwellian background. rows(:, point) over a uniform radial grid
+    !> are for each of the three field species strength, speed ratio, energy ratio, log_ratio
+    !> and the inverse of the Coulomb logarithm, and last the smallest thermal speed, with
+    !> speeds over that at birth. mode is 1 for the full operator, 2 without pitch
+    !> scattering, 3 for drag only, 4 for pitch scattering only and 5 for the Lorentz
+    !> operator of the constant rate lorentz_rate. substep_fraction is the largest relative
+    !> change of the velocity in a substep. A trace ends below E/T = thermal_stop of the
+    !> first species.
+    type :: collisions_t
+        real(sp), pointer :: rows(:)
+        real(dp) :: x_min, inv_h_step, lorentz_rate, substep_fraction, thermal_stop
+        integer(i8) :: seed
+        integer :: num_points, interval, mode
+    end type collisions_t
+
+    integer, parameter :: COLUMNS = 16, MAX_SUBSTEPS = 100000
+    integer, parameter :: DONE = 0, INVALID_RATE = 1, SUBSTEP_TOO_SHORT = 4, &
+                          TOO_MANY_SUBSTEPS = 5
+    real(sp), parameter :: SQRT2 = 1.4142135623730951_dp, &
+                           INV_SQRT2 = 0.70710678118654752_dp, &
+                           INV_SQRT_PI = 0.564189583547756287_dp
 
 contains
 
@@ -88,7 +110,7 @@ contains
         end do
         cell = at(1)
         row = nq*f%node_count(1)
-        call bspline_sums(f%nodes, (at(3)*f%node_count(2) + at(2))*row + at(1)*nq, row, &
+       call bspline_sums(f%nodes, (at(3)*f%node_count(2) + at(2))*row + at(1)*nq, row, &
                           row*f%node_count(2), w, sums)
         ! The weights of a derivative add up to zero, so the spacing divides the sums only.
         h = real(f%inv_h_step, wp)
@@ -97,7 +119,7 @@ contains
             if (q > np) y(q) = y(q) + real(f%mean(q), wp)
             dy(:, q) = sums(q, 2:4)*h
             if (orders == 3) d2y(:, q) = sums(q, 5:10)* &
-                [h(1)*h(1), h(1)*h(2), h(1)*h(3), h(2)*h(2), h(2)*h(3), h(3)*h(3)]
+                      [h(1)*h(1), h(1)*h(2), h(1)*h(3), h(2)*h(2), h(2)*h(3), h(3)*h(3)]
         end do
     end subroutine evaluate_field
 
@@ -122,12 +144,12 @@ contains
                 change(i) = f%profiles((q - 1)*f%node_count(1) + cell + i) - first
                 rest(i) = real(change(i), wp)
             end do
-            potential(q) = first + dot_product(weight(2:6), change(2:6)) + real(y(q), dp)
+           potential(q) = first + dot_product(weight(2:6), change(2:6)) + real(y(q), dp)
             dy(1, q) = dy(1, q) + dot_product(w(2:6, 2, 1), rest(2:6))* &
                        real(f%inv_h_step(1), wp)
             if (orders == 3) d2y(1, q) = d2y(1, q) + &
-                dot_product(w(2:6, 3, 1), rest(2:6))* &
-                real(f%inv_h_step(1)*f%inv_h_step(1), wp)
+                                         dot_product(w(2:6, 3, 1), rest(2:6))* &
+                                         real(f%inv_h_step(1)*f%inv_h_step(1), wp)
         end do
     end subroutine add_profiles
 
@@ -216,7 +238,7 @@ contains
             p%rho = root
             call evaluate_field(nq, 0, orders, f, x, p%y(1:nq), p%dy(:, 1:nq), &
                                 p%d2y(:, 1:nq), cell, t1, w)
-            call evaluate_profiles(1, f%aphi, f%aphi_grid, f%aphi_points, radius, aphi, &
+           call evaluate_profiles(1, f%aphi, f%aphi_grid, f%aphi_points, radius, aphi, &
                                    p%da)
             if (kind == BOOZER) then
                 call evaluate_profiles(2, f%bcov, f%bcov_grid, f%bcov_points, x(1), b, &
@@ -234,7 +256,7 @@ contains
             p%d2y = 0.0_wp
             if (kind == MEISS) then
                 call evaluate_field(5, 2, orders, f, x, p%y, p%dy, p%d2y, cell, t1, w)
-                call add_profiles(5, 2, orders, f, cell, t1, w, p%y, p%dy, p%d2y, potential)
+            call add_profiles(5, 2, orders, f, cell, t1, w, p%y, p%dy, p%d2y, potential)
                 p%gap = real(potential(1)*s%inv_ro0 - pth, wp)
             else
                 call evaluate_albert(orders, f, x, p%y, p%dy, p%d2y, potential(2), &
@@ -294,8 +316,8 @@ contains
             if (kind == BOOZER) then
                 do i = 1, 2
                     q%b(i) = p%b(i) + by(1)*(p%db(1, i) + 0.5_wp*by(1)*(p%db(2, i) + &
-                                                    (1.0_wp/3.0_wp)*by(1)*p%db(3, i)))
-                    q%db(1, i) = p%db(1, i) + by(1)*(p%db(2, i) + 0.5_wp*by(1)*p%db(3, i))
+                                                      (1.0_wp/3.0_wp)*by(1)*p%db(3, i)))
+                  q%db(1, i) = p%db(1, i) + by(1)*(p%db(2, i) + 0.5_wp*by(1)*p%db(3, i))
                     q%db(2, i) = p%db(2, i) + by(1)*p%db(3, i)
                 end do
             end if
@@ -322,7 +344,7 @@ contains
     !> The midpoint equations fv with the field p and the increments d of the angles and
     !> p_phi over the step, p_theta minus its start value with the gradient, and with
     !> orders = 3 the Jacobian.
-    pure subroutine midpoint_system(kind, orders, precise, f, s, p, d, fv, dpth, grad, jac)
+ pure subroutine midpoint_system(kind, orders, precise, f, s, p, d, fv, dpth, grad, jac)
         integer, intent(in) :: kind, orders
         logical, intent(in) :: precise
         type(gc_field_t), intent(in) :: f
@@ -344,34 +366,34 @@ contains
         torflux = real(f%torflux, wp)
         if (kind == BOOZER) then
             if (orders == 3) then
-                call midpoint_boozer_step_system(p%r, p%pph, p%sigma, mu, ro0, torflux, &
-                    dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
-                    p%dy(:, 1), p%d2y(:, 1), fv, dpth, grad, jac)
+               call midpoint_boozer_step_system(p%r, p%pph, p%sigma, mu, ro0, torflux, &
+                       dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
+                                           p%dy(:, 1), p%d2y(:, 1), fv, dpth, grad, jac)
             else
-                call midpoint_boozer_step_residual(p%r, p%pph, p%sigma, mu, ro0, torflux, &
-                    dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
-                    p%dy(:, 1), fv, dpth, grad)
+             call midpoint_boozer_step_residual(p%r, p%pph, p%sigma, mu, ro0, torflux, &
+                       dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
+                                                   p%dy(:, 1), fv, dpth, grad)
             end if
         else if (kind == FLUX) then
             if (orders == 3) then
-                call midpoint_flux_step_system(p%r, p%pph, p%sigma, mu, ro0, torflux, dt, &
-                    p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), &
-                    p%d2y(:, 1:3), fv, dpth, grad, jac)
+             call midpoint_flux_step_system(p%r, p%pph, p%sigma, mu, ro0, torflux, dt, &
+                      p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), &
+                                               p%d2y(:, 1:3), fv, dpth, grad, jac)
             else
-                call midpoint_flux_step_residual(p%r, p%pph, p%sigma, mu, ro0, torflux, &
-                    dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), &
-                    fv, dpth, grad)
+               call midpoint_flux_step_residual(p%r, p%pph, p%sigma, mu, ro0, torflux, &
+                  dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), &
+                                                 fv, dpth, grad)
             end if
         else if (orders == 3) then
             call midpoint_canonical_step_system(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
-                0.0_wp, p%y(3:5), p%dy, p%d2y, fv, dpth, grad, jac)
+                                     0.0_wp, p%y(3:5), p%dy, p%d2y, fv, dpth, grad, jac)
         else
-            call midpoint_canonical_step_residual(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
-                0.0_wp, p%y(3:5), p%dy, fv, dpth, grad)
+           call midpoint_canonical_step_residual(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
+                                                 0.0_wp, p%y(3:5), p%dy, fv, dpth, grad)
         end if
     end subroutine midpoint_system
 
-    pure subroutine evaluate_albert(orders, f, x, y, dy, d2y, potential, label, dlabel, &
+   pure subroutine evaluate_albert(orders, f, x, y, dy, d2y, potential, label, dlabel, &
                                     d2label)
         integer, intent(in) :: orders
         type(gc_field_t), intent(in) :: f
@@ -496,12 +518,12 @@ contains
                     z(1) = r
                     z(2:4) = s%z(2:4) + real(0.5_wp*d, dp)
                     call look_up(kind, nq, np, 3, .false., f, s, s%pth, z, p)
-                    call midpoint_system(kind, 3, .false., f, s, p, d, fv, dpth, grad, lu)
+                  call midpoint_system(kind, 3, .false., f, s, p, d, fv, dpth, grad, lu)
                     call factor(lu, swap)
                     label = p%label
                 else
                     call move_point(kind, s, p, move, q)
-                    call midpoint_system(kind, 2, .false., f, s, q, d, fv, dpth, grad, lu)
+                  call midpoint_system(kind, 2, .false., f, s, q, d, fv, dpth, grad, lu)
                     label = q%label
                 end if
                 call solve(lu, swap, fv)
@@ -537,8 +559,8 @@ contains
                guess > rmin
         if (kind == ALBERT) good = good .and. label < 1.0_wp - 1.0e-3_wp
         if (good) then
-            s%pth = s%pth + real(2.0_wp*(dpth - grad(1)*fv(1) - 0.5_wp*(grad(2)*fv(2) + &
-                                         grad(3)*fv(3) + grad(4)*fv(4))), dp)
+           s%pth = s%pth + real(2.0_wp*(dpth - grad(1)*fv(1) - 0.5_wp*(grad(2)*fv(2) + &
+                                                    grad(3)*fv(3) + grad(4)*fv(4))), dp)
             s%z(1) = r_next
             s%z(2:4) = s%z(2:4) + real(d, dp)
             s%r_mid = r
@@ -568,7 +590,7 @@ contains
         still = 0.0_wp
         do kit = 1, 32
             call look_up(kind, nq, np, 2, .true., f, s, pth, z, p)
-            call midpoint_system(kind, 2, .true., f, s, p, still, fv, dpth, grad, unused)
+           call midpoint_system(kind, 2, .true., f, s, p, still, fv, dpth, grad, unused)
             change = -real(dpth/grad(1), dp)
             if (.not. abs(z(1) + change) < f%rmax) exit
             z(1) = z(1) + change
@@ -599,7 +621,7 @@ contains
         if (take) then
             start = s%z
             good = .true.
-            if (s%history > 0) call settle_radius(kind, nq, np, f, s, s%pth, start, good)
+           if (s%history > 0) call settle_radius(kind, nq, np, f, s, s%pth, start, good)
             if (good) then
                 good = .false.
                 r = start(1)
@@ -609,7 +631,7 @@ contains
                     z(1) = r
                     z(2:4) = start(2:4) + real(0.5_wp*d, dp)
                     call look_up(kind, nq, np, 3, .true., f, s, s%pth, z, p)
-                    call midpoint_system(kind, 3, .true., f, s, p, d, fv, dpth, grad, lu)
+                   call midpoint_system(kind, 3, .true., f, s, p, d, fv, dpth, grad, lu)
                     call factor(lu, swap)
                     call solve(lu, swap, fv)
                     norm = max(abs(fv(1)), abs(fv(2))*real(INV_TWOPI, wp), &
@@ -621,7 +643,7 @@ contains
                     rate = 1.0_wp
                     if (kit > 1) rate = norm/last
                     if (norm < 1.0e-14_wp .or. &
-                        (rate < 1.0_wp .and. rate*norm < 1.0e-12_wp*(1.0_wp - rate))) then
+                      (rate < 1.0_wp .and. rate*norm < 1.0e-12_wp*(1.0_wp - rate))) then
                         good = .true.
                         exit
                     end if
@@ -630,7 +652,7 @@ contains
             end if
             if (good) then
                 pth = s%pth + real(2.0_wp*(dpth - grad(1)*fv(1) - 0.5_wp*( &
-                                       grad(2)*fv(2) + grad(3)*fv(3) + grad(4)*fv(4))), dp)
+                                    grad(2)*fv(2) + grad(3)*fv(3) + grad(4)*fv(4))), dp)
                 z(1) = 2.0_dp*r - start(1)
                 z(2:4) = start(2:4) + real(d, dp)
                 good = abs(z(1)) < f%rmax
@@ -644,7 +666,7 @@ contains
                     z(2) = z(2) + 0.5_dp*TWOPI
                     d = 0.0_wp
                     call look_up(kind, nq, np, 2, .true., f, s, pth, z, p)
-                    call midpoint_system(kind, 2, .true., f, s, p, d, fv, dpth, grad, lu)
+                   call midpoint_system(kind, 2, .true., f, s, p, d, fv, dpth, grad, lu)
                     pth = pth + real(dpth, dp)
                 end if
                 s%z = z
@@ -672,5 +694,301 @@ contains
             good = repeated
         end if
     end subroutine gc_step
+
+    ! The exponential function and the logarithm have the same rounding on all devices.
+
+    pure function exp_sp(a) result(y)
+        real(sp), intent(in) :: a
+        real(sp) :: y
+        real(sp) :: x, k, r
+        integer :: n
+
+        x = max(a, -87.0_sp)
+        n = int(x*1.44269504_sp - 0.5_sp)
+        k = real(n, sp)
+        r = (x - k*0.693359375_sp) + k*2.12194440e-4_sp
+        y = 1.0_sp + r + r*r*(((((1.9875691500e-4_sp*r + 1.3981999507e-3_sp)*r + &
+               8.3334519073e-3_sp)*r + 4.1665795894e-2_sp)*r + 1.6666665459e-1_sp)*r + &
+                              5.0000001201e-1_sp)
+        y = transfer(transfer(y, 1) + shiftl(n, 23), 1.0_sp)
+        y = merge(0.0_sp, y, a < -87.0_sp)
+    end function exp_sp
+
+    !> log(a) of a normal number a = 2**n m with sqrt(1/2) <= m < sqrt(2).
+    pure function log_sp(a) result(y)
+        real(sp), intent(in) :: a
+        real(sp) :: y
+        integer, parameter :: SQRT_HALF = 1060439283  ! its bits
+        real(sp) :: k, r, z
+        integer :: bits, n
+
+        bits = transfer(a, 1) - SQRT_HALF
+        ! Rounded down also for negative n.
+        n = shiftr(bits + 1073741824, 23) - 128
+        k = real(n, sp)
+        r = transfer(transfer(a, 1) - shiftl(n, 23), 1.0_sp) - 1.0_sp
+        z = r*r
+        y = ((((((((7.0376836292e-2_sp*r - 1.1514610310e-1_sp)*r + &
+               1.1676998740e-1_sp)*r - 1.2420140846e-1_sp)*r + 1.4249322787e-1_sp)*r - &
+               1.6668057665e-1_sp)*r + 2.0000714765e-1_sp)*r - 2.4999993993e-1_sp)*r + &
+             3.3333331174e-1_sp)*r*z
+        y = k*0.693359375_sp + (r + (y - k*2.12194440e-4_sp - 0.5_sp*z))
+    end function log_sp
+
+    pure function mix(a) result(z)
+        integer(i8), intent(in) :: a
+        integer(i8) :: z
+
+        z = a + (-7046029254386353131_i8)
+        z = ieor(z, shiftr(z, 30))*(-4658895280553007687_i8)
+        z = ieor(z, shiftr(z, 27))*(-7723592293110705685_i8)
+        z = ieor(z, shiftr(z, 31))
+    end function mix
+
+    !> Three numbers of mean 0 and variance 1, uniform in +-sqrt(3), so that no kick is
+    !> large. They depend on the marker, its kick and the substep only.
+    pure subroutine noise(seed, id, index, substep, n)
+        integer(i8), intent(in) :: seed, id, index
+        integer, intent(in) :: substep
+        real(sp), intent(out) :: n(3)
+        integer(i8), parameter :: STREAM = 4294967296_i8, MASK = 2097151_i8
+        real(sp), parameter :: SCALE = 3.46410161513775_dp/2097152.0_dp
+        integer(i8) :: r
+        integer :: k
+
+        r = mix(STREAM + int(substep, i8))
+        r = mix(mix(ieor(seed, mix(ieor(id, mix(ieor(index, r)))))))
+        do k = 1, 3
+          n(k) = (real(int(iand(shiftr(r, 21*(k - 1)), MASK)), sp) - 1048575.5_sp)*SCALE
+        end do
+    end subroutine noise
+
+    !> The row of the table at the radius x.
+    pure subroutine background(c, x, row)
+        type(collisions_t), intent(in) :: c
+        real(sp), intent(in) :: x
+        real(sp), intent(out) :: row(COLUMNS)
+        real(sp) :: at, low
+        integer :: i, k
+
+        at = min(max((x - real(c%x_min, sp))*real(c%inv_h_step, sp), 0.0_sp), &
+                 real(real(c%num_points - 1, dp) - 1.0e-3_dp, sp))
+        i = int(at)
+        at = at - real(i, sp)
+        do k = 1, COLUMNS
+            low = c%rows(i*COLUMNS + k)
+            row(k) = low + at*(c%rows((i + 1)*COLUMNS + k) - low)
+        end do
+    end subroutine background
+
+    !> Diffusion along and across the velocity and drift at the speed p over that at birth.
+    pure subroutine sum_rates(row, p, dpar, dperp, drift)
+        real(sp), intent(in) :: row(COLUMNS), p
+        real(sp), intent(out) :: dpar, dperp, drift
+        real(sp) :: velrat, log_ratio, x, x2, gauss, t, small, large, log_q, f, df
+        real(sp) :: along, across, slowing
+        logical :: classical
+        integer :: k
+
+        dpar = 0.0_sp
+        dperp = 0.0_sp
+        drift = 0.0_sp
+        do k = 0, 2
+            velrat = row(5*k + 2)
+            log_ratio = row(5*k + 4)
+            x = p*velrat
+            x2 = x*x
+            gauss = exp_sp(-x2)
+            call chandrasekhar_series(x2, INV_SQRT_PI, small)
+            ! erf(x) for x >= 1 to 1.5e-7, Abramowitz and Stegun 7.1.26.
+            t = 1.0_sp/(1.0_sp + 0.3275911_sp*x)
+           t = 1.0_sp - ((((1.061405429_sp*t - 1.453152027_sp)*t + 1.421413741_sp)*t - &
+                           0.284496736_sp)*t + 0.254829592_sp)*t*gauss
+            gauss = gauss*INV_SQRT_PI
+            call chandrasekhar_closed(x, t, gauss, large)
+            log_q = log_sp((1.0_sp + x2)/(1.0_sp + velrat*velrat))
+            classical = 0.5_sp*log_q < log_ratio
+        call coulomb_logarithm(p, x2, velrat, log_q, merge(1.0_sp, 0.5_sp, classical), &
+           merge(log_ratio, 0.0_sp, classical) - max(log_ratio, 0.0_sp), row(5*k + 5), &
+                                   f, df)
+            call collision_rates(p, x2, merge(small, large, x < 1.0_sp), gauss, &
+                      row(5*k + 1), velrat, row(5*k + 3), f, df, along, across, slowing)
+            dpar = dpar + along
+            dperp = dperp + across
+            drift = drift + slowing
+        end do
+    end subroutine sum_rates
+
+    !> Size h of the next substep and its changes of a velocity of size p, whose
+    !> component along the field is lam*p: dp of the size, dlam_p of that component,
+    !> along, across1 and across2 in its own direction and the two perpendicular ones,
+    !> before the velocity is scaled by factor. The change is bounded relative to the
+    !> larger of p and the smallest thermal speed.
+   pure subroutine collision_substep(c, row, id, index, substep, left, p, lam, h, dp_, &
+                                      dpar_, along, across1, across2, factor, valid)
+        type(collisions_t), intent(in) :: c
+        real(sp), intent(in) :: row(COLUMNS), left, p, lam
+        integer(i8), intent(in) :: id, index
+        integer, intent(in) :: substep
+        real(sp), intent(out) :: h, dp_, dpar_, along, across1, across2, factor
+        logical, intent(out) :: valid
+        real(sp), parameter :: TINY = 1.0e-30_sp
+        real(sp) :: dpar, dperp, drift, size, fastest, n(3), dp2, fraction
+        logical :: speed_kept
+
+        speed_kept = c%mode >= 4
+        if (c%mode == 5) then
+            dpar = 0.0_sp
+            dperp = real(c%lorentz_rate, sp)*p*p
+            drift = 0.0_sp
+        else
+            call sum_rates(row, p, dpar, dperp, drift)
+        end if
+        valid = dpar > -TINY .and. dperp > -TINY .and. abs(drift) < 1.0e30_sp
+        fraction = real(c%substep_fraction, sp)
+        size = merge(p, max(p, row(COLUMNS)), speed_kept)
+        fastest = merge(dperp, max(dpar, dperp), speed_kept)
+        h = min(left, fraction*fraction*(1.0_sp/6.0_sp)*size*size/(fastest + TINY))
+        h = merge(h, min(h, fraction*size/(abs(drift) + TINY)), speed_kept)
+        call noise(c%seed, id, index, substep, n)
+        if (c%mode == 3) then
+            drift = drift + 2.0_sp*dperp/p
+            dpar = 0.0_sp
+            dperp = 0.0_sp
+        end if
+        call collision_kick(p, lam, sqrt(max(0.0_sp, 1.0_sp - lam*lam)), dpar, dperp, &
+                            drift, h, n(1), n(2), n(3), along, across1, across2, dp2, &
+                            dpar_)
+        dp_ = dp2/(p + sqrt(max(p*p + dp2, 0.0_sp)))
+        factor = 1.0_sp
+        if (speed_kept) then
+            factor = p/(p + dp_)
+            dpar_ = (dpar_ - lam*dp_)*factor
+            dp_ = 0.0_sp
+        end if
+        if (c%mode == 2 .or. c%mode == 3) then
+            dpar_ = lam*dp_
+            along = dp_
+            across1 = 0.0_sp
+            across2 = 0.0_sp
+        end if
+    end subroutine collision_substep
+
+    !> Changes of the speed p0 over that at birth and of its component par0 along the
+    !> field by collisions over the path length tau, if `take`. The changes are summed, so
+    !> that single precision suffices for them.
+    pure subroutine collide(c, x, tau, id, index, take, p0, par0, change, change_par, fast, &
+                            status)
+        type(collisions_t), intent(in) :: c
+        real(sp), intent(in) :: x, tau, p0, par0
+        integer(i8), intent(in) :: id, index
+        logical, intent(in) :: take
+        real(sp), intent(out) :: change, change_par
+        logical, intent(out) :: fast
+        integer, intent(out) :: status
+        real(sp) :: row(COLUMNS), left, p, h, step, step_par, along, across1, across2
+        real(sp) :: factor, end_par
+        logical :: valid
+        integer :: substep
+
+        change = 0.0_sp
+        change_par = 0.0_sp
+        left = tau
+        status = TOO_MANY_SUBSTEPS
+        call background(c, x, row)
+        if (take) then
+            do substep = 0, MAX_SUBSTEPS - 1
+                if (.not. left > 0.0_sp) then
+                    status = DONE
+                    exit
+                end if
+                p = p0 + change
+                call collision_substep(c, row, id, index, substep, left, p, &
+                  min(max((par0 + change_par)/p, -1.0_sp), 1.0_sp), h, step, step_par, &
+                                       along, across1, across2, factor, valid)
+                if (.not. (valid .and. left - h < left)) then
+                    status = merge(SUBSTEP_TOO_SHORT, INVALID_RATE, valid)
+                    exit
+                end if
+                change = change + step
+                change_par = change_par + step_par
+                p = p0 + change
+                end_par = par0 + change_par
+                if (abs(end_par) > p) change_par = merge(p, -p, end_par > 0.0_sp) - par0
+                left = left - h
+            end do
+        end if
+        p = p0 + change
+        fast = .not. p*p*row(3) < real(c%thermal_stop, sp)
+    end subroutine collide
+
+    !> The marker at the radius that p_theta decides: the change dr of that of p, the
+    !> parallel velocity, the covariant unit vector of the field and its size.
+    pure subroutine settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
+        integer, intent(in) :: kind
+        type(gc_field_t), intent(in) :: f
+        type(gc_state_t), intent(in) :: s
+        type(gc_point_t), intent(in) :: p
+        real(wp), intent(out) :: dr, vpar, hth, hph, bmod
+        real(wp) :: still(3), torflux
+
+        still = 0.0_wp
+        torflux = real(f%torflux, wp)
+        if (kind == BOOZER) then
+         call midpoint_boozer_settled(p%r, p%pph, p%sigma, s%mu_sp, s%ro0_sp, torflux, &
+              s%dt_sp, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
+                                         p%dy(:, 1), dr, vpar, hth, hph, bmod)
+        else if (kind == FLUX) then
+           call midpoint_flux_settled(p%r, p%pph, p%sigma, s%mu_sp, s%ro0_sp, torflux, &
+                       s%dt_sp, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%y(1:3), &
+                                       p%dy(:, 1:3), dr, vpar, hth, hph, bmod)
+        else
+            call midpoint_canonical_settled(p%pph, s%mu_sp, s%ro0_sp, s%dt_sp, p%gap, &
+                        p%dgap, still, 0.0_wp, p%y(3:5), p%dy, dr, vpar, hth, hph, bmod)
+        end if
+    end subroutine settled_point
+
+    !> Collisions if `take` after `steps` steps, as the kick number `index` of the marker.
+    !> They change the momentum at the radius that p_theta decides and leave the position,
+    !> so p_phi and p_theta change by the parallel velocity times the covariant unit
+    !> vector of the field. good is false for a marker that became thermal and for an
+    !> error, which status tells.
+    pure subroutine gc_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
+        integer, intent(in) :: kind, nq, np
+        type(gc_field_t), intent(in) :: f
+        type(collisions_t), intent(in) :: c
+        type(gc_state_t), intent(inout) :: s
+        integer, intent(in) :: steps
+        integer(i8), intent(in) :: index
+        logical, intent(in) :: take
+        logical, intent(out) :: good
+        integer, intent(out) :: status
+        type(gc_point_t) :: p
+       real(sp) :: dr, vpar, hth, hph, bmod, radius, par, speed, change, change_par, tau
+        integer(i8) :: id
+        logical :: fast
+
+        good = .false.
+        status = DONE
+        if (take) then
+            call look_up(kind, nq, np, 2, .false., f, s, s%pth, s%z, p)
+            call settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
+            radius = p%r + dr
+            if (kind == ALBERT) radius = p%label
+            par = vpar*INV_SQRT2
+            speed = sqrt(s%mu_sp*bmod + par*par)
+            tau = real(steps, sp)*s%dt_sp*SQRT2
+            id = s%id
+         call collide(c, radius, tau, id, index, take, speed, par, change, change_par, &
+                         fast, status)
+            good = status == DONE .and. fast
+            s%mu = max(s%mu + real((change*(2.0_sp*speed + change) - &
+                                change_par*(2.0_sp*par + change_par))/bmod, dp), 0.0_dp)
+            s%mu_sp = real(s%mu, sp)
+            s%z(1) = s%z(1) + real(dr, dp)
+            s%z(4) = s%z(4) + real(hph*(SQRT2*change_par), dp)
+            s%pth = s%pth + real(hth*(SQRT2*change_par), dp)
+        end if
+    end subroutine gc_kick
 
 end module orbit_gc_program

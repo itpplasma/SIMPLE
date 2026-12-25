@@ -958,6 +958,8 @@ contains
                                   [outputs, entries], c)
         call add_midpoint_formula(field, 'step_residual', residual, [args, inputs], &
                                   outputs, c)
+        call add_midpoint_formula(field, 'settled', settled, [args, inputs], &
+                                  words('dr vpar_end hth_end hph_end bmod_end'), c)
     end subroutine emit_shared_midpoint
 
     !> CUDA device kernels of the explicit step in single precision: the
@@ -1161,6 +1163,16 @@ contains
                        words('p lam perp dpar dperp drift h n1 n2 n3'), &
                        words('along across1 across2 dp2 dparallel'), shared=.true.)
         close (unit)
+        call add_scalar_formula('chandrasekhar_series', series, 'x2 inv_sqrt_pi', 'g')
+        call add_scalar_formula('chandrasekhar_closed', closed, 'x erf_x gauss', 'g')
+        call add_scalar_formula('coulomb_logarithm', logarithm, &
+                                'p x2 velrat log_q share offset inv_clog', 'f df')
+        call add_scalar_formula('collision_rates', rates, &
+                                'p x2 g gauss strength velrat enrat f df', &
+                                'dpar dperp drift')
+        call add_scalar_formula('collision_kick', kick, &
+                                'p lam perp dpar dperp drift h n1 n2 n3', &
+                                'along across1 across2 dp2 dparallel')
     end subroutine emit_shared_collisions
 
     subroutine emit_shared_quintic(output_dir)
@@ -1402,7 +1414,7 @@ contains
         character(:), allocatable :: dummies, last, size_of_y
         character(96) :: declarations(4)
         character(3), parameter :: PARTIAL(9) = &
-            ['_r ', '_t ', '_p ', '_rr', '_rt', '_rp', '_tt', '_tp', '_pp']
+                         ['_r ', '_t ', '_p ', '_rr', '_rt', '_rp', '_tt', '_tp', '_pp']
         integer :: i, j, first
         logical :: second
 
@@ -1420,7 +1432,7 @@ contains
         first = 1
         select case (field)
         case ('boozer')
-            dummies = 'r, pph, sigma, mu, ro0, torflux, dt, gap, gap_r, d, aphi, da, '// &
+          dummies = 'r, pph, sigma, mu, ro0, torflux, dt, gap, gap_r, d, aphi, da, '// &
                       'b, db, y, dy, '//last
             declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, ro0, '// &
                               'torflux, dt, gap, gap_r, d(3), aphi'
@@ -1435,7 +1447,7 @@ contains
             quantity = [str('')]
             first = 2
         case ('flux')
-            dummies = 'r, pph, sigma, mu, ro0, torflux, dt, gap, gap_r, d, aphi, da, '// &
+          dummies = 'r, pph, sigma, mu, ro0, torflux, dt, gap, gap_r, d, aphi, da, '// &
                       'y, dy, '//last
             declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, ro0, '// &
                               'torflux, dt, gap, gap_r, d(3), aphi'
@@ -1446,7 +1458,7 @@ contains
             quantity = words('sqg bth bph')
         case default
             dummies = 'pph, mu, ro0, dt, gap, dgap, d, zero, y, dy, '//last
-            declarations(1) = 'real(wp), intent(in) :: pph, mu, ro0, dt, gap, dgap(3), '// &
+        declarations(1) = 'real(wp), intent(in) :: pph, mu, ro0, dt, gap, dgap(3), '// &
                               'd(3), zero'
             declarations(3) = ''
             size_of_y = 'y(3), dy(3, 5), d2y(6, 5)'
@@ -1468,15 +1480,37 @@ contains
                 if (j > 3) to = [to, str(indexed('d2y', j - 3, i))]
             end do
         end do
-        dummies = dummies//'fv, dpth, grad'
+        if (name == 'settled') then
+            declarations(2) = 'real(wp), intent(out) :: dr, vpar_end, hth_end, '// &
+                              'hph_end, bmod_end'
+            dummies = dummies//'dr, vpar_end, hth_end, hph_end, bmod_end'
+        else
+            dummies = dummies//'fv, dpth, grad'
+        end if
         if (second) dummies = dummies//', jac'
         call add_formula('midpoint_'//field//'_'//name, k, args, outputs, dummies, &
                          declarations, from, to, chain=c)
     end subroutine add_midpoint_formula
 
+    !> Append the kernel k with scalar arguments and outputs to `formulas`.
+    subroutine add_scalar_formula(name, k, args, outputs)
+        character(*), intent(in) :: name, args, outputs
+        type(kernel_t), intent(in) :: k
+        type(str_t) :: none(0)
+        character(:), allocatable :: from, to
+        character(96) :: declarations(2)
+
+        from = replaced(args, ' ', ', ')
+        to = replaced(outputs, ' ', ', ')
+        declarations(1) = 'real(wp), intent(in) :: '//from
+        declarations(2) = 'real(wp), intent(out) :: '//to
+        call add_formula(name, k, words(args), words(outputs), &
+                         from//', '//to, declarations, none, none)
+    end subroutine add_scalar_formula
+
     !> Append the kernel k to `formulas` with the given dummy arguments, whose elements
     !> `to` stand for the names `from` of its arguments and outputs.
-    subroutine add_formula(name, k, args, outputs, dummies, declarations, from, to, kind, &
+ subroutine add_formula(name, k, args, outputs, dummies, declarations, from, to, kind, &
                            chain)
         character(*), intent(in) :: name, dummies, declarations(:)
         type(kernel_t), intent(in) :: k
@@ -1493,7 +1527,7 @@ contains
         spec%policy%small_power_limit = 5
         spec%args = args
         spec%outputs = outputs
-        sources = emit(k, spec, [TARGET_FORTRAN_CPU], chain=chain, share_products=.true.)
+       sources = emit(k, spec, [TARGET_FORTRAN_CPU], chain=chain, share_products=.true.)
         body = chars(sources(1))
         ! What follows the declarations of the arguments and outputs.
         first = index(body, 'intent(out)')
@@ -1510,7 +1544,7 @@ contains
         wp = 'wp'
         if (present(kind)) wp = kind
         body = rename_identifiers(replaced(replaced(body(first:last), '(real64)', &
-                                                    '('//wp//')'), '_real64', '_'//wp), &
+                                                   '('//wp//')'), '_real64', '_'//wp), &
                                   old, new)
         formulas = formulas//'pure subroutine '//name//'('//dummies//')'//new_line('a')
         do i = 1, size(declarations)
@@ -1549,12 +1583,12 @@ contains
     subroutine emit_steps(output_dir)
         character(*), intent(in) :: output_dir
         character(6), parameter :: KINDS(4) = ['boozer', 'flux  ', 'meiss ', 'albert']
-        character(11), parameter :: STEPS(2) = ['double_step', 'gc_step    ']
+        character(11), parameter :: STEPS(3) = ['double_step', 'gc_step    ', &
+                                                'gc_kick    ']
         integer, parameter :: QUANTITIES(4) = [1, 3, 5, 5], POTENTIALS(4) = [0, 0, 2, 1]
         type(program_t) :: program
         type(instance_t) :: instance
-        type(flat_t) :: flat
-        character(:), allocatable :: source, message, text, interfaces
+        character(:), allocatable :: message, text, interfaces
         integer :: i, k, lanes, cuda, metal
         logical :: ok
 
@@ -1574,32 +1608,50 @@ contains
               status='replace', action='write')
         open (newunit=metal, file=trim(output_dir)//'/orbit_gc_steps.metal.h', &
               status='replace', action='write')
+        instance%uniform = [fg_str('f'), fg_str('c')]
+        instance%kinds = [fg_str('wp=sp')]
+        call add_instance(program, instance, 'collide', '', [lanes, cuda, metal])
         do k = 1, size(KINDS)
             instance%bind = [fg_str('kind='//itoa(k - 1)), &
                              fg_str('nq='//itoa(QUANTITIES(k))), &
                              fg_str('np='//itoa(POTENTIALS(k)))]
-            instance%uniform = [fg_str('f')]
+            instance%external = [fg_str('double_step=double_step_'//trim(KINDS(k))), &
+                                 fg_str('collide=collide')]
             do i = 1, size(STEPS)
                 ! double_step first, which gc_step calls.
                 instance%out_of_line = i == 1
                 instance%kinds = [fg_str(trim(merge('wp=dp', 'wp=sp', i == 1)))]
-                instance%external = [fg_str('double_step=double_step_'//trim(KINDS(k)))]
-                instance%procedure = fg_str(trim(STEPS(i)))
-                instance%name = fg_str(trim(STEPS(i))//'_'//trim(KINDS(k)))
-                call flatten_program(program, instance, flat, ok, message)
-                if (.not. ok) call stop_with(message)
-                call emit_program_lanes(flat, source)
-                write (lanes, '(a)') source
-                call emit_program_device(flat, DEVICE_CUDA, source)
-                write (cuda, '(a)') source
-                call emit_program_device(flat, DEVICE_METAL, source)
-                write (metal, '(a)') source
+                call add_instance(program, instance, trim(STEPS(i)), &
+                                  '_'//trim(KINDS(k)), [lanes, cuda, metal])
             end do
         end do
         close (lanes)
         close (cuda)
         close (metal)
     end subroutine emit_steps
+
+    !> Write the instance of `procedure` named procedure//suffix for the vector lanes, CUDA
+    !> and Metal to units(1:3).
+    subroutine add_instance(program, instance, procedure, suffix, units)
+        type(program_t), intent(in) :: program
+        type(instance_t), intent(inout) :: instance
+        character(*), intent(in) :: procedure, suffix
+        integer, intent(in) :: units(3)
+        type(flat_t) :: flat
+        character(:), allocatable :: source, message
+        logical :: ok
+
+        instance%procedure = fg_str(procedure)
+        instance%name = fg_str(procedure//suffix)
+        call flatten_program(program, instance, flat, ok, message)
+        if (.not. ok) call stop_with(message)
+        call emit_program_lanes(flat, source)
+        write (units(1), '(a)') source
+        call emit_program_device(flat, DEVICE_CUDA, source)
+        write (units(2), '(a)') source
+        call emit_program_device(flat, DEVICE_METAL, source)
+        write (units(3), '(a)') source
+    end subroutine add_instance
 
     subroutine stop_with(message)
         character(*), intent(in) :: message
