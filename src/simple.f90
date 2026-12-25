@@ -252,6 +252,37 @@ contains
                      coil_field=orbit_coord == ORBIT_COORD_COILS)
     end subroutine init_fo
 
+    !> The Boris scheme of the Pauli particle is not symplectic. Its secular drift of
+    !> second order in the step cancels over an orbit only under stellarator symmetry.
+    subroutine warn_pauli_asymmetry
+        use new_vmec_stuff_mod, only: nper
+        use orbit_fo_field, only: stellarator_asymmetry
+        real(dp), parameter :: MAX_ASYMMETRY = 1.0e-3_dp
+        real(dp) :: asymmetry
+
+        asymmetry = stellarator_asymmetry(pauli_field_strength, twopi/nper)
+        if (asymmetry < MAX_ASYMMETRY) return
+        print '(a,es8.1,a)', 'WARNING: |B| deviates from stellarator symmetry by ', &
+            asymmetry, '. Pauli particles (orbit_model=8) then drift radially at '// &
+            'a rate ~ 1/npoiper2**2. Use orbit_model=0 for long times (DOC/config.md).'
+    end subroutine warn_pauli_asymmetry
+
+    function pauli_field_strength(u) result(bmod)
+        use orbit_fo_field, only: fo_eval_field
+        use orbit_fo_coils, only: fo_coils_cart, fo_coils_field
+        use params, only: orbit_coord, ORBIT_COORD_COILS
+        real(dp), intent(in) :: u(3)
+        real(dp) :: bmod
+        real(dp) :: Acov(3), dA(3, 3), dBmod(3), hcov(3), x(3), bvec(3)
+
+        if (orbit_coord == ORBIT_COORD_COILS) then
+            call fo_coils_cart(u, x)
+            call fo_coils_field(x, bvec, bmod, dBmod)
+        else
+            call fo_eval_field(u, Acov, dA, bmod, dBmod, hcov)
+        end if
+    end function pauli_field_strength
+
   ! Advance the full-orbit Boris pusher one normalized step and write back the
   ! standard SIMPLE z(1:5): z(1)=guiding-centre s, z(2:3)=angles, z(4)=pabs,
   ! z(5)=lambda. The step itself only locates the field (FO_OK / FO_LOCATE_FAIL);
