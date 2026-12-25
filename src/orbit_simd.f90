@@ -11,8 +11,8 @@ module orbit_simd
     public :: simple_collide, simple_collide_velocity
     public :: simple_simd_lanes, simple_simd_create, simple_simd_destroy, &
               simple_simd_trace
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-    public :: simple_simd_trace_cuda
+#ifdef SIMPLE_ENABLE_GPU
+    public :: simple_simd_trace_gpu
 #endif
 
     !> A marker between two steps: z = (r, theta, phi, p_phi) with an extrapolated r,
@@ -80,17 +80,17 @@ module orbit_simd
             type(c_ptr), value :: tracer, context
             type(trace_callbacks_t), intent(in) :: callbacks
         end subroutine simple_simd_trace
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+#ifdef SIMPLE_ENABLE_GPU
 
-        integer(c_int) function simple_simd_trace_cuda(tracer, callbacks, threads, &
-                                                       lanes, contexts) &
-            bind(c, name='simple_simd_trace_cuda')
+        integer(c_int) function simple_simd_trace_gpu(tracer, callbacks, threads, &
+                                                      lanes, contexts) &
+            bind(c, name='simple_simd_trace_gpu')
             import :: c_int, c_ptr, trace_callbacks_t
             type(c_ptr), value :: tracer
             type(trace_callbacks_t), intent(in) :: callbacks
             integer(c_int), value :: threads, lanes
             type(c_ptr), intent(in) :: contexts(*)
-        end function simple_simd_trace_cuda
+        end function simple_simd_trace_gpu
 #endif
     end interface
 end module orbit_simd

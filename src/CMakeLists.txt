@@ -111,6 +111,28 @@
     if(SIMPLE_ENABLE_CUDA)
         list(APPEND SOURCES simple_cuda_native.f90 simple_cuda_euler.f90)
     endif()
+    if(SIMPLE_ENABLE_METAL)
+        if(NOT CMAKE_OBJCXX_COMPILER)
+            set(CMAKE_OBJCXX_COMPILER /usr/bin/clang++)
+        endif()
+        enable_language(OBJCXX)
+        set(SIMPLE_METAL_DIR ${CMAKE_CURRENT_BINARY_DIR}/metal)
+        file(MAKE_DIRECTORY ${SIMPLE_METAL_DIR})
+        foreach(program orbit_gc orbit_fo)
+            set(source ${CMAKE_CURRENT_SOURCE_DIR}/${program}.metal)
+            set(output ${SIMPLE_METAL_DIR}/${program}.metal.i)
+            add_custom_command(OUTPUT ${output}
+                COMMAND ${CMAKE_OBJCXX_COMPILER} -E -P -nostdinc -x c++
+                    -D__METAL_VERSION__=400 -MD -MF ${output}.d -MT ${output}
+                    -o ${output} ${source}
+                DEPENDS ${source} DEPFILE ${output}.d VERBATIM)
+            list(APPEND SIMPLE_METAL_PROGRAMS ${output})
+        endforeach()
+        list(APPEND SOURCES orbit_metal.cpp metal_device.mm)
+        set_source_files_properties(metal_device.mm PROPERTIES
+            COMPILE_OPTIONS "-std=c++20;-fobjc-arc;-Wno-c23-extensions;--embed-dir=${SIMPLE_METAL_DIR}"
+            OBJECT_DEPENDS "${SIMPLE_METAL_PROGRAMS}")
+    endif()
 
     if(SIMPLE_ENABLE_CGAL)
         add_library(stl_wall_cgal STATIC wall/stl_wall_cgal.cpp)
@@ -175,8 +197,14 @@ list(APPEND SOURCES
     endif()
 
     if(SIMPLE_ENABLE_CUDA)
-        target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_CUDA_NATIVE)
+        target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_CUDA_NATIVE
+            SIMPLE_ENABLE_GPU)
         target_link_libraries(simple PUBLIC simple_cuda_native_rk54 simple_cuda_euler)
+    endif()
+    if(SIMPLE_ENABLE_METAL)
+        target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_METAL SIMPLE_ENABLE_GPU)
+        target_link_libraries(simple PUBLIC "-framework Metal" "-framework CoreGraphics"
+            "-framework Foundation" objc)
     endif()
 
     target_include_directories(simple PUBLIC

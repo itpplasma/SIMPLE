@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "spline_field.h"
+#include "trace_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,26 +12,6 @@ extern "C" {
 
 /* Midpoint step of the guiding centre in single precision, one marker per lane of the
    vector registers. Radius, angles, p_phi and p_theta are carried in double precision. */
-
-struct simple_simd_marker {
-  double z[4]; /* r, theta, phi, p_phi. r is an extrapolation, p_theta decides it. */
-  double pth, mu, ro0, dt;
-  int64_t id; /* selects the random numbers of the collisions */
-};
-
-/* Collisions with the background, tabulated over the radius (see CollisionTable). They act
-   after every `interval` steps and after the last one, never if interval is 0. */
-struct simple_collision_table {
-  const float *rows;
-  int num_points, interval;
-  int mode; /* 1 full operator, 2 without pitch scattering, 3 drag only, 4 pitch scattering
-               only, 5 Lorentz operator of constant rate */
-  double x_min, inv_h_step;
-  double lorentz_rate;
-  double substep_fraction; /* largest relative change of the velocity in a substep */
-  double thermal_stop;     /* E/T of the first species below which a trace ends */
-  int64_t seed;
-};
 
 /* The callbacks of the calling thread. next writes a marker, a simple_simd_marker or
    simple_fo_marker, and returns the number of its steps, or 0 when none is left. step
@@ -68,9 +49,9 @@ int simple_collide(const struct simple_collision_table *collisions, double x, do
 int simple_collide_velocity(const struct simple_collision_table *collisions, double x,
                             double tau, int64_t id, int64_t index, double *v);
 
-/* simple_simd_trace on the CUDA device. contexts has one entry per host thread, each of which serves
-   `lanes` markers at once. Returns a CUDA error code. */
-int simple_simd_trace_cuda(const void *tracer,
+/* simple_simd_trace on the GPU. contexts has one entry per host thread, each of which
+   serves `lanes` markers at once. Returns 0 or the error code of the device. */
+int simple_simd_trace_gpu(const void *tracer,
                            const struct simple_trace_callbacks *callbacks, int threads,
                            int lanes, void *const *contexts);
 

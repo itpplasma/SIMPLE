@@ -9,13 +9,13 @@
 
 #include "collision_step.h"
 
-namespace {
+SHARED_STEPS {
 
 // Largest Newton correction, relative to the minor radius, at which the field is taken.
-constexpr double kTolerance = 1e-5;
-constexpr int kMaxIterations = 6;
+CONSTANT double kTolerance(1e-5);
+CONSTANT int kMaxIterations = 6;
 // The scalar step takes over next to the axis and where the guiding centre may be lost.
-constexpr double kInner = 0.03, kOuter = 0.999;
+CONSTANT double kInner(0.03), kOuter(0.999);
 
 struct Lanes {
   D x[3], v[3], u[3], dv[3], push[3];
@@ -24,9 +24,9 @@ struct Lanes {
   uint64_t id[L];
 };
 
-AI void sincos(const D &angle, V &s, V &c) {
+AI void sincos(const D angle, LOCAL V &s, LOCAL V &c) {
   const D q = dfloor(angle * D(2.0 / 3.14159265358979323846) + D(0.5));
-  const V x = low(angle - q * D(1.57079632679489661923));
+  const V x = low(angle - q * D(PRECISE(1.5707963705062866, -4.3711390001862426e-08)));
   const V y = x * x;
   const V sine = x + x * y * (V(-1.6666654611e-1) + y * (V(8.3321608736e-3) +
                                                          y * V(-1.9515295891e-4)));
@@ -47,8 +47,8 @@ struct Chart {
   V bmod, dbmod[3], along[3], inverse[9], c, s, du[3];
 };
 
-SIMPLE_OUTLINE void chart_v(const FoField &F, const D u[3], const D x[3],
-                                       Chart &g) {
+SIMPLE_OUTLINE void chart_v(LOCAL const FoField &F, const D u[3], const D x[3],
+                                       LOCAL Chart &g) {
   const D at[3] = {u[0], u[1] - dfloor(u[1] * D(1.0 / kTwoPi)) * D(kTwoPi),
                    u[2] - dfloor(u[2] * D(1.0 / F.grid.phi_period)) * D(F.grid.phi_period)};
   V y[4], dy[12];
@@ -61,7 +61,7 @@ SIMPLE_OUTLINE void chart_v(const FoField &F, const D u[3], const D x[3],
   const V er[3] = {dy[0], dy[3], dy[6]}, et[3] = {dy[1], dy[4], dy[7]};
   const V ep[3] = {dy[2] - y[1] - V(F.origin[1]), dy[5] + y[0] + V(F.origin[0]),
                    dy[8]};
-  V *gr = g.inverse, *gt = gr + 3, *gp = gr + 6;
+  LOCAL V *gr = g.inverse, *gt = gr + 3, *gp = gr + 6;
   cross(et, ep, gr);
   cross(ep, er, gt);
   cross(er, et, gp);
@@ -80,7 +80,7 @@ SIMPLE_OUTLINE void chart_v(const FoField &F, const D u[3], const D x[3],
 
 // The flux coordinates u of the position x near the last push. turned is the distance in
 // the rotated frame of the chart. Returns the lanes that have such a push.
-AI M predict(const Lanes &G, const D x[3], D u[3], V turned[3]) {
+AI M predict(LOCAL const Lanes &G, const D x[3], D u[3], V turned[3]) {
   V dx[3];
   for (int k = 0; k < 3; ++k) dx[k] = low(x[k] - G.push[k]);
   turned[0] = G.c * dx[0] + G.s * dx[1];
@@ -94,7 +94,7 @@ AI M predict(const Lanes &G, const D x[3], D u[3], V turned[3]) {
 }
 
 // The magnetic field.
-AI void field_vector(const FoField &F, const Chart &g, V b[3]) {
+AI void field_vector(LOCAL const FoField &F, LOCAL const Chart &g, V b[3]) {
   const V scale = V(F.direction) * g.bmod / sqrt(dot3(g.along, g.along));
   b[0] = (g.c * g.along[0] - g.s * g.along[1]) * scale;
   b[1] = (g.s * g.along[0] + g.c * g.along[1]) * scale;
@@ -103,10 +103,10 @@ AI void field_vector(const FoField &F, const Chart &g, V b[3]) {
 
 // One step of the lanes in `take`. Changes and returns those that it can decide.
 template <bool kPauli>
-AI M step(const FoField &F, Lanes &G, const M &take) {
-  const D half = D(0.5) * G.dt;
+AI M step(LOCAL const FoField &F, LOCAL Lanes &G, const M take) {
+  const D half_step = D(0.5) * G.dt;
   D x[3], u[3];
-  for (int k = 0; k < 3; ++k) x[k] = G.x[k] + half * G.v[k];
+  for (int k = 0; k < 3; ++k) x[k] = G.x[k] + half_step * G.v[k];
   V turned[3];
   const M known = predict(G, x, u, turned);
   Chart g;
@@ -137,12 +137,12 @@ AI M step(const FoField &F, Lanes &G, const M &take) {
              g.dbmod[2] * g.inverse[6 + k];
     const V grad[3] = {g.c * a[0] - g.s * a[1], g.s * a[0] + g.c * a[1], a[2]};
     for (int k = 0; k < 3; ++k) {
-      kick[k] = half * G.mu * high(grad[k]);
+      kick[k] = half_step * G.mu * high(grad[k]);
       v[k] = v[k] - kick[k];
     }
   }
   D t[3], w[3], r[3];
-  for (int k = 0; k < 3; ++k) t[k] = G.qm * half * high(b[k]);
+  for (int k = 0; k < 3; ++k) t[k] = G.qm * half_step * high(b[k]);
   const D factor = D(2.0) / (D(1.0) + dot3(t, t));
   cross(v, t, w);
   for (int k = 0; k < 3; ++k) w[k] = (v[k] + w[k]) * factor;
@@ -167,7 +167,7 @@ AI M step(const FoField &F, Lanes &G, const M &take) {
   V offset[3];
   cross(b, vf, offset);
   const V radius = V(1.0) / (low(G.qm) * g.bmod * g.bmod);
-  const V end = low(u[0]) + g.du[0] + dot3(gradrho, vf) * low(half) -
+  const V end = low(u[0]) + g.du[0] + dot3(gradrho, vf) * low(half_step) -
                 dot3(gradrho, offset) * radius;
   const V larmor2 = dot3(gradrho, gradrho) * dot3(vf, vf) * radius * radius * g.bmod * g.bmod;
   good = good & (high(end + V(2.0) * larmor2) < D(kOuter));
@@ -184,7 +184,7 @@ AI M step(const FoField &F, Lanes &G, const M &take) {
     G.push[k] = sel(good, x[k], G.push[k]);
     if constexpr (kPauli) G.dv[k] = sel(good, dv[k], G.dv[k]);
     G.v[k] = sel(good, v[k], G.v[k]);
-    G.x[k] = sel(good, x[k] + half * v[k], G.x[k]);
+    G.x[k] = sel(good, x[k] + half_step * v[k], G.x[k]);
   }
   for (int k = 0; k < 9; ++k) G.inverse[k] = sel(now, g.inverse[k], G.inverse[k]);
   G.c = sel(now, g.c, G.c);
@@ -197,14 +197,14 @@ AI M step(const FoField &F, Lanes &G, const M &take) {
 // velocity, a Pauli particle that along the field and the magnetic moment. Returns the
 // lanes to trace on.
 template <bool kPauli>
-AI M kick(const FoField &F, Lanes &G, const M &take, const D &steps, const int64_t *index) {
+AI M kick(LOCAL const FoField &F, LOCAL Lanes &G, const M take, const D steps, LOCAL const int64_t *index) {
   Kick k;
   for (int l = 0; l < L; ++l) {
     k.id[l] = G.id[l];
     k.index[l] = index[l];
   }
   const D tau = steps * G.dt * D(kSqrt2);
-  const CollisionTable &T = F.grid.collisions;
+  LOCAL const CollisionTable &T = F.grid.collisions;
   Outcome end;
   D energy, start;
   if constexpr (kPauli) {
@@ -233,7 +233,7 @@ AI M kick(const FoField &F, Lanes &G, const M &take, const D &steps, const int64
   return end.finished & end.fast;
 }
 
-AI void put(const FoField &, Lanes &G, int l, const simple_fo_marker &m) {
+AI void put(LOCAL const FoField &, LOCAL Lanes &G, int l, LOCAL const simple_fo_marker &m) {
   for (int k = 0; k < 3; ++k) {
     G.x[k].set(l, m.x[k]);
     G.v[k].set(l, m.v[k]);
@@ -250,7 +250,7 @@ AI void put(const FoField &, Lanes &G, int l, const simple_fo_marker &m) {
 }
 
 // history of m is that before put.
-AI void read(const Lanes &G, int l, simple_fo_marker &m) {
+AI void read(LOCAL const Lanes &G, int l, LOCAL simple_fo_marker &m) {
   for (int k = 0; k < 3; ++k) {
     m.x[k] = G.x[k].get(l);
     m.v[k] = G.v[k].get(l);

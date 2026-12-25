@@ -5,10 +5,9 @@
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_canonical_step_system(const real pph, const real mu, const real ro0, const real dt, const real gap, const real gap_r, const real gap_t, const real gap_p, const real dth, const real dph, const real dpph, const real ath, const real ath_r, const real ath_t, const real ath_p, const real ath_rr, const real ath_rt, const real ath_rp, const real ath_tt, const real ath_tp, const real ath_pp, const real aphi, const real aphi_r, const real aphi_t, const real aphi_p, const real aphi_rr, const real aphi_rt, const real aphi_rp, const real aphi_tt, const real aphi_tp, const real aphi_pp, const real hth, const real hth_r, const real hth_t, const real hth_p, const real hth_rr, const real hth_rt, const real hth_rp, const real hth_tt, const real hth_tp, const real hth_pp, const real hph, const real hph_r, const real hph_t, const real hph_p, const real hph_rr, const real hph_rt, const real hph_rp, const real hph_tt, const real hph_tp, const real hph_pp, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, const real bmod_rr, const real bmod_rt, const real bmod_rp, const real bmod_tt, const real bmod_tp, const real bmod_pp, real* fvec1, real* fvec2, real* fvec3, real* fvec4, real* dpth, real* dpth_r, real* dpth_t, real* dpth_p, real* dpth_pph, real* jac11, real* jac21, real* jac31, real* jac41, real* jac12, real* jac22, real* jac32, real* jac42, real* jac13, real* jac23, real* jac33, real* jac43, real* jac14, real* jac24, real* jac34, real* jac44)
+void midpoint_canonical_step_system(const real pph, const real mu, const real ro0, const real dt, const real gap, const real gap_r, const real gap_t, const real gap_p, const real dth, const real dph, const real dpph, const real ath, const real ath_r, const real ath_t, const real ath_p, const real ath_rr, const real ath_rt, const real ath_rp, const real ath_tt, const real ath_tp, const real ath_pp, const real aphi, const real aphi_r, const real aphi_t, const real aphi_p, const real aphi_rr, const real aphi_rt, const real aphi_rp, const real aphi_tt, const real aphi_tp, const real aphi_pp, const real hth, const real hth_r, const real hth_t, const real hth_p, const real hth_rr, const real hth_rt, const real hth_rp, const real hth_tt, const real hth_tp, const real hth_pp, const real hph, const real hph_r, const real hph_t, const real hph_p, const real hph_rr, const real hph_rt, const real hph_rp, const real hph_tt, const real hph_tp, const real hph_pp, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, const real bmod_rr, const real bmod_rt, const real bmod_rp, const real bmod_tt, const real bmod_tp, const real bmod_pp, LOCAL real* fvec1, LOCAL real* fvec2, LOCAL real* fvec3, LOCAL real* fvec4, LOCAL real* dpth, LOCAL real* dpth_r, LOCAL real* dpth_t, LOCAL real* dpth_p, LOCAL real* dpth_pph, LOCAL real* jac11, LOCAL real* jac21, LOCAL real* jac31, LOCAL real* jac41, LOCAL real* jac12, LOCAL real* jac22, LOCAL real* jac32, LOCAL real* jac42, LOCAL real* jac13, LOCAL real* jac23, LOCAL real* jac33, LOCAL real* jac43, LOCAL real* jac14, LOCAL real* jac24, LOCAL real* jac34, LOCAL real* jac44)
 {
 
     const real tinv_hph = real(1.0) / hph;
@@ -269,7 +268,7 @@ struct midpoint_canonical_step_system_out {
     real jac44;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_canonical_step_system_out<real> midpoint_canonical_step_system(const midpoint_canonical_step_system_in<real> &in)
+SIMPLE_KERNEL midpoint_canonical_step_system_out<real> midpoint_canonical_step_system(LOCAL const midpoint_canonical_step_system_in<real> &in)
 {
     midpoint_canonical_step_system_out<real> out;
     midpoint_canonical_step_system(in.pph, in.mu, in.ro0, in.dt, in.gap, in.gap_r, in.gap_t, in.gap_p, in.dth, in.dph, in.dpph, in.ath, in.ath_r, in.ath_t, in.ath_p, in.ath_rr, in.ath_rt, in.ath_rp, in.ath_tt, in.ath_tp, in.ath_pp, in.aphi, in.aphi_r, in.aphi_t, in.aphi_p, in.aphi_rr, in.aphi_rt, in.aphi_rp, in.aphi_tt, in.aphi_tp, in.aphi_pp, in.hth, in.hth_r, in.hth_t, in.hth_p, in.hth_rr, in.hth_rt, in.hth_rp, in.hth_tt, in.hth_tp, in.hth_pp, in.hph, in.hph_r, in.hph_t, in.hph_p, in.hph_rr, in.hph_rt, in.hph_rp, in.hph_tt, in.hph_tp, in.hph_pp, in.bmod, in.bmod_r, in.bmod_t, in.bmod_p, in.bmod_rr, in.bmod_rt, in.bmod_rp, in.bmod_tt, in.bmod_tp, in.bmod_pp, &out.fvec1, &out.fvec2, &out.fvec3, &out.fvec4, &out.dpth, &out.dpth_r, &out.dpth_t, &out.dpth_p, &out.dpth_pph, &out.jac11, &out.jac21, &out.jac31, &out.jac41, &out.jac12, &out.jac22, &out.jac32, &out.jac42, &out.jac13, &out.jac23, &out.jac33, &out.jac43, &out.jac14, &out.jac24, &out.jac34, &out.jac44);
@@ -281,10 +280,9 @@ SIMPLE_KERNEL midpoint_canonical_step_system_out<real> midpoint_canonical_step_s
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_canonical_step_residual(const real pph, const real mu, const real ro0, const real dt, const real gap, const real gap_r, const real gap_t, const real gap_p, const real dth, const real dph, const real dpph, const real ath, const real ath_r, const real ath_t, const real ath_p, const real aphi, const real aphi_r, const real aphi_t, const real aphi_p, const real hth, const real hth_r, const real hth_t, const real hth_p, const real hph, const real hph_r, const real hph_t, const real hph_p, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, real* fvec1, real* fvec2, real* fvec3, real* fvec4, real* dpth, real* dpth_r, real* dpth_t, real* dpth_p, real* dpth_pph)
+void midpoint_canonical_step_residual(const real pph, const real mu, const real ro0, const real dt, const real gap, const real gap_r, const real gap_t, const real gap_p, const real dth, const real dph, const real dpph, const real ath, const real ath_r, const real ath_t, const real ath_p, const real aphi, const real aphi_r, const real aphi_t, const real aphi_p, const real hth, const real hth_r, const real hth_t, const real hth_p, const real hph, const real hph_r, const real hph_t, const real hph_p, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, LOCAL real* fvec1, LOCAL real* fvec2, LOCAL real* fvec3, LOCAL real* fvec4, LOCAL real* dpth, LOCAL real* dpth_r, LOCAL real* dpth_t, LOCAL real* dpth_p, LOCAL real* dpth_pph)
 {
 
     const real tinv_hph = real(1.0) / hph;
@@ -370,7 +368,7 @@ struct midpoint_canonical_step_residual_out {
     real dpth_pph;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_canonical_step_residual_out<real> midpoint_canonical_step_residual(const midpoint_canonical_step_residual_in<real> &in)
+SIMPLE_KERNEL midpoint_canonical_step_residual_out<real> midpoint_canonical_step_residual(LOCAL const midpoint_canonical_step_residual_in<real> &in)
 {
     midpoint_canonical_step_residual_out<real> out;
     midpoint_canonical_step_residual(in.pph, in.mu, in.ro0, in.dt, in.gap, in.gap_r, in.gap_t, in.gap_p, in.dth, in.dph, in.dpph, in.ath, in.ath_r, in.ath_t, in.ath_p, in.aphi, in.aphi_r, in.aphi_t, in.aphi_p, in.hth, in.hth_r, in.hth_t, in.hth_p, in.hph, in.hph_r, in.hph_t, in.hph_p, in.bmod, in.bmod_r, in.bmod_t, in.bmod_p, &out.fvec1, &out.fvec2, &out.fvec3, &out.fvec4, &out.dpth, &out.dpth_r, &out.dpth_t, &out.dpth_p, &out.dpth_pph);
@@ -382,10 +380,9 @@ SIMPLE_KERNEL midpoint_canonical_step_residual_out<real> midpoint_canonical_step
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_canonical_settled(const real pph, const real mu, const real ro0, const real dt, const real gap, const real gap_r, const real gap_t, const real gap_p, const real dth, const real dph, const real dpph, const real ath, const real ath_r, const real ath_t, const real ath_p, const real aphi, const real aphi_r, const real aphi_t, const real aphi_p, const real hth, const real hth_r, const real hth_t, const real hth_p, const real hph, const real hph_r, const real hph_t, const real hph_p, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, real* dr, real* vpar_end, real* hth_end, real* hph_end, real* bmod_end)
+void midpoint_canonical_settled(const real pph, const real mu, const real ro0, const real dt, const real gap, const real gap_r, const real gap_t, const real gap_p, const real dth, const real dph, const real dpph, const real ath, const real ath_r, const real ath_t, const real ath_p, const real aphi, const real aphi_r, const real aphi_t, const real aphi_p, const real hth, const real hth_r, const real hth_t, const real hth_p, const real hph, const real hph_r, const real hph_t, const real hph_p, const real bmod, const real bmod_r, const real bmod_t, const real bmod_p, LOCAL real* dr, LOCAL real* vpar_end, LOCAL real* hth_end, LOCAL real* hph_end, LOCAL real* bmod_end)
 {
 
     const real tinv_hph = real(1.0) / hph;
@@ -452,7 +449,7 @@ struct midpoint_canonical_settled_out {
     real bmod_end;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_canonical_settled_out<real> midpoint_canonical_settled(const midpoint_canonical_settled_in<real> &in)
+SIMPLE_KERNEL midpoint_canonical_settled_out<real> midpoint_canonical_settled(LOCAL const midpoint_canonical_settled_in<real> &in)
 {
     midpoint_canonical_settled_out<real> out;
     midpoint_canonical_settled(in.pph, in.mu, in.ro0, in.dt, in.gap, in.gap_r, in.gap_t, in.gap_p, in.dth, in.dph, in.dpph, in.ath, in.ath_r, in.ath_t, in.ath_p, in.aphi, in.aphi_r, in.aphi_t, in.aphi_p, in.hth, in.hth_r, in.hth_t, in.hth_p, in.hph, in.hph_r, in.hph_t, in.hph_p, in.bmod, in.bmod_r, in.bmod_t, in.bmod_p, &out.dr, &out.vpar_end, &out.hth_end, &out.hph_end, &out.bmod_end);

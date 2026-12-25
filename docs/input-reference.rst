@@ -288,12 +288,12 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``'off'``
-     - GPU execution is configured in the same namelist as the CPU run. Native CUDA with the midpoint step is the default production path. The legacy OpenACC path remains available only when selected explicitly.
+     - GPU execution is configured in the same namelist as the CPU run. The midpoint step on the device of the build, CUDA or Metal, is the default production path. The legacy OpenACC path remains available only when selected explicitly.
    * - ``gpu_backend``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
-     - ``'cuda-native'``
+     - ``'auto'``
      -
    * - ``gpu_method``
      - ``character(len=16)``

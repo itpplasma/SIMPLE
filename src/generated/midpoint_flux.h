@@ -5,10 +5,9 @@
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_flux_step_system(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real aphi_rrr, const real sqg, const real sqg_r, const real sqg_t, const real sqg_p, const real sqg_rr, const real sqg_rt, const real sqg_rp, const real sqg_tt, const real sqg_tp, const real sqg_pp, const real bth, const real bth_r, const real bth_t, const real bth_p, const real bth_rr, const real bth_rt, const real bth_rp, const real bth_tt, const real bth_tp, const real bth_pp, const real bph, const real bph_r, const real bph_t, const real bph_p, const real bph_rr, const real bph_rt, const real bph_rp, const real bph_tt, const real bph_tp, const real bph_pp, real* fvec1, real* fvec2, real* fvec3, real* fvec4, real* dpth, real* dpth_r, real* dpth_t, real* dpth_p, real* dpth_pph, real* jac11, real* jac21, real* jac31, real* jac41, real* jac12, real* jac22, real* jac32, real* jac42, real* jac13, real* jac23, real* jac33, real* jac43, real* jac14, real* jac24, real* jac34, real* jac44)
+void midpoint_flux_step_system(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real aphi_rrr, const real sqg, const real sqg_r, const real sqg_t, const real sqg_p, const real sqg_rr, const real sqg_rt, const real sqg_rp, const real sqg_tt, const real sqg_tp, const real sqg_pp, const real bth, const real bth_r, const real bth_t, const real bth_p, const real bth_rr, const real bth_rt, const real bth_rp, const real bth_tt, const real bth_tp, const real bth_pp, const real bph, const real bph_r, const real bph_t, const real bph_p, const real bph_rr, const real bph_rt, const real bph_rp, const real bph_tt, const real bph_tp, const real bph_pp, LOCAL real* fvec1, LOCAL real* fvec2, LOCAL real* fvec3, LOCAL real* fvec4, LOCAL real* dpth, LOCAL real* dpth_r, LOCAL real* dpth_t, LOCAL real* dpth_p, LOCAL real* dpth_pph, LOCAL real* jac11, LOCAL real* jac21, LOCAL real* jac31, LOCAL real* jac41, LOCAL real* jac12, LOCAL real* jac22, LOCAL real* jac32, LOCAL real* jac42, LOCAL real* jac13, LOCAL real* jac23, LOCAL real* jac33, LOCAL real* jac43, LOCAL real* jac14, LOCAL real* jac24, LOCAL real* jac34, LOCAL real* jac44)
 {
 
     const real tr_sigma = r * sigma;
@@ -397,7 +396,7 @@ struct midpoint_flux_step_system_out {
     real jac44;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_flux_step_system_out<real> midpoint_flux_step_system(const midpoint_flux_step_system_in<real> &in)
+SIMPLE_KERNEL midpoint_flux_step_system_out<real> midpoint_flux_step_system(LOCAL const midpoint_flux_step_system_in<real> &in)
 {
     midpoint_flux_step_system_out<real> out;
     midpoint_flux_step_system(in.r, in.pph, in.sigma, in.mu, in.ro0, in.torflux, in.dt, in.gap, in.gap_r, in.dth, in.dph, in.dpph, in.aphi, in.aphi_r, in.aphi_rr, in.aphi_rrr, in.sqg, in.sqg_r, in.sqg_t, in.sqg_p, in.sqg_rr, in.sqg_rt, in.sqg_rp, in.sqg_tt, in.sqg_tp, in.sqg_pp, in.bth, in.bth_r, in.bth_t, in.bth_p, in.bth_rr, in.bth_rt, in.bth_rp, in.bth_tt, in.bth_tp, in.bth_pp, in.bph, in.bph_r, in.bph_t, in.bph_p, in.bph_rr, in.bph_rt, in.bph_rp, in.bph_tt, in.bph_tp, in.bph_pp, &out.fvec1, &out.fvec2, &out.fvec3, &out.fvec4, &out.dpth, &out.dpth_r, &out.dpth_t, &out.dpth_p, &out.dpth_pph, &out.jac11, &out.jac21, &out.jac31, &out.jac41, &out.jac12, &out.jac22, &out.jac32, &out.jac42, &out.jac13, &out.jac23, &out.jac33, &out.jac43, &out.jac14, &out.jac24, &out.jac34, &out.jac44);
@@ -409,10 +408,9 @@ SIMPLE_KERNEL midpoint_flux_step_system_out<real> midpoint_flux_step_system(cons
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_flux_step_residual(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real sqg, const real sqg_r, const real sqg_t, const real sqg_p, const real bth, const real bth_r, const real bth_t, const real bth_p, const real bph, const real bph_r, const real bph_t, const real bph_p, real* fvec1, real* fvec2, real* fvec3, real* fvec4, real* dpth, real* dpth_r, real* dpth_t, real* dpth_p, real* dpth_pph)
+void midpoint_flux_step_residual(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real sqg, const real sqg_r, const real sqg_t, const real sqg_p, const real bth, const real bth_r, const real bth_t, const real bth_p, const real bph, const real bph_r, const real bph_t, const real bph_p, LOCAL real* fvec1, LOCAL real* fvec2, LOCAL real* fvec3, LOCAL real* fvec4, LOCAL real* dpth, LOCAL real* dpth_r, LOCAL real* dpth_t, LOCAL real* dpth_p, LOCAL real* dpth_pph)
 {
 
     const real tr_sigma = r * sigma;
@@ -527,7 +525,7 @@ struct midpoint_flux_step_residual_out {
     real dpth_pph;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_flux_step_residual_out<real> midpoint_flux_step_residual(const midpoint_flux_step_residual_in<real> &in)
+SIMPLE_KERNEL midpoint_flux_step_residual_out<real> midpoint_flux_step_residual(LOCAL const midpoint_flux_step_residual_in<real> &in)
 {
     midpoint_flux_step_residual_out<real> out;
     midpoint_flux_step_residual(in.r, in.pph, in.sigma, in.mu, in.ro0, in.torflux, in.dt, in.gap, in.gap_r, in.dth, in.dph, in.dpph, in.aphi, in.aphi_r, in.aphi_rr, in.sqg, in.sqg_r, in.sqg_t, in.sqg_p, in.bth, in.bth_r, in.bth_t, in.bth_p, in.bph, in.bph_r, in.bph_t, in.bph_p, &out.fvec1, &out.fvec2, &out.fvec3, &out.fvec4, &out.dpth, &out.dpth_r, &out.dpth_t, &out.dpth_p, &out.dpth_pph);
@@ -539,10 +537,9 @@ SIMPLE_KERNEL midpoint_flux_step_residual_out<real> midpoint_flux_step_residual(
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void midpoint_flux_settled(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real sqg, const real sqg_r, const real sqg_t, const real sqg_p, const real bth, const real bth_r, const real bth_t, const real bth_p, const real bph, const real bph_r, const real bph_t, const real bph_p, real* dr, real* vpar_end, real* hth_end, real* hph_end, real* bmod_end)
+void midpoint_flux_settled(const real r, const real pph, const real sigma, const real mu, const real ro0, const real torflux, const real dt, const real gap, const real gap_r, const real dth, const real dph, const real dpph, const real aphi, const real aphi_r, const real aphi_rr, const real sqg, const real sqg_r, const real sqg_t, const real sqg_p, const real bth, const real bth_r, const real bth_t, const real bth_p, const real bph, const real bph_r, const real bph_t, const real bph_p, LOCAL real* dr, LOCAL real* vpar_end, LOCAL real* hth_end, LOCAL real* hph_end, LOCAL real* bmod_end)
 {
 
     const real tr_sigma = r * sigma;
@@ -627,7 +624,7 @@ struct midpoint_flux_settled_out {
     real bmod_end;
 };
 template <typename real>
-SIMPLE_KERNEL midpoint_flux_settled_out<real> midpoint_flux_settled(const midpoint_flux_settled_in<real> &in)
+SIMPLE_KERNEL midpoint_flux_settled_out<real> midpoint_flux_settled(LOCAL const midpoint_flux_settled_in<real> &in)
 {
     midpoint_flux_settled_out<real> out;
     midpoint_flux_settled(in.r, in.pph, in.sigma, in.mu, in.ro0, in.torflux, in.dt, in.gap, in.gap_r, in.dth, in.dph, in.dpph, in.aphi, in.aphi_r, in.aphi_rr, in.sqg, in.sqg_r, in.sqg_t, in.sqg_p, in.bth, in.bth_r, in.bth_t, in.bth_p, in.bph, in.bph_r, in.bph_t, in.bph_p, &out.dr, &out.vpar_end, &out.hth_end, &out.hph_end, &out.bmod_end);

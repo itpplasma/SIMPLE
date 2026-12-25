@@ -113,11 +113,11 @@ module params
     !> it, 'midpoint64' traces every marker in double precision.
     character(16) :: cpu_method = 'midpoint'
 
-    ! GPU execution is configured in the same namelist as the CPU run. Native
-    ! CUDA with the midpoint step is the default production path. The legacy
+    ! GPU execution is configured in the same namelist as the CPU run. The midpoint
+    ! step on the device of the build, CUDA or Metal, is the default production path. The legacy
     ! OpenACC path remains available only when selected explicitly.
     character(16) :: gpu_mode = 'off'
-    character(16) :: gpu_backend = 'cuda-native'
+    character(16) :: gpu_backend = 'auto'
     character(16) :: gpu_method = 'auto'
     character(16) :: gpu_start_coordinates = 'reference'
     logical :: gpu_landreman = .false.
@@ -631,9 +631,9 @@ contains
         end select
 
         select case (trim(gpu_backend))
-        case ('openacc', 'cuda-native', 'auto')
+        case ('openacc', 'cuda-native', 'metal', 'auto')
         case default
-            error stop 'gpu_backend must be openacc, cuda-native, or auto'
+            error stop 'gpu_backend must be openacc, cuda-native, metal, or auto'
         end select
 
         if (all(cpu_method /= ['midpoint  ', 'midpoint64'])) &

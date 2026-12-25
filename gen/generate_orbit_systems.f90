@@ -1362,8 +1362,11 @@ contains
         text = replaced(text, 'struct '//name, HEAD//'struct '//name)
         text = replaced(text, '    '//name//'_out out;', &
                         '    '//name//'_out<real> out;')
-       text = replaced(text, 'const '//name//'_in &in', 'const '//name//'_in<real> &in')
+        text = replaced(text, 'const '//name//'_in &in', &
+                        'LOCAL const '//name//'_in<real> &in')
+        text = replaced(text, 'double* ', 'LOCAL double* ')
         text = replaced(text, 'double', 'real')
+        text = replaced(text, '#include <math.h>'//new_line('a'), '')
     end function as_template
 
     !> Wrap the floating-point literals of a C source: 0.5 becomes real(0.5).
