@@ -23,7 +23,7 @@ program test_explicit_integmodes
     use, intrinsic :: iso_fortran_env, only: dp => real64, error_unit
     use orbit_symplectic, only: symplectic_integrator_t, orbit_sympl_init, &
                                 orbit_timestep_sympl
-    use orbit_symplectic_base, only: RADAU15, GBS16, CASHKARP45, TDRK24, TDRK24A
+    use orbit_symplectic_base, only: RADAU15, GBS16, CASHKARP45, RK4, TDRK24, TDRK24A
     use field_can_mod, only: eval_field => evaluate, field_can_from_name, &
                              field_can_t, field_can_init, get_val
 
@@ -90,6 +90,22 @@ program test_explicit_integmodes
     if (.not. (rate > 3.0_dp)) then
         write (error_unit, '(a,f6.2)') &
             '  fixed-step TDRK energy drift decays below order 3: ', rate
+        nfail = nfail + 1
+    end if
+
+    ! RK4 with fixed steps: fourth order towards the adaptive solution at tight tolerance.
+    ! H stays constant along it, but its error alone would not see a wrong stage position.
+    call trace(GBS16, 1.0e-13_dp, 1, ztight(:, 2), htight(1), nfail, 'Bulirsch-Stoer')
+    ns = [32, 64, 128]
+    do j = 1, 3
+        call trace(RK4, 1.0e-6_dp, ns(j), ztight(:, 1), htight(1), nfail, 'RK4')
+        err(j) = maxval(abs(ztight(:, 1) - ztight(:, 2)))
+    end do
+    rate = log(err(1)/err(3))/log(4.0_dp)
+    write (*, '(a,3es10.3,a,f6.2,a,es10.3)') '  RK4 error at h, h/2, h/4 = ', err, &
+        '   observed order ', rate, '   |dH/H| ', htight(1)
+    if (.not. (rate > 3.7_dp .and. rate < 4.6_dp)) then
+        write (error_unit, '(a,f6.2)') '  RK4 is not of order 4: ', rate
         nfail = nfail + 1
     end if
 

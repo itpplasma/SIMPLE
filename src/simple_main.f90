@@ -70,7 +70,7 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
                                      stl_wall_finalize, &
                                      stl_wall_first_hit_segment_with_normal
     use libneo_coordinates, only: chartmap_coordinate_system_t
-    use orbit_symplectic_base, only: symplectic_integrator_t, &
+    use orbit_symplectic_base, only: symplectic_integrator_t, RK4, &
                                      SYMPLECTIC_STEP_BOUNDARY, &
                               SYMPLECTIC_STEP_OUTSIDE_DOMAIN, SYMPLECTIC_STEP_MAXITER, &
                     SYMPLECTIC_STEP_LINEAR_SOLVE, SYMPLECTIC_STEP_EVENT_NOT_CONVERGED, &
@@ -148,6 +148,9 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     !> scattering, 4 pitch scattering only (collision_model full_no_pitch,
     !> pitch_only), for isolating one term against another code.
     integer :: full_operator_mode = 1
+
+    ! |H/H(0) - 1| of the guiding centre at the end of each orbit, -1 if not traced (RK4).
+    real(dp), allocatable :: energy_error(:)
 
 contains
 
@@ -382,11 +385,16 @@ contains
                 ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
             call progress_init(checkpoint_interval, &
                                mpi_owned_count(mpi_rank, ntestpart))
+            ! Only the explicit scheme has an energy error that grows with the trace time.
+            if (allocated(energy_error)) deallocate (energy_error)
+            if (integmode == RK4 .and. orbit_model == ORBIT_GC .and. .not. swcoll) &
+                allocate (energy_error(ntestpart), source=-1.0_dp)
             call trace_parallel(norb)
             call progress_finalize
         end if
         call print_phase_time('Particle tracing completed')
         if (isw_field_type == SPECTRE) call print_fo_switch_stats
+        if (allocated(energy_error)) call report_energy_error
 
         call gather_results
         if (mpi_is_root()) then
@@ -396,6 +404,20 @@ contains
 
         call stl_wall_finalize(wall)
     end subroutine main
+
+    subroutine report_energy_error
+        real(dp) :: largest
+        integer :: k, traced
+
+        traced = count(energy_error >= 0.0_dp)
+        if (traced == 0) return
+        largest = maxval(energy_error)
+        print '(a,es8.1,a)', ' RK4: largest relative energy error ', largest
+        do k = 2, 5
+          print '(a,es8.1,a,f8.4)', ' RK4: fraction of markers above ', 10.0_dp**(-k), &
+                ': ', count(energy_error > 10.0_dp**(-k))/real(traced, dp)
+        end do
+    end subroutine report_energy_error
 
     subroutine print_fo_switch_stats
         use spectre_sympl_orbit, only: sympl_fo_stats, sympl_fo_fallback_stats
@@ -583,7 +605,7 @@ contains
     logical function symplectic_guiding_centre()
         use magfie_sub, only: TEST
 
-        symplectic_guiding_centre = integmode > 0
+        symplectic_guiding_centre = integmode > 0 .and. integmode /= RK4
         if (trim(gpu_mode) == 'production') then
             select case (trim(gpu_method))
             case ('euler', 'midpoint')
@@ -2715,7 +2737,7 @@ contains
         real(dp), intent(out) :: orbit_times(:) ! (ntimstep)
 
         real(dp), dimension(5) :: z
-        real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step
+        real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step, energy_start
         integer :: it, ierr_orbit, it_final, it_f
         integer :: first_unresolved_it, hold_streak
         integer(8) :: kt
@@ -2767,6 +2789,7 @@ contains
             call init_fo(anorb%fo, z, dtaumin)
         else if (integmode > 0) then
             call init_sympl(anorb%si, anorb%f, z, dtaumin, dtaumin, relerr, integmode)
+            energy_start = anorb%f%H
             if (isw_field_type == SPECTRE) &
                 anorb%si%warning_factor = symplectic_spectre_newton_warning_factor
         end if
@@ -2904,6 +2927,8 @@ contains
                 call nbi_tally_drift(ipart, z, (exit_step - real(kt, dp))*dtaumin/v0)
             call nbi_tally_end(ipart, thermalized_exit, physical_exit)
         end if
+        if (allocated(energy_error) .and. (physical_exit .or. .not. faulted)) &
+            energy_error(ipart) = abs(anorb%f%H/energy_start - 1.0_dp)
         !$omp critical
         call integ_to_ref(z(1:3), zend(1:3, ipart))
         zend(4:5, ipart) = z(4:5)
