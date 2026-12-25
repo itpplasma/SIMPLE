@@ -101,6 +101,18 @@ def main():
 
     fine = run(simple_x, chartmap, steps)
     assert fine.returncode == 0, fine.stdout[-3000:]
+    # Symplectic Euler passes the same limit with a warning that names 0.4/0.06 times the steps.
+    assert "symplectic Euler" not in fine.stdout, fine.stdout[-3000:]
+    for euler in (1, 2):
+        warned = run(simple_x, chartmap, steps, integmode=euler)
+        named = re.search(r"symplectic Euler .*npoiper2 >= (\d+)", warned.stdout)
+        assert warned.returncode == 0 and named, warned.stdout[-3000:]
+        enough = int(named.group(1))
+        assert abs(enough * 0.06 / 0.4 - expected) <= 1 + 0.03 * expected, enough
+        quiet = run(simple_x, chartmap, enough, integmode=euler)
+        assert quiet.returncode == 0, quiet.stdout[-3000:]
+        assert "symplectic Euler" not in quiet.stdout, quiet.stdout[-3000:]
+
     # 32 times the trace time needs twice as many RK4 steps. SIMPLE stops before the trace,
     # so the times can be long enough for numbers that differ by more than the rounding.
     short, long = (
