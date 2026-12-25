@@ -123,6 +123,37 @@ devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one cas
 
 Use twice the limit for an error below 1 %, as for the midpoint rule.
 
+### Comparison of the integrators
+
+Use the midpoint rule for alpha losses. It needs the fewest steps for a given error of the symplectic methods,
+and it alone keeps its step limit for long traces. Alphas of 2048 that are lost in one run but not in the midpoint
+run with 256 steps, after 5 ms in canonical flux coordinates, only in the run + only in the reference:
+
+| Field | Method | $N=24$ | 32 | 48 | 64 | 128 | 256 |
+|---|---|---|---|---|---|---|---|
+| quasi-isodynamic, 2 periods, $\beta$ = 0.5 %, 180 lost | midpoint | 6+4 | 3+3 | 2+0 | 2+0 | 0+0 | |
+| | Euler, `integmode = 1` | 51+25 | 41+20 | 29+15 | 23+14 | 13+6 | 5+4 |
+| | Euler, `integmode = 2` | 53+26 | 42+23 | 22+13 | 18+12 | 8+9 | 3+3 |
+| | RK4 | 0+0 | 0+0 | 0+0 | 0+0 | 0+0 | 0+0 |
+| quasi-isodynamic, 3 periods, $\beta$ = 2.5 %, 142 lost | midpoint | | 5+3 | 2+2 | 1+1 | 2+0 | |
+| | Euler, `integmode = 1` | | | | 8+9 | 2+7 | 5+3 |
+| | Euler, `integmode = 2` | | | | 13+5 | 5+2 | 1+2 |
+| | RK4 | | 2+1 | 4+2 | 2+2 | 3+1 | 3+1 |
+
+An Euler step is 1.5 times cheaper than a midpoint step, but the same error takes 4 to 10 times as many steps.
+Time for 512 alphas, 1 ms and 128 steps in the first field on 8 threads of a Ryzen 9 5950X:
+
+| Method | canonical flux | Boozer |
+|---|---|---|
+| midpoint, single precision (default) | 0.36 s | 0.20 s |
+| midpoint, double precision | 1.65 s | 1.24 s |
+| Euler, `integmode = 1` and `2` | 1.1 s | 0.9 s |
+| RK4 | 1.3 s | 1.0 s |
+| RK45, `relerr = 1d-6` | 1.8 s | 1.3 s |
+
+Beyond guiding centres, 128 alphas for 0.5 ms in W7-X take 0.22 s as guiding centres (midpoint, double precision, 128 steps),
+0.73 s as Pauli particles (512 steps) and 6.2 s as full orbits (4096 steps).
+
 ### GPU
 
 `gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer, canonical flux,
