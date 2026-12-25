@@ -49,10 +49,12 @@ can resonate with the field period, and markers are then lost spuriously. For 3.
 19 field periods and aspect ratio 10.5 needs 270, and a device with four field
 periods and aspect ratio 73 needs 328.
 
-A Pauli marker whose $v_\perp$ exceeds $0.1\,v$ ends with exit code 105 and is never
-counted as lost. Its $v_\perp$ is the drift velocity, of order $v\rho_L/R_0$. Larger values
-come from the undamped odd-even mode of the Boris scheme, which a field that varies
-within one step excites.
+The $v_\perp$ of a Pauli particle is the drift velocity, of order $v\rho_L/R_0$.
+A field that varies within one step can also excite the undamped odd-even mode of the
+Boris scheme, a spurious gyration. When $v_\perp$ exceeds $0.1\,v$, SIMPLE restarts
+the particle on its guiding centre with the same energy and magnetic moment. The
+restarts are counted as `cpp_restart` in the progress line. Many of them mean that the
+step is too large.
 
 ## LCFS event location
 
