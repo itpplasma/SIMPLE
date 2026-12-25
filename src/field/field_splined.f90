@@ -48,6 +48,7 @@ module field_splined
         logical :: initialized = .false.
         logical :: regular_cartesian_direction = .false.
         class(coordinate_scaling_t), allocatable :: direction_scaling
+        logical :: flux_surfaces = .false.   ! the first coordinate labels flux surfaces
     contains
         procedure :: evaluate => splined_evaluate
         procedure :: evaluate_with_der => splined_evaluate_with_der
@@ -194,6 +195,14 @@ contains
         class(coordinate_scaling_t), pointer :: selected_scaling
         type(sqrt_s_scaling_t), target :: sqrt_scaling
         type(identity_scaling_t), target :: identity_scaling
+
+        select type (source)
+        type is (vmec_field_t)
+            select type (ref_coords)
+            class is (vmec_coordinate_system_t)
+                field%flux_surfaces = .true.
+            end select
+        end select
 
         ! Only these two charts supply the exact basis-derivative capability.
         if (allocated(source%coords)) then

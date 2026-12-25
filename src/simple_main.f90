@@ -38,6 +38,7 @@ module simple_main
                       chart_boundary_kind, chart_boundary_kind_effective, &
                      wall_hit_normal_cart, wall_hit_cos_incidence, wall_hit_angle_rad, &
                   ntau_macro, kt_macro, checkpoint_interval, orbit_model, orbit_coord, &
+                      gc_rk4_general, &
                       gpu_mode, gpu_backend, gpu_method, gpu_start_coordinates, &
                       gpu_landreman, gpu_compact_init, gpu_t_block, gpu_loss_tau, &
                       gpu_maxloss, gpu_min_timestep, gpu_particle_profile, &
@@ -539,6 +540,8 @@ contains
 
     !> Select the integration field and the bmin/bmax cache for tracing.
     subroutine init_tracing_field
+        use orbit_rk4_general, only: set_gc_rk4, GC_RK45, GC_RK4_FIELD, GC_RK4_CARTESIAN
+        use params, only: ORBIT_COORD_CARTESIAN
         use magfie_sub, only: TEST, BOOZER, SPECTRE, init_magfie, spectre_field
         use boozer_radial_bound, only: report_radial_component
         use simple, only: warn_pauli_asymmetry
@@ -574,6 +577,9 @@ contains
         end if
         if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
             .not. gpu_compact_init) call report_radial_component(ro0)
+        call set_gc_rk4(merge(merge(GC_RK4_CARTESIAN, GC_RK4_FIELD, &
+                                    orbit_coord == ORBIT_COORD_CARTESIAN), &
+                              GC_RK45, gc_rk4_general))
         ! The surfaces of the excluded fields are not labelled by 0 < s < 1.
         if (orbit_model == ORBIT_GC .and. .not. gpu_compact_init .and. &
             isw_field_type /= TEST .and. isw_field_type /= SPECTRE) &
@@ -586,6 +592,7 @@ contains
         use orbit_symplectic_base, only: RK45, EXPL_IMPL_EULER, MIDPOINT
 
         method = integmode
+        if (gc_rk4_general) method = RK4
         if (trim(gpu_mode) == 'production') then
             select case (trim(gpu_method))
             case ('euler')
@@ -3405,7 +3412,7 @@ contains
 
     subroutine macrostep(anorb, z, kt, ierr_orbit, ntau_local, exit_step, &
                          hold_streak, numerical_hold_any, rk_recovery, ipart, x_prev_m)
-        use alpha_lifetime_sub, only: orbit_timestep_axis
+        use orbit_rk4_general, only: orbit_timestep_gc
         use profile_radius, only: profile_s
         use orbit_fo_boris, only: fo_state_t
         use orbit_symplectic, only: advance_symplectic_with_retry, &
@@ -3502,8 +3509,7 @@ contains
                                 rk_recovery_local%has_momentum_reference), ierr_orbit, &
                                                  recovery_method)
                 else
-                    call orbit_timestep_axis(z, dtaumin, dtaumin, relerr, &
-                                             ierr_orbit)
+                    call orbit_timestep_gc(z, dtaumin, relerr, ierr_orbit)
                 end if
                 z_step_end = z
                 if (rk_recovery_local%has_momentum_reference) then

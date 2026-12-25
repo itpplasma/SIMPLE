@@ -64,10 +64,11 @@ integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical
 !                                  23 = RK4 (fixed step, energy restored after each step),
 !                                  24 = TDRK (fixed step), 25 = TDRK (adaptive),
 !                                  -1 = RK45 without loading the field_input field object.
-!                                  Values > 0 require a canonical integ_coords (not 1 or 5)
+!                                  Values > 0 other than 23 require a canonical integ_coords (not 1 or 5)
 relerr = 1d-13                   ! relative tolerance of the implicit (Newton) and RK solves
 orbit_model = 0                  ! 0 = guiding center, 7 = full orbit (Boris pusher)
 orbit_coord = 0                  ! field of orbit_model = 7, 8: 1 = Boozer chartmap, 2 = coils in Cartesian position
+!                                  3 = Cartesian position for integmode = 23 with integ_coords = 1 or 5
 symplectic_newton_warning_mode = .true. ! .true.: accept bounded Newton corrections after maxit
 max_rk_recoveries = 1000          ! RK recoveries per marker before it counts as unresolved (#508)
 !                                  and retry failed steps (see DOC/config.md);
