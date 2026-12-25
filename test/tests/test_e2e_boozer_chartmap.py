@@ -272,7 +272,7 @@ def assert_matching_microstep(name: str, ref_stdout: str, chartmap_stdout: str) 
     # the wout. For the QA test case they differ by 1.2 percent, which feeds
     # linearly into dtaumin = 2*pi*rmajor*1e2/npoiper2 and ntau. 5 percent
     # bounds that geometric difference with margin while still catching the
-    # order-of-magnitude rmajor bugs this check was introduced for (350b0f2).
+    # order-of-magnitude rmajor bugs this check was introduced for (b746110).
     tol = 5.0e-2
     ref_dtaumin, ref_ntau = parse_tau_line(ref_stdout)
     chartmap_dtaumin, chartmap_ntau = parse_tau_line(chartmap_stdout)

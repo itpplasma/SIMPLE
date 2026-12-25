@@ -19,7 +19,7 @@ Machine, build and case
      - AMD Ryzen 9 5950X (16 cores, 32 hardware threads), 94 GiB RAM, Linux;
        shared workstation, clocks not locked
    * - SIMPLE
-     - ``ffd7f4a19740020b41df925da783fe9c7ed6515c``
+     - ``33aa8ca1b27fa151ee75877bdb5ff196087a0050``
    * - Dependencies
      - libneo ``f6090e8``, Fortnum ``1a52e13``, Fortplot ``5daec54``,
        Fortio ``38add03``

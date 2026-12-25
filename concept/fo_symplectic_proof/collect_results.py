@@ -11,7 +11,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 result = {
     'kernel_proof_commit': 'a27d1ec50d32e853b3ea0806e4662ed8d1be5b0c',
-    'source_base_commit': '45c0598',
+    'source_base_commit': '1f5bdbd',
     'reference_commit': '89babb30c0c42504cccd52ec8cfd7ab2d78d38e0',
     'source_sha256': hashlib.sha256((root / 'spectre_fo_gauss2.f90').read_bytes()).hexdigest(),
     'reference_sha256': hashlib.sha256((root / 'reference_gauss2.f90').read_bytes()).hexdigest(),

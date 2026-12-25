@@ -29,7 +29,7 @@ CURRENT_BUILD_DIR=${GOLDEN_RECORD_CUR_BUILD_DIR:-"$PROJECT_ROOT_CUR/build"}
 RUN_DIR_REF="$GOLDEN_RECORD_BASE_DIR/runs/run_$REF_VER"
 RUN_DIR_CUR="$GOLDEN_RECORD_BASE_DIR/runs/run_$CUR_VER"
 TEST_DATA_DIR="$GOLDEN_RECORD_BASE_DIR/test_data"
-GOLDEN_LIBNEO_REF=${GOLDEN_LIBNEO_REF:-15dd88956ae295274ae44b47a50a16d216036a21}
+GOLDEN_LIBNEO_REF=${GOLDEN_LIBNEO_REF:-bb51329c429b841dff19363919d995612ffedd0a}
 
 # Find test cases - they should be copied by CMake to the golden_record directory
 if [ -n "$SINGLE_CASE" ]; then
@@ -279,7 +279,7 @@ build() {
         fi
     fi
 
-    if ! git merge-base --is-ancestor cc5872a855820e6fa2065a5f9aa7e17604e45d77 HEAD; then
+    if ! git merge-base --is-ancestor 96fbb63eca01ab0a826ecf884b3814e011655aab HEAD; then
         local REFERENCE_PATCH
         for REFERENCE_PATCH in \
             "$SCRIPT_DIR/reference_patches/rejected_step_state.patch" \

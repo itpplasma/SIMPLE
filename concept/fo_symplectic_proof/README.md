@@ -24,7 +24,7 @@ its source hash and the executable field, derivative and map oracles.
 `results.json` and `proof-foundation.md` retain the original a27d1ec evidence;
 they are historical records, not a new run of the consolidated checkout. The
 later concept's results and caveats are described below. `EntryFrozen.lean`
-and `LieTruncation.lean` were recovered separately; their scope is in `PLAN.md` at 146b574c.
+and `LieTruncation.lean` were recovered separately; their scope is in `PLAN.md` at 1544807a.
 
 ## Map and scope
 
