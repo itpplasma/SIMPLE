@@ -19,6 +19,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   repo-hygiene:
-    uses: itpplasma/.github/.github/workflows/repo-hygiene.yml@104634c01aa669d542e8a26a34a50b6471fc19ce
+    uses: itpplasma/.github/.github/workflows/repo-hygiene.yml@ce7ac855a44a2532cd5dccf01f736ccffac4e528
     with:
-      hygiene-revision: 104634c01aa669d542e8a26a34a50b6471fc19ce
+      hygiene-revision: ce7ac855a44a2532cd5dccf01f736ccffac4e528
