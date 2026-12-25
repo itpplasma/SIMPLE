@@ -22,12 +22,7 @@ program generate_orbit_systems
     use fortgen_horner_emit, only: horner_kernel_spec_t, emit_horner_kernel
     use fortgen_kernel_target, only: HORNER_CUDA => TARGET_CUDA, TARGET_FORTRAN_CPU
     use fortgen_layout, only: rename_identifiers
-    use fortgen_program_parse, only: program_t, parse_program
-    use fortgen_program_ir, only: flat_t
-    use fortgen_program_flatten, only: instance_t, flatten_program
-    use fortgen_program_emit, only: emit_program_lanes, emit_lanes_support, &
-                                    emit_program_device, &
-                                    DEVICE_CUDA, DEVICE_METAL
+    use orbit_step_writer, only: write_gc_steps
     use fortgen_string, only: fg_str => str, fg_chars => chars
     use fortsym_string, only: str_t, str, chars, itoa, indexed, words
     implicit none
@@ -102,7 +97,7 @@ program generate_orbit_systems
     call emit_cuda_rates_covariant(output_dir)
     call emit_shared_quintic(output_dir)
     call emit_shared_collisions(output_dir)
-    call emit_steps(output_dir)
+    call write_gc_steps(file_text('gen/orbit_gc_program.f90'), formulas, output_dir)
 
     open (newunit=unit, file=trim(output_dir)//'/field_can_derivatives.inc', &
           status='replace', action='write')
@@ -1578,80 +1573,6 @@ contains
         end do
     end function elements
 
-    !> The midpoint step of gen/orbit_gc_program.f90 with the formulas of this file for
-    !> each kind of field.
-    subroutine emit_steps(output_dir)
-        character(*), intent(in) :: output_dir
-        character(6), parameter :: KINDS(4) = ['boozer', 'flux  ', 'meiss ', 'albert']
-        character(11), parameter :: STEPS(3) = ['double_step', 'gc_step    ', &
-                                                'gc_kick    ']
-        integer, parameter :: QUANTITIES(4) = [1, 3, 5, 5], POTENTIALS(4) = [0, 0, 2, 1]
-        type(program_t) :: program
-        type(instance_t) :: instance
-        character(:), allocatable :: message, text, interfaces
-        integer :: i, k, lanes, cuda, metal
-        logical :: ok
-
-        call parse_program(file_text('gen/orbit_gc_program.f90')//'module formulas'// &
-                           new_line('a')//'contains'//new_line('a')//formulas, &
-                           program, ok, message)
-        if (.not. ok) call stop_with(message)
-        open (newunit=lanes, file=trim(output_dir)//'/orbit_gc_lanes.inc', &
-              status='replace', action='write')
-        call emit_lanes_support(interfaces, text)
-        write (lanes, '(a)') text
-        open (newunit=cuda, file=trim(output_dir)//'/orbit_gc_lanes_head.inc', &
-              status='replace', action='write')
-        write (cuda, '(a)') interfaces
-        close (cuda)
-        open (newunit=cuda, file=trim(output_dir)//'/orbit_gc_steps.cuh', &
-              status='replace', action='write')
-        open (newunit=metal, file=trim(output_dir)//'/orbit_gc_steps.metal.h', &
-              status='replace', action='write')
-        instance%uniform = [fg_str('f'), fg_str('c')]
-        instance%kinds = [fg_str('wp=sp')]
-        call add_instance(program, instance, 'collide', '', [lanes, cuda, metal])
-        do k = 1, size(KINDS)
-            instance%bind = [fg_str('kind='//itoa(k - 1)), &
-                             fg_str('nq='//itoa(QUANTITIES(k))), &
-                             fg_str('np='//itoa(POTENTIALS(k)))]
-            instance%external = [fg_str('double_step=double_step_'//trim(KINDS(k))), &
-                                 fg_str('collide=collide')]
-            do i = 1, size(STEPS)
-                ! double_step first, which gc_step calls.
-                instance%out_of_line = i == 1
-                instance%kinds = [fg_str(trim(merge('wp=dp', 'wp=sp', i == 1)))]
-                call add_instance(program, instance, trim(STEPS(i)), &
-                                  '_'//trim(KINDS(k)), [lanes, cuda, metal])
-            end do
-        end do
-        close (lanes)
-        close (cuda)
-        close (metal)
-    end subroutine emit_steps
-
-    !> Write the instance of `procedure` named procedure//suffix for the vector lanes, CUDA
-    !> and Metal to units(1:3).
-    subroutine add_instance(program, instance, procedure, suffix, units)
-        type(program_t), intent(in) :: program
-        type(instance_t), intent(inout) :: instance
-        character(*), intent(in) :: procedure, suffix
-        integer, intent(in) :: units(3)
-        type(flat_t) :: flat
-        character(:), allocatable :: source, message
-        logical :: ok
-
-        instance%procedure = fg_str(procedure)
-        instance%name = fg_str(procedure//suffix)
-        call flatten_program(program, instance, flat, ok, message)
-        if (.not. ok) call stop_with(message)
-        call emit_program_lanes(flat, source)
-        write (units(1), '(a)') source
-        call emit_program_device(flat, DEVICE_CUDA, source)
-        write (units(2), '(a)') source
-        call emit_program_device(flat, DEVICE_METAL, source)
-        write (units(3), '(a)') source
-    end subroutine add_instance
 
     subroutine stop_with(message)
         character(*), intent(in) :: message

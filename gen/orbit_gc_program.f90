@@ -32,7 +32,14 @@ module orbit_gc_program
         real(sp) :: mean(8)
     end type gc_field_t
 
-    !> z = (r, theta, phi, p_phi). z(1) is an extrapolation, p_theta decides the radius.
+    !> A marker between two steps: z = (r, theta, phi, p_phi) with an extrapolated r, which
+    !> p_theta decides. id selects the random numbers of the collisions.
+    type :: gc_marker_t
+        real(dp) :: z(4), pth, mu, ro0, dt
+        integer(i8) :: id
+    end type gc_marker_t
+
+    !> A marker with the history of its steps. z(1) is an extrapolation, p_theta decides the radius.
     !> r_mid is the radius at the last midpoint, r_change its last two changes and
     !> increments(:, k) that of the angles and p_phi k steps ago.
     type :: gc_state_t
@@ -51,6 +58,18 @@ module orbit_gc_program
         real(wp) :: y(5), dy(3, 5), d2y(6, 5), da(3, 1), b(2), db(3, 2)
         real(wp) :: gap, dgap(3), pph, r, rho, sigma, label, dlabel(3), d2label(6)
     end type gc_point_t
+
+    !> What a call of the kernel of a device does with a marker: up to `steps` of its
+    !> `total` steps, of which it has taken `done`, starting without history if `fresh` is
+    !> not 0. The kernel returns the number of steps taken in `steps` and the reason for an
+    !> earlier end in `stopped`: STEP_REJECTED or TRACE_ENDED. The history stays in
+    !> element `slot` of an array on the device.
+    type :: trace_range_t
+        integer(i8) :: done, total
+        integer :: slot, steps, stopped, fresh
+    end type trace_range_t
+
+    integer, parameter :: STEP_REJECTED = 1, TRACE_ENDED = 2
 
     !> Collisions with a Maxwellian background. rows(:, point) over a uniform radial grid
     !> are for each of the three field species strength, speed ratio, energy ratio, log_ratio
@@ -177,29 +196,31 @@ contains
         end do
     end subroutine evaluate_profiles
 
-    !> Marker (z, p_theta, mu) with the constant ro0 and time step dt.
-    pure subroutine start_state(f, z, pth, mu, ro0, dt, id, s)
+    !> The marker m without a history if `take`.
+    pure subroutine gc_start(f, m, take, s)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: z(4), pth, mu, ro0, dt
-        integer(i8), intent(in) :: id
+        type(gc_marker_t), intent(in) :: m
+        logical, intent(in) :: take
         type(gc_state_t), intent(inout) :: s
 
-        s%z = z
-        s%pth = pth
-        s%mu = mu
-        s%inv_ro0 = 1.0_dp/ro0
-        s%dt = dt
-        s%r_mid = z(1)
-        s%r_change = 0.0_sp
-        s%increments = 0.0_sp
-        s%scale = real(abs(ro0/f%momentum), sp)
-        s%mu_sp = real(mu, sp)
-        s%ro0_sp = real(ro0, sp)
-        s%inv_ro0_sp = real(1.0_dp/ro0, sp)
-        s%dt_sp = real(dt, sp)
-        s%history = 0
-        s%id = id
-    end subroutine start_state
+        if (take) then
+            s%z = m%z
+            s%pth = m%pth
+            s%mu = m%mu
+            s%inv_ro0 = 1.0_dp/m%ro0
+            s%dt = m%dt
+            s%r_mid = m%z(1)
+            s%r_change = 0.0_sp
+            s%increments = 0.0_sp
+            s%scale = real(abs(m%ro0/f%momentum), sp)
+            s%mu_sp = real(m%mu, sp)
+            s%ro0_sp = real(m%ro0, sp)
+            s%inv_ro0_sp = real(1.0_dp/m%ro0, sp)
+            s%dt_sp = real(m%dt, sp)
+            s%history = 0
+            s%id = m%id
+        end if
+    end subroutine gc_start
 
     !> The field at the midpoint z of a step from p_theta = pth, with orders = 3 also what
     !> the Jacobian needs. With `precise`, wp = dp and a radius below zero continues the
@@ -990,5 +1011,52 @@ contains
             s%pth = s%pth + real(hth*(SQRT2*change_par), dp)
         end if
     end subroutine gc_kick
+
+    !> The steps of one call of the kernel of a device, with collisions after every
+    !> c%interval steps of the trace and after its last one.
+    pure subroutine gc_advance(kind, nq, np, collisions, f, c, m, range, s)
+        integer, intent(in) :: kind, nq, np
+        logical, intent(in) :: collisions
+        type(gc_field_t), intent(in) :: f
+        type(collisions_t), intent(in) :: c
+        type(gc_marker_t), intent(inout) :: m
+        type(trace_range_t), intent(inout) :: range
+        type(gc_state_t), intent(inout) :: s
+        integer :: k, taken, steps, status, allowed
+        integer(i8) :: done, index, interval
+        logical :: good, take
+
+        take = range%fresh /= 0
+        call gc_start(f, m, take, s)
+        take = .true.
+        interval = int(c%interval, i8)
+        allowed = range%steps
+        range%stopped = 0
+        taken = 0
+        do k = 1, allowed
+            call gc_step(kind, nq, np, f, s, take, good)
+            if (.not. good) then
+                range%stopped = STEP_REJECTED
+                exit
+            end if
+            taken = k
+            if (collisions) then
+                done = range%done + int(k, i8)
+                index = (done - 1_i8)/interval
+                if (done == (index + 1_i8)*interval .or. done == range%total) then
+                    steps = int(done - index*interval)
+                    call gc_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
+                    if (.not. good) then
+                        range%stopped = TRACE_ENDED
+                        exit
+                    end if
+                end if
+            end if
+        end do
+        range%steps = taken
+        m%z = s%z
+        m%pth = s%pth
+        m%mu = s%mu
+    end subroutine gc_advance
 
 end module orbit_gc_program
