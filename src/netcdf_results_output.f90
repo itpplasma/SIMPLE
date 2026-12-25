@@ -49,7 +49,7 @@ contains
             collision_model, nu_star_standard, &
             lorentz_major_radius_cm, lorentz_iota, lorentz_nu, &
             radial_electric_potential_slope, &
-            integmode, relerr, npoiper, npoiper2, &
+                          integmode, gc_rk4_general, relerr, npoiper, npoiper2, &
             boundary_event_fraction_tolerance, &
             boundary_event_radial_tolerance, &
             canonical_grid_nr, canonical_grid_ntheta, &
@@ -463,7 +463,8 @@ contains
         status = nf90_put_att(ncid, nf90_global, &
             'radial_electric_potential_slope', radial_electric_potential_slope)
         call check_nc(status, 'put_att radial_electric_potential_slope')
-        status = nf90_put_att(ncid, nf90_global, 'integmode', integmode)
+        status = nf90_put_att(ncid, nf90_global, 'integmode', &
+                              merge(23, integmode, gc_rk4_general))
         call check_nc(status, 'put_att integmode')
         status = nf90_put_att(ncid, nf90_global, 'relerr', relerr)
         call check_nc(status, 'put_att relerr')

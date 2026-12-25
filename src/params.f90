@@ -148,7 +148,9 @@ module params
     ! without flux coordinates. The VMEC file only labels surfaces and decides losses.
     integer, parameter :: ORBIT_COORD_BOOZER = 1
     integer, parameter :: ORBIT_COORD_COILS = 2
+    integer, parameter :: ORBIT_COORD_CARTESIAN = 3
     integer :: orbit_coord = 0
+    logical :: gc_rk4_general = .false.  ! set from integmode, not an input
 
     integer :: kpart = 0 ! progress counter for particles
 
@@ -409,12 +411,31 @@ contains
         end if
         rewind (defaults_unit)
         read (defaults_unit, nml=config)
+        gc_rk4_general = .false.
     end subroutine reset_config
+
+    !> RK4 needs no canonical coordinates. In VMEC and reference coordinates it steps the
+    !> equations of RK45 (integmode = 0).
+    subroutine select_rk4_equations
+        use magfie_sub, only: VMEC, REFCOORDS
+        use orbit_symplectic_base, only: RK4, RK45
+
+        if (integmode == RK4 .and. orbit_model == 0 .and. &
+            (isw_field_type == VMEC .or. isw_field_type == REFCOORDS)) then
+            integmode = RK45
+            gc_rk4_general = .true.
+        else if (integmode /= RK45) then
+            gc_rk4_general = .false.
+        end if
+       if (orbit_coord == ORBIT_COORD_CARTESIAN .and. .not. gc_rk4_general) error stop &
+            'orbit_coord=3 needs integmode=23, orbit_model=0 and integ_coords=1 or 5'
+    end subroutine select_rk4_equations
 
     subroutine finalize_config
         ! Resolve aliases, normalize and validate the current &config values.
         call warn_removed_config_keys
         call apply_config_aliases
+        call select_rk4_equations
 
         gpu_mode = to_lower(trim(gpu_mode))
         gpu_backend = to_lower(trim(gpu_backend))

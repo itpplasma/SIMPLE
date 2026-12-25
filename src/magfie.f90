@@ -254,6 +254,17 @@ end subroutine magfie_refcoords
         bmod = Bmod_local
         bder = dBmod/max(bmod, 1.0d-30)
 
+        if (field%flux_surfaces) then
+            ! B^i sqrt(g) = curl A needs no metric. The metric does not match the splines of h
+            ! between the nodes. Their product has a radial part as large as the drift, which
+            ! carries particles across the surfaces at the parallel velocity.
+            hctrvr = [0.0_dp, dAcov(3, 1) - dAcov(1, 3), dAcov(1, 2) - dAcov(2, 1)]
+            sqrtg = dot_product(hctrvr, hcovar)/bmod
+            hctrvr = hctrvr/(sqrtg*bmod)
+            call compute_hcurl(sqrtg, dhcov, hcurl)
+            return
+        end if
+
         call scaled_to_ref_coords(field%coords, x, u_ref, J)
         ! The field direction already evaluated the chart basis at this point.
         if (have_basis .and. all(u_dir == u_ref)) then

@@ -77,6 +77,24 @@ devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one cas
 Use twice the limit for an error below 1 %, as for the midpoint rule. `gpu_method = 'rk4'` is the same
 integrator on the GPU with single-precision rates.
 
+RK4 needs no canonical coordinates. In VMEC and reference coordinates (`integ_coords = 1` or `5`)
+`integmode = 23` steps the general guiding-centre equations and keeps the magnetic moment, and
+`orbit_coord = 3` steps the position there in Cartesian coordinates. CPU time and median end point
+difference of 64 alphas after 10 µs in a quasi-helical reactor from RK45 with a tolerance of 1e-13 in the same
+coordinates, with 256 steps:
+
+| Coordinates | CPU time (s) | Difference |
+|---|---|---|
+| Boozer (2) | 0.04 | |
+| Canonical flux (0), Meiss (3) | 0.06 | 2e-8 |
+| Albert (4) | 0.08 | |
+| Reference (5) | 0.16 | 4e-10 |
+| Reference (5), Cartesian position | 0.53 | 6e-8 |
+| VMEC (1) | 1.5 | 6e-7 |
+
+`integ_coords = 1` differentiates the VMEC field numerically. `integ_coords = 5` splines the same field and
+is the faster and more accurate choice.
+
 RK45 (`integmode = 0`) chooses its own step. Its error of the invariants grows linearly with the trace
 time, so the tolerance has to fall with it. SIMPLE stops unless
 

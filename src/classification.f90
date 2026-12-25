@@ -82,7 +82,7 @@ contains
         use find_bminmax_sub, only : get_bminmax
         use magfie_sub, only : magfie
         use plag_coeff_sub, only : plag_coeff
-        use alpha_lifetime_sub, only : orbit_timestep_axis
+        use orbit_rk4_general, only: orbit_timestep_gc
 
         type(tracer_t), intent(inout) :: anorb
         integer, intent(in) :: ipart
@@ -288,7 +288,7 @@ contains
             do ktau = 1, ntau_macro(it)
                 z_step_start = z
                 if (integmode <= 0) then
-                    call orbit_timestep_axis(z, dtaumin, dtaumin, relerr, ierr)
+                    call orbit_timestep_gc(z, dtaumin, relerr, ierr)
                     ! A chamber flag on a non-finite state is a numerical
                     ! failure, never an LCFS loss.
                     if (ierr == 1 .and. .not. all(is_finite(z))) ierr = 2
