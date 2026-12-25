@@ -482,11 +482,14 @@ if (ENABLE_OPENMP)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
     file(CREATE_LINK ${WOUT_FILE}
         ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd/wout.nc SYMBOLIC)
-    add_test(NAME test_orbit_simd COMMAND test_orbit_simd.x
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
-    set_tests_properties(test_orbit_simd PROPERTIES
-        LABELS "integration" TIMEOUT 120 PROCESSORS 3
-        ENVIRONMENT "OMP_DYNAMIC=FALSE")
+    foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert)
+        add_test(NAME test_orbit_simd_${COORDINATES}
+            COMMAND test_orbit_simd.x ${COORDINATES}
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
+        set_tests_properties(test_orbit_simd_${COORDINATES} PROPERTIES
+            LABELS "integration" TIMEOUT 120 PROCESSORS 3
+            ENVIRONMENT "OMP_DYNAMIC=FALSE")
+    endforeach()
     add_executable (test_separation_step_limit.x test_separation_step_limit.f90)
     target_link_libraries(test_separation_step_limit.x simple)
     add_test(NAME test_separation_step_limit COMMAND test_separation_step_limit.x
