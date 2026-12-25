@@ -1540,15 +1540,17 @@ if(SIMPLE_ENABLE_CUDA)
         LABELS "unit;gpu;cuda"
         TIMEOUT 120)
 
-    add_executable(test_cuda_midpoint.x test_cuda_midpoint.f90)
-    target_link_libraries(test_cuda_midpoint.x simple)
+    add_executable(test_cuda_fixed_step.x test_cuda_fixed_step.f90)
+    target_link_libraries(test_cuda_fixed_step.x simple)
     foreach(field boozer flux)
-        add_test(NAME test_cuda_midpoint_${field}
-            COMMAND test_cuda_midpoint.x ${field}
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-        set_tests_properties(test_cuda_midpoint_${field} PROPERTIES
-            LABELS "unit;gpu;cuda"
-            TIMEOUT 120)
+        foreach(method midpoint rk4)
+            add_test(NAME test_cuda_${method}_${field}
+                COMMAND test_cuda_fixed_step.x ${field} ${method}
+                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+            set_tests_properties(test_cuda_${method}_${field} PROPERTIES
+                LABELS "unit;gpu;cuda"
+                TIMEOUT 120)
+        endforeach()
     endforeach()
 
     # #569: a VMEC field on the native CUDA path matches the CPU marker by marker.
@@ -1560,6 +1562,19 @@ if(SIMPLE_ENABLE_CUDA)
     set_tests_properties(test_cuda_native_vmec PROPERTIES
         LABELS "integration;gpu;cuda"
         TIMEOUT 600)
+
+    if(TARGET generate_test_boozer_chartmap.x)
+        add_test(NAME test_cuda_chartmap
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/test_cuda_chartmap.py
+                $<TARGET_FILE:simple.x>
+                ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        set_tests_properties(test_cuda_chartmap PROPERTIES
+            LABELS "integration;gpu;cuda"
+            TIMEOUT 200
+            FIXTURES_REQUIRED boozer_chartmap_test_data)
+    endif()
 
     # One OpenMP thread for two devices must still trace both particle
     # shares; a host with one visible device skips the test.

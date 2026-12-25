@@ -168,13 +168,23 @@ gradient for the first-order end radius.
 coordinates, where sqrt(g), B_theta and B_phi are 3D splines and
 B^2 = (A_theta' B_phi - A_phi' B_theta)/sqrt(g).
 
+The device RK4 step reads three single-precision files. `cuda_rates_boozer.cuh` and
+`cuda_rates_flux.cuh` hold the guiding-centre rates of `gc_rates_canonical` with the field
+quantities of the two charts substituted. `cuda_quintic.cuh` holds the six weights of a quintic
+B-spline and their derivatives, and the value and two derivatives of a quintic polynomial.
+
+Every CUDA kernel `f` has the structs `f_in` and `f_out` and the overload `f_out f(const f_in&)`,
+and `simple_cuda_euler.cu` calls only this overload. A member that the caller forgets is NaN.
+
 `gc_geometry_gradient_transport` transports the gradients of A_theta,
 A_phi, h_theta, h_phi and B to the corrected Newton stage using the packed
 Hessians already stored in `field_can_t`. Gauss endpoint Hermite extrapolation
 uses those transported gradients, without another field evaluation.
 
 The optional second argument records the FortSym revision in the banner of
-every kernel. The emitted files are committed unformatted, so regenerating into
+every kernel. The CUDA files need FortSym ce1bd3ee or later, which pairs kernel outputs by name.
+The other files are from b9ea95c5, because a new emitter changes their rounding and with it the
+golden records. The emitted files are committed unformatted, so regenerating into
 an empty directory with that FortSym revision reproduces it byte for byte.
 `test_orbit_systems_generated` compares the kernels with the hand-derived
 formulas they replaced on random field values.

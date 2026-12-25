@@ -607,9 +607,9 @@ contains
         end select
 
         select case (trim(gpu_method))
-        case ('auto', 'euler', 'midpoint', 'cash-karp', 'dopri')
+        case ('auto', 'euler', 'midpoint', 'rk4', 'cash-karp', 'dopri')
         case default
-            error stop 'gpu_method must be auto, euler, midpoint, cash-karp, or dopri'
+         error stop 'gpu_method must be auto, euler, midpoint, rk4, cash-karp, or dopri'
         end select
 
         select case (trim(gpu_start_coordinates))

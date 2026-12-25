@@ -27,7 +27,7 @@ module simple_cuda_native
 
     public :: trace_orbits_cuda_native_landreman
     public :: initialize_cuda_native_particle, evaluate_cuda_native_particle
-    public :: cuda_native_device_count
+    public :: cuda_native_device_count, cuda_native_select_device
 
     interface
         function cuda_native_rk54(method, particle_count, field_table, &
@@ -148,10 +148,8 @@ contains
         real(dp) :: weight
         integer(int64) :: slots_d
         integer :: ndev, dev, n, first_dev, team_size
-        integer(c_int) :: navail
 
         ndev = cuda_native_device_count(npart, maxloss)
-        if (cuda_get_device_count(navail) /= 0_c_int) navail = 1
         weight = 0.0_dp
         warp_nfev_slots = 0_int64
         profile_ms = 0.0_dp
@@ -164,9 +162,7 @@ contains
 !$      team_size = omp_get_num_threads()
         ! OpenMP may grant fewer threads than devices, so threads share them.
         do dev = first_dev, ndev - 1, team_size
-            ! Ranks on one node start at different devices.
-            if (cuda_set_device(int(mod(mpi_node_rank*ndev + dev, navail), c_int)) &
-                /= 0_c_int) error stop 'native CUDA: cudaSetDevice failed'
+            call cuda_native_select_device(dev, ndev)
             n = (npart - dev - 1)/ndev + 1
             allocate (loss_step_d(n), nfev_d(n), loss_time_d(n), zend_d(4, n))
             call trace_cuda_native_slice(si(dev + 1:npart:ndev), &
@@ -188,6 +184,17 @@ contains
         !$omp end parallel
         energy_loss_fraction = weight/real(npart, dp)
     end subroutine trace_orbits_cuda_native_landreman
+
+    !> Make device dev = 0, ..., ndev - 1 of this process current for this thread.
+    subroutine cuda_native_select_device(dev, ndev)
+        integer, intent(in) :: dev, ndev
+        integer(c_int) :: navail
+
+        if (cuda_get_device_count(navail) /= 0_c_int) navail = 1
+        ! Ranks on one node start at different devices.
+        if (cuda_set_device(int(mod(mpi_node_rank*ndev + dev, navail), c_int)) &
+            /= 0_c_int) error stop 'native CUDA: cudaSetDevice failed'
+    end subroutine cuda_native_select_device
 
     integer function cuda_native_device_count(npart, maxloss) result(ndev)
         ! Devices a native trace of npart particles uses: gpu_num_devices, or

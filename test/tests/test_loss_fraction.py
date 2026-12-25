@@ -34,22 +34,32 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         case = Path(tmp)
         (case / "chartmap.nc").symlink_to(chartmap)
-        (case / "simple.in").write_text(CONFIG)
-        r = lf.loss_fraction(simple_x, case / "simple.in", 0.05, case / "work")
-        assert r["steps"] == 32, r
-        assert 0 < r["n"] == r["markers"], r
-        # The markers give the wanted statistical error.
-        assert max(r["high"] - r["loss"], r["loss"] - r["low"]) <= 0.055, r
-        assert r["step_low"] <= 0 <= r["step_high"], r
+        # Midpoint rule and RK4.
+        results = []
+        for integmode in (3, 23):
+            (case / "simple.in").write_text(lf.set_keys(CONFIG, integmode=integmode))
+            work = case / f"work{integmode}"
+            r = lf.loss_fraction(simple_x, case / "simple.in", 0.05, work)
+            assert (
+                f"integmode = {integmode}\n"
+                in (work / "fine" / "simple.in").read_text()
+            )
+            assert r["steps"] == 32, r
+            assert 0 < r["n"] == r["markers"], r
+            # The markers give the wanted statistical error.
+            assert max(r["high"] - r["loss"], r["loss"] - r["low"]) <= 0.055, r
+            assert r["step_low"] <= 0 <= r["step_high"], r
+            results.append(r)
 
-        # Independent reference: 4000 markers of the run at 16 times the step count.
+        # Independent reference: 4000 markers of the midpoint run at 16 times the step count.
         text = lf.set_keys(CONFIG, npoiper2=512, ntestpart=4000)
         code, output = lf.run(simple_x, case / "simple.in", case / "fine", text)
         assert code == 0, output[-2000:]
         fine = sc.compare(*[case / "fine" / "times_lost.dat"] * 2)
         loss = 1 - fine["cf_fine"]
         assert 0.05 < loss < 0.95, loss
-        assert r["low"] - 0.02 <= loss <= r["high"] + 0.02, (r, loss)
+        for r in results:
+            assert r["low"] - 0.02 <= loss <= r["high"] + 0.02, (r, loss)
 
         # Collisions differ between two steps.
         (case / "simple.in").write_text(lf.set_keys(CONFIG, swcoll=".true."))
