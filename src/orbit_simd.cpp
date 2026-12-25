@@ -7,22 +7,9 @@
 #include <vector>
 
 #include "bspline_form.h"
-#include "orbit_simd_params.h"
+#include "simd_isa.h"
 
 namespace {
-
-enum Isa { kBaseline, kAvx2, kAvx512 };
-
-Isa best_isa() {
-#ifdef SIMPLE_SIMD_X86
-  __builtin_cpu_init();
-  if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512dq") &&
-      __builtin_cpu_supports("avx512vl") && __builtin_cpu_supports("avx512bw"))
-    return kAvx512;
-  if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) return kAvx2;
-#endif
-  return kBaseline;
-}
 
 struct Tracer {
   BsplineForm form;

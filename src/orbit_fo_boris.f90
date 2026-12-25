@@ -48,12 +48,12 @@ module orbit_fo_boris
                                   FO_PARASITIC = 3
     !> Largest amplitude/v of the undamped odd-even mode of the Boris scheme, in which
     !> v_perp of a Pauli particle alternates in sign between steps.
-    real(dp), parameter :: CPP_MAX_VPERP = 0.1_dp
+    real(dp), parameter, public :: CPP_MAX_VPERP = 0.1_dp
 
     public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
               fo_step_rkng_adaptive, cpp_min_steps, fo_min_steps, &
-              fo_is_inside
+              fo_is_inside, field_period
 
 
     type :: fo_state_t

@@ -92,6 +92,13 @@ Ryzen 9 5950X:
 | Boozer | 13.6 s | 2.3 s |
 | Meiss | 24.6 s | 3.0 s |
 
+Full orbits (`orbit_model = 7`) and Pauli particles (`orbit_model = 8`) in Boozer coordinates (`orbit_coord = 1`)
+step in the same way. The flux coordinates that locate the field are predicted from the last step and corrected by
+Newton iterations to $10^{-5}$ of the minor radius. Their error does not accumulate. The difference from
+`cpu_method = 'midpoint64'`, $6\cdot 10^{-6}$ in $s$ after 20 us for full orbits with 4096 steps, is below that from halving
+the step, $2\cdot 10^{-5}$. 256 full orbits for 1 ms in W7-X with 4096 steps take 1.8 s instead of 27.6 s on 8 threads of a
+Ryzen 9 5950X.
+
 RK4 with the energy restored after each step (`integmode = 23`) needs no iteration. At its step limit it is
 1.1 to 1.3 times faster than the midpoint rule on the CPU for 10 ms and slower for longer traces. It is not
 symplectic: a step of plain RK4 multiplies the energy of an oscillation by

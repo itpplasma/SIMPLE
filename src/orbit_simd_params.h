@@ -2,6 +2,7 @@
 #ifndef SIMPLE_ORBIT_SIMD_PARAMS_H
 #define SIMPLE_ORBIT_SIMD_PARAMS_H
 
+#include "orbit_fo_simd.h"
 #include "orbit_simd.h"
 
 struct SimdProfile {
@@ -24,12 +25,23 @@ struct SimdField {
   double r_double, momentum;
 };
 
+// The chart relative to `origin` and |B| in cubic B-spline form, and dtheta/dphi of the
+// field lines in grid.aphi.
+struct FoField {
+  SimdField grid;
+  double origin[3];
+  double direction;
+  bool pauli;
+};
+
+using FoTrace = void (*)(const FoField &, const simple_fo_callbacks &, void *);
 using SimdTrace = void (*)(const SimdField &, const simple_simd_callbacks &, void *);
 
 #define SIMPLE_SIMD_DECLARE(isa) \
   namespace isa {                \
   extern const int kLanes;       \
   extern const SimdTrace kTrace; \
+  extern const FoTrace kFoTrace; \
   }
 SIMPLE_SIMD_DECLARE(simd_baseline)
 SIMPLE_SIMD_DECLARE(simd_avx2)

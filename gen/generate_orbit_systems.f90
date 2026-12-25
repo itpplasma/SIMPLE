@@ -1130,33 +1130,18 @@ contains
     end subroutine add_argument
 
     !> Kernels for the splines of the single-precision steps:
-    !> the six quintic B-spline weights of a uniform cell with 0 <= t <= 1 and their
-    !> two derivatives, and the increment of a quintic cell polynomial over its value at
+    !> the quintic B-spline weights of a uniform cell with 0 <= t <= 1 and their two
+    !> derivatives, the cubic ones and their first derivatives, and the increment of a quintic cell polynomial over its value at
     !> x = 0 with the first three derivatives.
     subroutine emit_shared_quintic(output_dir)
         character(*), intent(in) :: output_dir
-        type(kernel_t) :: weights, curvature, profile
+        type(kernel_t) :: weights, curvature, cubic, unused, profile
         type(expr_t) :: c(0:5)
-        integer :: i, j, p, total, unit
-        integer, parameter :: BINOMIAL5(0:5) = [1, 5, 10, 10, 5, 1]
-        integer, parameter :: BINOMIAL6(0:5) = [1, 6, 15, 20, 15, 6]
+        integer :: unit
 
         call new_kernel()
-        do i = 0, 5
-            ! B_i(t) = sum_j (-1)**j binomial(6, j) (t + 5 - i - j)**5/120 over the
-            ! nonnegative bases, expanded in powers of t.
-            do p = 0, 5
-                total = 0
-                do j = 0, 5 - i
-                    total = total + (-1)**j*BINOMIAL6(j)*(5 - i - j)**(5 - p)
-                end do
-                c(p) = num(total*BINOMIAL5(p))/num(120)
-            end do
-            call weights%assign('w'//itoa(i), horner(c, sym('t')))
-            call weights%assign('d'//itoa(i), horner(derivative(c), sym('t')))
-            call curvature%assign('e'//itoa(i), &
-                                  horner(derivative(derivative(c)), sym('t')))
-        end do
+        call bspline_weights(5, weights, curvature)
+        call bspline_weights(3, cubic, unused)
         c = [num(0), sym('c1'), sym('c2'), sym('c3'), sym('c4'), sym('c5')]
         call profile%assign('dy', horner(c, sym('x')))
         call profile%assign('y_r', horner(derivative(c), sym('x')))
@@ -1175,11 +1160,48 @@ contains
                        shared=.true.)
         call emit_cuda(unit, 'bspline5_curvatures', curvature, words('t'), &
                        words('e0 e1 e2 e3 e4 e5'), shared=.true.)
+        call emit_cuda(unit, 'bspline3_weights', cubic, words('t'), &
+                       [words('w0 w1 w2 w3'), words('d0 d1 d2 d3')], shared=.true.)
         call emit_cuda(unit, 'quintic_profile', profile, &
                        words('x c1 c2 c3 c4 c5'), words('dy y_r y_rr y_rrr'), &
                        shared=.true.)
         close (unit)
     end subroutine emit_shared_quintic
+
+    !> Weights B_0 ... B_n of the B-splines of degree n on a uniform cell, their
+    !> derivatives d_i and second derivatives e_i.
+    subroutine bspline_weights(n, weights, curvature)
+        integer, intent(in) :: n
+        type(kernel_t), intent(inout) :: weights, curvature
+        type(expr_t) :: c(0:n)
+        integer :: i, j, p, total
+
+        do i = 0, n
+            ! B_i(t) = sum_j (-1)**j binomial(n + 1, j) (t + n - i - j)**n/n! over the
+            ! nonnegative bases, expanded in powers of t.
+            do p = 0, n
+                total = 0
+                do j = 0, n - i
+                    total = total + (-1)**j*binomial(n + 1, j)*(n - i - j)**(n - p)
+                end do
+                c(p) = num(total*binomial(n, p))/num(product([(j, j=1, n)]))
+            end do
+            call weights%assign('w'//itoa(i), horner(c, sym('t')))
+            call weights%assign('d'//itoa(i), horner(derivative(c), sym('t')))
+            call curvature%assign('e'//itoa(i), &
+                                  horner(derivative(derivative(c)), sym('t')))
+        end do
+    end subroutine bspline_weights
+
+    pure integer function binomial(n, k)
+        integer, intent(in) :: n, k
+        integer :: i
+
+        binomial = 1
+        do i = 1, k
+            binomial = binomial*(n - k + i)/i
+        end do
+    end function binomial
 
     function horner(c, x) result(p)
         type(expr_t), intent(in) :: c(0:), x
