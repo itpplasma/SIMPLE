@@ -69,6 +69,7 @@ program test_fo_boris
     ! needs the mirror force, and conserve E = v^2/2 + mu|B|.
     call run_cpp([0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.1_dp], 'cpp trapped', nfail)
     call check_cpp_parasitic_mode(nfail)
+    call check_unreported_steps(nfail)
 
     ! Runge-Kutta-Nystrom on the same orbits. Full orbit is genuinely
     ! y'' = f(t,y,y'), so RKNG applies directly with no reformulation -- the one
@@ -446,6 +447,43 @@ contains
         call fo_step(st, ierr)
         call check('cpp continues after the restart', ierr == FO_OK, nfail)
     end subroutine check_cpp_parasitic_mode
+
+    ! Steps whose position is not reported skip the conversion to the guiding centre
+    ! well inside the plasma. Losses, the step at which they happen, and the state at
+    ! the end must be those of a run that converts after every step.
+    subroutine check_unreported_steps(nfail)
+        integer, intent(inout) :: nfail
+        integer, parameter :: MARKERS = 24, STEPS = 6000
+        real(dp) :: z(5), z_all(5), z_few(5)
+        type(fo_state_t) :: fo_all, fo_few
+        integer :: marker, step, ierr_all, ierr_few, lost, kept, stale, different
+
+        lost = 0; kept = 0; stale = 0; different = 0
+        do marker = 1, MARKERS
+            z = [0.3_dp + 0.6_dp*real(marker, dp)/MARKERS, 2.4_dp*marker, &
+              0.9_dp*marker, 1.0_dp, -0.5_dp + real(mod(7*marker, MARKERS), dp)/MARKERS]
+            orbit_model = ORBIT_CPP_BORIS
+            call init_fo(fo_all, z, 64.0_dp*dtaumin)
+            orbit_model = ORBIT_GC
+            fo_few = fo_all; z_all = z; z_few = z
+            do step = 1, STEPS
+                call orbit_timestep_fo(fo_all, z_all, ierr_all)
+                call orbit_timestep_fo(fo_few, z_few, ierr_few, report=step == STEPS)
+                if (ierr_all /= ierr_few) different = different + 1
+                if (ierr_all /= 0 .or. ierr_few /= 0) exit
+                if (any(z_few /= z_all)) stale = stale + 1
+            end do
+            if (any(abs(z_few - z_all) > 1.0e-9_dp)) different = different + 1
+            if (ierr_all == 0) kept = kept + 1
+            if (ierr_all /= 0) lost = lost + 1
+        end do
+      print '(a,i0,a,i0,a,i0)', '  unreported steps: lost ', lost, ' confined ', kept, &
+            ' skipped conversions ', stale
+        call check('unreported steps cover losses and confined orbits', &
+                   lost >= 3 .and. kept >= 3, nfail)
+        call check('unreported steps skip conversions', stale > STEPS, nfail)
+        call check('unreported steps change no orbit', different == 0, nfail)
+    end subroutine check_unreported_steps
 
   subroutine run_fo(z0, ro0_bar, tag, nfail)
     real(dp), intent(in) :: z0(5), ro0_bar
