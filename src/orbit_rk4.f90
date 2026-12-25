@@ -1,7 +1,8 @@
 module orbit_rk4
     !> Classical fourth-order Runge-Kutta step of fixed size for the guiding-centre
-    !> equations in canonical coordinates. It has no error control and no invariant, so the
-    !> energy error grows in proportion to the trace time and to the fourth power of the step.
+    !> equations in canonical coordinates, for traces of limited length (gc_step_check). After
+    !> each step the parallel velocity is moved so that the energy keeps its first value,
+    !> except next to a turning point.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use util, only: pi
     use field_can_mod, only: field_can_t, eval_field => evaluate, get_derivatives, &
@@ -78,31 +79,31 @@ contains
         integer :: i
         real(dp), parameter :: NODE(4) = [0.0_dp, 0.5_dp, 0.5_dp, 1.0_dp]
 
-        w0 = [sqrt(max(z(1), S_MIN))*[cos(z(2)), sin(z(2))], z(3:4)]
+        ! The first axis points along theta at the start of the step.
+        w0 = [sqrt(max(z(1), S_MIN)), 0.0_dp, z(3:4)]
         do i = 1, 4
             if (i == 1) then
                 call rates_here(f, z, polar)
                 w = w0
             else
                 w = w0 + NODE(i)*h*k(:, i - 1)
-                call rates(f, to_polar(w), polar)
+                call rates(f, to_polar(w, z(2)), polar)
             end if
             associate (s => max(w(1)**2 + w(2)**2, S_MIN))
-                k(:, i) = [0.5_dp*polar(1)/s*w(1:2) + polar(2)*[-w(2), w(1)], polar(3:4)]
+               k(:, i) = [0.5_dp*polar(1)/s*w(1:2) + polar(2)*[-w(2), w(1)], polar(3:4)]
             end associate
         end do
         w = w0 + h/6.0_dp*(k(:, 1) + 2.0_dp*(k(:, 2) + k(:, 3)) + k(:, 4))
-        ! The turn since w0 keeps theta continuous.
-        z(2) = z(2) + atan2(w0(1)*w(2) - w0(2)*w(1), w0(1)*w(1) + w0(2)*w(2))
         z(1) = w(1)**2 + w(2)**2
+        z(2) = z(2) + atan2(w(2), w(1))
         z(3:4) = w(3:4)
     end subroutine step_axis
 
-    pure function to_polar(w) result(z)
-        real(dp), intent(in) :: w(4)
+    pure function to_polar(w, theta) result(z)
+        real(dp), intent(in) :: w(4), theta
         real(dp) :: z(4)
 
-        z = [max(w(1)**2 + w(2)**2, S_MIN), atan2(w(2), w(1)), w(3:4)]
+        z = [max(w(1)**2 + w(2)**2, S_MIN), theta + atan2(w(2), w(1)), w(3:4)]
     end function to_polar
 
     subroutine rates(f, z, zdot)

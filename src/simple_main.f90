@@ -149,9 +149,6 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     !> pitch_only), for isolating one term against another code.
     integer :: full_operator_mode = 1
 
-    ! |H/H(0) - 1| of the guiding centre at the end of each orbit, -1 if not traced (RK4).
-    real(dp), allocatable :: energy_error(:)
-
 contains
 
     logical function recovery_state_has_valid_phase_space(z)
@@ -385,16 +382,11 @@ contains
                 ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
             call progress_init(checkpoint_interval, &
                                mpi_owned_count(mpi_rank, ntestpart))
-            ! Only the explicit scheme has an energy error that grows with the trace time.
-            if (allocated(energy_error)) deallocate (energy_error)
-            if (integmode == RK4 .and. orbit_model == ORBIT_GC .and. .not. swcoll) &
-                allocate (energy_error(ntestpart), source=-1.0_dp)
             call trace_parallel(norb)
             call progress_finalize
         end if
         call print_phase_time('Particle tracing completed')
         if (isw_field_type == SPECTRE) call print_fo_switch_stats
-        if (allocated(energy_error)) call report_energy_error
 
         call gather_results
         if (mpi_is_root()) then
@@ -404,20 +396,6 @@ contains
 
         call stl_wall_finalize(wall)
     end subroutine main
-
-    subroutine report_energy_error
-        real(dp) :: largest
-        integer :: k, traced
-
-        traced = count(energy_error >= 0.0_dp)
-        if (traced == 0) return
-        largest = maxval(energy_error)
-        print '(a,es8.1,a)', ' RK4: largest relative energy error ', largest
-        do k = 2, 5
-          print '(a,es8.1,a,f8.4)', ' RK4: fraction of markers above ', 10.0_dp**(-k), &
-                ': ', count(energy_error > 10.0_dp**(-k))/real(traced, dp)
-        end do
-    end subroutine report_energy_error
 
     subroutine print_fo_switch_stats
         use spectre_sympl_orbit, only: sympl_fo_stats, sympl_fo_fallback_stats
@@ -596,43 +574,49 @@ contains
         end if
         if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
             .not. gpu_compact_init) call report_radial_component(ro0)
-        if (orbit_model == ORBIT_GC .and. symplectic_guiding_centre()) &
+        if (orbit_model == ORBIT_GC .and. fixed_step_method() > 0) &
             call check_guiding_centre_step
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
 
-    !> The run traces guiding centres with a fixed symplectic step.
-    logical function symplectic_guiding_centre()
+    !> Integrator of a run that traces guiding centres with a fixed step, else RK45.
+    integer function fixed_step_method() result(method)
         use magfie_sub, only: TEST
+        use orbit_symplectic_base, only: RK45, EXPL_IMPL_EULER, MIDPOINT
 
-        symplectic_guiding_centre = integmode > 0 .and. integmode /= RK4
+        method = integmode
         if (trim(gpu_mode) == 'production') then
             select case (trim(gpu_method))
-            case ('euler', 'midpoint')
-                symplectic_guiding_centre = .true.
+            case ('euler')
+                method = EXPL_IMPL_EULER
+            case ('midpoint')
+                method = MIDPOINT
+            case ('rk4')
+                method = RK4
             case ('auto')
-                symplectic_guiding_centre = .not. gpu_landreman
+                method = merge(RK45, MIDPOINT, gpu_landreman)
             case default
-                symplectic_guiding_centre = .false.
+                method = RK45
             end select
         end if
         ! The surfaces of these fields are not labelled by 0 < s < 1.
-        if (isw_field_type == TEST .or. isw_field_type == SPECTRE) &
-            symplectic_guiding_centre = .false.
-    end function symplectic_guiding_centre
+        if (isw_field_type == TEST .or. isw_field_type == SPECTRE) method = RK45
+    end function fixed_step_method
 
     subroutine check_guiding_centre_step
-        use gc_step_check, only: MAX_STEP_RATE, max_bounce_rate
+        use gc_step_check, only: MAX_STEP_RATE, max_step_rate_rk4, max_bounce_rate
         use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: dtaumin
-        real(dp) :: rate
+        real(dp) :: rate, limit
         integer :: min_steps
         character(200) :: message
 
         rate = max_bounce_rate(nper, 1d2*rmajor)
-        min_steps = ceiling(twopi*1d2*rmajor*rate/MAX_STEP_RATE)
+        limit = MAX_STEP_RATE
+        if (fixed_step_method() == RK4) limit = max_step_rate_rk4(rate*trace_time*v0)
+        min_steps = ceiling(twopi*1d2*rmajor*rate/limit)
         print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
-        if (dtaumin*rate > MAX_STEP_RATE*(1d0 + 1d-9)) then
+        if (dtaumin*rate > limit*(1d0 + 1d-9)) then
             write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
                 &set npoiper2 >= ', min_steps, ' (DOC/config.md)'
             error stop trim(message)
@@ -718,8 +702,6 @@ contains
     end subroutine validate_restart_starts
 
     !> Reject unsupported gpu_mode='production' runs before any field setup.
-    !> The native CUDA kernel reads compact RK tables, which a Boozer chartmap
-    !> carries and which are built from the Boozer splines of a VMEC file.
     subroutine validate_gpu_production_config
         use field_boozer_chartmap, only: has_boozer_rk_tables
         use magfie_sub, only: BOOZER, CANFLUX
@@ -733,19 +715,22 @@ contains
             'canonical flux coordinates without collisions, wall, orbit output, '// &
             'or classifiers'
         if (isw_field_type == CANFLUX .and. (gpu_landreman .or. &
-                     trim(gpu_method) /= 'midpoint' .and. trim(gpu_method) /= 'auto')) &
+                       .not. any(gpu_method == ['midpoint', 'rk4     ', 'auto    ']))) &
             error stop 'gpu_mode=production traces canonical flux coordinates '// &
-            "with gpu_method='midpoint' and gpu_landreman=.false."
+            "with gpu_method='midpoint' or 'rk4' and gpu_landreman=.false."
 #ifndef SIMPLE_ENABLE_CUDA_NATIVE
         error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
 #endif
         if (run_input_kind() == INPUT_VMEC) return
-        if (.not. has_boozer_rk_tables(field_input)) then
-            print *, 'gpu_mode=production: field_input = ', trim(field_input)
-            error stop 'gpu_mode=production needs a VMEC file or a Boozer '// &
-                'chartmap with RK tables (libneo booz_xform_to_boozer_chartmap); '// &
-                'coil, SPECTRE and chartmap-coordinate fields are unsupported'
+        if (run_input_kind() == INPUT_CHARTMAP) then
+            if (.not. gpu_compact_init) return
+            if (has_boozer_rk_tables(field_input)) return
+            error stop 'gpu_compact_init needs a Boozer chartmap with RK tables '// &
+                '(libneo booz_xform_to_boozer_chartmap)'
         end if
+        print *, 'gpu_mode=production: field_input = ', trim(field_input)
+        error stop 'gpu_mode=production needs a VMEC file or a Boozer chartmap; '// &
+            'coil, SPECTRE and chartmap-coordinate fields are unsupported'
     end subroutine validate_gpu_production_config
 
     subroutine init_field(self, vmec_file, ans_s, ans_tp, amultharm, aintegmode)
@@ -1473,21 +1458,17 @@ contains
                 method = EXPL_IMPL_EULER
             case ('midpoint')
                 method = MIDPOINT
+            case ('rk4')
+                method = RK4
             case ('cash-karp', 'cash_karp', 'ck')
                 method = CASH_KARP
             case ('dormand-prince', 'dormand_prince', 'dopri', 'rk45')
                 method = DORMAND_PRINCE
             case default
-              error stop 'gpu_method must be auto, euler, midpoint, cash-karp, or dopri'
+                error stop 'gpu_method must be auto, euler, midpoint, rk4, '// &
+                    'cash-karp, or dopri'
             end select
         end select
-        if (method /= EXPL_IMPL_EULER .and. method /= MIDPOINT .and. &
-            method /= CASH_KARP .and. method /= DORMAND_PRINCE) &
-            error stop 'gpu_method supports euler, midpoint, cash-karp, or dopri'
-        if (cuda_native_backend .and. method /= CASH_KARP .and. &
-            method /= DORMAND_PRINCE .and. method /= EXPL_IMPL_EULER .and. &
-            method /= MIDPOINT) error stop &
-            'cuda-native backend supports only euler, midpoint, cash-karp or dopri'
 
         init_mode = method
         ! The compact RK state lacks p_theta and the Newton history of the
@@ -1566,8 +1547,9 @@ contains
         landreman_mode = gpu_landreman
         if (cuda_native_backend .and. (landreman_mode .eqv. &
                                        (method == EXPL_IMPL_EULER .or. &
-                                        method == MIDPOINT))) error stop &
-            'native CUDA traces euler and midpoint without, RK with gpu_landreman'
+                                        method == MIDPOINT .or. method == RK4))) &
+            error stop 'native CUDA traces euler, midpoint and rk4 without '// &
+            'gpu_landreman, cash-karp and dopri with it'
 
         t0 = get_wtime()
         warp_nfev_slots = 0_8
@@ -1654,7 +1636,9 @@ contains
                                            loss_time_normalized(k), &
                                            observed_duration, total_time_normalized)
         end do
-        if (.not. landreman_mode) then
+        ! The native fixed-step tracer moves live markers together, so the marker index
+        ! does not name a warp there.
+        if (.not. (landreman_mode .or. cuda_native_backend)) then
             do i = 1, nloc, 32
                 warp_nfev_slots = warp_nfev_slots + 32_8*int( &
                                   maxval(nfev(i:min(i + 31, nloc))), 8)
@@ -1669,7 +1653,8 @@ contains
         if (cuda_native_backend) then
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
             print '(a,i0)', ' GPU devices = ', &
-                cuda_native_device_count(nloc, gpu_maxloss)
+                cuda_native_device_count(nloc, merge(gpu_maxloss, huge(1.0_dp), &
+                                                     landreman_mode))
 #endif
         else
             print '(a,i0)', ' GPU devices = ', &
@@ -1683,10 +1668,11 @@ contains
         print '(a,f12.6,a)', ' finalization   = ', t_finish, ' s'
         print '(a,f12.6,a)', ' end-to-end     = ', t_init + t_trace + t_finish, ' s'
         print '(a,i0)', ' field evaluations = ', nfev_total
-        print '(a,i0)', ' warp RHS slots = ', warp_nfev_slots
-        if (warp_nfev_slots > 0_8) print '(a,f8.4)', &
-            ' warp RHS utilization = ', real(nfev_total, dp)/ &
-            real(warp_nfev_slots, dp)
+        if (warp_nfev_slots > 0_8) then
+            print '(a,i0)', ' warp RHS slots = ', warp_nfev_slots
+            print '(a,f8.4)', ' warp RHS utilization = ', &
+                real(nfev_total, dp)/real(warp_nfev_slots, dp)
+        end if
         print '(a,i0)', ' physical losses = ', count(orbit_exit_code == ORBIT_EXIT_LCFS)
         print '(a,i0)', ' numerical failures = ', &
             count(orbit_exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN)
@@ -2737,7 +2723,7 @@ contains
         real(dp), intent(out) :: orbit_times(:) ! (ntimstep)
 
         real(dp), dimension(5) :: z
-        real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step, energy_start
+        real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step
         integer :: it, ierr_orbit, it_final, it_f
         integer :: first_unresolved_it, hold_streak
         integer(8) :: kt
@@ -2789,7 +2775,6 @@ contains
             call init_fo(anorb%fo, z, dtaumin)
         else if (integmode > 0) then
             call init_sympl(anorb%si, anorb%f, z, dtaumin, dtaumin, relerr, integmode)
-            energy_start = anorb%f%H
             if (isw_field_type == SPECTRE) &
                 anorb%si%warning_factor = symplectic_spectre_newton_warning_factor
         end if
@@ -2927,8 +2912,6 @@ contains
                 call nbi_tally_drift(ipart, z, (exit_step - real(kt, dp))*dtaumin/v0)
             call nbi_tally_end(ipart, thermalized_exit, physical_exit)
         end if
-        if (allocated(energy_error) .and. (physical_exit .or. .not. faulted)) &
-            energy_error(ipart) = abs(anorb%f%H/energy_start - 1.0_dp)
         !$omp critical
         call integ_to_ref(z(1:3), zend(1:3, ipart))
         zend(4:5, ipart) = z(4:5)

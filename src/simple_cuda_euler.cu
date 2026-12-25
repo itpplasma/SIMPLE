@@ -1,6 +1,7 @@
 // Direct-CUDA symplectic tracing, one particle per thread, with the Euler
 // (EXPL_IMPL_EULER) step on the Boozer splines or the midpoint step on the
-// Boozer or the canonical flux splines. The Newton
+// Boozer or the canonical flux splines, or with the explicit fourth-order
+// Runge-Kutta step on either. The Newton
 // drivers mirror gpu_newton1, gpu_timestep_euler, gpu_newton_midpoint and
 // gpu_step_midpoint in simple_gpu.f90; every pointwise formula (spline cell
 // polynomials, the guiding-centre chain, residuals, Jacobians and the
@@ -11,11 +12,18 @@
 #include <math.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <chrono>
+#include <numeric>
+#include <type_traits>
+#include <vector>
 
 #include "generated/cuda_euler1_boozer.cuh"
 #include "generated/cuda_midpoint_boozer.cuh"
 #include "generated/cuda_midpoint_flux.cuh"
+#include "generated/cuda_quintic.cuh"
+#include "generated/cuda_rates_boozer.cuh"
+#include "generated/cuda_rates_flux.cuh"
 
 namespace {
 
@@ -56,7 +64,11 @@ struct Spline3D {
 struct Params {
   Spline1D aphi, bcov;
   Spline3D field;
-  double torflux, phi_period;
+  // B-spline coefficients of `field` minus their mean, for the explicit step.
+  const float *nodes;
+  int node_count[2];
+  float node_mean[3];
+  double torflux, phi_period, inv_phi_period;
   double rmax, stop_kappa;
   int predictor, stop_rule, warning_mode;
 };
@@ -130,19 +142,61 @@ __device__ __forceinline__ void euler_system(
   c = cell_1d(P.bcov, 2, rho, &xl);
   spline1d_o5_d2_nq2(c, xl, bc, dbc, d2bc);
 
-  euler1_boozer_system(r, th, ph, pph, sigma, mu, ro0, P.torflux, dt, pthold,
-                       z4, aphi, aphi_r, aphi_rr, bc[0], dbc[0], d2bc[0], bc[1],
-                       dbc[1], d2bc[1], b, db[0], db[1], db[2], d2b[0], d2b[1],
-                       d2b[2], &fvec[0], &fvec[1], &jac[0], &jac[1], &jac[2],
-                       &jac[3], &a.pth, &a.dpth_r, &a.dpth_p, &a.dh_r,
-                       &a.d2h_rr, &a.d2h_rp, &a.d2pth_rr, &a.d2pth_rp, &a.vpar,
-                       &a.dvpar_r, &a.dvpar_p, &a.hth, &a.dhth_r, &a.hph,
-                       &a.dhph_r);
+  euler1_boozer_system_in in;
+  in.r = r;
+  in.th = th;
+  in.ph = ph;
+  in.pph = pph;
+  in.sigma = sigma;
+  in.mu = mu;
+  in.ro0 = ro0;
+  in.torflux = P.torflux;
+  in.dt = dt;
+  in.pthold = pthold;
+  in.pph_old = z4;
+  in.aphi = aphi;
+  in.aphi_r = aphi_r;
+  in.aphi_rr = aphi_rr;
+  in.bth = bc[0];
+  in.bth_r = dbc[0];
+  in.bth_rr = d2bc[0];
+  in.bph = bc[1];
+  in.bph_r = dbc[1];
+  in.bph_rr = d2bc[1];
+  in.bmod = b;
+  in.bmod_r = db[0];
+  in.bmod_t = db[1];
+  in.bmod_p = db[2];
+  in.bmod_rr = d2b[0];
+  in.bmod_rt = d2b[1];
+  in.bmod_rp = d2b[2];
+  const auto out = euler1_boozer_system(in);
+  fvec[0] = out.fvec1;
+  fvec[1] = out.fvec2;
+  jac[0] = out.jac11;
+  jac[1] = out.jac21;
+  jac[2] = out.jac12;
+  jac[3] = out.jac22;
+  a.pth = out.pth;
+  a.dpth_r = out.dpth_r;
+  a.dpth_p = out.dpth_p;
+  a.dh_r = out.dh_r;
+  a.d2h_rr = out.d2h_rr;
+  a.d2h_rp = out.d2h_rp;
+  a.d2pth_rr = out.d2pth_rr;
+  a.d2pth_rp = out.d2pth_rp;
+  a.vpar = out.vpar;
+  a.dvpar_r = out.dvpar_r;
+  a.dvpar_p = out.dvpar_p;
+  a.hth = out.hth;
+  a.dhth_r = out.dhth_r;
+  a.hph = out.hph;
+  a.dhph_r = out.dhph_r;
 }
 
 struct State {
   double z[4], pthold, pth, dt, atol, rtol, warning_factor, mu, ro0;
-  double hist_dt, hist_z[4], hist_dz[4][2], aph;
+  double hist_dt, hist_z[4], hist_dz[4][2], aph, energy, inv_ro0;
   int ntau, nhist;
 };
 
@@ -322,10 +376,31 @@ __device__ int timestep_euler(const Params &P, State &S, int *nfev) {
       dr = 0.0;
       dp = 0.0;
     }
-    euler1_boozer_advance(dr, dp, S.dt, S.z[1], S.z[2], a.pth, a.dpth_r,
-                          a.dpth_p, a.dh_r, a.d2h_rr, a.d2h_rp, a.d2pth_rr,
-                          a.d2pth_rp, a.vpar, a.dvpar_r, a.dvpar_p, a.hth,
-                          a.dhth_r, a.hph, a.dhph_r, &S.pth, &S.z[1], &S.z[2]);
+    euler1_boozer_advance_in in;
+    in.dr = dr;
+    in.dp = dp;
+    in.dt = S.dt;
+    in.z2 = S.z[1];
+    in.z3 = S.z[2];
+    in.pth = a.pth;
+    in.dpth_r = a.dpth_r;
+    in.dpth_p = a.dpth_p;
+    in.dh_r = a.dh_r;
+    in.d2h_rr = a.d2h_rr;
+    in.d2h_rp = a.d2h_rp;
+    in.d2pth_rr = a.d2pth_rr;
+    in.d2pth_rp = a.d2pth_rp;
+    in.vpar = a.vpar;
+    in.dvpar_r = a.dvpar_r;
+    in.dvpar_p = a.dvpar_p;
+    in.hth = a.hth;
+    in.dhth_r = a.dhth_r;
+    in.hph = a.hph;
+    in.dhph_r = a.dhph_r;
+    const auto out = euler1_boozer_advance(in);
+    S.pth = out.pth_new;
+    S.z[1] = out.z2_new;
+    S.z[2] = out.z3_new;
     record_history(S, z_start, !crossed);
   }
   return 0;
@@ -362,17 +437,80 @@ __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
     spline1d_o5_d3_nq1(c, xl, &aphi, &aphi_r, &aphi_rr, &aphi_rrr);
     c = cell_3d<3>(P.field, xf, xf_l);
     spline3d_o555_d2_nq3(c, xf_l[0], xf_l[1], xf_l[2], y, dy, d2y);
-#define SPLINE(q)                                                             \
-  y[q], dy[3 * q], dy[3 * q + 1], dy[3 * q + 2], d2y[6 * q], d2y[6 * q + 1],  \
-      d2y[6 * q + 2], d2y[6 * q + 3], d2y[6 * q + 4], d2y[6 * q + 5]
-    midpoint_flux_system(
-        r, th, ph, pph, sigma, S.mu, S.ro0, P.torflux, S.dt, S.pthold,
-        x[1] - S.z[1], x[2] - S.z[2], x[3] - S.z[3], aphi, aphi_r, aphi_rr,
-        aphi_rrr, SPLINE(0), SPLINE(1), SPLINE(2), &fvec[0], &fvec[1], &fvec[2],
-        &fvec[3], &j[0], &j[1], &j[2], &j[3], &j[4], &j[5], &j[6], &j[7], &j[8],
-        &j[9], &j[10], &j[11], &j[12], &j[13], &j[14], &j[15], &a.pth,
-        &a.dpth[0], &a.dpth[1], &a.dpth[2], &a.dpth[3]);
-#undef SPLINE
+    midpoint_flux_system_in in;
+    in.r = r;
+    in.th = th;
+    in.ph = ph;
+    in.pph = pph;
+    in.sigma = sigma;
+    in.mu = S.mu;
+    in.ro0 = S.ro0;
+    in.torflux = P.torflux;
+    in.dt = S.dt;
+    in.pthold = S.pthold;
+    in.dth = x[1] - S.z[1];
+    in.dph = x[2] - S.z[2];
+    in.dpph = x[3] - S.z[3];
+    in.aphi = aphi;
+    in.aphi_r = aphi_r;
+    in.aphi_rr = aphi_rr;
+    in.aphi_rrr = aphi_rrr;
+    in.sqg = y[0];
+    in.sqg_r = dy[0];
+    in.sqg_t = dy[1];
+    in.sqg_p = dy[2];
+    in.sqg_rr = d2y[0];
+    in.sqg_rt = d2y[1];
+    in.sqg_rp = d2y[2];
+    in.sqg_tt = d2y[3];
+    in.sqg_tp = d2y[4];
+    in.sqg_pp = d2y[5];
+    in.bth = y[1];
+    in.bth_r = dy[3];
+    in.bth_t = dy[4];
+    in.bth_p = dy[5];
+    in.bth_rr = d2y[6];
+    in.bth_rt = d2y[7];
+    in.bth_rp = d2y[8];
+    in.bth_tt = d2y[9];
+    in.bth_tp = d2y[10];
+    in.bth_pp = d2y[11];
+    in.bph = y[2];
+    in.bph_r = dy[6];
+    in.bph_t = dy[7];
+    in.bph_p = dy[8];
+    in.bph_rr = d2y[12];
+    in.bph_rt = d2y[13];
+    in.bph_rp = d2y[14];
+    in.bph_tt = d2y[15];
+    in.bph_tp = d2y[16];
+    in.bph_pp = d2y[17];
+    const auto out = midpoint_flux_system(in);
+    fvec[0] = out.fvec1;
+    fvec[1] = out.fvec2;
+    fvec[2] = out.fvec3;
+    fvec[3] = out.fvec4;
+    j[0] = out.jac11;
+    j[1] = out.jac21;
+    j[2] = out.jac31;
+    j[3] = out.jac41;
+    j[4] = out.jac12;
+    j[5] = out.jac22;
+    j[6] = out.jac32;
+    j[7] = out.jac42;
+    j[8] = out.jac13;
+    j[9] = out.jac23;
+    j[10] = out.jac33;
+    j[11] = out.jac43;
+    j[12] = out.jac14;
+    j[13] = out.jac24;
+    j[14] = out.jac34;
+    j[15] = out.jac44;
+    a.pth = out.pth;
+    a.dpth[0] = out.dpth_r;
+    a.dpth[1] = out.dpth_t;
+    a.dpth[2] = out.dpth_p;
+    a.dpth[3] = out.dpth_pph;
     return;
   }
   spline1d_o5_d2_nq1(c, xl, &aphi, &aphi_r, &aphi_rr);
@@ -385,14 +523,65 @@ __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
   c = cell_1d(P.bcov, 2, rho, &xl);
   spline1d_o5_d2_nq2(c, xl, bc, dbc, d2bc);
 
-  midpoint_boozer_system(
-      r, th, ph, pph, sigma, S.mu, S.ro0, P.torflux, S.dt, S.pthold,
-      x[1] - S.z[1], x[2] - S.z[2], x[3] - S.z[3], aphi, aphi_r, aphi_rr,
-      bc[0], dbc[0], d2bc[0], bc[1], dbc[1], d2bc[1], b, db[0], db[1], db[2],
-      d2b[0], d2b[1], d2b[2], d2b[3], d2b[4], d2b[5], &fvec[0], &fvec[1],
-      &fvec[2], &fvec[3], &j[0], &j[1], &j[2], &j[3], &j[4], &j[5], &j[6],
-      &j[7], &j[8], &j[9], &j[10], &j[11], &j[12], &j[13], &j[14], &j[15],
-      &a.pth, &a.dpth[0], &a.dpth[1], &a.dpth[2], &a.dpth[3]);
+  midpoint_boozer_system_in in;
+  in.r = r;
+  in.th = th;
+  in.ph = ph;
+  in.pph = pph;
+  in.sigma = sigma;
+  in.mu = S.mu;
+  in.ro0 = S.ro0;
+  in.torflux = P.torflux;
+  in.dt = S.dt;
+  in.pthold = S.pthold;
+  in.dth = x[1] - S.z[1];
+  in.dph = x[2] - S.z[2];
+  in.dpph = x[3] - S.z[3];
+  in.aphi = aphi;
+  in.aphi_r = aphi_r;
+  in.aphi_rr = aphi_rr;
+  in.bth = bc[0];
+  in.bth_r = dbc[0];
+  in.bth_rr = d2bc[0];
+  in.bph = bc[1];
+  in.bph_r = dbc[1];
+  in.bph_rr = d2bc[1];
+  in.bmod = b;
+  in.bmod_r = db[0];
+  in.bmod_t = db[1];
+  in.bmod_p = db[2];
+  in.bmod_rr = d2b[0];
+  in.bmod_rt = d2b[1];
+  in.bmod_rp = d2b[2];
+  in.bmod_tt = d2b[3];
+  in.bmod_tp = d2b[4];
+  in.bmod_pp = d2b[5];
+  const auto out = midpoint_boozer_system(in);
+  fvec[0] = out.fvec1;
+  fvec[1] = out.fvec2;
+  fvec[2] = out.fvec3;
+  fvec[3] = out.fvec4;
+  j[0] = out.jac11;
+  j[1] = out.jac21;
+  j[2] = out.jac31;
+  j[3] = out.jac41;
+  j[4] = out.jac12;
+  j[5] = out.jac22;
+  j[6] = out.jac32;
+  j[7] = out.jac42;
+  j[8] = out.jac13;
+  j[9] = out.jac23;
+  j[10] = out.jac33;
+  j[11] = out.jac43;
+  j[12] = out.jac14;
+  j[13] = out.jac24;
+  j[14] = out.jac34;
+  j[15] = out.jac44;
+  a.pth = out.pth;
+  a.dpth[0] = out.dpth_r;
+  a.dpth[1] = out.dpth_t;
+  a.dpth[2] = out.dpth_p;
+  a.dpth[3] = out.dpth_pph;
 }
 
 // p_theta, its radial derivative and A_phi at the end point.
@@ -416,8 +605,24 @@ __device__ __forceinline__ void end_pth(const Params &P, double r, double th,
     spline1d_o5_d2_nq1(c, xl, aph, &aphi_r, &aphi_rr);
     c = cell_3d<3>(P.field, xf, xf_l);
     spline3d_o555_dr_nq3(c, xf_l[0], xf_l[1], xf_l[2], y, dy);
-    flux_pth_radial(r, pph, sigma, ro0, P.torflux, *aph, aphi_r, aphi_rr, y[0],
-                    dy[0], y[1], dy[1], y[2], dy[2], pth, dpth_r);
+    flux_pth_radial_in in;
+    in.r = r;
+    in.pph = pph;
+    in.sigma = sigma;
+    in.ro0 = ro0;
+    in.torflux = P.torflux;
+    in.aphi = *aph;
+    in.aphi_r = aphi_r;
+    in.aphi_rr = aphi_rr;
+    in.sqg = y[0];
+    in.sqg_r = dy[0];
+    in.bth = y[1];
+    in.bth_r = dy[1];
+    in.bph = y[2];
+    in.bph_r = dy[2];
+    const auto out = flux_pth_radial(in);
+    *pth = out.pth;
+    *dpth_r = out.dpth_r;
     return;
   }
   spline1d_o5_d1_nq1(c, xl, aph, &aphi_r);
@@ -430,8 +635,23 @@ __device__ __forceinline__ void end_pth(const Params &P, double r, double th,
   c = cell_1d(P.bcov, 2, rho, &xl);
   spline1d_o5_d1_nq2(c, xl, bc, dbc);
 
-  boozer_pth_radial(r, pph, sigma, ro0, P.torflux, *aph, aphi_r, bc[0], dbc[0],
-                    bc[1], dbc[1], b, db_r, pth, dpth_r);
+  boozer_pth_radial_in in;
+  in.r = r;
+  in.pph = pph;
+  in.sigma = sigma;
+  in.ro0 = ro0;
+  in.torflux = P.torflux;
+  in.aphi = *aph;
+  in.aphi_r = aphi_r;
+  in.bth = bc[0];
+  in.bth_r = dbc[0];
+  in.bph = bc[1];
+  in.bph_r = dbc[1];
+  in.bmod = b;
+  in.bmod_r = db_r;
+  const auto out = boozer_pth_radial(in);
+  *pth = out.pth;
+  *dpth_r = out.dpth_r;
 }
 
 // rk_solve for n = 4: Gaussian elimination with partial pivoting, column-major
@@ -618,7 +838,246 @@ __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
   return 0;
 }
 
-enum Step { kEulerBoozer, kMidpointBoozer, kMidpointFlux };
+// The explicit step reads the field in single precision from the coefficients of
+// the same quintic splines in B-spline form, one per grid point and quantity
+// instead of 216 per cell: the cell polynomials do not fit into the cache, and
+// their transfer bounds the speed. Positions, angles and p_phi - A_phi/ro0 stay in
+// double precision. The rounding of the rates, 1e-7 to 1e-5, is far below the
+// error of the step.
+struct Rk4Field {
+  double aphi;
+  float r, sigma, aphi_r, aphi_rr, y[3], dy[9];
+};
+
+struct Rates {
+  float zdot[4], vpar, h, hph;
+};
+
+// The quintic profile q of nq in the cell with the coefficients c at x from its lower
+// end: the value in double, the first two derivatives in single precision.
+__device__ __forceinline__ double profile(const double *c, int nq, int q, double x,
+                                          float *slope, float *curvature) {
+  quintic_profile_real32_in in;
+  in.x = (float)x;
+  in.c1 = (float)c[nq + q];
+  in.c2 = (float)c[2 * nq + q];
+  in.c3 = (float)c[3 * nq + q];
+  in.c4 = (float)c[4 * nq + q];
+  in.c5 = (float)c[5 * nq + q];
+  const auto out = quintic_profile_real32(in);
+  *slope = out.y_r;
+  *curvature = out.y_rr;
+  return c[q] + out.dy;
+}
+
+template <int kQuantities>
+__device__ __forceinline__ void bspline_field(const Params &P, const double x[3],
+                                              float y[3], float dy[9]) {
+  float w[3][6], d[3][6];
+  int cell[3];
+#pragma unroll
+  for (int j = 0; j < 3; ++j) {
+    const double xn = (x[j] - P.field.x_min[j]) * P.field.inv_h_step[j];
+    cell[j] = max(0, min(P.field.num_points[j] - 2, (int)xn));
+    bspline5_weights_real32_in in;
+    in.t = (float)(xn - cell[j]);
+    const auto o = bspline5_weights_real32(in);
+    const float value[6] = {o.w0, o.w1, o.w2, o.w3, o.w4, o.w5};
+    const float slope[6] = {o.d0, o.d1, o.d2, o.d3, o.d4, o.d5};
+#pragma unroll
+    for (int i = 0; i < 6; ++i) {
+      w[j][i] = value[i];
+      d[j][i] = slope[i];
+    }
+  }
+  const int row = P.node_count[0] * kQuantities;
+  const float *corner =
+      P.nodes + ((size_t)cell[2] * P.node_count[1] + cell[1]) * row +
+      cell[0] * kQuantities;
+#pragma unroll
+  for (int q = 0; q < kQuantities; ++q) {
+    y[q] = P.node_mean[q];
+    dy[3 * q] = dy[3 * q + 1] = dy[3 * q + 2] = 0.0f;
+  }
+#pragma unroll
+  for (int k = 0; k < 6; ++k) {
+    const float *plane = corner + (size_t)k * P.node_count[1] * row;
+    float a[kQuantities], a_r[kQuantities], a_t[kQuantities];
+#pragma unroll
+    for (int q = 0; q < kQuantities; ++q) a[q] = a_r[q] = a_t[q] = 0.0f;
+#pragma unroll
+    for (int j = 0; j < 6; ++j) {
+      const float *c = plane + j * row;
+#pragma unroll
+      for (int q = 0; q < kQuantities; ++q) {
+        float b = 0.0f, b_r = 0.0f;
+#pragma unroll
+        for (int i = 0; i < 6; ++i) {
+          b = fmaf(w[0][i], c[i * kQuantities + q], b);
+          b_r = fmaf(d[0][i], c[i * kQuantities + q], b_r);
+        }
+        a[q] = fmaf(w[1][j], b, a[q]);
+        a_r[q] = fmaf(w[1][j], b_r, a_r[q]);
+        a_t[q] = fmaf(d[1][j], b, a_t[q]);
+      }
+    }
+#pragma unroll
+    for (int q = 0; q < kQuantities; ++q) {
+      y[q] = fmaf(w[2][k], a[q], y[q]);
+      dy[3 * q] = fmaf(w[2][k], a_r[q], dy[3 * q]);
+      dy[3 * q + 1] = fmaf(w[2][k], a_t[q], dy[3 * q + 1]);
+      dy[3 * q + 2] = fmaf(d[2][k], a[q], dy[3 * q + 2]);
+    }
+  }
+#pragma unroll
+  for (int q = 0; q < kQuantities; ++q)
+#pragma unroll
+    for (int j = 0; j < 3; ++j) dy[3 * q + j] *= (float)P.field.inv_h_step[j];
+}
+
+template <bool kFlux>
+__device__ __forceinline__ void rk4_field(const Params &P, const double z[4],
+                                          Rk4Field &F) {
+  const bool crossed = z[0] < 0.0;
+  const double s = fabs(z[0]);
+  F.r = (float)z[0];
+  F.sigma = crossed ? -1.0f : 1.0f;
+  // sqrt(s) from the single-precision root and one Newton step.
+  const float root = fmaxf(sqrtf((float)s), 1e-20f);
+  const double rho = root + (s - (double)root * root) * (0.5f / root);
+  const double th = crossed ? z[1] + 0.5 * kTwoPi : z[1];
+  constexpr double kInvTwoPi = 1.0 / kTwoPi;
+  const double x[3] = {rho, th - floor(th * kInvTwoPi) * kTwoPi,
+                       z[2] - floor(z[2] * P.inv_phi_period) * P.phi_period};
+  double xl;
+  const double *c = cell_1d(P.aphi, 1, s, &xl);
+  F.aphi = profile(c, 1, 0, xl, &F.aphi_r, &F.aphi_rr);
+  bspline_field<kFlux ? 3 : 1>(P, x, F.y, F.dy);
+  if (kFlux) return;
+  c = cell_1d(P.bcov, 2, rho, &xl);
+  float unused;
+#pragma unroll
+  for (int q = 0; q < 2; ++q)
+    F.y[1 + q] = (float)profile(c, 2, q, xl, &F.dy[3 + 3 * q], &unused);
+}
+
+template <typename In>
+__device__ __forceinline__ Rates rk4_rates_of(const Params &P, const State &S,
+                                              const Rk4Field &F, double pph, In in) {
+  in.r = F.r;
+  in.sigma = F.sigma;
+  in.pph = (float)(pph - F.aphi * S.inv_ro0);
+  in.aphi = 0.0f;
+  in.aphi_r = F.aphi_r;
+  in.mu = (float)S.mu;
+  in.ro0 = (float)S.ro0;
+  in.torflux = (float)P.torflux;
+  const auto o = [&] {
+    if constexpr (std::is_same_v<In, gc_rates_flux_real32_in>)
+      return gc_rates_flux_real32(in);
+    else
+      return gc_rates_boozer_real32(in);
+  }();
+  return {{o.zdot1, o.zdot2, o.zdot3, o.zdot4}, o.vpar_out, o.h_out, o.hph_out};
+}
+
+template <bool kFlux>
+__device__ __forceinline__ void rk4_rates(const Params &P, const State &S,
+                                          const Rk4Field &F, double pph,
+                                          Rates &k) {
+  if constexpr (kFlux) {
+    gc_rates_flux_real32_in in;
+    in.aphi_rr = F.aphi_rr;
+    in.sqg = F.y[0];
+    in.sqg_r = F.dy[0];
+    in.sqg_t = F.dy[1];
+    in.sqg_p = F.dy[2];
+    in.bth = F.y[1];
+    in.bth_r = F.dy[3];
+    in.bth_t = F.dy[4];
+    in.bth_p = F.dy[5];
+    in.bph = F.y[2];
+    in.bph_r = F.dy[6];
+    in.bph_t = F.dy[7];
+    in.bph_p = F.dy[8];
+    k = rk4_rates_of(P, S, F, pph, in);
+  } else {
+    gc_rates_boozer_real32_in in;
+    in.bmod = F.y[0];
+    in.bmod_r = F.dy[0];
+    in.bmod_t = F.dy[1];
+    in.bmod_p = F.dy[2];
+    in.bth = F.y[1];
+    in.bth_r = F.dy[3];
+    in.bph = F.y[2];
+    in.bph_r = F.dy[6];
+    k = rk4_rates_of(P, S, F, pph, in);
+  }
+}
+
+// step_polar, step_axis and restore_energy of orbit_rk4.f90. k holds the rates
+// at S.z on entry and on return, so a step costs four field evaluations. Threads
+// next to the axis and elsewhere share each evaluation.
+template <bool kFlux>
+__device__ __forceinline__ int timestep_rk4(const Params &P, State &S, Rates &k,
+                                            int64_t *nfev) {
+  constexpr double kSAxis = 0.05, kSMin = 1e-16;
+  const bool axis = S.z[0] < kSAxis;
+  const float dt = (float)S.dt;
+  // sqrt(s) (cos, sin) of the angle since the start of the step, or (r, theta).
+  const double w0[2] = {axis ? sqrt(fmax(S.z[0], kSMin)) : S.z[0],
+                        axis ? 0.0 : S.z[1]};
+  double w[2] = {w0[0], w0[1]};
+  float sum[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+  Rk4Field F;
+#pragma unroll
+  for (int stage = 0; stage < 4; ++stage) {
+    float q[4] = {k.zdot[0], k.zdot[1], k.zdot[2], k.zdot[3]};
+    if (axis) {
+      const float w1 = (float)w[0], w2 = (float)w[1];
+      const float g = 0.5f * q[0] / fmaxf(w1 * w1 + w2 * w2, (float)kSMin);
+      const float turn = q[1];
+      q[0] = g * w1 - turn * w2;
+      q[1] = g * w2 + turn * w1;
+    }
+    const float weight = stage == 0 || stage == 3 ? 1.0f : 2.0f;
+    for (int j = 0; j < 4; ++j) sum[j] += weight * q[j];
+    const float c = stage < 2 ? 0.5f * dt : stage == 2 ? dt : dt / 6.0f;
+    if (stage == 3)
+      for (int j = 0; j < 4; ++j) q[j] = sum[j];
+    w[0] = w0[0] + c * q[0];
+    w[1] = w0[1] + c * q[1];
+    double z[4] = {w[0], w[1], S.z[2] + c * q[2], S.z[3] + c * q[3]};
+    if (axis) {
+      z[0] = w[0] * w[0] + w[1] * w[1];
+      z[1] = S.z[1] + atan2f((float)w[1], (float)w[0]);
+      if (stage < 3) z[0] = fmax(z[0], kSMin);
+    }
+    if (stage == 3) {
+      bool valid = true;
+      for (int j = 0; j < 4; ++j) valid = valid && finite(z[j]);
+      if (!valid) return kStepMaxIter;
+      if (z[0] < 0.0) {
+        z[0] = -z[0];
+        z[1] += kPi;
+      }
+      for (int j = 0; j < 4; ++j) S.z[j] = z[j];
+      if (z[0] > P.rmax) return kStepOutsideDomain;
+    }
+    rk4_field<kFlux>(P, z, F);
+    rk4_rates<kFlux>(P, S, F, z[3], k);
+    *nfev += 1;
+  }
+  const float energy = (float)S.energy, square = k.vpar * k.vpar;
+  const float restored = square + 2.0f * (energy - k.h);
+  if (!(restored < 0.0f) && !(square < 0.01f * energy)) {
+    S.z[3] += (copysignf(sqrtf(restored), k.vpar) - k.vpar) * k.hph;
+    rk4_rates<kFlux>(P, S, F, S.z[3], k);
+  }
+  return kStepOk;
+}
+
+enum Step { kEulerBoozer, kMidpointBoozer, kMidpointFlux, kRk4Boozer, kRk4Flux };
 
 // Step-halving retry of advance_symplectic_with_retry (retry_split and
 // retry_next). A failed step leaves the state at the start of its sub-interval
@@ -658,22 +1117,27 @@ __device__ __forceinline__ int advance(const Params &P, State &S, int64_t *nfev)
   return status;
 }
 
+// Steps first <= k < last of the markers index[0..n). A marker that stops
+// writes the number of its last step, counted from 1, to stopped.
 template <Step kStep>
 __global__ void __launch_bounds__(kBlock)
     trace_kernel(Params P,
                  int n,
+                 size_t stride,
+                 const int *__restrict__ index,
+                 int64_t first,
+                 int64_t last,
                  double *__restrict__ dstate,
                  int *__restrict__ istate,
-                 int ntimstep,
-                 const int *__restrict__ ntau_macro,
-                 int *__restrict__ loss_step,
-                 double *__restrict__ loss_time,
+                 int *__restrict__ status,
+                 int64_t *__restrict__ stopped,
                  int64_t *__restrict__ nfev_out) {
-  const int i = blockIdx.x * blockDim.x + threadIdx.x;
-  if (i >= n) return;
+  const int slot = blockIdx.x * blockDim.x + threadIdx.x;
+  if (slot >= n) return;
+  const int i = index[slot];
   State S;
   const double *d = dstate;
-#define LD(field) S.field = d[(size_t)(k++) * n + i]
+#define LD(field) S.field = d[(size_t)(k++) * stride + i]
   int k = 0;
   for (int j = 0; j < 4; ++j) LD(z[j]);
   LD(pthold); LD(pth); LD(dt); LD(atol); LD(rtol); LD(warning_factor);
@@ -681,33 +1145,37 @@ __global__ void __launch_bounds__(kBlock)
   for (int j = 0; j < 4; ++j) LD(hist_z[j]);
   for (int j = 0; j < 4; ++j) LD(hist_dz[j][0]);
   for (int j = 0; j < 4; ++j) LD(hist_dz[j][1]);
-  LD(aph);
+  LD(aph); LD(energy);
 #undef LD
   S.ntau = istate[i];
-  S.nhist = istate[n + i];
+  S.nhist = istate[stride + i];
 
-  int ierr = 0, lstep = ntimstep;
+  constexpr bool kRk4 = kStep == kRk4Boozer || kStep == kRk4Flux;
+  constexpr bool kFlux = kStep == kRk4Flux;
+  int ierr = 0;
   int64_t nfev = 0;
-  double elapsed = 0.0;
-  for (int it = 2; it <= ntimstep && ierr == 0; ++it) {
-    for (int kt = 0; kt < ntau_macro[it - 1]; ++kt) {
+  Rates rates;
+  S.inv_ro0 = 1.0 / S.ro0;
+  if (kRk4) {
+    Rk4Field F;
+    rk4_field<kFlux>(P, S.z, F);
+    rk4_rates<kFlux>(P, S, F, S.z[3], rates);
+    if (first == 0) S.energy = rates.h;
+    nfev = 1;
+  }
+  for (int64_t step = first; step < last && ierr == 0; ++step) {
+    if constexpr (kRk4)
+      for (int ktau = 0; ktau < S.ntau && ierr == 0; ++ktau)
+        ierr = timestep_rk4<kFlux>(P, S, rates, &nfev);
+    else
       ierr = advance<kStep>(P, S, &nfev);
-      elapsed += S.dt;
-      if (ierr != 0) break;
-    }
-    if (ierr != 0) lstep = it;
+    if (ierr != 0) stopped[i] = step + 1;
   }
-  if (ierr == 0) {
-    int64_t total = 0;
-    for (int it = 2; it <= ntimstep; ++it) total += ntau_macro[it - 1];
-    elapsed = (double)total * S.dt;
-  }
-  loss_step[i] = lstep;
-  loss_time[i] = elapsed;
-  nfev_out[i] = nfev;
+  status[i] = ierr;
+  nfev_out[i] += nfev;
 
   double *o = dstate;
-#define ST(field) o[(size_t)(k++) * n + i] = S.field
+#define ST(field) o[(size_t)(k++) * stride + i] = S.field
   k = 0;
   for (int j = 0; j < 4; ++j) ST(z[j]);
   ST(pthold); ST(pth); ST(dt); ST(atol); ST(rtol); ST(warning_factor);
@@ -715,9 +1183,9 @@ __global__ void __launch_bounds__(kBlock)
   for (int j = 0; j < 4; ++j) ST(hist_z[j]);
   for (int j = 0; j < 4; ++j) ST(hist_dz[j][0]);
   for (int j = 0; j < 4; ++j) ST(hist_dz[j][1]);
-  ST(aph);
+  ST(aph); ST(energy);
 #undef ST
-  istate[n + i] = S.nhist;
+  istate[stride + i] = S.nhist;
 }
 
 __global__ void euler_system_probe_kernel(Params P, int n,
@@ -757,6 +1225,7 @@ Params make_params(const struct simple_cuda_euler_field *field,
   }
   P.torflux = field->torflux;
   P.phi_period = kTwoPi / (double)field->nper;
+  P.inv_phi_period = 1.0 / P.phi_period;
   if (ctl) {
     P.rmax = ctl->rmax;
     P.stop_kappa = ctl->stop_kappa;
@@ -767,12 +1236,84 @@ Params make_params(const struct simple_cuda_euler_field *field,
   return P;
 }
 
+// Coefficient (j1, j2, j3) of the B-spline form of quantity q, from the polynomial of
+// the cell with index j - 2 - shift in each direction, or the nearest one.
+double bspline_node(const struct simple_cuda_euler_field *field, int nq, int q,
+                    const int j[3], int shift) {
+  // Inverse of the matrix with the powers of t of the weights B_i(t) of
+  // bspline5_weights_real32 in column i.
+  static const double kInverse[6][6] = {
+      {1, -2, 7. / 2, -5, 24. / 5, 0},         {1, -1, 1. / 2, 1. / 2, -6. / 5, 0},
+      {1, 0, -1. / 2, 0, 4. / 5, 0},           {1, 1, 1. / 2, -1. / 2, -6. / 5, 0},
+      {1, 2, 7. / 2, 5, 24. / 5, 0},           {1, 3, 17. / 2, 45. / 2, 274. / 5, 120}};
+  double weight[3][6];
+  size_t cell[3];
+  for (int d = 0; d < 3; ++d) {
+    const int last = field->field_num_points[d] - 2;
+    cell[d] = std::max(std::max(0, j[d] - 5), std::min(last, j[d] - 2 - shift));
+    double power = 1.0;
+    for (int p = 0; p < 6; ++p) {
+      weight[d][p] = kInverse[j[d] - cell[d]][p] * power;
+      power *= field->field_h_step[d];
+    }
+  }
+  const double *c = field->field_coeff + q +
+                    ((cell[2] * field->field_num_points[1] + cell[1]) *
+                         field->field_num_points[0] +
+                     cell[0]) *
+                        216 * nq;
+  double value = 0.0;
+  for (int p3 = 0; p3 < 6; ++p3)
+    for (int p2 = 0; p2 < 6; ++p2) {
+      double line = 0.0;
+      for (int p1 = 0; p1 < 6; ++p1)
+        line += weight[0][p1] * c[nq * (p1 + 6 * (p2 + 6 * p3))];
+      value += weight[2][p3] * weight[1][p2] * line;
+    }
+  return value;
+}
+
+// The B-spline form nodes(q, j1, j2, j3), 0 <= j < num_points + 4, minus the means.
+// False if adjacent cells disagree, so that the fourth derivatives of the splines
+// are not continuous and the form does not exist.
+bool bspline_form(const struct simple_cuda_euler_field *field, int nq,
+                  std::vector<float> &nodes, float mean[3]) {
+  constexpr double kTolerance = 1e-6;
+  int n[3];
+  for (int d = 0; d < 3; ++d) n[d] = field->field_num_points[d] + 4;
+  std::vector<double> value((size_t)nq * n[0] * n[1] * n[2]);
+  double sum[3] = {0.0, 0.0, 0.0}, scale[3] = {0.0, 0.0, 0.0};
+  double jump[3] = {0.0, 0.0, 0.0};
+  size_t at = 0;
+  for (int j3 = 0; j3 < n[2]; ++j3)
+    for (int j2 = 0; j2 < n[1]; ++j2)
+      for (int j1 = 0; j1 < n[0]; ++j1)
+        for (int q = 0; q < nq; ++q, ++at) {
+          const int j[3] = {j1, j2, j3};
+          const double v = bspline_node(field, nq, q, j, 0);
+          value[at] = v;
+          sum[q] += v;
+          scale[q] = std::max(scale[q], fabs(v));
+          if (at % 61 == 0)
+            jump[q] = std::max(jump[q],
+                               fabs(v - bspline_node(field, nq, q, j, 1)));
+        }
+  for (int q = 0; q < nq; ++q) {
+    mean[q] = (float)(sum[q] * nq / value.size());
+    if (!(jump[q] <= kTolerance * scale[q])) return false;
+  }
+  nodes.resize(value.size());
+  for (size_t k = 0; k < value.size(); ++k)
+    nodes[k] = (float)(value[k] - (double)mean[k % nq]);
+  return true;
+}
+
 cudaError_t upload_field(const struct simple_cuda_euler_field *field,
-                         double *d_coeff[3]) {
+                         bool with_cells, double *d_coeff[3]) {
   const double *src[3] = {field->aphi_coeff, field->bcov_coeff,
                           field->field_coeff};
   const size_t count[3] = {field->aphi_count, field->bcov_count,
-                           field->field_count};
+                           with_cells ? field->field_count : 0};
   for (int k = 0; k < 3; ++k) {
     if (count[k] == 0) continue;
     cudaError_t e = cudaMalloc(&d_coeff[k], count[k] * sizeof(double));
@@ -795,17 +1336,25 @@ double ms_since(std::chrono::steady_clock::time_point t0) {
 extern "C" int simple_cuda_euler_trace(
     int n, const struct simple_cuda_euler_field *field,
     const struct simple_cuda_euler_controls *ctl, double *state, int *istate,
-    int ntimstep, const int *ntau_macro, int *loss_step, double *loss_time,
-    int64_t *nfev, double profile_ms[SIMPLE_CUDA_EULER_PROFILE_COUNT]) {
+    int64_t nsteps, int *status, int64_t *stopped, int64_t *nfev,
+    double profile_ms[SIMPLE_CUDA_EULER_PROFILE_COUNT]) {
+  // Lost markers leave idle lanes, so the live ones are packed anew this often.
+  constexpr int64_t kSegments = 64, kMinSegment = 64;
   const auto t_total = std::chrono::steady_clock::now();
   for (int k = 0; k < SIMPLE_CUDA_EULER_PROFILE_COUNT; ++k) profile_ms[k] = 0;
   if (n <= 0) return 0;
   Params P{};
   double *d_coeff[3] = {nullptr, nullptr, nullptr};
   double *d_state = nullptr;
-  int *d_istate = nullptr, *d_ntau = nullptr, *d_loss = nullptr;
-  double *d_time = nullptr;
-  int64_t *d_nfev = nullptr;
+  int *d_istate = nullptr, *d_index = nullptr, *d_status = nullptr;
+  int64_t *d_stopped = nullptr, *d_nfev = nullptr;
+  std::vector<int> live(n);
+  std::iota(live.begin(), live.end(), 0);
+  std::vector<float> nodes;
+  float node_mean[3] = {0.0f, 0.0f, 0.0f}, *d_nodes = nullptr;
+  if (ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_RK4 &&
+      !bspline_form(field, field->canonical_flux ? 3 : 1, nodes, node_mean))
+    return SIMPLE_CUDA_EULER_SPLINE_NOT_SMOOTH;
   cudaError_t e = cudaSuccess;
   const size_t nd = (size_t)SIMPLE_CUDA_EULER_STATE_COUNT * n;
   auto t0 = std::chrono::steady_clock::now();
@@ -816,33 +1365,54 @@ extern "C" int simple_cuda_euler_trace(
   } while (0)
   CK(cudaMalloc(&d_state, nd * sizeof(double)));
   CK(cudaMalloc(&d_istate, 2 * (size_t)n * sizeof(int)));
-  CK(cudaMalloc(&d_ntau, ntimstep * sizeof(int)));
-  CK(cudaMalloc(&d_loss, n * sizeof(int)));
-  CK(cudaMalloc(&d_time, n * sizeof(double)));
+  CK(cudaMalloc(&d_index, n * sizeof(int)));
+  CK(cudaMalloc(&d_status, n * sizeof(int)));
+  CK(cudaMalloc(&d_stopped, n * sizeof(int64_t)));
   CK(cudaMalloc(&d_nfev, n * sizeof(int64_t)));
   profile_ms[SIMPLE_CUDA_EULER_PROFILE_ALLOCATE] = ms_since(t0);
 
   t0 = std::chrono::steady_clock::now();
-  CK(upload_field(field, d_coeff));
+  CK(upload_field(field, nodes.empty(), d_coeff));
   CK(cudaMemcpy(d_state, state, nd * sizeof(double), cudaMemcpyHostToDevice));
   CK(cudaMemcpy(d_istate, istate, 2 * (size_t)n * sizeof(int),
                 cudaMemcpyHostToDevice));
-  CK(cudaMemcpy(d_ntau, ntau_macro, ntimstep * sizeof(int),
-                cudaMemcpyHostToDevice));
+  CK(cudaMemset(d_status, 0, n * sizeof(int)));
+  CK(cudaMemset(d_stopped, 0, n * sizeof(int64_t)));
+  CK(cudaMemset(d_nfev, 0, n * sizeof(int64_t)));
   profile_ms[SIMPLE_CUDA_EULER_PROFILE_UPLOAD] = ms_since(t0);
 
   P = make_params(field, ctl, d_coeff);
+  if (!nodes.empty()) {
+    CK(cudaMalloc(&d_nodes, nodes.size() * sizeof(float)));
+    CK(cudaMemcpy(d_nodes, nodes.data(), nodes.size() * sizeof(float),
+                  cudaMemcpyHostToDevice));
+    P.nodes = d_nodes;
+    for (int d = 0; d < 2; ++d) P.node_count[d] = field->field_num_points[d] + 4;
+    for (int q = 0; q < 3; ++q) P.node_mean[q] = node_mean[q];
+  }
 
   {
     t0 = std::chrono::steady_clock::now();
-    const int blocks = (n + kBlock - 1) / kBlock;
-    const auto kernel = !ctl->midpoint          ? trace_kernel<kEulerBoozer>
-                        : field->canonical_flux ? trace_kernel<kMidpointFlux>
-                                                : trace_kernel<kMidpointBoozer>;
-    kernel<<<blocks, kBlock>>>(P, n, d_state, d_istate, ntimstep, d_ntau, d_loss,
-                               d_time, d_nfev);
-    CK(cudaGetLastError());
-    CK(cudaDeviceSynchronize());
+    const auto kernel =
+        ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_EULER ? trace_kernel<kEulerBoozer>
+        : ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_RK4
+            ? (field->canonical_flux ? trace_kernel<kRk4Flux>
+                                     : trace_kernel<kRk4Boozer>)
+            : (field->canonical_flux ? trace_kernel<kMidpointFlux>
+                                     : trace_kernel<kMidpointBoozer>);
+    const int64_t segment = std::max(kMinSegment, nsteps / kSegments + 1);
+    for (int64_t first = 0; first < nsteps && !live.empty(); first += segment) {
+      const int m = (int)live.size();
+      CK(cudaMemcpy(d_index, live.data(), m * sizeof(int), cudaMemcpyHostToDevice));
+      kernel<<<(m + kBlock - 1) / kBlock, kBlock>>>(
+          P, m, n, d_index, first, std::min(first + segment, nsteps), d_state,
+          d_istate, d_status, d_stopped, d_nfev);
+      CK(cudaGetLastError());
+      CK(cudaMemcpy(status, d_status, n * sizeof(int), cudaMemcpyDeviceToHost));
+      live.erase(std::remove_if(live.begin(), live.end(),
+                                [&](int i) { return status[i] != 0; }),
+                 live.end());
+    }
     profile_ms[SIMPLE_CUDA_EULER_PROFILE_KERNEL] = ms_since(t0);
   }
 
@@ -850,18 +1420,19 @@ extern "C" int simple_cuda_euler_trace(
   CK(cudaMemcpy(state, d_state, nd * sizeof(double), cudaMemcpyDeviceToHost));
   CK(cudaMemcpy(istate, d_istate, 2 * (size_t)n * sizeof(int),
                 cudaMemcpyDeviceToHost));
-  CK(cudaMemcpy(loss_step, d_loss, n * sizeof(int), cudaMemcpyDeviceToHost));
-  CK(cudaMemcpy(loss_time, d_time, n * sizeof(double), cudaMemcpyDeviceToHost));
+  CK(cudaMemcpy(status, d_status, n * sizeof(int), cudaMemcpyDeviceToHost));
+  CK(cudaMemcpy(stopped, d_stopped, n * sizeof(int64_t), cudaMemcpyDeviceToHost));
   CK(cudaMemcpy(nfev, d_nfev, n * sizeof(int64_t), cudaMemcpyDeviceToHost));
   profile_ms[SIMPLE_CUDA_EULER_PROFILE_DOWNLOAD] = ms_since(t0);
 #undef CK
 done:
   for (double *p : d_coeff) cudaFree(p);
+  cudaFree(d_nodes);
   cudaFree(d_state);
   cudaFree(d_istate);
-  cudaFree(d_ntau);
-  cudaFree(d_loss);
-  cudaFree(d_time);
+  cudaFree(d_index);
+  cudaFree(d_status);
+  cudaFree(d_stopped);
   cudaFree(d_nfev);
   profile_ms[SIMPLE_CUDA_EULER_PROFILE_TOTAL] = ms_since(t_total);
   return (int)e;
@@ -875,7 +1446,7 @@ extern "C" int simple_cuda_euler_system_probe(
   double *d_in = nullptr, *d_out = nullptr;
   const size_t nin = (size_t)SIMPLE_CUDA_EULER_PROBE_INPUTS * n;
   const size_t nout = (size_t)SIMPLE_CUDA_EULER_PROBE_OUTPUTS * n;
-  cudaError_t e = upload_field(field, d_coeff);
+  cudaError_t e = upload_field(field, true, d_coeff);
   if (e == cudaSuccess) e = cudaMalloc(&d_in, nin * sizeof(double));
   if (e == cudaSuccess) e = cudaMalloc(&d_out, nout * sizeof(double));
   if (e == cudaSuccess)

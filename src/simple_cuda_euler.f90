@@ -1,19 +1,23 @@
 module simple_cuda_euler
-    ! Bridge to the direct-CUDA Euler and midpoint tracer (simple_cuda_euler.cu),
-    ! the counterpart of simple_gpu trace_orbits_gpu_range on the quintic
-    ! splines of the Boozer or, for the midpoint step, the canonical flux field.
+    ! Bridge to the direct-CUDA Euler, midpoint and Runge-Kutta tracer
+    ! (simple_cuda_euler.cu) on the quintic splines of the Boozer or, except for
+    ! the Euler step, the canonical flux field.
     ! The particle state crosses as structure-of-arrays.
     use, intrinsic :: iso_c_binding, only: c_double, c_int, c_int64_t
     use, intrinsic :: iso_c_binding, only: c_size_t, c_ptr, c_loc, c_null_ptr
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use field_can_mod, only: field_can_t
     use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax
-    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, MIDPOINT
+    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, MIDPOINT, RK4
+    use orbit_symplectic_base, only: SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_MAXITER, &
+                                     SYMPLECTIC_STEP_LINEAR_SOLVE
     use orbit_symplectic_base, only: sympl_stop_kappa, symplectic_newton_warning_mode
     use boozer_sub, only: boozer_state, get_boozer_batch_splines
     use get_can_sub, only: get_canflux_batch_splines
     use magfie_sub, only: BOOZER, CANFLUX
     use velo_mod, only: isw_field_type
+    use simple_cuda_native, only: cuda_native_device_count, cuda_native_select_device
+!$  use omp_lib, only: omp_get_thread_num, omp_get_num_threads
     use batch_interpolate_types, only: BatchSplineData1D, BatchSplineData3D
 
     implicit none
@@ -21,7 +25,7 @@ module simple_cuda_euler
 
     public :: trace_orbits_cuda_euler, cuda_euler_supported, cuda_euler_system_probe
 
-    integer, parameter :: NSTATE = 26
+    integer, parameter :: NSTATE = 27
 
     type, bind(c) :: field_c_t
         type(c_ptr) :: aphi_coeff
@@ -43,23 +47,23 @@ module simple_cuda_euler
 
     type, bind(c) :: controls_c_t
         real(c_double) :: rmax, stop_kappa
-        integer(c_int) :: predictor, stop_rule, warning_mode, midpoint
+        integer(c_int) :: predictor, stop_rule, warning_mode, scheme
     end type controls_c_t
 
     interface
-        function simple_cuda_euler_trace(n, field, controls, state, istate, nt, &
-                                         ntau, lstep, ltime, nfev, profile_ms) &
+        function simple_cuda_euler_trace(n, field, controls, state, istate, &
+                                         nsteps, status, stopped, nfev, &
+                                         profile_ms) &
             bind(c, name='simple_cuda_euler_trace') result(ierr)
             import :: c_int, c_double, c_int64_t, field_c_t, controls_c_t
-            integer(c_int), value :: n, nt
+            integer(c_int), value :: n
             type(field_c_t), intent(in) :: field
             type(controls_c_t), intent(in) :: controls
             real(c_double), intent(inout) :: state(*)
             integer(c_int), intent(inout) :: istate(*)
-            integer(c_int), intent(in) :: ntau(*)
-            integer(c_int), intent(out) :: lstep(*)
-            real(c_double), intent(out) :: ltime(*)
-            integer(c_int64_t), intent(out) :: nfev(*)
+            integer(c_int64_t), value :: nsteps
+            integer(c_int), intent(out) :: status(*)
+            integer(c_int64_t), intent(out) :: stopped(*), nfev(*)
             real(c_double), intent(out) :: profile_ms(5)
             integer(c_int) :: ierr
         end function simple_cuda_euler_trace
@@ -88,7 +92,7 @@ contains
         cuda_euler_supported = .false.
         if (isw_field_type == CANFLUX) then
             call get_canflux_batch_splines(aphi, field3d, ready)
-            if (.not. ready .or. mode /= MIDPOINT) return
+            if (.not. ready .or. (mode /= MIDPOINT .and. mode /= RK4)) return
             cuda_euler_supported = aphi%order == 5 .and. all(field3d%order == 5)
             return
         end if
@@ -103,6 +107,9 @@ contains
                                .and. field3d%num_quantities == 1
     end function cuda_euler_supported
 
+    !> Trace over the macro steps 2 to ntimstep on every device in use, to which the
+    !> markers are dealt cyclically. loss_step is ntimstep for a confined marker, the
+    !> macro step of its loss, or the negative one of a failed step.
     subroutine trace_orbits_cuda_euler(si, f, npart, ntimstep, ntau_macro, &
                                        loss_step, loss_time, zend, nfev, profile_ms)
         type(symplectic_integrator_t), intent(inout) :: si(npart)
@@ -115,73 +122,127 @@ contains
 
         type(field_c_t) :: field
         type(controls_c_t) :: controls
-        real(c_double), allocatable :: state(:, :)
-        integer(c_int), allocatable :: istate(:, :)
-        integer(c_int64_t), allocatable :: nfev64(:)
-        integer(c_int), allocatable :: ntau(:), lstep(:)
-        real(c_double) :: profile(5)
-        integer(c_int) :: n, nt
-        integer :: i, ierr
+        real(c_double) :: profile(5), profile_d(5)
+        integer(c_int64_t), allocatable :: last(:)
+        integer :: i, ndev, dev, first_dev, team_size
 
+        if (.not. cuda_euler_supported(si(1)%mode)) error stop &
+            'native CUDA euler, midpoint and rk4 need quintic splines of a Boozer '// &
+            'field with one |B| quantity, midpoint and rk4 also take a canonical '// &
+            'flux field'
         call fill_field(field)
-
         controls%rmax = sympl_rmax
         controls%stop_kappa = sympl_stop_kappa
         controls%predictor = sympl_predictor
         controls%stop_rule = sympl_stop_rule
         controls%warning_mode = merge(1, 0, symplectic_newton_warning_mode)
-        controls%midpoint = merge(1, 0, si(1)%mode == MIDPOINT)
-        if (.not. cuda_euler_supported(si(1)%mode)) error stop &
-            'native CUDA euler and midpoint need quintic splines of a Boozer field '// &
-            'with one |B| quantity, midpoint also takes a canonical flux field'
+        controls%scheme = 0
+        if (si(1)%mode == MIDPOINT) controls%scheme = 1
+        if (si(1)%mode == RK4) controls%scheme = 2
 
-        allocate (state(npart, NSTATE), istate(npart, 2), nfev64(npart), &
-                  lstep(npart))
-        do i = 1, npart
-            state(i, 1:4) = si(i)%z
-            state(i, 5) = si(i)%pthold
-            state(i, 6) = f(i)%pth
-            state(i, 7) = si(i)%dt
-            state(i, 8) = si(i)%atol
-            state(i, 9) = si(i)%rtol
-            state(i, 10) = si(i)%warning_factor
-            state(i, 11) = f(i)%mu
-            state(i, 12) = f(i)%ro0
-            state(i, 13) = si(i)%hist_dt
-            state(i, 14:17) = si(i)%hist_z
-            state(i, 18:21) = si(i)%hist_dz(:, 1)
-            state(i, 22:25) = si(i)%hist_dz(:, 2)
-            state(i, 26) = f(i)%Aph
-            istate(i, 1) = si(i)%ntau
-            istate(i, 2) = si(i)%nhist
+        ! last(it) is the number of steps up to the end of macro step it.
+        allocate (last(ntimstep))
+        last(1) = 0
+        do i = 2, ntimstep
+            last(i) = last(i - 1) + ntau_macro(i)
         end do
-        ntau = ntau_macro
 
-        n = int(npart, c_int)
-        nt = int(ntimstep, c_int)
-        ierr = simple_cuda_euler_trace(n, field, controls, state, istate, nt, ntau, &
-                                       lstep, loss_time, nfev64, profile)
+        ndev = cuda_native_device_count(npart, huge(1.0_dp))
+        profile = 0.0_dp
+        !$omp parallel num_threads(ndev) default(shared) if(ndev > 1) &
+        !$omp&   private(dev, profile_d, first_dev, team_size)
+        first_dev = 0
+        team_size = 1
+!$      first_dev = omp_get_thread_num()
+!$      team_size = omp_get_num_threads()
+        ! OpenMP may grant fewer threads than devices, so threads share them.
+        do dev = first_dev, ndev - 1, team_size
+            call cuda_native_select_device(dev, ndev)
+            call trace_share(field, controls, dev + 1, ndev, si, f, last, loss_step, &
+                             loss_time, zend, nfev, profile_d)
+            !$omp critical (cuda_euler_team)
+            profile = max(profile, profile_d)
+            !$omp end critical (cuda_euler_team)
+        end do
+        !$omp end parallel
+        if (present(profile_ms)) profile_ms = profile
+    end subroutine trace_orbits_cuda_euler
+
+    !> Trace the markers first, first + stride, ... on the current device.
+    subroutine trace_share(field, controls, first, stride, si, f, last, loss_step, &
+                           loss_time, zend, nfev, profile_ms)
+        type(field_c_t), intent(in) :: field
+        type(controls_c_t), intent(in) :: controls
+        integer, intent(in) :: first, stride
+        type(symplectic_integrator_t), intent(inout) :: si(:)
+        type(field_can_t), intent(inout) :: f(:)
+        integer(c_int64_t), intent(in) :: last(:)
+        integer, intent(inout) :: loss_step(:), nfev(:)
+        real(dp), intent(inout) :: loss_time(:), zend(:, :)
+        real(c_double), intent(out) :: profile_ms(5)
+
+        real(c_double), allocatable :: state(:, :)
+        integer(c_int), allocatable :: istate(:, :), status(:)
+        integer(c_int64_t), allocatable :: nfev64(:), stopped(:)
+        integer(c_int64_t) :: nsteps
+        integer :: i, k, n, ierr
+
+        n = (size(si) - first)/stride + 1
+        nsteps = last(size(last))
+        allocate (state(n, NSTATE), istate(n, 2), nfev64(n), stopped(n), status(n))
+        do k = 1, n
+            i = first + (k - 1)*stride
+            state(k, 1:4) = si(i)%z
+            state(k, 5) = si(i)%pthold
+            state(k, 6) = f(i)%pth
+            state(k, 7) = si(i)%dt
+            state(k, 8) = si(i)%atol
+            state(k, 9) = si(i)%rtol
+            state(k, 10) = si(i)%warning_factor
+            state(k, 11) = f(i)%mu
+            state(k, 12) = f(i)%ro0
+            state(k, 13) = si(i)%hist_dt
+            state(k, 14:17) = si(i)%hist_z
+            state(k, 18:21) = si(i)%hist_dz(:, 1)
+            state(k, 22:25) = si(i)%hist_dz(:, 2)
+            state(k, 26) = f(i)%Aph
+            state(k, 27) = si(i)%energy
+            istate(k, 1) = si(i)%ntau
+            istate(k, 2) = si(i)%nhist
+        end do
+
+        ierr = simple_cuda_euler_trace(int(n, c_int), field, controls, state, istate, &
+                                       nsteps, status, stopped, nfev64, profile_ms)
         if (ierr /= 0) then
             print *, 'simple_cuda_euler_trace: CUDA error ', ierr
             error stop 'trace_orbits_cuda_euler failed'
         end if
 
-        do i = 1, npart
-            si(i)%z = state(i, 1:4)
-            si(i)%pthold = state(i, 5)
-            f(i)%pth = state(i, 6)
-            f(i)%Aph = state(i, 26)
-            si(i)%hist_dt = state(i, 13)
-            si(i)%hist_z = state(i, 14:17)
-            si(i)%hist_dz(:, 1) = state(i, 18:21)
-            si(i)%hist_dz(:, 2) = state(i, 22:25)
-            si(i)%nhist = istate(i, 2)
+        do k = 1, n
+            i = first + (k - 1)*stride
+            si(i)%z = state(k, 1:4)
+            si(i)%pthold = state(k, 5)
+            f(i)%pth = state(k, 6)
+            f(i)%Aph = state(k, 26)
+            si(i)%hist_dt = state(k, 13)
+            si(i)%hist_z = state(k, 14:17)
+            si(i)%hist_dz(:, 1) = state(k, 18:21)
+            si(i)%hist_dz(:, 2) = state(k, 22:25)
+            si(i)%nhist = istate(k, 2)
             zend(:, i) = si(i)%z
-            loss_step(i) = lstep(i)
-            nfev(i) = int(nfev64(i))
+            nfev(i) = int(min(nfev64(k), int(huge(1), c_int64_t)))
+            if (status(k) == SYMPLECTIC_STEP_OK) then
+                loss_step(i) = size(last)
+                loss_time(i) = nsteps*si(i)%dt
+            else
+                loss_step(i) = findloc(last >= stopped(k), .true., dim=1)
+                loss_time(i) = stopped(k)*si(i)%dt
+                if (status(k) == SYMPLECTIC_STEP_MAXITER .or. &
+                    status(k) == SYMPLECTIC_STEP_LINEAR_SOLVE) &
+                    loss_step(i) = -loss_step(i)
+            end if
         end do
-        if (present(profile_ms)) profile_ms = profile
-    end subroutine trace_orbits_cuda_euler
+    end subroutine trace_share
 
     !> Generated Euler system and its auxiliary field quantities at n points;
     !> input(9, n) and output(21, n) as documented in simple_cuda_euler.h.

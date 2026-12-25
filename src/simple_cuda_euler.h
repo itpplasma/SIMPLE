@@ -19,9 +19,10 @@ enum {
 
 /* Per-particle real state, structure of arrays state[field*n + i] in this
    order: z(1:4), pthold, pth, dt, atol, rtol, warning_factor, mu, ro0,
-   hist_dt, hist_z(1:4), hist_dz(1:4,1), hist_dz(1:4,2), A_phi. The integer state is
+   hist_dt, hist_z(1:4), hist_dz(1:4,1), hist_dz(1:4,2), A_phi, H at the start (set by
+   the Runge-Kutta step). The integer state is
    istate[i] = ntau, istate[n + i] = nhist. */
-enum { SIMPLE_CUDA_EULER_STATE_COUNT = 26 };
+enum { SIMPLE_CUDA_EULER_STATE_COUNT = 27 };
 
 /* Quintic libneo batch splines with the coefficient arrays in libneo's Fortran
    layout. Boozer field: A_phi(s) (one quantity), B_vartheta and B_varphi (rho)
@@ -43,20 +44,31 @@ struct simple_cuda_euler_field {
   double field_x_min[3], field_h_step[3], field_inv_h_step[3], field_period[3];
   double torflux;
   int nper;
-  int canonical_flux; /* 1 for the canonical flux field, midpoint step only */
+  int canonical_flux; /* 1 for the canonical flux field, not for the Euler step */
+};
+
+enum {
+  SIMPLE_CUDA_EULER_SCHEME_EULER = 0, /* explicit-implicit Euler */
+  SIMPLE_CUDA_EULER_SCHEME_MIDPOINT = 1,
+  SIMPLE_CUDA_EULER_SCHEME_RK4 = 2, /* fixed step, energy restored */
 };
 
 struct simple_cuda_euler_controls {
   double rmax, stop_kappa;
   int predictor, stop_rule, warning_mode;
-  int midpoint; /* 1 for the midpoint step, 0 for explicit-implicit Euler */
+  int scheme; /* SIMPLE_CUDA_EULER_SCHEME_* */
 };
+
+/* Trace n markers over nsteps steps. status is 0 for a marker that completed
+   them, else its SYMPLECTIC_STEP_* code, and stopped the number of the step in
+   which it stopped, counted from 1. */
+/* Returned if the Runge-Kutta step finds no B-spline form of the field splines. */
+enum { SIMPLE_CUDA_EULER_SPLINE_NOT_SMOOTH = -1 };
 
 int simple_cuda_euler_trace(
     int n, const struct simple_cuda_euler_field *field,
     const struct simple_cuda_euler_controls *controls, double *state,
-    int *istate, int ntimstep, const int *ntau_macro, int *loss_step,
-    double *loss_time, int64_t *nfev,
+    int *istate, int64_t nsteps, int *status, int64_t *stopped, int64_t *nfev,
     double profile_ms[SIMPLE_CUDA_EULER_PROFILE_COUNT]);
 
 /* Field and generated Euler system at n points, for tests. Inputs per point:

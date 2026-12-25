@@ -61,6 +61,7 @@ integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical
 !                                  2 = symplectic Euler (implicit-explicit), 3 = midpoint,
 !                                  4-7 = Gauss 1-4 stages, 15 = Lobatto IIIA-IIIB 3 stages,
 !                                  20 = Gauss-Radau, 21 = Bulirsch-Stoer, 22 = Cash-Karp,
+!                                  23 = RK4 (fixed step, energy restored after each step),
 !                                  24 = TDRK (fixed step), 25 = TDRK (adaptive),
 !                                  -1 = RK45 without loading the field_input field object.
 !                                  Values > 0 require a canonical integ_coords (not 1 or 5)
@@ -211,11 +212,11 @@ spectre_ncon_order = 5           ! spline order of the per-volume construction
 spectre_ncon_ode_max_steps = 1000000 ! step limit of the per-volume construction ODE
 spectre_ncon_ode_relerr = 1d-2   ! relative tolerance of the per-volume construction ODE
 
-! GPU (requires integ_coords = 2, with 'midpoint' also 0, no collisions, wall, orbit output or classification)
+! GPU (requires integ_coords = 2, with 'midpoint' and 'rk4' also 0, no collisions, wall, orbit output or classification)
 gpu_mode = 'off'                 ! 'off' (CPU/OpenMP), 'production', or 'benchmark'
 !                                  (OpenACC kernel against the CPU path)
 gpu_backend = 'cuda-native'      ! 'cuda-native', 'openacc' or 'auto' (= 'cuda-native')
-gpu_method = 'dopri'             ! 'dopri', 'cash-karp', 'euler', 'midpoint' or 'auto';
+gpu_method = 'dopri'             ! 'dopri', 'cash-karp', 'euler', 'midpoint', 'rk4' or 'auto';
 !                                  'auto': 'midpoint' if gpu_landreman = .false.
 gpu_start_coordinates = 'reference' ! start.dat positions: 'reference' or 'boozer'
 gpu_landreman = .true.           ! segmented loss objective (arXiv:2606.19523); losses
