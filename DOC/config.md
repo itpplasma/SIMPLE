@@ -50,6 +50,26 @@ devices scaled to a minor radius of 1.7 m:
 | quasisymmetric, 3 periods | 28 | 0.623 | 0.719 | 0.749 | 0.749 | 0.749 | 0.749 | 0.749 |
 | W7-X without coil ripple | 31 | 0.446 | 0.672 | 0.883 | 0.903 | 0.909 | 0.916 | 0.910 |
 
+Meiss and Albert coordinates can need more steps, because field lines are not straight in them. Neighbouring
+field lines $d\vartheta/d\varphi = h^\vartheta/h^\varphi$ separate in $\vartheta$ at the rate
+$h^\varphi\,\partial_\vartheta(h^\vartheta/h^\varphi)$, with the contravariant components $h^i$ of the field
+direction. The midpoint map is chaotic if a step does not resolve this rate. For the implicit integrators SIMPLE
+therefore also needs
+
+$$N \ge \frac{2\pi R_0}{0.15}\,\max\left|h^\varphi\frac{\partial}{\partial\vartheta}\frac{h^\vartheta}{h^\varphi}\right|.$$
+
+The rate is zero in canonical flux and Boozer coordinates. Lost particles of 2048 alphas after 5 ms, start at
+$s = 0.5$, devices scaled to a minor radius of 1.7 m:
+
+| Field | Coordinates | limit | $N=24$ | 32 | 40 | 48 | 64 | 256 |
+|---|---|---|---|---|---|---|---|---|
+| quasi-isodynamic, 2 periods, $\beta$ = 0.5 % | flux | 20 | 182 | 180 | 182 | 182 | 182 | 180 |
+| | Meiss | 44 | 212 | 182 | 178 | 179 | 180 | 180 |
+| | Albert | 46 | 212 | 182 | 179 | 179 | 180 | 180 |
+| quasi-isodynamic, 3 periods, $\beta$ = 3.75 % | flux | 32 | | 2 | 2 | 2 | 2 | 2 |
+| | Meiss | 39 | | 14 | 6 | 2 | 2 | 1 |
+| | Albert | 50 | | 11 | 5 | 2 | 1 | 1 |
+
 Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the losses at the limit are
 up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
 statistical error. Use twice the limit for an error below 1 %.
