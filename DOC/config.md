@@ -77,6 +77,24 @@ devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one cas
 Use twice the limit for an error below 1 %, as for the midpoint rule. `gpu_method = 'rk4'` is the same
 integrator on the GPU with single-precision rates.
 
+RK45 (`integmode = 0`) chooses its own step. Its error of the invariants grows linearly with the trace
+time, so the tolerance has to fall with it. SIMPLE stops unless
+
+$$\mathtt{relerr}\;\omega T \le 0.01,$$
+
+which is `relerr <= 1e-7` for 10 ms, `1e-8` for 100 ms and `1e-9` for 1 s for 3.5 MeV alphas in most
+devices. The GPU run that loads only the compact table does not check this. Loss of 1024 alphas
+with RK45 minus the loss with 1024 midpoint steps, in percentage points, from 12 devices, tolerances
+from $10^{-3}$ to $10^{-10}$ and 1 to 100 ms:
+
+| $\mathtt{relerr}\;\omega T$ | cases | mean | lowest | highest |
+|---|---|---|---|---|
+| below $10^{-3}$ | 113 | 0.0 | -0.7 | +0.3 |
+| $10^{-3}$ to $10^{-2}$ | 52 | 0.0 | -0.8 | +0.6 |
+| $10^{-2}$ to $10^{-1}$ | 59 | +0.2 | -1.3 | +2.7 |
+| $10^{-1}$ to 1 | 60 | +0.5 | -1.4 | +9.6 |
+| above 1 | 101 | +8.2 | -3.6 | +66.0 |
+
 For symplectic Euler (`integmode = 1`, the default until December 2026) the limit is necessary but
 not sufficient. It is of first order and can report spurious losses at 256 steps. Lost fraction of 1024 alphas
 (3.5 MeV, start at $s = 0.3$) after 1 s in the coil field of the ATEN stellarator:

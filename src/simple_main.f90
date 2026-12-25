@@ -539,7 +539,7 @@ contains
 
     !> Select the integration field and the bmin/bmax cache for tracing.
     subroutine init_tracing_field
-        use magfie_sub, only: TEST, BOOZER, init_magfie, spectre_field
+        use magfie_sub, only: TEST, BOOZER, SPECTRE, init_magfie, spectre_field
         use boozer_radial_bound, only: report_radial_component
         use simple, only: warn_pauli_asymmetry
         use find_bminmax_sub, only: find_bminmax
@@ -574,14 +574,15 @@ contains
         end if
         if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
             .not. gpu_compact_init) call report_radial_component(ro0)
-        if (orbit_model == ORBIT_GC .and. fixed_step_method() > 0) &
+        ! The surfaces of the excluded fields are not labelled by 0 < s < 1.
+        if (orbit_model == ORBIT_GC .and. .not. gpu_compact_init .and. &
+            isw_field_type /= TEST .and. isw_field_type /= SPECTRE) &
             call check_guiding_centre_step
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
 
     !> Integrator of a run that traces guiding centres with a fixed step, else RK45.
     integer function fixed_step_method() result(method)
-        use magfie_sub, only: TEST
         use orbit_symplectic_base, only: RK45, EXPL_IMPL_EULER, MIDPOINT
 
         method = integmode
@@ -599,12 +600,11 @@ contains
                 method = RK45
             end select
         end if
-        ! The surfaces of these fields are not labelled by 0 < s < 1.
-        if (isw_field_type == TEST .or. isw_field_type == SPECTRE) method = RK45
     end function fixed_step_method
 
     subroutine check_guiding_centre_step
-        use gc_step_check, only: MAX_STEP_RATE, max_step_rate_rk4, max_bounce_rate
+        use gc_step_check, only: MAX_STEP_RATE, MAX_TOLERANCE_PHASE, &
+                                 max_step_rate_rk4, max_bounce_rate
         use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: dtaumin
         real(dp) :: rate, limit
@@ -612,6 +612,16 @@ contains
         character(200) :: message
 
         rate = max_bounce_rate(nper, 1d2*rmajor)
+        if (fixed_step_method() <= 0) then
+            limit = MAX_TOLERANCE_PHASE/max(rate*trace_time*v0, MAX_TOLERANCE_PHASE)
+            print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
+            if (relerr > limit*(1d0 + 1d-9)) then
+                write (message, '(a,es8.1,a)') 'guiding-centre losses are wrong at this &
+                    &tolerance, set relerr <= ', limit, ' (DOC/config.md)'
+                error stop trim(message)
+            end if
+            return
+        end if
         limit = MAX_STEP_RATE
         if (fixed_step_method() == RK4) limit = max_step_rate_rk4(rate*trace_time*v0)
         min_steps = ceiling(twopi*1d2*rmajor*rate/limit)
