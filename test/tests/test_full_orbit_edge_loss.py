@@ -59,8 +59,10 @@ def check_step_limit(simple_x, chartmap):
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     named = re.search(r"orbit_model=7 .*set npoiper2 >= (\d+)", proc.stdout)
     assert proc.returncode != 0 and named, proc.stdout[-3000:]
-    assert 0.99 * limit / (1 + span) < int(named.group(1)) < 1.01 * limit / (1 - span) + 1, \
-        f"{named.group(0)}, expected {limit:.0f} at B0"
+    # One limit for all 64 markers, that of the one next to the inboard side.
+    highest = limit / (1 - span)
+    assert 0.99 * highest < int(named.group(1)) < 1.01 * highest + 1, \
+        f"{named.group(0)}, expected {highest:.0f}"
 
 
 def main():

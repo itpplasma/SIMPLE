@@ -362,9 +362,9 @@ contains
         if (mpi_ranks > 1) call mpi_broadcast_r64(zstart, size(zstart))
         if (generate_start_only) stop 'stopping after generating start.dat'
         call init_tracing_field
-        if (orbit_model == ORBIT_CPP_BORIS) then
-            call check_pauli_markers
-            call print_phase_time('Pauli particle step check completed')
+        if (orbit_model /= ORBIT_GC) then
+            call check_full_orbit_markers
+            call print_phase_time('Full-orbit step check completed')
         end if
         call init_counters
         call print_phase_time('Counter initialization completed')
@@ -670,9 +670,9 @@ contains
             ceiling(twopi*1d2*rmajor*rate/EULER_STEP_RATE), ' (DOC/config.md)'
     end subroutine check_guiding_centre_step
 
-    subroutine check_pauli_markers
+    subroutine check_full_orbit_markers
         use params, only: dtaumin
-        use simple, only: check_pauli_step
+        use simple, only: check_full_orbit_step, check_pauli_step
         real(dp) :: z(5, ntestpart)
         integer :: i
 
@@ -680,8 +680,9 @@ contains
             call ref_to_integ(zstart(1:3, i), z(1:3, i))
             z(4:5, i) = zstart(4:5, i)
         end do
-        call check_pauli_step(z, dtaumin)
-    end subroutine check_pauli_markers
+        call check_full_orbit_step(z, dtaumin)
+        if (orbit_model == ORBIT_CPP_BORIS) call check_pauli_step(z, dtaumin)
+    end subroutine check_full_orbit_markers
 
     ! Reject orbit_model values this build does not implement, with a clear message,
     ! before any tracing starts. Only guiding-center (the default symplectic path)
