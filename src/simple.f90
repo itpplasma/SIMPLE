@@ -204,24 +204,38 @@ contains
   ! gyrophase reference as the symplectic GC seed so the two integrators start from
   ! the identical particle. fo_init places the Larmor offset itself.
     subroutine init_fo(fo, z0, dtaumin)
-        use orbit_fo_field, only: fo_eval_field
-        use orbit_fo_coils, only: fo_coils_cart, fo_coils_field
-        use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS, &
-                          ORBIT_COORD_BOOZER, ORBIT_COORD_COILS
-        use new_vmec_stuff_mod, only: nper, rmajor
-        use orbit_fo_boris, only: cpp_min_steps, fo_min_steps
+        use params, only: orbit_coord, orbit_model, ORBIT_CPP_BORIS, ORBIT_COORD_COILS
+        use new_vmec_stuff_mod, only: rmajor
         type(fo_state_t), intent(out) :: fo
         real(dp), intent(in) :: z0(:)
         real(dp), intent(in) :: dtaumin
         real(dp) :: ro0_bar, mu, vpar_bar, vperp0
-        real(dp) :: u_gc(3), Bmod, Acov(3), dA(3, 3), dBmod(3), hcov(3)
-        real(dp) :: x_gc(3), bvec(3)
-        integer :: min_steps
-        character(200) :: message
+        real(dp) :: u_gc(3), Bmod
         if (z0(1) <= 0d0 .or. z0(1) >= 1d0) error stop &
             'full-orbit initialization requires 0 < s < 1'
 
-        ! |B| at the guiding centre u_gc = (rho, theta, phi), rho = sqrt(s).
+        call guiding_centre_field(z0, u_gc, Bmod)
+        if (twopi*1d2*rmajor < full_orbit_min_steps(Bmod)*dtaumin*(1d0 - 1d-9)) &
+            call stop_full_orbit_step(full_orbit_min_steps(Bmod))
+        mu = .5d0*z0(4)**2*(1.d0 - z0(5)**2)/Bmod*2d0
+        ro0_bar = ro0/dsqrt(2d0)
+        vpar_bar = z0(4)*z0(5)*dsqrt(2d0)
+        vperp0 = dsqrt(max(2d0*mu*Bmod, 0d0))
+        call fo_init(fo, [u_gc(1)**2, u_gc(2:3)], vpar_bar, vperp0, mu, 1d0, 1d0, &
+                     dtaumin/dsqrt(2d0), ro0_bar, z0(4), &
+                     cpp=orbit_model == ORBIT_CPP_BORIS, &
+                     coil_field=orbit_coord == ORBIT_COORD_COILS)
+    end subroutine init_fo
+
+    !> |B| at the guiding centre u_gc = (rho, theta, phi), rho = sqrt(s).
+    subroutine guiding_centre_field(z0, u_gc, Bmod)
+        use orbit_fo_field, only: fo_eval_field
+        use orbit_fo_coils, only: fo_coils_cart, fo_coils_field
+        use params, only: orbit_coord, ORBIT_COORD_BOOZER, ORBIT_COORD_COILS
+        real(dp), intent(in) :: z0(:)
+        real(dp), intent(out) :: u_gc(3), Bmod
+        real(dp) :: Acov(3), dA(3, 3), dBmod(3), hcov(3), x_gc(3), bvec(3)
+
         select case (orbit_coord)
         case (ORBIT_COORD_BOOZER)
             u_gc = [dsqrt(z0(1)), z0(2), z0(3)]
@@ -233,27 +247,53 @@ contains
         case default
             error stop 'full-orbit tracing supports orbit_coord=1 (Boozer) or 2 (coils)'
         end select
+    end subroutine guiding_centre_field
+
+    integer function full_orbit_min_steps(Bmod) result(min_steps)
+        use params, only: orbit_model, ORBIT_CPP_BORIS
+        use new_vmec_stuff_mod, only: nper, rmajor
+        use orbit_fo_boris, only: cpp_min_steps, fo_min_steps
+        real(dp), intent(in) :: Bmod
+
         if (orbit_model == ORBIT_CPP_BORIS) then
             min_steps = cpp_min_steps(nper, 1d2*rmajor, ro0/Bmod)
-            message = 'orbit_model=8 is unstable at this step'
         else
             min_steps = fo_min_steps(1d2*rmajor, ro0/Bmod)
-            message = 'orbit_model=7 does not resolve the gyration at this step'
         end if
-        if (twopi*1d2*rmajor < min_steps*dtaumin*(1d0 - 1d-9)) then
-            write (message, '(2a,i0,a)') trim(message), ', set npoiper2 >= ', &
-                min_steps, ' (DOC/config.md)'
-            error stop trim(message)
-        end if
-        mu = .5d0*z0(4)**2*(1.d0 - z0(5)**2)/Bmod*2d0
-        ro0_bar = ro0/dsqrt(2d0)
-        vpar_bar = z0(4)*z0(5)*dsqrt(2d0)
-        vperp0 = dsqrt(max(2d0*mu*Bmod, 0d0))
-        call fo_init(fo, [u_gc(1)**2, u_gc(2:3)], vpar_bar, vperp0, mu, 1d0, 1d0, &
-                     dtaumin/dsqrt(2d0), ro0_bar, z0(4), &
-                     cpp=orbit_model == ORBIT_CPP_BORIS, &
-                     coil_field=orbit_coord == ORBIT_COORD_COILS)
-    end subroutine init_fo
+    end function full_orbit_min_steps
+
+    subroutine stop_full_orbit_step(min_steps)
+        use params, only: orbit_model, ORBIT_CPP_BORIS
+        integer, intent(in) :: min_steps
+        character(200) :: message
+
+        message = 'orbit_model=7 does not resolve the gyration at this step'
+        if (orbit_model == ORBIT_CPP_BORIS) &
+            message = 'orbit_model=8 is unstable at this step'
+        write (message, '(2a,i0,a)') trim(message), ', set npoiper2 >= ', min_steps, &
+            ' (DOC/config.md)'
+        error stop trim(message)
+    end subroutine stop_full_orbit_step
+
+    !> Stop with one step count that suffices for all markers z, before any is traced.
+    subroutine check_full_orbit_step(z, dtaumin)
+        use new_vmec_stuff_mod, only: rmajor
+        real(dp), intent(in) :: z(:, :)
+        real(dp), intent(in) :: dtaumin
+        real(dp) :: u_gc(3), Bmod
+        integer :: i, min_steps
+
+        min_steps = 0
+        !$omp parallel do private(u_gc, Bmod) reduction(max:min_steps)
+        do i = 1, size(z, 2)
+            if (z(1, i) <= 0d0 .or. z(1, i) >= 1d0) cycle
+            call guiding_centre_field(z(:, i), u_gc, Bmod)
+            min_steps = max(min_steps, full_orbit_min_steps(Bmod))
+        end do
+        !$omp end parallel do
+        if (twopi*1d2*rmajor < min_steps*dtaumin*(1d0 - 1d-9)) &
+            call stop_full_orbit_step(min_steps)
+    end subroutine check_full_orbit_step
 
     !> Stop if the spurious gyration of Pauli particles runs away at the step of the run,
     !> and name a step count at which it does not.
