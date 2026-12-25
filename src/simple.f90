@@ -388,75 +388,84 @@ contains
     subroutine orbit_timestep_fo(fo, z, ierr, report)
         use diag_counters, only: count_event, EVT_FO_LOSS, EVT_FO_FAULT, &
                                  EVT_CPP_RESTART
-        use orbit_fo_boris, only: FO_OK, FO_LOSS, FO_PARASITIC, cpp_restart, &
-                                  fo_is_inside
+        use orbit_fo_boris, only: FO_OK, FO_LOSS
         type(fo_state_t), intent(inout) :: fo
         real(dp), intent(inout) :: z(:)
         integer, intent(out) :: ierr
         logical, intent(in), optional :: report
         type(fo_state_t) :: fo_start
-        real(dp) :: s, th, ph, vpar, z_start(size(z))
+        real(dp) :: z_start(size(z))
         integer :: status
+        logical :: restarted
 
         fo_start = fo
         z_start = z
+        call push_full_orbit(fo, z, status, restarted, report)
+        if (restarted) call count_event(EVT_CPP_RESTART)
+        select case (status)
+        case (FO_OK)
+            ierr = 0
+        case (FO_LOSS)
+            ierr = ORBIT_FO_LOSS
+            call count_event(EVT_FO_LOSS)
+        case default
+            ! Inversion unresolved (near-axis below chartmap resolution, or a
+            ! field-period seam). NOT a physical loss. Roll back both public and hidden
+            ! pusher state so warning mode can consume a true held interval and retry
+            ! from a meaningful position.
+            fo = fo_start
+            z = z_start
+            ierr = ORBIT_FO_NUMERICAL
+            call count_event(EVT_FO_FAULT)
+            if (present(report)) call full_orbit_position(fo, z, status)
+        end select
+    end subroutine orbit_timestep_fo
+
+    !> One step of a full orbit or Pauli particle, which restarts if it began to gyrate.
+    !> status is FO_OK, FO_LOSS or a numerical fault, after which fo is undefined. z is set
+    !> as described for orbit_timestep_fo.
+    subroutine push_full_orbit(fo, z, status, restarted, report)
+        use orbit_fo_boris, only: FO_OK, FO_PARASITIC, cpp_restart, fo_is_inside
+        type(fo_state_t), intent(inout) :: fo
+        real(dp), intent(inout) :: z(:)
+        integer, intent(out) :: status
+        logical, intent(out) :: restarted
+        logical, intent(in), optional :: report
+
         call fo_step(fo, status)
-        if (status == FO_PARASITIC) then
-            call count_event(EVT_CPP_RESTART)
+        restarted = status == FO_PARASITIC
+        if (restarted) then
             call cpp_restart(fo, status)
             if (status == FO_OK) call fo_step(fo, status)
         end if
-        if (status /= FO_OK) then
-            ! Inversion unresolved (near-axis below chartmap resolution, or a field-period
-            ! seam). NOT a physical loss; fo_step left the state at the last resolved
-            ! position. Roll back both public and hidden pusher state so warning mode
-            ! can consume a true held interval and retry from a meaningful position.
-            call hold_position
-            return
-        end if
+        if (status /= FO_OK) return
         if (present(report)) then
-            if (.not. report .and. fo_is_inside(fo)) then
-                ierr = 0
-                return
-            end if
+            if (.not. report .and. fo_is_inside(fo)) return
         end if
+        call full_orbit_position(fo, z, status)
+    end subroutine push_full_orbit
+
+    !> The guiding centre z(1:5) of a full orbit. z is unchanged unless status is FO_OK or
+    !> FO_LOSS.
+    subroutine full_orbit_position(fo, z, status)
+        use orbit_fo_boris, only: FO_OK, FO_LOSS
+        type(fo_state_t), intent(inout) :: fo
+        real(dp), intent(inout) :: z(:)
+        integer, intent(out) :: status
+        real(dp) :: s, th, ph, vpar
+
         call fo_to_gc(fo, s, th, ph, vpar, status)
-        if (fo%coil_field .and. (status == FO_OK .or. status == FO_LOSS)) then
+        if (status /= FO_OK .and. status /= FO_LOSS) return
+        if (fo%coil_field) then
             ! The push does not locate the particle, so the reported position seeds
             ! the next inversion. The chart of the coil run is rho = sqrt(s).
             s = sqrt(s)
             fo%u = [s, th, ph]
         end if
-        if (status == FO_LOSS) then
-            call set_position
-            ierr = ORBIT_FO_LOSS
-            call count_event(EVT_FO_LOSS)
-            return
-        else if (status /= FO_OK) then
-            call hold_position
-            return
-        end if
-        call set_position
-        ierr = 0
-
-    contains
-
-        subroutine set_position
-            z(1:3) = [s, th, ph]
-            z(4) = fo%pabs
-            z(5) = vpar/(z(4)*sqrt(2.0_dp))
-        end subroutine set_position
-
-        subroutine hold_position
-            fo = fo_start
-            z = z_start
-            ierr = ORBIT_FO_NUMERICAL
-            call count_event(EVT_FO_FAULT)
-            if (.not. present(report)) return
-            call fo_to_gc(fo, s, th, ph, vpar, status)
-            if (status == FO_OK) call set_position
-        end subroutine hold_position
-    end subroutine orbit_timestep_fo
+        z(1:3) = [s, th, ph]
+        z(4) = fo%pabs
+        z(5) = vpar/(z(4)*sqrt(2.0_dp))
+    end subroutine full_orbit_position
 
   subroutine orbit_timestep_fo_bridge(fo, z, interval, ierr, continue_state)
     !> Advance one failed guiding-centre interval with the physical Cartesian
