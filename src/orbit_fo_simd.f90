@@ -6,21 +6,22 @@ module orbit_fo_simd
     use batch_interpolate_types, only: BatchSplineData1D
     use orbit_fo_boris, only: fo_state_t, field_period, CPP_MAX_VPERP
 
+    use orbit_simd, only: trace_callbacks_t
+
     implicit none
     private
 
-    public :: fo_marker_t, fo_callbacks_t
+    public :: fo_marker_t
     public :: fo_simd_supported, create_fo_tracer, marker_of_state, state_of_marker
     public :: simple_fo_trace, simple_fo_destroy
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+    public :: simple_fo_trace_cuda
+#endif
 
     type, bind(c) :: fo_marker_t
         real(c_double) :: x(3), v(3), u(3), dv(3), dt, qm, mu, vperp
         integer(c_int64_t) :: history
     end type fo_marker_t
-
-    type, bind(c) :: fo_callbacks_t
-        type(c_funptr) :: next, step, done
-    end type fo_callbacks_t
 
     type, bind(c) :: fo_field_t
         type(c_ptr) :: values, pitch
@@ -43,10 +44,22 @@ module orbit_fo_simd
 
         subroutine simple_fo_trace(tracer, callbacks, context) &
             bind(c, name='simple_fo_trace')
-            import :: c_ptr, fo_callbacks_t
+            import :: c_ptr, trace_callbacks_t
             type(c_ptr), value :: tracer, context
-            type(fo_callbacks_t), intent(in) :: callbacks
+            type(trace_callbacks_t), intent(in) :: callbacks
         end subroutine simple_fo_trace
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+
+        integer(c_int) function simple_fo_trace_cuda(tracer, callbacks, threads, &
+                                                     lanes, contexts) &
+            bind(c, name='simple_fo_trace_cuda')
+            import :: c_int, c_ptr, trace_callbacks_t
+            type(c_ptr), value :: tracer
+            type(trace_callbacks_t), intent(in) :: callbacks
+            integer(c_int), value :: threads, lanes
+            type(c_ptr), intent(in) :: contexts(*)
+        end function simple_fo_trace_cuda
+#endif
     end interface
 
 contains

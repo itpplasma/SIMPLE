@@ -128,7 +128,7 @@ Use twice the limit for an error below 1 %, as for the midpoint rule.
 `gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer, canonical flux,
 Meiss and Albert coordinates and RK4 in reference coordinates. Both evaluate the field in single precision
 and keep the state in double precision. The midpoint step takes two field evaluations and falls back to
-double precision for $s < 0.01$. `gpu_method = 'midpoint64'` computes everything in double precision. `gpu_method = 'rk4'` is
+double precision for $s < 0.01$. `gpu_method = 'rk4'` is
 RK4 as above. Lost fraction and kernel time on an RTX 5060 Ti for alphas (3.5 MeV, start at $s = 0.3$) in
 Boozer coordinates:
 
