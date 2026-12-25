@@ -537,6 +537,7 @@ contains
     subroutine init_tracing_field
         use magfie_sub, only: TEST, BOOZER, init_magfie, spectre_field
         use boozer_radial_bound, only: report_radial_component
+        use simple, only: warn_pauli_asymmetry
         use find_bminmax_sub, only: find_bminmax
         use params, only: ro0
         use timing, only: print_phase_time
@@ -569,6 +570,7 @@ contains
         end if
         if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
             .not. gpu_compact_init) call report_radial_component(ro0)
+        if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
 
     ! Reject orbit_model values this build does not implement, with a clear message,
