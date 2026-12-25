@@ -681,14 +681,6 @@ jobs:
           base=${BASE_SHA:-$(git merge-base HEAD origin/main)}
           echo "base $base"
           git worktree add "$RUNNER_TEMP/base" "$base"
-          # The base of #882 pins a FortSparse commit that is on no branch since the history
-          # of FortSparse was rewritten. A clone does not contain it, a fetch by ID does.
-          git clone -q --bare https://github.com/lazy-fortran/fortsparse.git "$RUNNER_TEMP/fortsparse.git"
-          git -C "$RUNNER_TEMP/fortsparse.git" fetch -q origin \
-            d92730c56d77f587a45bd15681d8ace737df1578:refs/heads/before-rewrite
-          export GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="url.$RUNNER_TEMP/fortsparse.git.insteadOf" \
-            GIT_CONFIG_VALUE_0=https://github.com/lazy-fortran/fortsparse.git
           for tree in "$PWD" "$RUNNER_TEMP/base"; do
             cmake -S "$tree" -B "$tree/build" -GNinja $FLAGS
             cmake --build "$tree/build" --target simple.x
