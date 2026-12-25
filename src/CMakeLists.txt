@@ -203,7 +203,7 @@ list(APPEND SOURCES
     if(SIMPLE_ENABLE_METAL)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_METAL SIMPLE_ENABLE_GPU)
         target_link_libraries(simple PUBLIC "-framework Metal" "-framework CoreGraphics"
-            "-framework Foundation" objc)
+            "-framework Foundation" objc c++)
     endif()
 
     target_include_directories(simple PUBLIC
