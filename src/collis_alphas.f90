@@ -1,7 +1,11 @@
 module collis_alp
+    use, intrinsic :: iso_c_binding, only: c_float, c_int64_t, c_loc
     use, intrinsic :: iso_fortran_env, only: wp => real64
-    use neo_random, only: random_number
+    use orbit_simd, only: collision_table_t, simple_collide
     implicit none
+
+    !> kCollisionColumns of orbit_simd_params.h, and the mode of the Lorentz operator.
+    integer, parameter :: COLLISION_COLUMNS = 16, COLLISIONS_LORENTZ = 5
 
     integer, parameter :: nsorts = 3
     real(wp) :: collision_s_max = 1.0_wp
@@ -41,54 +45,22 @@ contains
         lorentz_dhh = lorentz_nu/(2.0_wp*vref)
     end subroutine configure_lorentz_nustar
 
+    !> Pitch scattering at the constant rate of configure_lorentz_nustar.
     subroutine stost_lorentz(z, dtauc, ierr)
         real(wp), intent(inout) :: z(5)
         real(wp), intent(in) :: dtauc
         integer, intent(out) :: ierr
+        type(collision_table_t) :: table
+        real(c_float), target :: rows(COLLISION_COLUMNS, 2)
 
-        ! Same bound on dhh*step as stost; it keeps one Euler kick below 0.17,
-        ! so a single reflection always returns it to [-1, 1].
-        real(wp), parameter :: max_dhh_step = 0.01_wp
-        ! Beyond nu*dt = 40 every Legendre moment has decayed below 1e-17,
-        ! so the pitch is drawn from the uniform equilibrium.
-        real(wp), parameter :: equilibrium_dhh_tau = 20.0_wp
-        real(wp) :: alam, coala, dalam, remaining, step
-        real :: ur
-
-        ierr = 0
-        alam = z(5)
-        if (1.0_wp - alam**2 < 0.0_wp) then
-            ierr = 1
-            return
-        end if
-        if (lorentz_dhh*dtauc >= equilibrium_dhh_tau) then
-            call random_number(ur)
-            z(5) = 2.0_wp*real(ur, wp) - 1.0_wp
-            return
-        end if
-
-        remaining = dtauc
-        do
-            step = remaining
-            if (lorentz_dhh*step > max_dhh_step) step = max_dhh_step/lorentz_dhh
-            coala = 1.0_wp - alam**2
-            call getran(1, ur)
-            dalam = sqrt(2.0_wp*lorentz_dhh*coala*step)*real(ur, wp) &
-                    - 2.0_wp*alam*lorentz_dhh*step
-            alam = alam + dalam
-            if (alam > 1.0_wp) then
-                alam = 2.0_wp - alam
-            else if (alam < -1.0_wp) then
-                alam = -2.0_wp - alam
-            end if
-            if (abs(alam) > 1.0_wp) then
-                ierr = 2
-                return
-            end if
-            remaining = remaining - step
-            if (remaining <= 0.0_wp) exit
-        end do
-        z(5) = alam
+        ierr = 1
+        if (abs(z(5)) > 1.0_wp) return
+        rows = 0.0_c_float
+        table%rows = c_loc(rows)
+        table%num_points = 2
+        table%mode = COLLISIONS_LORENTZ
+        table%lorentz_rate = lorentz_dhh
+        call collide_state(table, 0.0_wp, dtauc, random_id(), 0_c_int64_t, z, ierr)
     end subroutine stost_lorentz
 
     subroutine coleff(p, dpp, dhh, fpeff)
@@ -157,41 +129,6 @@ contains
             dpd = 4.d0*ex - dp
         end if
     end subroutine onseff
-
-    !> Cartesian-velocity coefficients of the same collision operator, regular
-    !> at p = 0: parallel diffusion dpar, perpendicular diffusion dperp and the
-    !> drift a along the velocity, with fpeff = a + 2*dperp/p.
-    subroutine coleff_cartesian(p, efcolf_loc, velrat_loc, enrat_loc, &
-                                dpar, dperp, a, clog_loc, bratio_loc)
-        real(wp), intent(in) :: p
-       real(wp), intent(in) :: efcolf_loc(nsorts), velrat_loc(nsorts), enrat_loc(nsorts)
-        real(wp), intent(out) :: dpar, dperp, a
-        real(wp), intent(in), optional :: clog_loc(nsorts), bratio_loc(nsorts)
-
-        real(wp), parameter :: cons = 4.0_wp/(3.0_wp*sqrt(4.0_wp*atan(1.0_wp)))
-        integer :: i
-        real(wp) :: x, dp, dh, dpd, g, f, df
-
-        dpar = 0.0_wp
-        dperp = 0.0_wp
-        a = 0.0_wp
-        do i = 1, nsorts
-            x = p*velrat_loc(i)
-            call onseff(x, dp, dh, dpd)
-            if (x < 0.01d0) then
-                g = -2.0d0*cons*x
-            else if (x > 6.0d0) then
-                g = -2.0d0/x**2
-            else
-                g = (dpd - 2.0d0*dh)/x
-            end if
-            call log_factor(i, p, velrat_loc, f, df, clog_loc, bratio_loc)
-            dpar = dpar + f*dp*efcolf_loc(i)
-            dperp = dperp + f*dh*efcolf_loc(i)
-            a = a + efcolf_loc(i)*(f*(velrat_loc(i)*g - 2.0d0*dp*p*enrat_loc(i)) &
-                                   + df*dp)
-        end do
-    end subroutine coleff_cartesian
 
     !> Coulomb logarithm at speed p relative to the reference speed, f = L(p)/L(1),
     !> and df = (dL/dp)/L(1). L = ln(lambda_D/b_min) with b_min the larger of the
@@ -423,6 +360,9 @@ contains
                                       clog_loc, bratio_loc)
     end subroutine get_local_coeffs
 
+    !> Collisions of the state z over the path length dtauc with the kernel of
+    !> collision_step.h and a random stream of its own. iswmode: 1 all terms, 2 without
+    !> pitch scattering, 3 drag only, 4 pitch scattering only.
     subroutine stost(z, dtauc, iswmode, ierr, max_substep_fraction, s_profile)
         use finite_check, only: is_finite
 
@@ -435,154 +375,106 @@ contains
         !> which is s only for integ_coords TEST, CANFLUX, VMEC and BOOZER;
         !> tracers pass profile_radius%profile_s(z(1:3)).
         real(wp), intent(in), optional :: s_profile
+        type(collision_table_t) :: table
+        real(c_float), target :: rows(COLLISION_COLUMNS, 2)
+        real(wp) :: s
 
-        real(wp), parameter :: default_fraction = 0.1_wp
-        real(wp), parameter :: twopi = 8.0_wp*atan(1.0_wp)
-        integer, parameter :: max_substeps = 100000
-        real(wp) :: initial(5), fraction, remaining, step, p, dpp, dhh, fpeff
-        real(wp) :: alam, angle, azimuth
-        real(wp) :: p_switch, dpar, dperp, adrift, vhat(2), vnew(3), xi(3)
-        real(wp) :: efcolf_loc(nsorts), velrat_loc(nsorts), enrat_loc(nsorts)
-        real(wp) :: clog_loc(nsorts), bratio_loc(nsorts)
-        real :: ur
-        integer :: substep, i
-        logical :: pitch, energy, diffusion, cartesian_ok
-
-        initial = z
-        ierr = 0
-        fraction = default_fraction
-        if (present(max_substep_fraction)) fraction = max_substep_fraction
+        ierr = 1
+        if (present(max_substep_fraction)) table%substep_fraction = max_substep_fraction
+        s = z(1)
+        if (present(s_profile)) s = s_profile
         if (.not. all(is_finite(z)) .or. .not. is_finite(dtauc) .or. &
-            .not. is_finite(fraction)) then
-            ierr = 1
-            return
-        end if
+            .not. is_finite(table%substep_fraction) .or. .not. is_finite(s)) return
         if (z(4) <= 0.0_wp .or. abs(z(5)) > 1.0_wp .or. dtauc < 0.0_wp .or. &
-            fraction <= 0.0_wp .or. fraction > 0.25_wp .or. &
-            iswmode < 1 .or. iswmode > 4) then
-            ierr = 1
-            return
-        end if
+            table%substep_fraction <= 0.0_wp .or. &
+            table%substep_fraction > 0.25_wp .or. &
+            iswmode < 1 .or. iswmode > 4) return
+        ierr = 0
         if (dtauc == 0.0_wp) return
-        if (present(s_profile)) then
-            if (.not. is_finite(s_profile)) then
-                ierr = 1
-                return
-            end if
-            call get_local_coeffs(s_profile, efcolf_loc, velrat_loc, enrat_loc, &
-                                  clog_loc, bratio_loc)
-        else
-            call get_local_coeffs(z(1), efcolf_loc, velrat_loc, enrat_loc, &
-                                  clog_loc, bratio_loc)
-        end if
+        rows(:, 1) = collision_row(s)
         ! A vacuum neither advances the state nor consumes random numbers.
-        if (all(efcolf_loc == 0.0_wp)) return
-        pitch = iswmode == 1 .or. iswmode == 4
-        energy = iswmode /= 4
-        diffusion = iswmode < 3
-        remaining = dtauc
-        ! Below the thermal speed of the slowest field species the radial
-        ! process is Bessel-like and the Euler walk in p can collapse towards
-        ! p = 0. There the substep is taken in Cartesian velocity space.
-        cartesian_ok = iswmode <= 2 .and. any(efcolf_loc > 0.0_wp .and. &
-                                              velrat_loc > 0.0_wp)
-        p_switch = 0.0_wp
-        if (cartesian_ok) p_switch = 1.0_wp/maxval(velrat_loc, &
-                                                   mask=efcolf_loc > 0.0_wp)
-
-        do substep = 1, max_substeps
-            p = z(4)
-            if (cartesian_ok .and. p < p_switch) then
-                call coleff_cartesian(p, efcolf_loc, velrat_loc, enrat_loc, &
-                                      dpar, dperp, adrift, clog_loc, bratio_loc)
-                if (.not. all(is_finite([dpar, dperp, adrift])) .or. &
-                    dpar < 0.0_wp .or. dperp < 0.0_wp) then
-                    ierr = 1
-                    exit
-                end if
-                step = remaining
-                if (max(dpar, dperp) > 0.0_wp) step = min(step, &
-                                      fraction**2*p_switch**2/(6.0_wp*max(dpar, dperp)))
-                if (abs(adrift) > 0.0_wp) &
-                    step = min(step, fraction*p_switch/abs(adrift))
-                if (step <= 0.0_wp .or. remaining - step == remaining) then
-                    ierr = 4 ! Cannot represent further time progress.
-                    exit
-                end if
-                alam = z(5)
-                vhat = [alam, sqrt(1.0_wp - alam**2)]
-                do i = 1, 3
-                    call getran(0, ur)
-                    xi(i) = real(ur, wp)
-                end do
-                vnew(1:2) = p*vhat + (adrift*step + &
-                                      sqrt(2.0_wp*dpar*step)*xi(1))*vhat + &
-                            sqrt(2.0_wp*dperp*step)*xi(2)*[-vhat(2), vhat(1)]
-                vnew(3) = sqrt(2.0_wp*dperp*step)*xi(3)
-                z(4) = sqrt(sum(vnew**2))
-                if (pitch .and. is_finite(z(4)) .and. z(4) > 0.0_wp) &
-                    z(5) = max(-1.0_wp, min(1.0_wp, vnew(1)/z(4)))
-                if (.not. all(is_finite(z)) .or. z(4) <= 0.0_wp .or. &
-                    abs(z(5)) > 1.0_wp) then
-                    ierr = 1
-                    exit
-                end if
-                remaining = remaining - step
-                if (remaining == 0.0_wp) return
-                cycle
-            end if
-            call coleff_local(p, efcolf_loc, velrat_loc, enrat_loc, dpp, dhh, fpeff, &
-                              clog_loc, bratio_loc)
-            if (.not. all(is_finite([dpp, dhh, fpeff])) .or. &
-                dpp < 0.0_wp .or. dhh < 0.0_wp) then
-                ierr = 1
-                exit
-            end if
-            ! Choose from the current state before drawing increments. Bound
-            ! angular diffusion and both the relative drag and largest possible
-            ! radial noise (getran(0) has support [-sqrt(3),sqrt(3)]).
-            step = remaining
-            if (pitch .and. dhh > 0.0_wp) &
-                step = min(step, fraction**2/dhh)
-            if (energy) then
-                if (abs(fpeff) > 0.0_wp) &
-                    step = min(step, fraction*p/abs(fpeff))
-                if (diffusion .and. dpp > 0.0_wp) &
-                    step = min(step, fraction**2*p**2/(6.0_wp*dpp))
-            end if
-            if (step <= 0.0_wp .or. remaining - step == remaining) then
-                ierr = 4 ! Cannot represent further time progress.
-                exit
-            end if
-            if (pitch) then
-                ! Isotropic random rotation of fixed small angle. Its weak
-                ! generator is dhh*d/dlambda[(1-lambda**2)*d/dlambda].
-                ! Unlike Euler pitch kicks, it stays on the velocity sphere.
-                angle = sqrt(4.0_wp*dhh*step)
-                call random_number(ur)
-                azimuth = twopi*real(ur, wp)
-                alam = z(5)
-                z(5) = alam*cos(angle) + sqrt(1.0_wp - alam**2)* &
-                       sin(angle)*cos(azimuth)
-            end if
-            if (energy) then
-                z(4) = p + fpeff*step
-                if (diffusion) then
-                    call getran(0, ur)
-                    z(4) = z(4) + sqrt(2.0_wp*dpp*step)*real(ur, wp)
-                end if
-            end if
-            if (.not. all(is_finite(z)) .or. z(4) <= 0.0_wp .or. &
-                abs(z(5)) > 1.0_wp) then
-                ierr = 1
-                exit
-            end if
-            remaining = remaining - step
-            if (remaining == 0.0_wp) return
-        end do
-        if (ierr == 0) ierr = 5 ! Explicit computational budget exhaustion.
-        z = initial
+        if (all(rows(1:11:5, 1) == 0.0_c_float)) return
+        rows(:, 2) = rows(:, 1)
+        table%rows = c_loc(rows)
+        table%num_points = 2
+        table%mode = iswmode
+        call collide_state(table, 0.0_wp, dtauc, random_id(), 0_c_int64_t, z, ierr)
     end subroutine stost
+
+    !> The collisions number `index` of the marker `id` over the path length tau at the
+    !> radius x of the table. z is unchanged if ierr is not 0.
+    subroutine collide_state(table, x, tau, id, index, z, ierr)
+        use finite_check, only: is_finite
+        type(collision_table_t), intent(in) :: table
+        real(wp), intent(in) :: x, tau
+        integer(c_int64_t), intent(in) :: id, index
+        real(wp), intent(inout) :: z(5)
+        integer, intent(out) :: ierr
+        real(wp) :: p, par
+
+        p = z(4)
+        par = z(4)*z(5)
+        ierr = simple_collide(table, x, tau, id, index, p, par)
+       if (ierr == 0 .and. .not. (is_finite(p) .and. is_finite(par) .and. p > 0.0_wp)) &
+            ierr = 2
+        if (ierr /= 0) return
+        z(4) = p
+        z(5) = max(-1.0_wp, min(1.0_wp, par/p))
+    end subroutine collide_state
+
+    function random_id() result(id)
+        integer(c_int64_t) :: id
+        real(wp) :: u
+
+        call random_number(u)
+        id = int(u*2.0_wp**53, c_int64_t)
+    end function random_id
+
+    !> The background at s as collision_step.h reads it.
+    function collision_row(s) result(row)
+        real(wp), intent(in) :: s
+        real(c_float) :: row(COLLISION_COLUMNS)
+        real(wp), dimension(nsorts) :: strength, velocity, energy, clog, ratio
+        integer :: i
+
+        call get_local_coeffs(s, strength, velocity, energy, clog, ratio)
+        row = 0.0_c_float
+        do i = 1, nsorts
+            row(5*i - 4:5*i - 2) = real([strength(i), velocity(i), energy(i)], c_float)
+            if (clog(i) > 0.0_wp .and. ratio(i) > 0.0_wp) &
+                row(5*i - 1:5*i) = real([log(ratio(i)), 1.0_wp/clog(i)], c_float)
+        end do
+        ! A species without a thermal speed leaves that of the marker as the scale.
+        where (velocity <= 0.0_wp) velocity = sqrt(energy)
+        if (any(strength > 0.0_wp .and. velocity > 0.0_wp)) row(COLLISION_COLUMNS) = &
+            real(1.0_wp/maxval(velocity, mask=strength > 0.0_wp), c_float)
+    end function collision_row
+
+    !> Tabulate the background over 0 <= x <= 1, where s_of_x(x) is the normalised
+    !> toroidal flux of the profiles. rows must outlive the table. The linear
+    !> interpolation between 4097 points follows profiles that drop to zero at the edge.
+    subroutine tabulate_collisions(s_of_x, rows, table)
+        interface
+            function s_of_x(x) result(s)
+                import :: wp
+                real(wp), intent(in) :: x
+                real(wp) :: s
+            end function s_of_x
+        end interface
+        real(c_float), allocatable, target, intent(out) :: rows(:, :)
+        type(collision_table_t), intent(inout) :: table
+        integer, parameter :: INTERVALS = 4096
+        integer :: i
+
+        allocate (rows(COLLISION_COLUMNS, 0:INTERVALS))
+        do i = 0, INTERVALS
+            rows(:, i) = collision_row(s_of_x(real(i, wp)/INTERVALS))
+        end do
+        table%rows = c_loc(rows)
+        table%num_points = INTERVALS + 1
+        table%x_min = 0.0_wp
+        table%inv_h_step = real(INTERVALS, wp)
+    end subroutine tabulate_collisions
 
     !> One Euler-Maruyama step of the full operator in (p, lambda), term for
     !> term the step of ASCOT5 (itpplasma/ascot5 mccc_gc_euler.c), so that
@@ -657,22 +549,5 @@ contains
                                          int(marker, c_int64_t), int(step, c_int64_t), &
                                                int(component, c_int64_t)), wp)
     end function collision_noise_normal
-
-    subroutine getran(irand, ur)
-        integer, intent(in) :: irand
-        real, intent(out) :: ur
-
-        call random_number(ur)
-
-        if (irand == 0) then
-            ur = 3.464102*(ur - 0.5)
-        else
-            if (ur > 0.5) then
-                ur = 1.0
-            else
-                ur = -1.0
-            end if
-        end if
-    end subroutine getran
 
 end module collis_alp

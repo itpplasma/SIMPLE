@@ -40,6 +40,7 @@ struct V {
   AI V(double x) : v(VT{} + (float)x) {}
   AI V(VT x) : v(x) {}
   AI void set(int l, float x) { v[l] = x; }
+  AI float get(int l) const { return v[l]; }
 };
 AI V operator+(V a, V b) { return V(a.v + b.v); }
 AI V operator-(V a, V b) { return V(a.v - b.v); }
@@ -59,6 +60,36 @@ AI V sqrt(V a) {
 AI V sel(MT m, V a, V b) { return V(m ? a.v : b.v); }
 AI V vabs(V a) { return sel(a.v < 0, -a, a); }
 AI V vmax(V a, V b) { return sel(a.v > b.v, a, b); }
+AI V vmin(V a, V b) { return sel(a.v < b.v, a, b); }
+AI MT vless(V a, V b) { return a.v < b.v; }
+// The polynomials of Cephes' expf and logf. exp vanishes below -87.
+AI V vexp(V a) {
+  const V x = vmax(a, V(-87.0));
+  const MT n = __builtin_convertvector((x.v * 1.44269504f) - 0.5f, MT);
+  const V k((VT)__builtin_convertvector(n, VT));
+  const V r = (x - k * V(0.693359375)) - k * V(-2.12194440e-4);
+  const V y = ((((V(1.9875691500e-4) * r + V(1.3981999507e-3)) * r + V(8.3334519073e-3)) * r +
+                V(4.1665795894e-2)) * r + V(1.6666665459e-1)) * r + V(5.0000001201e-1);
+  const V m = V(1.0) + r + r * r * y;
+  return sel(a.v < -87.0f, V(0.0), V((VT)((MT)m.v + (n << 23))));
+}
+AI V vlog(V a) {
+  // a = 2^n m with sqrt(1/2) <= m < sqrt(2).
+  const MT n = ((MT)a.v - 0x3f3504f3) >> 23;
+  const V m((VT)((MT)a.v - (n << 23)));
+  const V k((VT)__builtin_convertvector(n, VT));
+  const V r = m - V(1.0), z = r * r;
+  const V y = ((((((((V(7.0376836292e-2) * r + V(-1.1514610310e-1)) * r + V(1.1676998740e-1)) * r +
+                    V(-1.2420140846e-1)) * r + V(1.4249322787e-1)) * r + V(-1.6668057665e-1)) * r +
+                 V(2.0000714765e-1)) * r + V(-2.4999993993e-1)) * r + V(3.3333331174e-1)) * r * z;
+  return k * V(0.693359375) + (r + (y + k * V(-2.12194440e-4) - V(0.5) * z));
+}
+// erf(x) for x >= 1 to 1.5e-7, Abramowitz and Stegun 7.1.26, with x2 = x**2.
+AI V verf_above_1(V x, V x2) {
+  const V t = V(1.0) / (V(1.0) + V(0.3275911) * x);
+  return V(1.0) - ((((V(1.061405429) * t + V(-1.453152027)) * t + V(1.421413741)) * t +
+                    V(-0.284496736)) * t + V(0.254829592)) * t * vexp(-x2);
+}
 
 struct M {
   LV p[2];
@@ -96,6 +127,11 @@ AI M operator~(M a) {
   a.p[1] = ~a.p[1];
   return a;
 }
+AI M first_lane() {
+  M m = {};
+  m.p[0][0] = -1;
+  return m;
+}
 AI D sel(const M &m, const D &a, const D &b) {
   D c;
   c.p[0] = m.p[0] ? a.p[0] : b.p[0];
@@ -104,6 +140,17 @@ AI D sel(const M &m, const D &a, const D &b) {
 }
 AI D dmin(const D &a, const D &b) { return sel(a < b, a, b); }
 AI D dmax(const D &a, const D &b) { return sel(a > b, a, b); }
+AI D sqrt(D a) {
+#if defined(__AVX512F__)
+  for (DV &q : a.p) q = (DV)_mm512_sqrt_pd((__m512d)q);
+#elif defined(__AVX2__)
+  for (DV &q : a.p) q = (DV)_mm256_sqrt_pd((__m256d)q);
+#else
+  for (DV &q : a.p)
+    for (int l = 0; l < H; ++l) q[l] = __builtin_sqrt(q[l]);
+#endif
+  return a;
+}
 AI D dfloor(D a) {
 #if defined(__AVX512F__)
   for (DV &q : a.p) q = (DV)_mm512_floor_pd((__m512d)q);
@@ -350,17 +397,22 @@ AI void profile_v(const SimdProfile &s, const D &x, D *y, V *y_r, V *y_rr, V *y_
 
 // Trace markers on the lanes until call.next returns 0. put loads a marker into a lane,
 // read stores it, and step advances the lanes of a mask and returns those that it moved.
-template <typename Marker, typename Put, typename Read, typename Step>
-AI void trace_lanes(const simple_trace_callbacks &call, void *context, Put put, Read read, Step step) {
+// kick(mask, steps, index) applies the collisions of the last steps after every `interval`
+// steps and at the end, and returns the lanes to trace on. All lanes collide together: a marker starts with an interval.
+template <typename Marker, typename Put, typename Read, typename Step, typename Collide>
+AI void trace_lanes(const simple_trace_callbacks &call, void *context, int interval, Put put,
+                    Read read, Step step, Collide kick) {
   Marker marker[L];
   int64_t left[L], done[L];
-  unsigned live = 0;
+  unsigned live = 0, waiting = 0;
+  int64_t phase = 0;
   auto refill = [&](int l) {
     live &= ~(1u << l);
     done[l] = 0;
     left[l] = call.next(context, l, &marker[l]);
     if (left[l] <= 0) return;
     live |= 1u << l;
+    if (interval > 0) waiting |= 1u << l;
     put(l, marker[l]);
   };
   auto finish = [&](int l) {
@@ -370,35 +422,53 @@ AI void trace_lanes(const simple_trace_callbacks &call, void *context, Put put, 
   };
   for (int l = 0; l < L; ++l) refill(l);
   while (live) {
-    M take;
-    int64_t run = 0, until = INT64_MAX;
+    if (phase == 0 || !(live & ~waiting)) phase = waiting = 0;
+    const unsigned moving = live & ~waiting;
+    M take = {};
+    int64_t run = 0, until = interval > 0 ? interval - phase : INT64_MAX;
     for (int l = 0; l < L; ++l) {
-      const bool on = live >> l & 1;
+      const bool on = moving >> l & 1;
       take.p[l / H][l % H] = on ? -1 : 0;
       if (on && left[l] < until) until = left[l];
     }
     unsigned fail = 0;
     while (run < until && !fail) {
-      fail = live & ~bits(step(take));
+      fail = moving & ~bits(step(take));
       ++run;
     }
+    unsigned over = 0;
     for (int l = 0; l < L; ++l) {
-      if (!(live >> l & 1)) continue;
+      if (!(moving >> l & 1)) continue;
       const bool retry = fail >> l & 1;
       done[l] += run - retry;
       left[l] -= run - retry;
-      if (retry) {
-        read(l, marker[l]);
-        if (call.step(context, l, &marker[l]) != 0) {
-          finish(l);
-          continue;
-        }
-        put(l, marker[l]);
-        ++done[l];
-        --left[l];
+      if (!retry) continue;
+      read(l, marker[l]);
+      if (call.step(context, l, &marker[l]) != 0) {
+        over |= 1u << l;
+        continue;
       }
-      if (left[l] == 0) finish(l);
+      put(l, marker[l]);
+      ++done[l];
+      --left[l];
     }
+    if (interval > 0) {
+      phase = (phase + run) % interval;
+      D steps(0.0);
+      int64_t index[L] = {};
+      bool any = false;
+      for (int l = 0; l < L; ++l) {
+        const bool due = (moving & ~over) >> l & 1 && (phase == 0 || left[l] == 0);
+        take.p[l / H][l % H] = due ? -1 : 0;
+        if (!due) continue;
+        any = true;
+        index[l] = (done[l] - 1) / interval;
+        steps.set(l, (double)(done[l] - index[l] * interval));
+      }
+      if (any) over |= bits(take) & ~bits(kick(take, steps, index));
+    }
+    for (int l = 0; l < L; ++l)
+      if ((moving >> l & 1) && (over >> l & 1 || left[l] == 0)) finish(l);
   }
 }
 

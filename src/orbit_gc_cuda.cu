@@ -3,11 +3,24 @@
 #include "orbit_gc_step.h"
 #include "orbit_tracers.h"
 
-template <int kind>
+template <int kind, bool kCollide>
 __global__ void __launch_bounds__(kBlock)
     advance_kernel(const SimdField F, int n, Entry<simple_simd_marker> *entries,
                    Lanes *lanes) {
-  SIMPLE_ADVANCE(simple_simd_marker, Lanes, F, n, entries, lanes, step<kind>);
+  SIMPLE_ADVANCE(simple_simd_marker, Lanes, F, n, entries, lanes,
+                 F.collisions.interval, step<kind>, kick<kind>);
+}
+
+using Kernel = void (*)(const SimdField, int, Entry<simple_simd_marker> *, Lanes *);
+
+template <bool kCollide>
+Kernel kernel_of(int kind) {
+  switch (kind) {
+    case SIMPLE_FIELD_BOOZER: return advance_kernel<SIMPLE_FIELD_BOOZER, kCollide>;
+    case SIMPLE_FIELD_FLUX: return advance_kernel<SIMPLE_FIELD_FLUX, kCollide>;
+    case SIMPLE_FIELD_MEISS: return advance_kernel<SIMPLE_FIELD_MEISS, kCollide>;
+    default: return advance_kernel<SIMPLE_FIELD_ALBERT, kCollide>;
+  }
 }
 
 extern "C" int simple_simd_trace_cuda(const void *tracer,
@@ -22,13 +35,15 @@ extern "C" int simple_simd_trace_cuda(const void *tracer,
   field.bcov.coeff =
       device.copy(t.field.bcov.coeff, 12 * (size_t)t.field.bcov.num_points);
   Lanes *state = device.make<Lanes>((size_t)threads * lanes);
-  const auto kernel = field.kind == SIMPLE_FIELD_BOOZER  ? advance_kernel<SIMPLE_FIELD_BOOZER>
-                      : field.kind == SIMPLE_FIELD_FLUX  ? advance_kernel<SIMPLE_FIELD_FLUX>
-                      : field.kind == SIMPLE_FIELD_MEISS ? advance_kernel<SIMPLE_FIELD_MEISS>
-                                                         : advance_kernel<SIMPLE_FIELD_ALBERT>;
+  field.collisions = copy_collisions(device, field.collisions);
+  const int interval = field.collisions.interval;
+  const Kernel kernel = interval > 0 ? kernel_of<true>(field.kind) : kernel_of<false>(field.kind);
   return trace_device<simple_simd_marker>(
-      device, *callbacks, threads, lanes, contexts,
+      device, *callbacks, threads, lanes, contexts, interval,
       [&](int n, Entry<simple_simd_marker> *entries) {
         kernel<<<(n + kBlock - 1) / kBlock, kBlock>>>(field, n, entries, state);
+      },
+      [&](simple_simd_marker *marker, int steps, int64_t index) {
+        return simple_simd_kick(tracer, marker, steps, index);
       });
 }

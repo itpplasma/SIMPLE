@@ -17,4 +17,13 @@ inline Isa best_isa() {
   return kBaseline;
 }
 
+// The entry `name` of the kernels for this processor.
+#ifdef SIMPLE_SIMD_X86
+#define SIMPLE_BEST(name)                              \
+  (best_isa() == kAvx512 ? simd_avx512::name           \
+                         : best_isa() == kAvx2 ? simd_avx2::name : simd_baseline::name)
+#else
+#define SIMPLE_BEST(name) (simd_baseline::name)
+#endif
+
 #endif

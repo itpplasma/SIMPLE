@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "orbit_simd.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -18,6 +20,7 @@ struct simple_fo_marker {
   double dt, qm;    /* step, and gyrofrequency per unit of |B| */
   double mu, vperp; /* mirror force per unit of grad |B|, limit of the odd-even mode */
   int64_t history;  /* number of steps before, up to 2 */
+  int64_t id;       /* selects the random numbers of the collisions */
 };
 
 /* The chart and |B| on a grid over (rho, theta, phi) as values(4, i, j, k): the position in
@@ -33,8 +36,13 @@ struct simple_fo_field {
   int pauli;        /* nonzero for Pauli particles */
 };
 
-void *simple_fo_create(const struct simple_fo_field *field);
+void *simple_fo_create(const struct simple_fo_field *field,
+                       const struct simple_collision_table *collisions);
 void simple_fo_destroy(void *tracer);
+
+/* As simple_simd_kick. */
+int simple_fo_kick(const void *tracer, struct simple_fo_marker *marker, int steps,
+                    int64_t index);
 
 /* Trace markers until next returns 0. Each thread calls it with its own context. */
 void simple_fo_trace(const void *tracer, const struct simple_trace_callbacks *callbacks,

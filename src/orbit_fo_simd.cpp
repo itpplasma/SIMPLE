@@ -75,7 +75,8 @@ std::vector<double> cubic_nodes(const simple_fo_field &f) {
 
 }  // namespace
 
-extern "C" void *simple_fo_create(const struct simple_fo_field *f) {
+extern "C" void *simple_fo_create(const struct simple_fo_field *f,
+                                  const struct simple_collision_table *collisions) {
   FoTracer *t = new (std::nothrow) FoTracer();
   if (!t) return nullptr;
   const std::vector<double> nodes = cubic_nodes(*f);
@@ -98,6 +99,7 @@ extern "C" void *simple_fo_create(const struct simple_fo_field *f) {
   }
   g.mean[3] = (float)mean[3];
   g.phi_period = f->phi_period;
+  g.collisions = *collisions;
   t->field.direction = f->direction;
   t->field.pauli = f->pauli != 0;
   return t;
@@ -108,10 +110,10 @@ extern "C" void simple_fo_destroy(void *tracer) { delete static_cast<FoTracer *>
 extern "C" void simple_fo_trace(const void *tracer,
                                 const struct simple_trace_callbacks *callbacks,
                                 void *context) {
-  const FoField &f = static_cast<const FoTracer *>(tracer)->field;
-#ifdef SIMPLE_SIMD_X86
-  if (best_isa() == kAvx512) return simd_avx512::kFoTrace(f, *callbacks, context);
-  if (best_isa() == kAvx2) return simd_avx2::kFoTrace(f, *callbacks, context);
-#endif
-  simd_baseline::kFoTrace(f, *callbacks, context);
+  SIMPLE_BEST(kFoTrace)(static_cast<const FoTracer *>(tracer)->field, *callbacks, context);
+}
+
+extern "C" int simple_fo_kick(const void *tracer, struct simple_fo_marker *marker, int steps,
+                               int64_t index) {
+  return SIMPLE_BEST(kFoKick)(static_cast<const FoTracer *>(tracer)->field, *marker, steps, index);
 }

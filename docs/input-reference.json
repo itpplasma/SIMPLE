@@ -1073,6 +1073,18 @@
           "source": "src/params.f90"
         },
         {
+          "name": "collision_interval",
+          "type": "integer",
+          "kind": "",
+          "length": "",
+          "shape": [],
+          "extent": [],
+          "default": "0",
+          "default_value": "0",
+          "documentation": "Steps between two collisions of a marker, 0 = npoiper2/16",
+          "source": "src/params.f90"
+        },
+        {
           "name": "collision_noise_seed",
           "type": "integer",
           "kind": "8",

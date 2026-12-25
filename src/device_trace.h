@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "orbit_simd.h"
+#include "orbit_simd_params.h"
 
 namespace {
 
@@ -17,9 +17,13 @@ constexpr int kBlock = 64;
 // Steps of a marker in one kernel call, and on the CPU after the GPU gave it back.
 constexpr int kDeviceSteps = 1024, kHostSteps = 64;
 
+// Reasons for the end of a kernel: a step that the CPU decides, or the end of the trace.
+constexpr int kEnded = 2;
+
 template <typename Marker>
 struct Entry {
   Marker marker;
+  int64_t done, total;
   int lane, steps, stopped, fresh;
 };
 
@@ -46,11 +50,22 @@ struct DeviceBuffers {
   }
 };
 
+// The rows of the collision table on the device.
+inline CollisionTable copy_collisions(DeviceBuffers &device, CollisionTable t) {
+  t.rows = t.interval > 0
+               ? device.copy(t.rows, (size_t)t.num_points * kCollisionColumns)
+               : nullptr;
+  return t;
+}
+
 // Trace markers until next returns 0. contexts has one entry per host thread, each with
-// `lanes` markers at once. launch(n, entries) starts the kernel. Returns a CUDA error code.
-template <typename Marker, typename Launch>
+// `lanes` markers at once. launch(n, entries) starts the kernel. kick(marker, steps, index)
+// applies the collisions of the last steps on the CPU, after every `interval` steps and at
+// the end. Returns a CUDA error code.
+template <typename Marker, typename Launch, typename HostKick>
 cudaError_t trace_device(DeviceBuffers &device, const simple_trace_callbacks &call,
-                         int threads, int lanes, void *const *contexts, Launch launch) {
+                         int threads, int lanes, void *const *contexts, int interval,
+                         Launch launch, HostKick kick) {
   struct Lane {
     Marker marker;
     int64_t left, done;
@@ -78,6 +93,13 @@ cudaError_t trace_device(DeviceBuffers &device, const simple_trace_callbacks &ca
       }
       ++s.done;
       --s.left;
+      if (interval > 0 && (s.done % interval == 0 || s.left == 0)) {
+        const int64_t index = (s.done - 1) / interval;
+        if (kick(&s.marker, (int)(s.done - index * interval), index) != 0) {
+          s.left = 0;
+          break;
+        }
+      }
     }
     if (s.left > 0) return;
     call.done(contexts[thread], l, &s.marker, s.done);
@@ -94,8 +116,8 @@ cudaError_t trace_device(DeviceBuffers &device, const simple_trace_callbacks &ca
     if (n == 0) break;
     for (int i = 0; i < n; ++i) {
       const Lane &s = state[live[i]];
-      entries[i] = {s.marker, live[i], (int)std::min<int64_t>(s.left, kDeviceSteps), 0,
-                    s.fresh};
+      entries[i] = {s.marker, s.done, s.done + s.left, live[i],
+                    (int)std::min<int64_t>(s.left, kDeviceSteps), 0, s.fresh};
     }
     e = cudaMemcpy(on_device, entries.data(), n * sizeof(entries[0]),
                    cudaMemcpyHostToDevice);
@@ -115,6 +137,11 @@ cudaError_t trace_device(DeviceBuffers &device, const simple_trace_callbacks &ca
         s.done += entries[i].steps;
         s.left -= entries[i].steps;
         s.fresh = entries[i].stopped;
+        if (entries[i].stopped == kEnded) {
+          call.done(contexts[thread], live[i] % lanes, &s.marker, s.done);
+          refill(thread, live[i] % lanes);
+          continue;
+        }
         if (s.fresh || s.left == 0) resume(thread, live[i] % lanes);
       }
   }
@@ -122,7 +149,7 @@ cudaError_t trace_device(DeviceBuffers &device, const simple_trace_callbacks &ca
 }
 
 // The kernel of a step, whose state of a marker stays on the device between the calls.
-#define SIMPLE_ADVANCE(Marker, Lanes, F, n, entries, lanes, STEP) \
+#define SIMPLE_ADVANCE(Marker, Lanes, F, n, entries, lanes, INTERVAL, STEP, KICK) \
   const int i = blockIdx.x * blockDim.x + threadIdx.x;            \
   if (i >= n) return;                                             \
   Entry<Marker> e = entries[i];                                   \
@@ -130,10 +157,20 @@ cudaError_t trace_device(DeviceBuffers &device, const simple_trace_callbacks &ca
   if (e.fresh) put(F, G, 0, e.marker);                            \
   const M take = {true};                                          \
   int k = 0;                                                      \
-  while (k < e.steps && bits(STEP(F, G, take))) ++k;              \
+  bool ended = false;                                             \
+  while (k < e.steps && !ended && bits(STEP(F, G, take))) {       \
+    ++k;                                                          \
+    if constexpr (kCollide) {                                     \
+      const int64_t done = e.done + k;                            \
+      if (done % (INTERVAL) == 0 || done == e.total) {            \
+        const int64_t index = (done - 1) / (INTERVAL);            \
+        ended = !bits(KICK(F, G, take, D((double)(done - index * (INTERVAL))), &index)); \
+      }                                                           \
+    }                                                             \
+  }                                                               \
   read(G, 0, e.marker);                                           \
   lanes[e.lane] = G;                                              \
-  e.stopped = k < e.steps;                                        \
+  e.stopped = ended ? kEnded : k < e.steps;                       \
   e.steps = k;                                                    \
   entries[i] = e
 

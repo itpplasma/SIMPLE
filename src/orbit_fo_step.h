@@ -7,11 +7,7 @@
 #ifndef SIMPLE_ORBIT_FO_STEP_H
 #define SIMPLE_ORBIT_FO_STEP_H
 
-#ifdef __CUDACC__
-#include "device_vector.h"
-#else
-#include "simd_vector.h"
-#endif
+#include "collision_step.h"
 
 namespace {
 
@@ -25,6 +21,7 @@ struct Lanes {
   D x[3], v[3], u[3], dv[3], push[3];
   V inverse[9], c, s, correction[3];
   D history, dt, qm, mu, vperp;
+  uint64_t id[L];
 };
 
 AI void sincos(const D &angle, V &s, V &c) {
@@ -42,17 +39,6 @@ AI void sincos(const D &angle, V &s, V &c) {
   const V a = sel(odd, cosine, sine), b = sel(odd, sine, cosine);
   s = sel(quadrant.v > 1.5f, -a, a);
   c = sel((quadrant.v == 1.0f) | (quadrant.v == 2.0f), -b, b);
-}
-
-template <typename T>
-AI void cross(const T a[3], const T b[3], T r[3]) {
-  r[0] = a[1] * b[2] - a[2] * b[1];
-  r[1] = a[2] * b[0] - a[0] * b[2];
-  r[2] = a[0] * b[1] - a[1] * b[0];
-}
-template <typename T>
-AI T dot3(const T a[3], const T b[3]) {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 // The chart at the flux coordinates u of the push at x: the rows of inverse are the
@@ -92,21 +78,37 @@ SIMPLE_OUTLINE void chart_v(const FoField &F, const D u[3], const D x[3],
   g.bmod = y[3];
 }
 
+// The flux coordinates u of the position x near the last push. turned is the distance in
+// the rotated frame of the chart. Returns the lanes that have such a push.
+AI M predict(const Lanes &G, const D x[3], D u[3], V turned[3]) {
+  V dx[3];
+  for (int k = 0; k < 3; ++k) dx[k] = low(x[k] - G.push[k]);
+  turned[0] = G.c * dx[0] + G.s * dx[1];
+  turned[1] = G.c * dx[1] - G.s * dx[0];
+  turned[2] = dx[2];
+  const M known = G.history > D(0.5);
+  for (int k = 0; k < 3; ++k)
+    u[k] = sel(known, G.u[k] + high(dot3(G.inverse + 3 * k, turned) + G.correction[k]),
+               G.u[k]);
+  return known;
+}
+
+// The magnetic field.
+AI void field_vector(const FoField &F, const Chart &g, V b[3]) {
+  const V scale = V(F.direction) * g.bmod / sqrt(dot3(g.along, g.along));
+  b[0] = (g.c * g.along[0] - g.s * g.along[1]) * scale;
+  b[1] = (g.s * g.along[0] + g.c * g.along[1]) * scale;
+  b[2] = g.along[2] * scale;
+}
+
 // One step of the lanes in `take`. Changes and returns those that it can decide.
 template <bool kPauli>
 AI M step(const FoField &F, Lanes &G, const M &take) {
   const D half = D(0.5) * G.dt;
   D x[3], u[3];
-  V dx[3];
-  for (int k = 0; k < 3; ++k) {
-    x[k] = G.x[k] + half * G.v[k];
-    dx[k] = low(x[k] - G.push[k]);
-  }
-  const V turned[3] = {G.c * dx[0] + G.s * dx[1], G.c * dx[1] - G.s * dx[0], dx[2]};
-  const M known = G.history > D(0.5);
-  for (int k = 0; k < 3; ++k)
-    u[k] = sel(known, G.u[k] + high(dot3(G.inverse + 3 * k, turned) + G.correction[k]),
-               G.u[k]);
+  for (int k = 0; k < 3; ++k) x[k] = G.x[k] + half * G.v[k];
+  V turned[3];
+  const M known = predict(G, x, u, turned);
   Chart g;
   M good = take & ~take, open = take;
   // A lane that has converged repeats the evaluation at the same point, so its result
@@ -122,9 +124,8 @@ AI M step(const FoField &F, Lanes &G, const M &take) {
     if (!bits(open)) break;
     for (int k = 0; k < 3; ++k) u[k] = sel(open, u[k] + high(g.du[k]), u[k]);
   }
-  const V scale = V(F.direction) * g.bmod / sqrt(dot3(g.along, g.along));
-  const V b[3] = {(g.c * g.along[0] - g.s * g.along[1]) * scale,
-                  (g.s * g.along[0] + g.c * g.along[1]) * scale, g.along[2] * scale};
+  V b[3];
+  field_vector(F, g, b);
   const V gradrho[3] = {g.c * g.inverse[0] - g.s * g.inverse[1],
                         g.s * g.inverse[0] + g.c * g.inverse[1], g.inverse[2]};
   D v[3], kick[3];
@@ -192,6 +193,46 @@ AI M step(const FoField &F, Lanes &G, const M &take) {
   return good;
 }
 
+// Collisions of the lanes in `take` after `steps` steps. A full orbit has the whole
+// velocity, a Pauli particle that along the field and the magnetic moment. Returns the
+// lanes to trace on.
+template <bool kPauli>
+AI M kick(const FoField &F, Lanes &G, const M &take, const D &steps, const int64_t *index) {
+  Kick k;
+  for (int l = 0; l < L; ++l) {
+    k.id[l] = G.id[l];
+    k.index[l] = index[l];
+  }
+  const D tau = steps * G.dt * D(kSqrt2);
+  const CollisionTable &T = F.grid.collisions;
+  Outcome end;
+  D energy, start;
+  if constexpr (kPauli) {
+    D u[3], bd[3];
+    V turned[3], b[3];
+    predict(G, G.x, u, turned);
+    u[0] = dmin(dmax(u[0], D(1e-3)), D(kOuter));
+    Chart g;
+    chart_v(F, u, G.x, g);
+    field_vector(F, g, b);
+    for (int j = 0; j < 3; ++j) bd[j] = high(b[j] / g.bmod);
+    const D before = dot3(G.v, bd);
+    const D bmod = high(g.bmod);
+    D vpar = before;
+    start = G.mu * bmod + D(0.5) * before * before;
+    end = collide(T, low(u[0]), take, tau, k, bmod, G.mu, vpar);
+    energy = G.mu * bmod + D(0.5) * vpar * vpar;
+    for (int j = 0; j < 3; ++j) G.v[j] = G.v[j] + (vpar - before) * bd[j];
+  } else {
+    start = dot3(G.v, G.v);
+    end = collide(T, low(G.u[0]), take, tau, k, G.v);
+    energy = dot3(G.v, G.v);
+  }
+  // The limit of the odd-even mode follows the speed.
+  G.vperp = sel(take, G.vperp * sqrt(energy / start), G.vperp);
+  return end.finished & end.fast;
+}
+
 AI void put(const FoField &, Lanes &G, int l, const simple_fo_marker &m) {
   for (int k = 0; k < 3; ++k) {
     G.x[k].set(l, m.x[k]);
@@ -203,6 +244,7 @@ AI void put(const FoField &, Lanes &G, int l, const simple_fo_marker &m) {
   G.qm.set(l, m.qm);
   G.mu.set(l, m.mu);
   G.vperp.set(l, m.vperp);
+  G.id[l] = (uint64_t)m.id;
   // The prediction of the flux coordinates starts anew.
   G.history.set(l, 0.0);
 }
@@ -215,6 +257,8 @@ AI void read(const Lanes &G, int l, simple_fo_marker &m) {
     m.u[k] = G.u[k].get(l);
     m.dv[k] = G.dv[k].get(l);
   }
+  m.mu = G.mu.get(l);
+  m.vperp = G.vperp.get(l);
   const int64_t n = m.history + (int64_t)G.history.get(l);
   m.history = n < 2 ? n : 2;
 }

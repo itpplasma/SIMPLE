@@ -215,7 +215,10 @@ v), the speed diffusion D_par and the pitch rate nu. It proves, with
   keeps a Maxwellian of the test species stationary when the Coulomb
   logarithm L depends on v (D_par' includes dL/dv);
 - upstream ASCOT5's K misses D_par L'/L, and itpplasma/ascot5 (with the
-  Coulomb-logarithm derivative of its PR #23) equals SIMPLE's drift.
+  Coulomb-logarithm derivative of its PR #23) equals SIMPLE's drift;
+- the kernels `collisions.h` of `generate_orbit_systems`, which use one function
+  g(x) = erf(x)/x^3 - 2 exp(-x^2)/(sqrt(pi) x^2) for all rates, give D_par, D_perp
+  and the drift of the velocity vector, friction + D_par L'/L.
 
 It emits no kernel. Run it as the generators above, with an optional output
 path for the JSON suite record:

@@ -6,7 +6,7 @@ module orbit_fo_simd
     use batch_interpolate_types, only: BatchSplineData1D
     use orbit_fo_boris, only: fo_state_t, field_period, CPP_MAX_VPERP
 
-    use orbit_simd, only: trace_callbacks_t
+    use orbit_simd, only: trace_callbacks_t, collision_table_t
 
     implicit none
     private
@@ -20,7 +20,7 @@ module orbit_fo_simd
 
     type, bind(c) :: fo_marker_t
         real(c_double) :: x(3), v(3), u(3), dv(3), dt, qm, mu, vperp
-        integer(c_int64_t) :: history
+        integer(c_int64_t) :: history, id
     end type fo_marker_t
 
     type, bind(c) :: fo_field_t
@@ -32,9 +32,11 @@ module orbit_fo_simd
     end type fo_field_t
 
     interface
-        type(c_ptr) function simple_fo_create(field) bind(c, name='simple_fo_create')
-            import :: c_ptr, fo_field_t
+        type(c_ptr) function simple_fo_create(field, collisions) &
+            bind(c, name='simple_fo_create')
+            import :: c_ptr, fo_field_t, collision_table_t
             type(fo_field_t), intent(in) :: field
+            type(collision_table_t), intent(in) :: collisions
         end function simple_fo_create
 
         subroutine simple_fo_destroy(tracer) bind(c, name='simple_fo_destroy')
@@ -80,13 +82,14 @@ contains
 
     !> The position and |B| are those of the scalar step on the grid of the chart.
     !> pitch, the direction dtheta/dphi of the field lines, must outlive the tracer.
-    function create_fo_tracer(pitch, pauli) result(tracer)
+    function create_fo_tracer(pitch, pauli, collisions) result(tracer)
         use interpolate, only: construct_batch_splines_1d
         use libneo_coordinates, only: chartmap_coordinate_system_t
         use orbit_fo_field, only: fo_eval_field
         use reference_coordinates, only: ref_coords
         type(BatchSplineData1D), target, intent(out) :: pitch
         logical, intent(in) :: pauli
+        type(collision_table_t), intent(in) :: collisions
         type(c_ptr) :: tracer
 
         integer, parameter :: PITCH_POINTS = 257
@@ -149,11 +152,12 @@ contains
         field%pitch_x_min = pitch%x_min
         field%pitch_h_step = pitch%h_step
         field%pauli = merge(1, 0, pauli)
-        tracer = simple_fo_create(field)
+        tracer = simple_fo_create(field, collisions)
     end function create_fo_tracer
 
-    function marker_of_state(st) result(m)
+    function marker_of_state(st, id) result(m)
         type(fo_state_t), intent(in) :: st
+        integer(c_int64_t), intent(in) :: id
         type(fo_marker_t) :: m
         real(dp) :: period
 
@@ -169,6 +173,7 @@ contains
         m%mu = st%mu/st%mass
         m%vperp = CPP_MAX_VPERP*sqrt(2.0_dp)*st%pabs
         m%history = st%n_last
+        m%id = id
     end function marker_of_state
 
     pure subroutine state_of_marker(m, st)
@@ -177,6 +182,8 @@ contains
 
         st%x = m%x
         st%v = m%v
+        st%mu = m%mu*st%mass
+        st%pabs = m%vperp/(CPP_MAX_VPERP*sqrt(2.0_dp))
         st%u = m%u
         st%dv_last = m%dv
         st%n_last = int(m%history)

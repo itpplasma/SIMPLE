@@ -5,11 +5,7 @@
 #ifndef SIMPLE_ORBIT_GC_STEP_H
 #define SIMPLE_ORBIT_GC_STEP_H
 
-#ifdef __CUDACC__
-#include "device_vector.h"
-#else
-#include "simd_vector.h"
-#endif
+#include "collision_step.h"
 
 namespace {
 
@@ -32,10 +28,16 @@ struct Lanes {
   // -nhist their number.
   D z[4], pth, h0[4], h1[4], h2[4], nhist, mu, inv_ro0, dt;
   V scale[4], mu32, ro0, dt32, inv_ro0_32;
+  uint64_t id[L];
 };
+
+// What system_v returns: the equations, also with their Jacobian, or in f, dpth and label
+// the end of the step, where p_theta decides the radius.
+enum Result { kResidual, kSystem, kSettled };
 
 struct System {
   V f[4], dpth, grad[4], jac[16], label;
+  V dr, vpar, hth, hph, bmod;
 };
 
 template <typename Out>
@@ -49,25 +51,38 @@ AI void unpack(const Out &o, System &m) {
   m.dpth = o.dpth;
 }
 template <typename Out>
+AI void unpack_settled(const Out &o, System &m) {
+  m.dr = o.dr;
+  m.vpar = o.vpar_end;
+  m.hth = o.hth_end;
+  m.hph = o.hph_end;
+  m.bmod = o.bmod_end;
+}
+template <typename Out>
 AI void unpack_jacobian(const Out &o, System &m) {
   const V j[16] = {o.jac11, o.jac21, o.jac31, o.jac41, o.jac12, o.jac22, o.jac32, o.jac42,
                    o.jac13, o.jac23, o.jac33, o.jac43, o.jac14, o.jac24, o.jac34, o.jac44};
   SIMPLE_UNROLL for (int k = 0; k < 16; ++k) m.jac[k] = j[k];
 }
 
-template <bool kSecond, typename A, typename B>
-struct If {
-  using type = A;
+template <Result kResult, typename Residual, typename WithJacobian, typename Settled>
+struct Select {
+  using type = Residual;
 };
-template <typename A, typename B>
-struct If<false, A, B> {
+template <typename A, typename B, typename C>
+struct Select<kSystem, A, B, C> {
   using type = B;
+};
+template <typename A, typename B, typename C>
+struct Select<kSettled, A, B, C> {
+  using type = C;
 };
 
 // The midpoint equations at the midpoint z with the increments d over the step.
-template <int kind, bool kJacobian>
+template <int kind, Result kResult>
 SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
                                         const V d[4], System &m) {
+  constexpr bool kJacobian = kResult == kSystem;
   constexpr int nq = quantities(kind), np = potentials(kind);
   const D theta = z[1] - dfloor(z[1] * D(1.0 / kTwoPi)) * D(kTwoPi);
   const D phi = z[2] - dfloor(z[2] * D(1.0 / F.phi_period)) * D(F.phi_period);
@@ -88,8 +103,9 @@ SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
     const D x[3] = {z[0], theta, phi};
     D a[2];
     field_v<nq, np, kJacobian>(F, x, a, y, dy, d2y);
-    typename If<kJacobian, midpoint_canonical_step_system_in<V>,
-                midpoint_canonical_step_residual_in<V>>::type in;
+    typename Select<kResult, midpoint_canonical_step_residual_in<V>,
+                    midpoint_canonical_step_system_in<V>,
+                    midpoint_canonical_settled_in<V>>::type in;
     constexpr int a3 = np - 1;
     in.mu = S.mu32;
     in.ro0 = S.ro0;
@@ -131,6 +147,8 @@ SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
       const auto o = midpoint_canonical_step_system(in);
       unpack(o, m);
       unpack_jacobian(o, m);
+    } else if constexpr (kResult == kSettled) {
+      unpack_settled(midpoint_canonical_settled(in), m);
     } else {
       unpack(midpoint_canonical_step_residual(in), m);
     }
@@ -162,8 +180,9 @@ SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
       in.aphi_r = a1;
     };
     if constexpr (kind == SIMPLE_FIELD_FLUX) {
-      typename If<kJacobian, midpoint_flux_step_system_in<V>,
-                  midpoint_flux_step_residual_in<V>>::type in;
+      typename Select<kResult, midpoint_flux_step_residual_in<V>,
+                      midpoint_flux_step_system_in<V>,
+                      midpoint_flux_settled_in<V>>::type in;
       common(in);
       in.aphi_rr = a2;
       FIRST(sqg, 0);
@@ -177,12 +196,15 @@ SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
         const auto o = midpoint_flux_step_system(in);
         unpack(o, m);
         unpack_jacobian(o, m);
+      } else if constexpr (kResult == kSettled) {
+        unpack_settled(midpoint_flux_settled(in), m);
       } else {
         unpack(midpoint_flux_step_residual(in), m);
       }
     } else {
-      typename If<kJacobian, midpoint_boozer_step_system_in<V>,
-                  midpoint_boozer_step_residual_in<V>>::type in;
+      typename Select<kResult, midpoint_boozer_step_residual_in<V>,
+                      midpoint_boozer_step_system_in<V>,
+                      midpoint_boozer_settled_in<V>>::type in;
       common(in);
       FIRST(bmod, 0);
       D b[2];
@@ -200,6 +222,8 @@ SIMPLE_OUTLINE void system_v(const SimdField &F, const Lanes &S, const D z[4],
         const auto o = midpoint_boozer_step_system(in);
         unpack(o, m);
         unpack_jacobian(o, m);
+      } else if constexpr (kResult == kSettled) {
+        unpack_settled(midpoint_boozer_settled(in), m);
       } else {
         unpack(midpoint_boozer_step_residual(in), m);
       }
@@ -280,27 +304,22 @@ AI M step(const SimdField &F, Lanes &G, const M &take) {
                     G.z[3] + D(0.5) * high(d[3])};
     if constexpr (L == 1) {
       if (kit == 1 || bits(refresh)) {
-        system_v<kind, true>(F, G, z, d, m);
+        system_v<kind, kSystem>(F, G, z, d, m);
         factor(m.jac, lu);
       } else {
-        system_v<kind, false>(F, G, z, d, m);
+        system_v<kind, kResidual>(F, G, z, d, m);
       }
     } else if (kit == 1) {
-      system_v<kind, true>(F, G, z, d, m);
+      system_v<kind, kSystem>(F, G, z, d, m);
       factor(m.jac, lu);
     } else {
-      system_v<kind, false>(F, G, z, d, m);
-      if constexpr (L == 1) {
-        if (bits(refresh & open)) {
-          system_v<kind, true>(F, G, z, d, m);
-          factor(m.jac, lu);
-        }
-      } else if (bits(refresh & open)) {
+      system_v<kind, kResidual>(F, G, z, d, m);
+      if (bits(refresh & open)) {
         // Each lane decides for itself, so that its result is that of the marker alone.
         const MT mine = narrow(refresh);
         System fresh;
         Factors lu2;
-        system_v<kind, true>(F, G, z, d, fresh);
+        system_v<kind, kSystem>(F, G, z, d, fresh);
         factor(fresh.jac, lu2);
         SIMPLE_UNROLL for (int k = 0; k < 16; ++k) lu.a[k] = sel(mine, lu2.a[k], lu.a[k]);
         SIMPLE_UNROLL for (int k = 0; k < 6; ++k) lu.swap[k] = mine ? lu2.swap[k] : lu.swap[k];
@@ -351,6 +370,32 @@ AI M step(const SimdField &F, Lanes &G, const M &take) {
   return good;
 }
 
+// Collisions of the lanes in `take` after `steps` steps. They change the momentum at the
+// radius that p_theta decides and leave the position, so p_phi and p_theta change by the
+// parallel velocity times the covariant unit vector of the field. Returns the lanes to
+// trace on.
+template <int kind>
+AI M kick(const SimdField &F, Lanes &G, const M &take, const D &steps, const int64_t *index) {
+  const V zero[4] = {V(0.0), V(0.0), V(0.0), V(0.0)};
+  System m;
+  system_v<kind, kSettled>(F, G, G.z, zero, m);
+  const V radius = kind == SIMPLE_FIELD_ALBERT ? m.label : low(G.z[0]) + m.dr;
+  Kick k;
+  for (int l = 0; l < L; ++l) {
+    k.id[l] = G.id[l];
+    k.index[l] = index[l];
+  }
+  const D before = high(m.vpar);
+  D vpar = before;
+  const Outcome end = collide(F.collisions, radius, take, steps * G.dt * D(kSqrt2), k,
+                              high(m.bmod), G.mu, vpar);
+  G.z[0] = sel(take, G.z[0] + high(m.dr), G.z[0]);
+  G.z[3] = G.z[3] + high(m.hph) * (vpar - before);
+  G.pth = G.pth + high(m.hth) * (vpar - before);
+  G.mu32 = low(G.mu);
+  return end.finished & end.fast;
+}
+
 AI void put(const SimdField &F, Lanes &G, int l, const simple_simd_marker &m) {
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k) {
     G.z[k].set(l, m.z[k]);
@@ -360,6 +405,7 @@ AI void put(const SimdField &F, Lanes &G, int l, const simple_simd_marker &m) {
   }
   G.nhist.set(l, 0.0);
   G.pth.set(l, m.pth);
+  G.id[l] = (uint64_t)m.id;
   G.mu.set(l, m.mu);
   G.inv_ro0.set(l, 1.0 / m.ro0);
   G.dt.set(l, m.dt);
@@ -376,6 +422,7 @@ AI void put(const SimdField &F, Lanes &G, int l, const simple_simd_marker &m) {
 AI void read(const Lanes &G, int l, simple_simd_marker &m) {
   SIMPLE_UNROLL for (int k = 0; k < 4; ++k) m.z[k] = G.z[k].get(l);
   m.pth = G.pth.get(l);
+  m.mu = G.mu.get(l);
 }
 
 }  // namespace

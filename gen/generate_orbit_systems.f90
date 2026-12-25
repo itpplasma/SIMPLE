@@ -7,7 +7,8 @@ program generate_orbit_systems
     ! once and generates their derivatives up to second order, and the
     ! guiding-centre rates of a Boozer field for OpenACC.
     use fortsym_expr, only: expr_t, sym, num, func, operator(+), operator(-), &
-                            operator(*), operator(/), operator(**), sqrt
+                            operator(*), operator(/), operator(**), sqrt, &
+                            pi_expr
     use fortsym_diff, only: diff, partial_derivative
     use fortsym_chain, only: chain_t, fold_numbers
     use fortsym_context, only: context_t
@@ -89,6 +90,7 @@ program generate_orbit_systems
     call emit_cuda_rates(output_dir, 'flux')
     call emit_cuda_rates_covariant(output_dir)
     call emit_shared_quintic(output_dir)
+    call emit_shared_collisions(output_dir)
 
     open (newunit=unit, file=trim(output_dir)//'/field_can_derivatives.inc', &
           status='replace', action='write')
@@ -865,11 +867,11 @@ contains
     subroutine emit_shared_midpoint(output_dir, field)
         character(*), intent(in) :: output_dir, field
         type(chain_t) :: c
-        type(kernel_t) :: system, residual
+        type(kernel_t) :: system, residual, settled
         type(stage_t) :: q
         type(stage_t) :: from_start
         type(expr_t), allocatable :: splines(:)
-        type(expr_t) :: dh(3), dpth(3), dz(3), res(4), entry, gap
+        type(expr_t) :: dh(3), dpth(3), dz(3), res(4), entry, gap, dr, bmod
         type(str_t), allocatable :: args(:), outputs(:), entries(:), inputs(:)
         integer :: i, j, unit
 
@@ -915,6 +917,15 @@ contains
         call system%substitute([sym('pthold')], [num(0)])
         call residual%substitute([sym('pthold')], [num(0)])
 
+        ! The state at the radius that p_theta decides, one Newton step from r.
+        bmod = diff(q%H, sym('mu'))
+        dr = -from_start%pth/c%d(q%pth, 1)
+        call settled%assign('dr', fold_numbers(dr))
+        call settled%assign('vpar_end', fold_numbers(q%vpar + c%d(q%vpar, 1)*dr))
+        call settled%assign('hth_end', fold_numbers(q%hth + c%d(q%hth, 1)*dr))
+        call settled%assign('hph_end', fold_numbers(q%hph + c%d(q%hph, 1)*dr))
+        call settled%assign('bmod_end', fold_numbers(bmod + c%d(bmod, 1)*dr))
+
         open (newunit=unit, file=trim(output_dir)//'/midpoint_'//field//'.h', &
               status='replace', action='write')
         first_in_file = .true.
@@ -926,6 +937,9 @@ contains
         inputs = spline_inputs(splines, field, .false., 1)
         call emit_cuda(unit, 'midpoint_'//field//'_step_residual', residual, &
                        [args, inputs], outputs, c, shared=.true.)
+        call emit_cuda(unit, 'midpoint_'//field//'_settled', settled, &
+                     [args, inputs], words('dr vpar_end hth_end hph_end bmod_end'), c, &
+                       shared=.true.)
         close (unit)
     end subroutine emit_shared_midpoint
 
@@ -1055,6 +1069,83 @@ contains
     !> the quintic B-spline weights of a uniform cell with 0 <= t <= 1 and their two
     !> derivatives, the cubic ones and their first derivatives, and the increment of a quintic cell polynomial over its value at
     !> x = 0 with the first three derivatives.
+    !> The guiding-centre collision operator for SIMPLE_KERNEL (simd_vector.h, CUDA and
+    !> double precision). derive_collision_operator.f90 proves the rates from the
+    !> Rosenbluth potentials.
+    subroutine emit_shared_collisions(output_dir)
+        character(*), intent(in) :: output_dir
+        integer, parameter :: TERMS = 17  ! exact to double precision for x <= 1
+        type(kernel_t) :: series, closed, logarithm, rates, kick
+        type(expr_t) :: c(0:TERMS), x, x2, gauss, g, f, df, a, velrat, h, lam, perp
+        type(expr_t) :: along, first, second, factorial
+        integer :: k, unit
+
+        call new_kernel()
+        x = sym('x')
+        x2 = sym('x2')
+        gauss = sym('gauss')  ! exp(-x**2)/sqrt(pi)
+
+        ! g(x) = erf(x)/x**3 - 2 gauss/x**2, which cancels for small x.
+        factorial = num(1)
+        do k = 0, TERMS
+            if (k > 0) factorial = factorial*num(k)
+            c(k) = num(4*(-1)**k)/(num(2*k + 3)*factorial)
+        end do
+        call series%assign('g', sym('inv_sqrt_pi')*horner(c, x2))
+        call closed%assign('g', (sym('erf_x')/x - 2*gauss)/x**2)
+
+        ! Coulomb logarithm relative to that at p = 1, and its derivative in p. share is 1
+        ! where the classical and 1/2 where the quantum impact parameter is the larger one.
+        velrat = sym('velrat')
+       call logarithm%assign('f', num(1) + (sym('share')*sym('log_q') - sym('offset')) &
+                              *sym('inv_clog'))
+        call logarithm%assign('df', 2*sym('share')*sym('p')*velrat**2/(1 + x2) &
+                              *sym('inv_clog'))
+
+        f = sym('f')
+        df = sym('df')
+        g = sym('g')
+        a = sym('strength')
+        call rates%assign('dpar', a*f*g)
+        call rates%assign('dperp', a*f*((x2 - num(1)/num(2))*g + 2*gauss))
+        call rates%assign('drift', a*g*(df - 2*f*sym('p')*(velrat**2 + sym('enrat'))))
+
+        ! The velocity p (lam, perp, 0) relative to the field line gets the increment
+        ! `along` in its direction and first, second across it.
+        lam = sym('lam')
+        perp = sym('perp')
+        h = sym('h')
+        along = sym('drift')*h + sqrt(2*sym('dpar')*h)*sym('n1')
+        first = sqrt(2*sym('dperp')*h)*sym('n2')
+        second = sqrt(2*sym('dperp')*h)*sym('n3')
+        call kick%assign('along', along)
+        call kick%assign('across1', first)
+        call kick%assign('across2', second)
+        call kick%assign('dp2', along*(2*sym('p') + along) + first**2 + second**2)
+        call kick%assign('dparallel', lam*along - perp*first)
+
+        open (newunit=unit, file=trim(output_dir)//'/collisions.h', &
+              status='replace', action='write')
+        first_in_file = .true.
+        write (unit, '(a)') '// Generated by gen/generate_orbit_systems.f90. '// &
+            'Do not edit.'
+        write (unit, '(a)') '#pragma once'
+        call emit_cuda(unit, 'chandrasekhar_series', series, words('x2 inv_sqrt_pi'), &
+                       words('g'), shared=.true.)
+        call emit_cuda(unit, 'chandrasekhar_closed', closed, words('x erf_x gauss'), &
+                       words('g'), shared=.true.)
+        call emit_cuda(unit, 'coulomb_logarithm', logarithm, &
+                      words('p x2 velrat log_q share offset inv_clog'), words('f df'), &
+                       shared=.true.)
+        call emit_cuda(unit, 'collision_rates', rates, &
+                       words('p x2 g gauss strength velrat enrat f df'), &
+                       words('dpar dperp drift'), shared=.true.)
+        call emit_cuda(unit, 'collision_kick', kick, &
+                       words('p lam perp dpar dperp drift h n1 n2 n3'), &
+                       words('along across1 across2 dp2 dparallel'), shared=.true.)
+        close (unit)
+    end subroutine emit_shared_collisions
+
     subroutine emit_shared_quintic(output_dir)
         character(*), intent(in) :: output_dir
         type(kernel_t) :: weights, curvature, cubic, unused, profile

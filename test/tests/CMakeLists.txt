@@ -1227,11 +1227,34 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         LABELS "integration;python"
         PROCESSORS 3
         TIMEOUT 300)
+    set(COLLISION_PATHS vector)
+    if(SIMPLE_ENABLE_CUDA)
+        list(APPEND COLLISION_PATHS gpu)
+    endif()
+    foreach(PATH_NAME IN LISTS COLLISION_PATHS)
+        add_test(NAME test_collision_paths_${PATH_NAME}
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/test_collision_paths.py
+                $<TARGET_FILE:simple.x>
+                $<TARGET_FILE:export_boozer_chartmap.x>
+                ${WOUT_FILE}
+                ${PATH_NAME})
+        set_tests_properties(test_collision_paths_${PATH_NAME} PROPERTIES
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+            LABELS "integration;python;collisions"
+            PROCESSORS 4
+            TIMEOUT 600)
+    endforeach()
+    if(SIMPLE_ENABLE_CUDA)
+        set_tests_properties(test_collision_paths_gpu PROPERTIES
+            LABELS "gpu;python;collisions"
+            RESOURCE_LOCK gpu)
+    endif()
     add_test(NAME test_collision_euler_heating
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_collision_euler_heating.py
             $<TARGET_FILE:simple.x>
-            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc)
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc ${WOUT_FILE})
     set_tests_properties(test_collision_euler_heating PROPERTIES
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         LABELS "slow;python"

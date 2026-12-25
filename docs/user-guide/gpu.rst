@@ -1,7 +1,7 @@
 GPU tracing
 ===========
 
-SIMPLE traces collisionless guiding-centre losses on an NVIDIA GPU with native
+SIMPLE traces alpha losses on an NVIDIA GPU with native
 CUDA kernels, by default with the implicit midpoint rule of the CPU. With
 ``gpu_landreman = .true.`` it computes the segmented loss objective of
 `arXiv:2606.19523 <https://arxiv.org/abs/2606.19523>`_.
@@ -25,8 +25,9 @@ Needs the CUDA toolkit, a C++17 compiler and GNU or NVIDIA Fortran.
    gpu_backend = 'cuda-native'
    /
 
-Requirements: a CUDA build, no collisions, no wall, no orbit output, no
-classification, guiding-centre orbits. The midpoint rule and RK4 run in all
+Requirements: a CUDA build, no wall, no orbit output, no classification. Collisions
+need the midpoint rule for guiding centres. Full orbits and Pauli particles run in
+Boozer coordinates, with and without collisions. The midpoint rule and RK4 run in all
 canonical coordinates (``integ_coords = 0, 2, 3, 4``), RK4 also in reference
 coordinates (``5``). Other combinations stop at input validation, before the
 field setup.

@@ -18,6 +18,7 @@ module profile_radius
 
     private
     public :: init_profile_radius, set_profile_radius, profile_s
+    public :: radius_is_enough, profile_s_of_radius
     public :: RADIUS_S, RADIUS_RHO_TOR, RADIUS_SPECTRE, RADIUS_NONE, RADIUS_LABEL
 
     !> Reference radius is s.
@@ -249,6 +250,23 @@ contains
             s = r
         end select
     end function profile_s
+
+    !> True if the radius of the marker alone decides the radius of the profiles.
+    logical function radius_is_enough()
+        radius_is_enough = all(radius_kind /= [RADIUS_SPECTRE, RADIUS_LABEL])
+    end function radius_is_enough
+
+    !> profile_s at the first integration coordinate x, with ALBERT at the radius x of the
+    !> MEISS coordinates.
+    function profile_s_of_radius(x) result(s)
+        use field_can_meiss, only: integ_to_ref_radius_meiss
+        real(dp), intent(in) :: x
+        real(dp) :: s
+
+        s = x
+        if (map_to_reference) s = integ_to_ref_radius_meiss([x, 0.0_dp, 0.0_dp])
+        if (radius_kind == RADIUS_RHO_TOR) s = (s/rho_scale)**2
+    end function profile_s_of_radius
 
     !> Profile label at the physical position of the REFCOORDS, MEISS or
     !> ALBERT state z.
