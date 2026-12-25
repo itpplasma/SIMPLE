@@ -574,8 +574,48 @@ contains
         end if
         if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
             .not. gpu_compact_init) call report_radial_component(ro0)
+        if (orbit_model == ORBIT_GC .and. symplectic_guiding_centre()) &
+            call check_guiding_centre_step
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
+
+    !> The run traces guiding centres with a fixed symplectic step.
+    logical function symplectic_guiding_centre()
+        use magfie_sub, only: TEST
+
+        symplectic_guiding_centre = integmode > 0
+        if (trim(gpu_mode) == 'production') then
+            select case (trim(gpu_method))
+            case ('euler', 'midpoint')
+                symplectic_guiding_centre = .true.
+            case ('auto')
+                symplectic_guiding_centre = .not. gpu_landreman
+            case default
+                symplectic_guiding_centre = .false.
+            end select
+        end if
+        ! The surfaces of these fields are not labelled by 0 < s < 1.
+        if (isw_field_type == TEST .or. isw_field_type == SPECTRE) &
+            symplectic_guiding_centre = .false.
+    end function symplectic_guiding_centre
+
+    subroutine check_guiding_centre_step
+        use gc_step_check, only: MAX_STEP_RATE, max_bounce_rate
+        use new_vmec_stuff_mod, only: nper, rmajor
+        use params, only: dtaumin
+        real(dp) :: rate
+        integer :: min_steps
+        character(200) :: message
+
+        rate = max_bounce_rate(nper, 1d2*rmajor)
+        min_steps = ceiling(twopi*1d2*rmajor*rate/MAX_STEP_RATE)
+        print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
+        if (dtaumin*rate > MAX_STEP_RATE*(1d0 + 1d-9)) then
+            write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
+                &set npoiper2 >= ', min_steps, ' (DOC/config.md)'
+            error stop trim(message)
+        end if
+    end subroutine check_guiding_centre_step
 
     subroutine check_pauli_markers
         use params, only: dtaumin
