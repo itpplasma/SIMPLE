@@ -350,6 +350,10 @@ contains
         if (mpi_ranks > 1) call mpi_broadcast_r64(zstart, size(zstart))
         if (generate_start_only) stop 'stopping after generating start.dat'
         call init_tracing_field
+        if (orbit_model == ORBIT_CPP_BORIS) then
+            call check_pauli_markers
+            call print_phase_time('Pauli particle step check completed')
+        end if
         call init_counters
         call print_phase_time('Counter initialization completed')
 
@@ -572,6 +576,19 @@ contains
             .not. gpu_compact_init) call report_radial_component(ro0)
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
+
+    subroutine check_pauli_markers
+        use params, only: dtaumin
+        use simple, only: check_pauli_step
+        real(dp) :: z(5, ntestpart)
+        integer :: i
+
+        do i = 1, ntestpart
+            call ref_to_integ(zstart(1:3, i), z(1:3, i))
+            z(4:5, i) = zstart(4:5, i)
+        end do
+        call check_pauli_step(z, dtaumin)
+    end subroutine check_pauli_markers
 
     ! Reject orbit_model values this build does not implement, with a clear message,
     ! before any tracing starts. Only guiding-center (the default symplectic path)
