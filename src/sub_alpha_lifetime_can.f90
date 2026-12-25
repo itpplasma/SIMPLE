@@ -833,36 +833,47 @@ contains
         !
         !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         !
-        subroutine integrate_axis_segment(z,tau1,tau2,relerr,near_axis, &
+            subroutine integrate_axis_segment(z, tau1, tau2, relerr, near_axis, &
                                               axis_floor, axis_radius, step_limit)
-            use odeint_allroutines_sub, only : odeint_allroutines
-            implicit none
+                use chamb_mod, only: rnegflag
+                use magfie_sub, only: axis_radial_coordinate
+                use odeint_allroutines_sub, only: odeint_allroutines
+                real(dp), intent(inout) :: z(5)
+                real(dp), intent(in) :: tau1, tau2, relerr, axis_floor, axis_radius
             logical, intent(in) :: near_axis
             integer, intent(in), optional :: step_limit
-                real(dp), intent(in) :: tau1, tau2, relerr, axis_floor, axis_radius
-            real(dp), intent(inout) :: z(5)
-                real(dp) :: context, scale_floor(axis_rhs_count)
+
+                real(dp), parameter :: two_pi = 2.0_dp*acos(-1.0_dp)
+                real(dp) :: context, scale_floor(axis_rhs_count), z_start(5), z_axis(5)
+                logical :: radial_is_rho
+                integer :: ierr
 
                 context = axis_floor
                 scale_floor = polar_ode_scale_floor
-                if (near_axis) scale_floor(1:2) = axis_radius
-                if (present(step_limit)) then
-                    if (near_axis) then
-                        call odeint_allroutines(z, 5, context, tau1, tau2, relerr, &
-                                             velo_axis_context, step_limit=step_limit, &
-                                                scale_floor=scale_floor)
-                else
-                        call odeint_allroutines(z, 5, context, tau1, tau2, relerr, &
-                                              velo_can_context, step_limit=step_limit, &
-                                                scale_floor=scale_floor)
-                    end if
-                else if (near_axis) then
+                if (.not. near_axis) then
+                    z_start = z
+                    rnegflag = .false.
                     call odeint_allroutines(z, 5, context, tau1, tau2, relerr, &
-                                            velo_axis_context, scale_floor=scale_floor)
-                else
-                    call odeint_allroutines(z, 5, tau1, tau2, relerr, velo_can, &
+                                            velo_can_context, step_limit=step_limit, &
                                             scale_floor=scale_floor)
+                    if (.not. rnegflag) return
+                    ! A trial stage left the polar chart at a negative radius, where the
+                    ! field is only reflected. The axis variables have no such boundary.
+                    rnegflag = .false.
+                    call axis_radial_coordinate(radial_is_rho, ierr)
+                    if (ierr /= 0) error stop 'unsupported reference axis coordinate'
+                    call axis_polar_to_cartesian(z_start, z_axis, radial_is_rho)
+                    z = z_axis
                 end if
+
+                scale_floor(1:2) = axis_radius
+                call odeint_allroutines(z, 5, context, tau1, tau2, relerr, &
+                                        velo_axis_context, step_limit=step_limit, &
+                                        scale_floor=scale_floor)
+                if (near_axis) return
+                call axis_cartesian_to_polar(z, z_axis, radial_is_rho)
+                z = z_axis
+                z(2) = z(2) + two_pi*anint((z_start(2) - z(2))/two_pi)
         end subroutine integrate_axis_segment
 
         subroutine velo_can_context(tau,z,vz,context)
