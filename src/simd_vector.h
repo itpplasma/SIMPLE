@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "orbit_simd_params.h"
+#include "simd_isa.h"
 #if defined(__AVX2__)
 #include <immintrin.h>
 #endif

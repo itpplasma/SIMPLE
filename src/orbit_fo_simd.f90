@@ -14,8 +14,8 @@ module orbit_fo_simd
     public :: fo_marker_t
     public :: fo_simd_supported, create_fo_tracer, marker_of_state, state_of_marker
     public :: simple_fo_trace, simple_fo_destroy
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-    public :: simple_fo_trace_cuda
+#ifdef SIMPLE_ENABLE_GPU
+    public :: simple_fo_trace_gpu
 #endif
 
     type, bind(c) :: fo_marker_t
@@ -50,17 +50,17 @@ module orbit_fo_simd
             type(c_ptr), value :: tracer, context
             type(trace_callbacks_t), intent(in) :: callbacks
         end subroutine simple_fo_trace
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+#ifdef SIMPLE_ENABLE_GPU
 
-        integer(c_int) function simple_fo_trace_cuda(tracer, callbacks, threads, &
-                                                     lanes, contexts) &
-            bind(c, name='simple_fo_trace_cuda')
+        integer(c_int) function simple_fo_trace_gpu(tracer, callbacks, threads, &
+                                                    lanes, contexts) &
+            bind(c, name='simple_fo_trace_gpu')
             import :: c_int, c_ptr, trace_callbacks_t
             type(c_ptr), value :: tracer
             type(trace_callbacks_t), intent(in) :: callbacks
             integer(c_int), value :: threads, lanes
             type(c_ptr), intent(in) :: contexts(*)
-        end function simple_fo_trace_cuda
+        end function simple_fo_trace_gpu
 #endif
     end interface
 

@@ -5,10 +5,9 @@
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void bspline5_weights(const real t, real* w0, real* w1, real* w2, real* w3, real* w4, real* w5, real* d0, real* d1, real* d2, real* d3, real* d4, real* d5)
+void bspline5_weights(const real t, LOCAL real* w0, LOCAL real* w1, LOCAL real* w2, LOCAL real* w3, LOCAL real* w4, LOCAL real* w5, LOCAL real* d0, LOCAL real* d1, LOCAL real* d2, LOCAL real* d3, LOCAL real* d4, LOCAL real* d5)
 {
 
     const real tc_m_c_t = (t * (-real(0.008333333333333333))) + real(0.041666666666666664);
@@ -93,7 +92,7 @@ struct bspline5_weights_out {
     real d5;
 };
 template <typename real>
-SIMPLE_KERNEL bspline5_weights_out<real> bspline5_weights(const bspline5_weights_in<real> &in)
+SIMPLE_KERNEL bspline5_weights_out<real> bspline5_weights(LOCAL const bspline5_weights_in<real> &in)
 {
     bspline5_weights_out<real> out;
     bspline5_weights(in.t, &out.w0, &out.w1, &out.w2, &out.w3, &out.w4, &out.w5, &out.d0, &out.d1, &out.d2, &out.d3, &out.d4, &out.d5);
@@ -105,10 +104,9 @@ SIMPLE_KERNEL bspline5_weights_out<real> bspline5_weights(const bspline5_weights
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void bspline5_curvatures(const real t, real* e0, real* e1, real* e2, real* e3, real* e4, real* e5)
+void bspline5_curvatures(const real t, LOCAL real* e0, LOCAL real* e1, LOCAL real* e2, LOCAL real* e3, LOCAL real* e4, LOCAL real* e5)
 {
 
     const real thalf_m_c1_6_t = (t * (-real(0.16666666666666666))) + real(0.5);
@@ -150,7 +148,7 @@ struct bspline5_curvatures_out {
     real e5;
 };
 template <typename real>
-SIMPLE_KERNEL bspline5_curvatures_out<real> bspline5_curvatures(const bspline5_curvatures_in<real> &in)
+SIMPLE_KERNEL bspline5_curvatures_out<real> bspline5_curvatures(LOCAL const bspline5_curvatures_in<real> &in)
 {
     bspline5_curvatures_out<real> out;
     bspline5_curvatures(in.t, &out.e0, &out.e1, &out.e2, &out.e3, &out.e4, &out.e5);
@@ -162,10 +160,9 @@ SIMPLE_KERNEL bspline5_curvatures_out<real> bspline5_curvatures(const bspline5_c
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void bspline3_weights(const real t, real* w0, real* w1, real* w2, real* w3, real* d0, real* d1, real* d2, real* d3)
+void bspline3_weights(const real t, LOCAL real* w0, LOCAL real* w1, LOCAL real* w2, LOCAL real* w3, LOCAL real* d0, LOCAL real* d1, LOCAL real* d2, LOCAL real* d3)
 {
 
     const real thalf_m_c1_6_t = (t * (-real(0.16666666666666666))) + real(0.5);
@@ -213,7 +210,7 @@ struct bspline3_weights_out {
     real d3;
 };
 template <typename real>
-SIMPLE_KERNEL bspline3_weights_out<real> bspline3_weights(const bspline3_weights_in<real> &in)
+SIMPLE_KERNEL bspline3_weights_out<real> bspline3_weights(LOCAL const bspline3_weights_in<real> &in)
 {
     bspline3_weights_out<real> out;
     bspline3_weights(in.t, &out.w0, &out.w1, &out.w2, &out.w3, &out.d0, &out.d1, &out.d2, &out.d3);
@@ -225,10 +222,9 @@ SIMPLE_KERNEL bspline3_weights_out<real> bspline3_weights(const bspline3_weights
 // Generator revision: fortsym ce1bd3ee
 // Regenerate with: generate_orbit_systems src/generated ce1bd3ee
 
-#include <math.h>
 template <typename real>
 SIMPLE_KERNEL
-void quintic_profile(const real x, const real c1, const real c2, const real c3, const real c4, const real c5, real* dy, real* y_r, real* y_rr, real* y_rrr)
+void quintic_profile(const real x, const real c1, const real c2, const real c3, const real c4, const real c5, LOCAL real* dy, LOCAL real* y_r, LOCAL real* y_rr, LOCAL real* y_rrr)
 {
 
     const real tc5_x = c5 * x;
@@ -271,7 +267,7 @@ struct quintic_profile_out {
     real y_rrr;
 };
 template <typename real>
-SIMPLE_KERNEL quintic_profile_out<real> quintic_profile(const quintic_profile_in<real> &in)
+SIMPLE_KERNEL quintic_profile_out<real> quintic_profile(LOCAL const quintic_profile_in<real> &in)
 {
     quintic_profile_out<real> out;
     quintic_profile(in.x, in.c1, in.c2, in.c3, in.c4, in.c5, &out.dy, &out.y_r, &out.y_rr, &out.y_rrr);

@@ -765,14 +765,13 @@ contains
         use params, only: field_input
 
         if (trim(gpu_mode) /= 'production') return
+        call resolve_gpu_backend
         if (any(orbit_model == [ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS])) then
             if (.not. whole_traces_suffice() .or. len_trim(wall_input) > 0 .or. &
                 run_input_kind() /= INPUT_CHARTMAP) error stop &
                 'gpu_mode=production traces full orbits in a Boozer chartmap '// &
                 'without wall, orbit output, or classifiers'
-#ifndef SIMPLE_ENABLE_CUDA_NATIVE
-            error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
-#endif
+            call require_gpu_build
             return
         end if
         if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
@@ -798,9 +797,9 @@ contains
             "gpu_start_coordinates='boozer' nor gpu_particle_profile"
         if (gpu_compact_init .and. all(gpu_method /= ['dopri    ', 'cash-karp'])) &
             error stop "gpu_compact_init needs gpu_method='dopri' or 'cash-karp'"
-#ifndef SIMPLE_ENABLE_CUDA_NATIVE
-        error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
-#endif
+        call require_gpu_build
+        if (gpu_backend == 'metal' .and. gpu_method /= 'midpoint') error stop &
+            "gpu_backend='metal' needs gpu_method='midpoint'"
         if (run_input_kind() == INPUT_VMEC) return
         if (run_input_kind() == INPUT_CHARTMAP) then
             if (.not. gpu_compact_init) return
@@ -812,6 +811,27 @@ contains
         error stop 'gpu_mode=production needs a VMEC file or a Boozer chartmap; '// &
             'coil, SPECTRE and chartmap-coordinate fields are unsupported'
     end subroutine validate_gpu_production_config
+
+    subroutine resolve_gpu_backend
+        character(*), parameter :: built = &
+#ifdef SIMPLE_ENABLE_METAL
+                                   'metal'
+#else
+        'cuda-native'
+#endif
+
+        if (gpu_backend == 'auto') gpu_backend = built
+#ifdef SIMPLE_ENABLE_GPU
+        if (gpu_backend /= built .and. gpu_backend /= 'openacc') error stop &
+            'gpu_backend differs from the device of this build'
+#endif
+    end subroutine resolve_gpu_backend
+
+    subroutine require_gpu_build
+#ifndef SIMPLE_ENABLE_GPU
+     error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA or SIMPLE_ENABLE_METAL'
+#endif
+    end subroutine require_gpu_build
 
     subroutine init_field(self, vmec_file, ans_s, ans_tp, amultharm, aintegmode)
         use spectre_fo_field, only: spectre_fo_field_clear
@@ -1438,7 +1458,7 @@ contains
     end function whole_traces_suffice
 
     !> trace_parallel with the steps shared by the vector registers of the CPU and the
-    !> CUDA device: the lanes of each thread take the next markers as others finish.
+    !> GPU: the lanes of each thread take the next markers as others finish.
     !> traced is false if the splines do not allow it.
     subroutine trace_parallel_simd(norb, traced)
         use, intrinsic :: iso_c_binding, only: c_ptr, c_loc, c_funloc, c_associated
@@ -1508,22 +1528,27 @@ contains
     subroutine trace_on_devices(tracer, callbacks, norb)
         use, intrinsic :: iso_c_binding, only: c_ptr, c_loc
         use orbit_simd, only: trace_callbacks_t
+#ifdef SIMPLE_ENABLE_GPU
+        use orbit_simd, only: simple_simd_trace_gpu
+        use orbit_fo_simd, only: simple_fo_trace_gpu
+#endif
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        use orbit_simd, only: simple_simd_trace_cuda
-        use orbit_fo_simd, only: simple_fo_trace_cuda
        use simple_cuda_native, only: cuda_native_select_device, cuda_native_device_count
 #endif
         type(c_ptr), intent(in) :: tracer
         type(trace_callbacks_t), intent(in) :: callbacks
         type(tracer_t), intent(in) :: norb
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+#ifdef SIMPLE_ENABLE_GPU
         integer, parameter :: MAX_MARKERS = 65536
         type(simd_worker_t), allocatable, target :: worker(:)
         type(c_ptr), allocatable :: context(:)
         integer :: dev, ndev, first, team, i, threads, lanes, markers, ierr
 
         markers = mpi_owned_count(mpi_rank, ntestpart)
+        ndev = 1
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
         ndev = cuda_native_device_count(markers, huge(1.0_dp))
+#endif
         threads = 1
 !$      threads = max(1, omp_get_max_threads()/ndev)
 !$      if (ndev > 1) call omp_set_max_active_levels(2)
@@ -1541,21 +1566,23 @@ contains
                 call allocate_worker(worker(i), norb, lanes)
                 context(i) = c_loc(worker(i))
             end do
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
             call cuda_native_select_device(dev, ndev)
+#endif
             if (orbit_model == ORBIT_GC) then
-               ierr = simple_simd_trace_cuda(tracer, callbacks, threads, lanes, context)
+                ierr = simple_simd_trace_gpu(tracer, callbacks, threads, lanes, context)
             else
-                ierr = simple_fo_trace_cuda(tracer, callbacks, threads, lanes, context)
+                ierr = simple_fo_trace_gpu(tracer, callbacks, threads, lanes, context)
             end if
             if (ierr /= 0) then
-                print *, 'CUDA error ', ierr
+                print *, 'GPU error ', ierr
                 error stop 'gpu_mode=production: the trace on the device failed'
             end if
             deallocate (worker, context)
         end do
         !$omp end parallel
 #else
-        error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
+        call require_gpu_build
 #endif
     end subroutine trace_on_devices
 

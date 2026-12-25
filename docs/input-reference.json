@@ -599,7 +599,7 @@
           "extent": [],
           "default": "'off'",
           "default_value": "'off'",
-          "documentation": "GPU execution is configured in the same namelist as the CPU run. Native CUDA with the midpoint step is the default production path. The legacy OpenACC path remains available only when selected explicitly.",
+          "documentation": "GPU execution is configured in the same namelist as the CPU run. The midpoint step on the device of the build, CUDA or Metal, is the default production path. The legacy OpenACC path remains available only when selected explicitly.",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -616,14 +616,15 @@
           "length": "16",
           "shape": [],
           "extent": [],
-          "default": "'cuda-native'",
-          "default_value": "'cuda-native'",
+          "default": "'auto'",
+          "default_value": "'auto'",
           "documentation": "",
           "source": "src/params.f90",
           "validation": {
             "choices": [
               "openacc",
               "cuda-native",
+              "metal",
               "auto"
             ]
           }
