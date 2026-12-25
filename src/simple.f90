@@ -259,13 +259,17 @@ contains
   ! fo_to_gc (FO_LOSS -> ierr=2, counted fo_loss). A field-locate non-convergence
   ! (FO_LOCATE_FAIL -> ierr=3, counted fo_fault) is a numerical fault, reported
   ! but NEVER counted as a physical loss.
-    subroutine orbit_timestep_fo(fo, z, ierr)
+    ! Without report, z may keep an earlier position while the particle is well inside
+    ! the plasma, since the conversion costs twice as much as the push.
+    subroutine orbit_timestep_fo(fo, z, ierr, report)
         use diag_counters, only: count_event, EVT_FO_LOSS, EVT_FO_FAULT, &
                                  EVT_CPP_RESTART
-        use orbit_fo_boris, only: FO_OK, FO_LOSS, FO_PARASITIC, cpp_restart
+        use orbit_fo_boris, only: FO_OK, FO_LOSS, FO_PARASITIC, cpp_restart, &
+                                  fo_is_inside
         type(fo_state_t), intent(inout) :: fo
         real(dp), intent(inout) :: z(:)
         integer, intent(out) :: ierr
+        logical, intent(in), optional :: report
         type(fo_state_t) :: fo_start
         real(dp) :: s, th, ph, vpar, z_start(size(z))
         integer :: status
@@ -283,11 +287,14 @@ contains
             ! seam). NOT a physical loss; fo_step left the state at the last resolved
             ! position. Roll back both public and hidden pusher state so warning mode
             ! can consume a true held interval and retry from a meaningful position.
-            fo = fo_start
-            z = z_start
-            ierr = ORBIT_FO_NUMERICAL
-            call count_event(EVT_FO_FAULT)
+            call hold_position
             return
+        end if
+        if (present(report)) then
+            if (.not. report .and. fo_is_inside(fo)) then
+                ierr = 0
+                return
+            end if
         end if
         call fo_to_gc(fo, s, th, ph, vpar, status)
         if (fo%coil_field .and. (status == FO_OK .or. status == FO_LOSS)) then
@@ -297,25 +304,34 @@ contains
             fo%u = [s, th, ph]
         end if
         if (status == FO_LOSS) then
-            z(1) = s
-            z(2) = th
-            z(3) = ph
-            z(4) = fo%pabs
-            z(5) = vpar/(z(4)*dsqrt(2d0))
+            call set_position
             ierr = ORBIT_FO_LOSS
             call count_event(EVT_FO_LOSS)
             return
         else if (status /= FO_OK) then
+            call hold_position
+            return
+        end if
+        call set_position
+        ierr = 0
+
+    contains
+
+        subroutine set_position
+            z(1:3) = [s, th, ph]
+            z(4) = fo%pabs
+            z(5) = vpar/(z(4)*sqrt(2.0_dp))
+        end subroutine set_position
+
+        subroutine hold_position
             fo = fo_start
             z = z_start
             ierr = ORBIT_FO_NUMERICAL
             call count_event(EVT_FO_FAULT)
-            return
-        end if
-        z(1) = s; z(2) = th; z(3) = ph
-        z(4) = fo%pabs
-        z(5) = vpar/(z(4)*dsqrt(2d0))
-        ierr = 0
+            if (.not. present(report)) return
+            call fo_to_gc(fo, s, th, ph, vpar, status)
+            if (status == FO_OK) call set_position
+        end subroutine hold_position
     end subroutine orbit_timestep_fo
 
   subroutine orbit_timestep_fo_bridge(fo, z, interval, ierr, continue_state)
