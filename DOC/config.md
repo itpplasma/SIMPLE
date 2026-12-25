@@ -14,9 +14,32 @@ setting at a time and compare loss statistics, not single trajectories.
 
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
 The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
-second order, and `npoiper2 = 128` is usually enough without collisions.
-Symplectic Euler (`integmode = 1`, the default until December 2026) is of first
-order and can report spurious losses at 256 steps. Lost fraction of 1024 alphas
+second order. SIMPLE stops guiding-centre runs unless
+
+$$N \ge \frac{2\pi R_0}{0.4}\,\max\sqrt{\frac{1}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|},$$
+
+with the distance $l$ along the field line and the maximum over $0.01 \le s \le 0.99$, and names the
+smallest $N$. The root is the rate $\omega/v$ at which a particle oscillates in a well of $B$ or
+leaves a maximum. The midpoint rule changes this rate by $(h\omega)^2/12$, at most 1.3 % at the
+limit $h\omega = 0.4$, and its equations can have several solutions for $h\omega > 2$. The limit
+depends on the field alone. Confined fraction of 1024 alphas (3.5 MeV, start at $s = 0.3$) after 0.1 s in
+devices scaled to a minor radius of 1.7 m:
+
+| Field | limit | $N=12$ | 16 | 24 | 32 | 48 | 64 | 96 |
+|---|---|---|---|---|---|---|---|---|
+| tokamak, up-down asymmetric | 3 | 0.945 | 0.945 | 0.945 | 0.945 | 0.945 | 0.945 | 0.945 |
+| heliotron, 4 periods | 12 | 0.760 | 0.760 | 0.760 | 0.760 | 0.760 | 0.760 | 0.760 |
+| NCSX | 25 | 0.463 | 0.674 | 0.734 | 0.735 | 0.737 | 0.737 | 0.737 |
+| CTH | 28 | 0.509 | 0.595 | 0.601 | 0.602 | 0.602 | 0.602 | 0.602 |
+| quasisymmetric, 3 periods | 28 | 0.623 | 0.719 | 0.749 | 0.749 | 0.749 | 0.749 | 0.749 |
+| W7-X without coil ripple | 31 | 0.446 | 0.672 | 0.883 | 0.903 | 0.909 | 0.916 | 0.910 |
+
+Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the losses at the limit are
+up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
+statistical error. Use twice the limit for an error below 1 %.
+
+For symplectic Euler (`integmode = 1`, the default until December 2026) the limit is necessary but
+not sufficient. It is of first order and can report spurious losses at 256 steps. Lost fraction of 1024 alphas
 (3.5 MeV, start at $s = 0.3$) after 1 s in the coil field of the ATEN stellarator:
 
 | `npoiper2` | 128 | 256 | 512 | 1024 | 2048 |
@@ -34,8 +57,11 @@ and compare the loss statistics at the full trace time:
 python tools/step_convergence.py coarse/times_lost.dat fine/times_lost.dat
 ```
 
-The coarse step is adequate when the confined-fraction bias and the loss-time
-distance are below the Monte Carlo error, about $1/\sqrt{\text{markers}}$.
+The tool bounds the bias of the coarse step with 95 % probability for any number of markers. The bound
+uses the number of markers that change between lost and confined. Chaotic orbits change in both
+directions and cancel. `--error 0.01` sets the bias you accept, by default the 95 % Monte Carlo error.
+`--markers 0.01 --loss 0.1` prints the markers for a Monte Carlo error of 0.01 at a loss fraction of
+0.1, here 3458.
 
 A full orbit (`orbit_model = 7`) must resolve the gyration. The Boris scheme stays bounded
 at every step, but it takes the field on a gyration circle that is too large by the factor

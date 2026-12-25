@@ -79,3 +79,43 @@ def test_large_bias_not_converged(tmp_path):
     r = sc.compare(tmp_path / "c.dat", tmp_path / "f.dat")
     assert abs(r["bias"]) > r["mc_err"]
     assert not r["converged"]
+
+
+def test_symmetric_flips_are_no_bias(tmp_path):
+    # Chaotic orbits change the outcome in both directions: 300 of 10000 each way.
+    _write_cfg(tmp_path)
+    n = 10000
+    tc = np.full(n, -1.0)
+    tf = np.full(n, -1.0)
+    tc[:300] = 0.5
+    tf[300:600] = 0.5
+    _write(tmp_path / "c.dat", tc)
+    _write(tmp_path / "f.dat", tf)
+    r = sc.compare(tmp_path / "c.dat", tmp_path / "f.dat", error=0.01)
+    assert r["converged"]
+    # The same data cannot exclude a bias of 0.1 %.
+    r = sc.compare(tmp_path / "c.dat", tmp_path / "f.dat", error=0.001)
+    assert not r["converged"]
+    assert not r["biased"]
+
+
+def test_bias_bound_without_flips():
+    # P(no flip in n markers) = (1 - p)^n <= exp(-n p), so p <= log(5/alpha)/n = 0.0045.
+    # The rest of the bound is the deviation at that flip rate.
+    assert 0.0045 < sc.bias_bound(0, 0, 1024) < 0.01
+
+
+def test_bias_bound_coverage():
+    # The bound fails in at most 5 % of repeated experiments with known flip rates.
+    rng = np.random.default_rng(1)
+    for p, q, n in [(0.03, 0.03, 1024), (0.002, 0.001, 1024), (0.1, 0.0, 500)]:
+        counts, times = np.unique(rng.multinomial(n, [p, q, 1 - p - q], 4000)[:, :2],
+                                  axis=0, return_counts=True)
+        missed = sum(t for (a, b), t in zip(counts, times)
+                     if abs((a - b) / n - (p - q)) > sc.bias_bound(a, b, n))
+        assert missed / 4000 <= 0.05
+
+
+def test_markers_for_error():
+    # sqrt(f (1 - f)/N) = 0.01/1.96 for f = 0.1 and N = 3457.4
+    assert sc.markers_for(0.01, 0.1) == 3458
