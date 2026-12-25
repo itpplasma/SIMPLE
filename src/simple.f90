@@ -272,6 +272,8 @@ contains
             n_runaway = pauli_runaways(z, dtau)
             if (n_runaway == 0) exit
         end do
+        if (n_runaway > 0) error stop 'orbit_model=8: v_perp exceeds 0.1 v at every &
+         &tested step, the field varies too fast for the Pauli particle (DOC/config.md)'
        write (message, '(a,i0,a,i0,a)') 'orbit_model=8 is unstable at this step for ', &
             n_first, ' test particles, set npoiper2 >= ', &
             ceiling(twopi*1d2*rmajor/dtau), ' (DOC/config.md)'
