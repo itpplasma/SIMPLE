@@ -370,6 +370,27 @@ finish_attempt(const double y[4], double h, const double k[7][4],
   }
 }
 
+// Fraction of the step from y0 (inside) to y1 (outside) at which the cubic Hermite
+// interpolant of the state crosses radius 1. y1 becomes the state there.
+__device__ __noinline__ double
+locate_boundary(const double y0[4], const double dydt0[4], double y1[4],
+                const double dydt1[4], double h) {
+  double lower = 0.0, upper = 1.0, y[4];
+  for (int iteration = 0; iteration < 48; ++iteration) {
+    const double t = 0.5 * (lower + upper), r = 1.0 - t;
+    for (int q = 0; q < 4; ++q)
+      y[q] = r * r * ((1.0 + 2.0 * t) * y0[q] + t * h * dydt0[q]) +
+             t * t * ((3.0 - 2.0 * t) * y1[q] - r * h * dydt1[q]);
+    if (radial_norm(y) >= 1.0)
+      upper = t;
+    else
+      lower = t;
+  }
+  for (int q = 0; q < 4; ++q)
+    y1[q] = y[q];
+  return upper;
+}
+
 template <int Method>
 static __device__ void trace_particle(const float *__restrict__ field_table,
                                       const float *__restrict__ profile_table,
@@ -464,6 +485,19 @@ static __device__ void trace_particle(const float *__restrict__ field_table,
       const bool at_minimum =
           geometry.minimum_timestep > 0.0 && h <= geometry.minimum_timestep;
       if (error <= 1.0 || at_minimum) {
+        if (radial_norm(trial) >= 1.0) {
+          if constexpr (Method != SIMPLE_CUDA_NATIVE_DORMAND_PRINCE_TUNED) {
+            canonical_rhs(field_table, profile_table, geometry, trial, mu, ro0,
+                          k[6]);
+            ++nfev;
+          }
+          lost_at = current_time + segment_time +
+                    h * locate_boundary(y, k[0], trial, k[6], h);
+#pragma unroll
+          for (int q = 0; q < 4; ++q)
+            y[q] = trial[q];
+          break;
+        }
         segment_time += h;
 #pragma unroll
         for (int q = 0; q < 4; ++q)
@@ -475,10 +509,6 @@ static __device__ void trace_particle(const float *__restrict__ field_table,
 #pragma unroll
           for (int q = 0; q < 4; ++q)
             first_derivative[q] = k[6][q];
-        }
-        if (radial_norm(y) >= 1.0) {
-          lost_at = current_time + segment_time;
-          break;
         }
       } else {
         after_reject = true;

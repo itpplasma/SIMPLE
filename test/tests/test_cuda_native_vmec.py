@@ -53,10 +53,10 @@ def main():
     print(f"lost CPU {int((cpu == 1).sum())}, GPU {int((gpu == 1).sum())}, "
           f"differing exit codes {int((cpu != gpu).sum())}, largest relative "
           f"loss-time difference "
-          f"{np.max(np.abs(t_gpu[lost] - t_cpu[lost]) / t_cpu[lost], initial=0):.3f}")
+          f"{np.max(np.abs(t_gpu[lost] - t_cpu[lost]) / t_cpu[lost], initial=0):.1e}")
     assert lost.any(), "no marker lost, the case does not test losses"
     assert np.array_equal(cpu, gpu), "GPU and CPU exit codes differ"
-    assert np.allclose(t_gpu[lost], t_cpu[lost], rtol=2e-2), "loss times differ"
+    assert np.allclose(t_gpu[lost], t_cpu[lost], rtol=5e-4), "loss times differ"
     print("native CUDA VMEC PASS")
 
 

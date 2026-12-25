@@ -1,15 +1,19 @@
 module simple_cuda_euler
-    ! Bridge to the direct-CUDA symplectic Euler tracer (simple_cuda_euler.cu),
-    ! the counterpart of simple_gpu trace_orbits_gpu_range on the Boozer
-    ! quintic splines. The particle state crosses as structure-of-arrays.
+    ! Bridge to the direct-CUDA Euler and midpoint tracer (simple_cuda_euler.cu),
+    ! the counterpart of simple_gpu trace_orbits_gpu_range on the quintic
+    ! splines of the Boozer or, for the midpoint step, the canonical flux field.
+    ! The particle state crosses as structure-of-arrays.
     use, intrinsic :: iso_c_binding, only: c_double, c_int, c_int64_t
-    use, intrinsic :: iso_c_binding, only: c_size_t, c_ptr, c_loc
+    use, intrinsic :: iso_c_binding, only: c_size_t, c_ptr, c_loc, c_null_ptr
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use field_can_mod, only: field_can_t
     use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax
-    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule
+    use orbit_symplectic_base, only: sympl_predictor, sympl_stop_rule, MIDPOINT
     use orbit_symplectic_base, only: sympl_stop_kappa, symplectic_newton_warning_mode
     use boozer_sub, only: boozer_state, get_boozer_batch_splines
+    use get_can_sub, only: get_canflux_batch_splines
+    use magfie_sub, only: BOOZER, CANFLUX
+    use velo_mod, only: isw_field_type
     use batch_interpolate_types, only: BatchSplineData1D, BatchSplineData3D
 
     implicit none
@@ -17,7 +21,7 @@ module simple_cuda_euler
 
     public :: trace_orbits_cuda_euler, cuda_euler_supported, cuda_euler_system_probe
 
-    integer, parameter :: NSTATE = 25
+    integer, parameter :: NSTATE = 26
 
     type, bind(c) :: field_c_t
         type(c_ptr) :: aphi_coeff
@@ -34,12 +38,12 @@ module simple_cuda_euler
         real(c_double) :: field_x_min(3), field_h_step(3), field_inv_h_step(3)
         real(c_double) :: field_period(3)
         real(c_double) :: torflux
-        integer(c_int) :: nper
+        integer(c_int) :: nper, canonical_flux
     end type field_c_t
 
     type, bind(c) :: controls_c_t
         real(c_double) :: rmax, stop_kappa
-        integer(c_int) :: predictor, stop_rule, warning_mode
+        integer(c_int) :: predictor, stop_rule, warning_mode, midpoint
     end type controls_c_t
 
     interface
@@ -73,13 +77,22 @@ module simple_cuda_euler
 
 contains
 
-    !> True when the active Boozer field is the single-quantity quintic
-    !> representation the generated CUDA kernels evaluate.
-    logical function cuda_euler_supported()
+    !> True when the active field has the quintic splines that the generated CUDA
+    !> kernels of the step `mode` evaluate.
+    logical function cuda_euler_supported(mode)
+        integer, intent(in) :: mode
         type(BatchSplineData1D), pointer :: aphi, bcov
         type(BatchSplineData3D), pointer :: field3d
         logical :: ready
 
+        cuda_euler_supported = .false.
+        if (isw_field_type == CANFLUX) then
+            call get_canflux_batch_splines(aphi, field3d, ready)
+            if (.not. ready .or. mode /= MIDPOINT) return
+            cuda_euler_supported = aphi%order == 5 .and. all(field3d%order == 5)
+            return
+        end if
+        if (isw_field_type /= BOOZER) return
         call get_boozer_batch_splines(aphi, bcov, field3d, ready)
         cuda_euler_supported = ready
         if (.not. ready) return
@@ -117,6 +130,10 @@ contains
         controls%predictor = sympl_predictor
         controls%stop_rule = sympl_stop_rule
         controls%warning_mode = merge(1, 0, symplectic_newton_warning_mode)
+        controls%midpoint = merge(1, 0, si(1)%mode == MIDPOINT)
+        if (.not. cuda_euler_supported(si(1)%mode)) error stop &
+            'native CUDA euler and midpoint need quintic splines of a Boozer field '// &
+            'with one |B| quantity, midpoint also takes a canonical flux field'
 
         allocate (state(npart, NSTATE), istate(npart, 2), nfev64(npart), &
                   lstep(npart))
@@ -134,6 +151,7 @@ contains
             state(i, 14:17) = si(i)%hist_z
             state(i, 18:21) = si(i)%hist_dz(:, 1)
             state(i, 22:25) = si(i)%hist_dz(:, 2)
+            state(i, 26) = f(i)%Aph
             istate(i, 1) = si(i)%ntau
             istate(i, 2) = si(i)%nhist
         end do
@@ -152,6 +170,7 @@ contains
             si(i)%z = state(i, 1:4)
             si(i)%pthold = state(i, 5)
             f(i)%pth = state(i, 6)
+            f(i)%Aph = state(i, 26)
             si(i)%hist_dt = state(i, 13)
             si(i)%hist_z = state(i, 14:17)
             si(i)%hist_dz(:, 1) = state(i, 18:21)
@@ -183,15 +202,31 @@ contains
     end subroutine cuda_euler_system_probe
 
     subroutine fill_field(field)
+        use vector_potentail_mod, only: canflux_torflux => torflux
+        use new_vmec_stuff_mod, only: canflux_nper => nper
         type(field_c_t), intent(out) :: field
         type(BatchSplineData1D), pointer :: aphi, bcov
         type(BatchSplineData3D), pointer :: field3d
         logical :: ready
 
-        call get_boozer_batch_splines(aphi, bcov, field3d, ready)
-        if (.not. ready) error stop 'trace_orbits_cuda_euler: Boozer splines not built'
-        if (.not. cuda_euler_supported()) error stop &
-            'trace_orbits_cuda_euler: needs quintic Boozer splines with one |B|'
+        field%canonical_flux = merge(1, 0, isw_field_type == CANFLUX)
+        if (isw_field_type == CANFLUX) then
+            call get_canflux_batch_splines(aphi, field3d, ready)
+            field%bcov_coeff = c_null_ptr
+            field%bcov_count = 0
+            field%torflux = canflux_torflux
+            field%nper = canflux_nper
+        else
+            call get_boozer_batch_splines(aphi, bcov, field3d, ready)
+            field%bcov_coeff = c_loc(bcov%coeff)
+            field%bcov_count = size(bcov%coeff, kind=c_size_t)
+            field%bcov_num_points = bcov%num_points
+            field%bcov_periodic = merge(1, 0, bcov%periodic)
+            field%bcov_x_min = bcov%x_min
+            field%bcov_h_step = bcov%h_step
+            field%torflux = boozer_state%torflux
+            field%nper = boozer_state%nper
+        end if
 
         field%aphi_coeff = c_loc(aphi%coeff)
         field%aphi_count = size(aphi%coeff, kind=c_size_t)
@@ -199,12 +234,6 @@ contains
         field%aphi_periodic = merge(1, 0, aphi%periodic)
         field%aphi_x_min = aphi%x_min
         field%aphi_h_step = aphi%h_step
-        field%bcov_coeff = c_loc(bcov%coeff)
-        field%bcov_count = size(bcov%coeff, kind=c_size_t)
-        field%bcov_num_points = bcov%num_points
-        field%bcov_periodic = merge(1, 0, bcov%periodic)
-        field%bcov_x_min = bcov%x_min
-        field%bcov_h_step = bcov%h_step
         field%field_coeff = c_loc(field3d%coeff)
         field%field_count = size(field3d%coeff, kind=c_size_t)
         field%field_num_points = field3d%num_points
@@ -213,9 +242,6 @@ contains
         field%field_h_step = field3d%h_step
         field%field_inv_h_step = field3d%inv_h_step
         field%field_period = field3d%period
-        field%torflux = boozer_state%torflux
-        field%nper = boozer_state%nper
-
     end subroutine fill_field
 
 end module simple_cuda_euler
