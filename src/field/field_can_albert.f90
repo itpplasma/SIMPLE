@@ -238,6 +238,19 @@ contains
               [psi_outer, xmax(2), xmax(3)], y_batch, order, periodic, spl_albert_batch)
     end subroutine init_splines_with_psi
 
+    !> Splines of A_phi, h_theta, h_phi, |B| and the reference radius over the integration
+    !> coordinates, for the CUDA tracer.
+    subroutine albert_loss_splines(splines)
+        type(BatchSplineData3D), intent(out) :: splines
+
+        call construct_batch_splines_3d([psi_inner, xmin(2), xmin(3)], &
+                                        [psi_outer, xmax(2), xmax(3)], &
+                                        reshape([Aph_of_xc, hth_of_xc, hph_of_xc, &
+                                                 Bmod_of_xc, r_of_xc], &
+                                                [shape(r_of_xc), 5]), &
+                                        order, periodic, splines)
+    end subroutine albert_loss_splines
+
     subroutine init_psi_grid
         use field_can_meiss, only: spl_field_batch
         real(dp) :: x(3), y_batch_local(5), psi_axis, psi_edge_all, psi_edge_any

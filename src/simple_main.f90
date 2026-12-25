@@ -597,17 +597,29 @@ contains
             select case (trim(gpu_method))
             case ('euler')
                 method = EXPL_IMPL_EULER
-            case ('midpoint')
+            case ('midpoint', 'midpoint64')
                 method = MIDPOINT
             case ('rk4')
                 method = RK4
-            case ('auto')
-                method = merge(RK45, MIDPOINT, gpu_landreman)
             case default
                 method = RK45
             end select
         end if
     end function fixed_step_method
+
+    !> The cheapest method for the accuracy that exists for the field on the GPU.
+    function automatic_gpu_method() result(method)
+        use magfie_sub, only: BOOZER, CANFLUX
+        character(16) :: method
+
+        if (gpu_landreman) then
+            method = 'dopri'
+        else if (isw_field_type == BOOZER .or. isw_field_type == CANFLUX) then
+            method = 'midpoint'
+        else
+            method = 'rk4'
+        end if
+    end function automatic_gpu_method
 
     subroutine check_guiding_centre_step
         use gc_step_check, only: MAX_STEP_RATE, MAX_TOLERANCE_PHASE, &
@@ -721,20 +733,27 @@ contains
     !> Reject unsupported gpu_mode='production' runs before any field setup.
     subroutine validate_gpu_production_config
         use field_boozer_chartmap, only: has_boozer_rk_tables
-        use magfie_sub, only: BOOZER, CANFLUX
+        use magfie_sub, only: BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS
         use params, only: field_input
 
         if (trim(gpu_mode) /= 'production') return
-        if ((isw_field_type /= BOOZER .and. isw_field_type /= CANFLUX) .or. swcoll &
-            .or. len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
+        if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
+        if (all(isw_field_type /= [BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS]) .or. &
+            swcoll .or. len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
-            error stop 'gpu_mode=production requires GC loss tracing in Boozer or '// &
-            'canonical flux coordinates without collisions, wall, orbit output, '// &
-            'or classifiers'
+            error stop 'gpu_mode=production requires GC loss tracing in Boozer, '// &
+            'canonical flux, Meiss, Albert or reference coordinates without '// &
+            'collisions, wall, orbit output, or classifiers'
+        if (any(isw_field_type == [MEISS, ALBERT, REFCOORDS]) .and. &
+            (gpu_landreman .or. gpu_method /= 'rk4')) error stop &
+            "gpu_mode=production needs gpu_method='rk4' and gpu_landreman=.false. "// &
+            'in Meiss, Albert and reference coordinates'
         if (isw_field_type == CANFLUX .and. (gpu_landreman .or. &
-                       .not. any(gpu_method == ['midpoint', 'rk4     ', 'auto    ']))) &
+                       all(gpu_method /= ['midpoint  ', 'midpoint64', 'rk4       ']))) &
             error stop 'gpu_mode=production traces canonical flux coordinates '// &
             "with gpu_method='midpoint' or 'rk4' and gpu_landreman=.false."
+        if (gpu_compact_init .and. all(gpu_method /= ['dopri    ', 'cash-karp'])) &
+            error stop "gpu_compact_init needs gpu_method='dopri' or 'cash-karp'"
 #ifndef SIMPLE_ENABLE_CUDA_NATIVE
         error stop 'gpu_mode=production requires SIMPLE_ENABLE_CUDA'
 #endif
@@ -1405,7 +1424,7 @@ contains
         use boozer_sub, only: boozer_rk_device_supported, sync_boozer_state, &
                               build_rk_tables_from_boozer
         use boozer_rk_tables, only: rk_tables_ready
-        use magfie_sub, only: BOOZER
+        use magfie_sub, only: BOOZER, REFCOORDS
         use orbit_symplectic_base, only: EXPL_IMPL_EULER, MIDPOINT, &
                                          CASH_KARP, DORMAND_PRINCE
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
@@ -1420,6 +1439,7 @@ contains
         type(field_can_t), allocatable :: f_gpu(:)
         integer, allocatable :: loss_step(:), nfev(:)
         real(dp), allocatable :: loss_time_normalized(:), zcanonical(:, :)
+        real(dp), allocatable :: energy_error(:)
         logical, allocatable :: passing(:)
         character(32) :: backend_name
         character(32) :: start_coordinates
@@ -1463,28 +1483,16 @@ contains
         end select
 
         select case (trim(gpu_method))
-        case ('auto')
-            if (cuda_native_backend .and. gpu_landreman) then
-                method = DORMAND_PRINCE
-            else
-                method = MIDPOINT
-            end if
+        case ('euler')
+            method = EXPL_IMPL_EULER
+        case ('midpoint', 'midpoint64')
+            method = MIDPOINT
+        case ('rk4')
+            method = RK4
+        case ('cash-karp', 'cash_karp', 'ck')
+            method = CASH_KARP
         case default
-            select case (trim(gpu_method))
-            case ('euler')
-                method = EXPL_IMPL_EULER
-            case ('midpoint')
-                method = MIDPOINT
-            case ('rk4')
-                method = RK4
-            case ('cash-karp', 'cash_karp', 'ck')
-                method = CASH_KARP
-            case ('dormand-prince', 'dormand_prince', 'dopri', 'rk45')
-                method = DORMAND_PRINCE
-            case default
-                error stop 'gpu_method must be auto, euler, midpoint, rk4, '// &
-                    'cash-karp, or dopri'
-            end select
+            method = DORMAND_PRINCE
         end select
 
         init_mode = method
@@ -1515,7 +1523,7 @@ contains
         nloc = mpi_owned_count(mpi_rank, ntestpart)
         allocate (si_gpu(nloc), f_gpu(nloc), loss_step(nloc), &
                   nfev(nloc), loss_time_normalized(nloc), &
-                  zcanonical(4, nloc), passing(nloc))
+                  zcanonical(4, nloc), passing(nloc), energy_error(nloc))
 
         start_coordinates = trim(gpu_start_coordinates)
         if (trim(start_coordinates) /= 'reference' .and. &
@@ -1548,6 +1556,10 @@ contains
                                1.0_dp)*surf_bmin/(surf_bmax - surf_bmin)
                 perp_inv(i) = z(4)**2*(1.0_dp - z(5)**2)/f_gpu(k)%Bmod
 #endif
+            else if (isw_field_type == REFCOORDS) then
+                call init_guiding_centre(si_gpu(k), f_gpu(k), z, dtaumin)
+                call compute_pitch_angle_params(z, passing(k), trap_par(i), &
+                                                perp_inv(i))
             else
                 call init_sympl(si_gpu(k), f_gpu(k), z, dtaumin, dtaumin, &
                                 gpu_relerr, init_mode)
@@ -1640,14 +1652,19 @@ contains
                 call evaluate_cuda_native_particle(f_gpu(k), zcanonical(1, k), &
                                                    zcanonical(2, k), zcanonical(3, k))
 #endif
-            else
+            else if (isw_field_type /= REFCOORDS) then
                 call evaluate(f_gpu(k), zcanonical(1, k), zcanonical(2, k), &
                               zcanonical(3, k), 0)
             end if
-            call get_val(f_gpu(k), zcanonical(4, k))
+            if (isw_field_type /= REFCOORDS) &
+                call get_val(f_gpu(k), zcanonical(4, k))
             call integ_to_ref(zcanonical(1:3, k), zend(1:3, i))
             zend(4, i) = si_gpu(k)%pabs
             zend(5, i) = f_gpu(k)%vpar/(si_gpu(k)%pabs*sqrt2)
+            energy_error(k) = 0.0_dp
+            if (isw_field_type /= REFCOORDS .and. loss_step(k) == ntimstep) &
+              energy_error(k) = (0.5_dp*f_gpu(k)%vpar**2 + f_gpu(k)%mu*f_gpu(k)%Bmod)/ &
+                                  si_gpu(k)%pabs**2 - 1.0_dp
 
             call record_gpu_marker_outcome(i, passing(k), loss_step(k), &
                                            loss_time_normalized(k), &
@@ -1693,6 +1710,10 @@ contains
         print '(a,i0)', ' physical losses = ', count(orbit_exit_code == ORBIT_EXIT_LCFS)
         print '(a,i0)', ' numerical failures = ', &
             count(orbit_exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN)
+        if (.not. landreman_mode .and. isw_field_type /= REFCOORDS) &
+            print '(a,2es10.2)', ' energy error of confined markers (mean, rms) = ', &
+            sum(energy_error)/max(count(loss_step == ntimstep), 1), &
+            sqrt(sum(energy_error**2)/max(count(loss_step == ntimstep), 1))
         print '(a,i0)', ' stopped before trace_time = ', &
             count(orbit_exit_code == ORBIT_EXIT_STOPPED)
         if (landreman_mode) then
@@ -1726,6 +1747,26 @@ contains
             close (particle_profile_unit)
         end if
     end subroutine trace_gpu_production
+
+    !> State of the CUDA Runge-Kutta step in reference coordinates, in the normalization of
+    !> encode_symplectic_state.
+    subroutine init_guiding_centre(si, f, z, step)
+        use parmot_mod, only: ro0
+
+        type(symplectic_integrator_t), intent(out) :: si
+        type(field_can_t), intent(out) :: f
+        real(dp), intent(in) :: z(5), step
+
+        si%z(1:3) = z(1:3)
+        si%z(4) = 0.0_dp
+        si%pabs = z(4)
+        si%dt = step/sqrt2
+        si%ntau = 1
+        si%mode = RK4
+        f%ro0 = ro0/sqrt2
+        f%vpar = z(4)*z(5)*sqrt2
+        f%mu = z(4)**2*(1.0_dp - z(5)**2)/compute_bmod(z(1:3))
+    end subroutine init_guiding_centre
 
     !> Extrema of |B| on flux surface s from the compact Boozer RK table, which
     !> is the only field the compact initializer loads, sampled at twice the

@@ -48,7 +48,7 @@ procedure(magfie_base), pointer :: magfie => null()
 integer, parameter :: TEST=-1, CANFLUX=0, VMEC=1, BOOZER=2, MEISS=3, ALBERT=4, &
                           REFCOORDS = 5, SPECTRE = 6, VMECPP = 7
 
-class(magnetic_field_t), allocatable :: refcoords_field
+    class(magnetic_field_t), allocatable, target :: refcoords_field
 type(gc_tables_t) :: gc_tables
 type(spectre_field_t), allocatable :: spectre_field
 
@@ -60,6 +60,20 @@ logical function has_magfie_refcoords_field()
   if (has_magfie_refcoords_field) return
   has_magfie_refcoords_field = allocated(field_noncan)
 end function has_magfie_refcoords_field
+
+!> Splines of A_i, h_i and |B| over the integration coordinates, null unless the active
+!> reference field is splined on flux surfaces.
+    function refcoords_splines() result(splines)
+        use interpolate, only: BatchSplineData3D
+        type(BatchSplineData3D), pointer :: splines
+
+        splines => null()
+        if (.not. allocated(refcoords_field)) return
+        select type (refcoords_field)
+        type is (splined_field_t)
+            if (refcoords_field%flux_surfaces) splines => refcoords_field%splines
+        end select
+    end function refcoords_splines
 
 subroutine set_magfie_refcoords_field(field)
   class(magnetic_field_t), intent(in) :: field
@@ -91,6 +105,11 @@ end subroutine set_magfie_spectre_field
 
         radial_is_rho = .false.
         ierr = 0
+        if (associated(magfie, magfie_meiss)) then
+            ! choose_default_scaling makes the radius sqrt(s) or that of a rho chart.
+            radial_is_rho = .true.
+            return
+        end if
         if (.not. associated(magfie, magfie_refcoords)) return
         if (gc_tables%initialized) then
             ! Tables are built only on rho charts (build_gc_tables_coils).
