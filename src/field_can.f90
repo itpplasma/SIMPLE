@@ -53,6 +53,12 @@ contains
         regular_axis_field = enabled
     end subroutine set_regular_axis_field
 
+    !> True if the integration radius is the normalised toroidal flux s.
+    logical function radius_is_flux()
+        radius_is_flux = associated(evaluate, evaluate_boozer) .or. &
+                         associated(evaluate, evaluate_flux)
+    end function radius_is_flux
+
     subroutine init_field_can_boozer_chartmap_compact()
         call field_can_from_name("boozer")
         integ_to_ref => integ_to_ref_boozer_chartmap

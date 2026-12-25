@@ -45,6 +45,7 @@
     get_canonical_coordinates.F90
     orbit_symplectic_base.f90
     orbit_symplectic_quasi.f90
+    orbit_rk4.f90
     orbit_symplectic_euler1.f90
     orbit_rk_core.f90
     orbit_newton.f90
