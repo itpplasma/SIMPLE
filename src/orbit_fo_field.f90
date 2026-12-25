@@ -11,7 +11,15 @@ module orbit_fo_field
   private
 
   public :: fo_eval_field, fo_eval_reference_field, &
-    fo_reference_field_available
+              fo_reference_field_available, stellarator_asymmetry
+
+    abstract interface
+        function field_strength_i(u) result(bmod)
+            import :: dp
+            real(dp), intent(in) :: u(3)
+            real(dp) :: bmod
+        end function field_strength_i
+    end interface
 
 contains
 
@@ -68,5 +76,30 @@ contains
     dBmod(2) = f%dBmod(2)
     dBmod(3) = f%dBmod(3)
   end subroutine fo_eval_field
+
+    !> Largest |B(rho, theta, phi) - B(rho, -theta, -phi)|/B on a grid in one field
+    !> period. Under stellarator symmetry it is zero.
+    function stellarator_asymmetry(field_strength, period) result(asymmetry)
+        procedure(field_strength_i) :: field_strength
+        real(dp), intent(in) :: period
+        real(dp) :: asymmetry
+        integer, parameter :: NRHO = 4, NTHETA = 24, NPHI = 24
+        real(dp), parameter :: TWOPI = 8.0_dp*atan(1.0_dp)
+        real(dp) :: u(3), b, b_mirror
+        integer :: i, j, k
+
+        asymmetry = 0.0_dp
+        do i = 1, NRHO
+            do j = 1, NTHETA
+                do k = 0, NPHI/2
+                    u = [real(i, dp)/(NRHO + 1), TWOPI*j/NTHETA, period*k/NPHI]
+                    b = field_strength(u)
+                    b_mirror = field_strength([u(1), TWOPI - u(2), &
+                                               modulo(-u(3), period)])
+                    asymmetry = max(asymmetry, abs(b - b_mirror)/b)
+                end do
+            end do
+        end do
+    end function stellarator_asymmetry
 
 end module orbit_fo_field

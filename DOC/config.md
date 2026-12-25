@@ -56,6 +56,14 @@ the particle on its guiding centre with the same energy and magnetic moment. The
 restarts are counted as `cpp_restart` in the progress line. Many of them mean that the
 step is too large.
 
+The Boris scheme is not symplectic. Its error of order $1/N^2$ makes orbits drift
+radially, and the drift averages out only in a field with stellarator symmetry,
+$B(s,-\vartheta,-\varphi)=B(s,\vartheta,\varphi)$. SIMPLE warns when $|B|$ deviates
+from it by more than $10^{-3}$. In a tokamak with up-down asymmetric shape, 1024
+alphas lose 5.5 % in 0.1 s as guiding centres, 8.8 % as Pauli particles with
+$N=256$ and 5.6 % with $N=512$. Such fields need the symplectic guiding centre
+(`orbit_model = 0`) for long times, or a convergence test in $N$.
+
 ## LCFS event location
 
 A symplectic step that leaves $s = 1$ is shortened to the crossing by a
