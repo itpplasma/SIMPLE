@@ -49,20 +49,20 @@ can resonate with the field period, and markers are then lost spuriously. For 3.
 19 field periods and aspect ratio 10.5 needs 270, and a device with four field
 periods and aspect ratio 73 needs 328.
 
-The limit is necessary, not sufficient, because it contains only one scale of the
-field. Before tracing, SIMPLE therefore pushes up to 128 markers of the run over 200
-field periods with $v_\perp$ increased by $0.02\,v$. If the gyration of one of them grows
-above $0.1\,v$ inside the plasma, SIMPLE stops and names a step count at which none does.
-W7-X as above is refused up to 165 steps and needs 189. A tokamak with aspect ratio 3
-and $\rho_L/R_0 = 0.028$ passes the limit with 27 steps but needs 78. The test takes
-about 1 s.
+The limit contains only one scale of the field. The stable step count is 0.3 to 1.8
+times the limit in nine equilibria. Before tracing, SIMPLE therefore pushes up to 128
+markers of the run over 200 field periods with $v_\perp$ increased by $0.02\,v$. If the
+gyration of one of them grows above $0.1\,v$ inside the plasma, SIMPLE stops and names a
+step count at which none does. W7-X as above needs 187 steps, an elongated tokamak with
+up-down asymmetry needs 110 where the limit is 63. The test takes about 1 s.
 
 The $v_\perp$ of a Pauli particle is the drift velocity, of order $v\rho_L/R_0$.
-A field that varies within one step can also excite the undamped odd-even mode of the
-Boris scheme, a spurious gyration. When $v_\perp$ exceeds $0.1\,v$, SIMPLE restarts
-the particle on its guiding centre with the same energy and magnetic moment. The
-restarts are counted as `cpp_restart` in the progress line. Many of them mean that the
-step is too large.
+Neighbouring field lines that approach and separate along the orbit can also excite the
+undamped odd-even mode of the Boris scheme, a spurious gyration in which $v_\perp$
+alternates in sign between steps. A variation of $|B|$ alone does not excite it. When
+the alternating part exceeds $0.1\,v$, SIMPLE restarts the particle on its guiding centre
+with the same energy and magnetic moment. The restarts are counted as `cpp_restart` in
+the progress line. Many of them mean that the step is too large.
 
 The Boris scheme is not symplectic. Its error of order $1/N^2$ makes orbits drift
 radially, and the drift averages out only in a field with stellarator symmetry,

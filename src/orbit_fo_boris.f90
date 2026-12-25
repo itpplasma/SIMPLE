@@ -46,8 +46,8 @@ module orbit_fo_boris
   ! numerical locate fault (NOT a loss).
     integer, parameter, public :: FO_OK = 0, FO_LOSS = 1, FO_LOCATE_FAIL = 2, &
                                   FO_PARASITIC = 3
-    !> Largest v_perp/v of a Pauli particle. Its v_perp is the drift, of order rho_L/R,
-    !> and grows beyond it only through the undamped odd-even mode of the Boris scheme.
+    !> Largest amplitude/v of the undamped odd-even mode of the Boris scheme, in which
+    !> v_perp of a Pauli particle alternates in sign between steps.
     real(dp), parameter :: CPP_MAX_VPERP = 0.1_dp
 
     public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
@@ -71,6 +71,7 @@ module orbit_fo_boris
         real(dp) :: rho_reach = 1.0_dp   ! largest rho within a step of the last push
         real(dp) :: w_last(3, 2) = 0.0_dp   ! (X, Y, phi) of the last two pushes
         integer :: n_last = 0   ! number of valid columns of w_last
+        real(dp) :: dv_last(3) = 0.0_dp   ! change of v in the last step, valid with n_last
     end type fo_state_t
 
     ! State for the RKNG right-hand side. fortnum's rkng interface passes only
@@ -726,6 +727,7 @@ contains
     integer, intent(out) :: status
     real(dp) :: x(3), v(3), Bvec(3), Bmod, gradB(3), u(3)
         real(dp) :: tvec(3), svec(3), vp(3), tmag2, qcm, gradrho(3)
+        real(dp) :: dv(3), alternating
 
     x = st%x
     v = st%v
@@ -753,8 +755,14 @@ contains
 
         if (st%cpp) then
             v = v - 0.5_dp*st%dt*(st%mu/st%mass)*gradB
+            ! v_perp also contains the drift and, against b half a step away, the
+            ! curvature of the field line. Neither alternates between steps.
+            dv = v - st%v
+            alternating = norm2(cross(dv - st%dv_last, Bvec))/(4.0_dp*Bmod)
+            st%dv_last = dv
             ! pabs is the speed in units of sqrt(2) times those of v.
-            if (norm2(cross(v, Bvec)) > CPP_MAX_VPERP*sqrt(2.0_dp)*st%pabs*Bmod) then
+            if (st%n_last == 2 .and. &
+                alternating > CPP_MAX_VPERP*sqrt(2.0_dp)*st%pabs) then
                 status = FO_PARASITIC
                 return
             end if
