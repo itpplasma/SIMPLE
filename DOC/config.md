@@ -81,7 +81,7 @@ $h\omega = 0.06$, where the difference is within the statistical error.
 `cpu_method = 'midpoint'` (default) steps 4 to 16 markers at once in the vector registers and evaluates the
 field in single precision. The state stays in double precision, and steps with $s < 0.01$, at the edge or without
 convergence are done in double precision. It applies to plain loss runs in canonical flux, Boozer,
-Meiss and Albert coordinates. Runs with collisions, a wall, a radial electric field, orbit output, classification or
+Meiss and Albert coordinates. Collisions act in the same vectors (`collision_interval`). Runs with a wall, a radial electric field, orbit output, classification or
 tallies, and `cpu_method = 'midpoint64'`, take the double-precision step. The rounding errors of $n$ steps add up like a random walk to
 $1.2\cdot 10^{-7}\sqrt{n}$ in $s$, $3\cdot 10^{-5}$ after 1 ms with 256 steps and $9\cdot 10^{-4}$ after 1 s. 512 alphas for 3 ms on 5 threads of a
 Ryzen 9 5950X:

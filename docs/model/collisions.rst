@@ -19,12 +19,20 @@ In the formulas below :math:`m_\alpha` and :math:`Z_\alpha` denote this
 configured test ion, and :math:`E_\alpha` is its reference kinetic energy.
 Collisions cannot be combined with classification.
 
-Each orbit microstep :math:`\Delta\tau` is followed by a collision step of
-the same length at fixed position (``collide`` in ``src/simple_main.f90``)
-that changes :math:`p` and :math:`\lambda`; ``update_momentum`` re-encodes
+A collision step follows every ``collision_interval`` orbit steps
+:math:`\Delta\tau`, at fixed position and over their whole length, and also the
+last step of a marker. It changes :math:`p` and :math:`\lambda`; the momenta
 :math:`J_\perp`, :math:`\bar v_\parallel`, :math:`\bar p_\varphi`
-(:doc:`guiding-centre`). A failed collision step rejects the microstep as a
-numerical failure (:doc:`integrators`).
+(:doc:`guiding-centre`) follow from them at the same position. The default
+``collision_interval = 0`` is ``npoiper2/16``, 16 collision steps per field
+period. A failed collision step rejects the microstep as a numerical failure
+(:doc:`integrators`).
+
+Guiding centres in all canonical coordinates, full orbits and Pauli particles
+use one kernel, ``src/generated/collisions.h``, in double precision on the
+scalar path, in the vector registers of the CPU and on the GPU. For the same
+marker and seed all paths draw the same random numbers. ``simple.x`` with
+``collision_scheme = 'euler'`` keeps the scalar path.
 
 Coefficients
 ------------
@@ -86,7 +94,7 @@ background-ion density under the root:
                   \sqrt{\frac{n_iZ_i^2}{T_i}}\Bigr].
 
 ``init_collision_profiles`` tabulates :math:`\nu_a`, :math:`v_0/v_{T,a}` and
-:math:`E_\alpha/T_a` on 101 equidistant points in :math:`[0,1]`, with floors
+:math:`E_\alpha/T_a` on 4097 equidistant points in :math:`[0,1]`, with floors
 :math:`T_a \ge 1` eV and :math:`n_a \ge 10^6` m\ :sup:`-3` (both ion
 densities zero is vacuum). Each step interpolates linearly at the clamped
 normalised toroidal flux :math:`s` of the marker, which ``profile_s``
@@ -115,33 +123,54 @@ of a separate equilibrium, is the user's model choice.
 Discrete step
 -------------
 
-``stost`` (mode 1) advances :math:`(p,\lambda)` over :math:`\Delta\tau` in
-substeps :math:`\delta`, with coefficients at the current :math:`p`:
+The kick acts on the velocity vector. With
+:math:`\hat{\mathbf p} = \mathbf p/p`, two unit vectors
+:math:`\mathbf e_1, \mathbf e_2` normal to it and coefficients at the current
+:math:`p`, a substep :math:`\delta` is
 
 .. math::
 
-   \lambda' = \lambda\cos\alpha + \sqrt{1-\lambda^2}\,\sin\alpha\cos\psi,
-   \quad \alpha = \sqrt{4D_\lambda\delta},\ \psi\sim\mathcal U[0,2\pi);
-   \qquad
-   p' = p + F_p\delta + \sqrt{2D_p\delta}\,\xi,\quad \xi\sim\mathcal U[-\sqrt3,\sqrt3].
+   \mathbf p' = \mathbf p
+     + \bigl(K\delta + \sqrt{2D_\parallel\delta}\,\xi_1\bigr)\hat{\mathbf p}
+     + \sqrt{2D_\perp\delta}\,(\xi_2\mathbf e_1 + \xi_3\mathbf e_2),
+   \qquad \xi_i\sim\mathcal U[-\sqrt3,\sqrt3].
 
-The pitch rotation has :math:`\langle\Delta\lambda\rangle =
--2\lambda D_\lambda\delta` and :math:`\langle\Delta\lambda^2\rangle =
-2(1-\lambda^2)D_\lambda\delta` to leading order, the generator of the
-Lorentz operator, and keeps :math:`|\lambda| \le 1` exactly; :math:`\xi` has
-zero mean and unit variance. Before the random draws,
+All rates follow from one function of :math:`x_a`, with the relative Coulomb
+logarithm :math:`f_a(p) = \ln\Lambda_a(p)/\ln\Lambda_a(1)`:
 
 .. math::
 
-   \delta = \min\Bigl(\text{remaining},\ \frac{f^2}{D_\lambda},\
-            \frac{f\,p}{|F_p|},\ \frac{f^2p^2}{6D_p}\Bigr), \qquad f = 0.1,
+   g(x) = \frac{\operatorname{erf}x}{x^3} - \frac{2e^{-x^2}}{\sqrt\pi\,x^2},
+   \qquad D_\parallel = \sum_a \nu_a f_a g(x_a),
 
-which bounds the rotation angle by :math:`2f` and the drift and the largest
-noise amplitude :math:`\sqrt{6D_p\delta}` by :math:`fp`. ``stost`` accepts
-:math:`0 < f \le 0.25` (``max_substep_fraction``); ``simple.x`` uses 0.1. A
-non-finite or negative coefficient, :math:`p \le 0`, a substep that no longer
-advances time, or more than 100,000 substeps restores the initial state and
-returns an error. In vacuum neither the state nor the generator changes.
+.. math::
+
+   D_\perp = \sum_a \nu_a f_a\Bigl[\bigl(x_a^2-\tfrac12\bigr)g(x_a)
+             + \frac{2e^{-x_a^2}}{\sqrt\pi}\Bigr], \qquad
+   K = \sum_a \nu_a g(x_a)\Bigl[f_a' - 2pf_a\Bigl(\frac{v_0^2}{v_{T,a}^2}
+             + \frac{E_\alpha}{T_a}\Bigr)\Bigr].
+
+These are :math:`D_\parallel = D_p`, :math:`D_\perp = p^2D_\lambda` and
+:math:`K = F_p - 2D_\perp/p`, since the kicks across :math:`\mathbf p` raise
+its length by :math:`2D_\perp\delta/p` on average.
+``gen/derive_collision_operator.f90`` proves the identities. For
+:math:`x < 1` the kernel evaluates the power series of :math:`g`, where the
+closed form cancels.
+
+The substep is bounded by
+
+.. math::
+
+   \delta = \min\Bigl(\text{remaining},\
+            \frac{f^2 q^2}{6\max(D_\parallel, D_\perp)},\
+            \frac{f\,q}{|K|}\Bigr), \qquad f = 0.1,\quad
+   q = \max\bigl(p,\ \min_a v_{T,a}/v_0\bigr),
+
+so that drift and largest noise amplitude stay below :math:`fq`. ``stost`` accepts :math:`0 < f \le 0.25`
+(``max_substep_fraction``); ``simple.x`` uses 0.1. A non-finite or negative
+coefficient, :math:`p \le 0`, a substep that no longer advances time, or more than 100,000
+substeps restores the initial state and returns an error. In vacuum the state
+does not change.
 
 Monoenergetic Lorentz mode
 --------------------------
@@ -164,17 +193,11 @@ are written to ``orbits.nc`` and ``results.nc`` as global attributes.
 Random streams
 --------------
 
-With ``deterministic = .true.``, ``reset_seed_if_deterministic``
-(``src/params.f90``) reseeds the generator before each marker from
-``ran_seed`` and :math:`k` = ``particle_index_offset`` + source row:
-
-.. math::
-
-   s_0 = (\texttt{ran\_seed} + 104729\,k) \bmod (2^{31}-2) + 1, \qquad
-   s_i = (48271\,s_{i-1} + 7919\,i) \bmod (2^{31}-2) + 1 .
-
-A marker thus draws the same kicks for any thread count or contiguous
-shard; distinct seeds do not prove statistical independence.
+The three numbers :math:`\xi_i` are a hash of the seed, the marker, the number
+of its collision step and the substep. They do not depend on the order of the
+markers, the number of threads or the hardware. The seed is ``ran_seed`` with
+``deterministic = .true.`` and random otherwise. The marker number is
+``particle_index_offset`` + source row.
 
 References
 ----------
@@ -198,7 +221,7 @@ Tables override the analytic profiles. Linear interpolation is used between
 rows, with endpoint values held outside the table. Rows beyond ``s = 1``
 define an explicit exterior plasma. To model an exterior vacuum, extend the
 table to the desired exterior radius and set both ion densities to zero
-there. The collision grid has 101 points across the table's entire radial
+there. The collision grid has 4097 points across the table's entire radial
 range, so resolve steep edge gradients in a radial convergence study.
 Without a table, the existing grid over ``[0, 1]`` and held edge coefficients
 are preserved. There is no automatic thermalization stop; ``trace_time``

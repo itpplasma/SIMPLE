@@ -357,7 +357,8 @@ contains
     end subroutine test_failed_step_preserves_state
 
     subroutine test_collision_failure_propagation
-        use collis_alp, only: set_uniform_coeffs, stost
+        use collis_alp, only: set_uniform_coeffs, stost, tabulate_collisions
+        use simple_main, only: background_of_s, collisions_of_s, same_radius
         use parmot_mod, only: ro0
         use finite_check, only: is_finite
         use reference_coordinates, only: ref_coords
@@ -386,6 +387,8 @@ contains
         ro0 = 1.0_dp ! TEST field uses explicit normalized finite units.
         call set_uniform_coeffs([-1.0_dp, -1.0_dp, -1.0_dp], [1.0_dp, 1.0_dp, 1.0_dp], &
                                 [1.0_dp, 1.0_dp, 1.0_dp])
+        call tabulate_collisions(same_radius, background_of_s, collisions_of_s)
+        collisions_of_s%interval = 1
         dtaumin = 1.0e-3_dp
         saved_wall_gate = wall_query_rho_lcfs
         ! TEST field initialization supplies no reference coordinate object.
@@ -422,7 +425,7 @@ contains
                 hold_streak = 0
                 recovery = rk_recovery_state_t(failures=1, symplectic_steps=1)
                 if (wall_path == 0) then
-                    call macrostep(local_orbit, z, kt, step_error, 1, &
+                    call macrostep(local_orbit, z, kt, step_error, 1, ipart=1, &
                            hold_streak=hold_streak, numerical_hold_any=numerical_hold, &
                                    rk_recovery=recovery)
                 else
@@ -461,6 +464,7 @@ contains
         dtaumin = saved_dtaumin
         call set_uniform_coeffs([0.0_dp, 0.0_dp, 0.0_dp], [1.0_dp, 1.0_dp, 1.0_dp], &
                                 [1.0_dp, 1.0_dp, 1.0_dp])
+        call tabulate_collisions(same_radius, background_of_s, collisions_of_s)
         swcoll = .false.
     end subroutine test_collision_failure_propagation
 
@@ -511,10 +515,11 @@ contains
                         initial(4:5) = [1.0_dp, 0.25_dp]
                         call init_sympl(local_orbit%si, local_orbit%f, initial, &
                                         1.0e-3_dp, 1.0e-3_dp, 1.0e-12_dp, 3)
-                        ! Leave a stale pre-collision reference in the active orbit.
-                        if (swcoll) initial(4:5) = [0.7_dp, -0.4_dp]
+                        if (swcoll) then
+                            initial(4:5) = [0.7_dp, -0.4_dp]
+                            call update_momentum(local_orbit, initial)
+                        end if
                         expected_orbit = local_orbit
-                        if (swcoll) call update_momentum(expected_orbit, initial)
                         injected_status = SYMPLECTIC_STEP_OK
                         if (endpoint == 1) injected_status = SYMPLECTIC_STEP_BOUNDARY
                         orbit_timestep_sympl => wrong_energy_step
@@ -525,7 +530,8 @@ contains
                         x_previous = 0.0_dp
                         kt = 0_int64
                         if (wall_path == 0) then
-                            call macrostep(local_orbit, z, kt, step_error, 1, exit_step)
+                            call macrostep(local_orbit, z, kt, step_error, 1, &
+                                           exit_step, ipart=1)
                         else
                             call macrostep(local_orbit, z, kt, &
                        step_error, 1, ipart=1, x_prev_m=x_previous, exit_step=exit_step)

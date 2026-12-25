@@ -9,14 +9,11 @@
 #include "simd_isa.h"
 
 extern "C" int simple_simd_lanes(void) {
-#ifdef SIMPLE_SIMD_X86
-  if (best_isa() == kAvx512) return simd_avx512::kLanes;
-  if (best_isa() == kAvx2) return simd_avx2::kLanes;
-#endif
-  return simd_baseline::kLanes;
+  return SIMPLE_BEST(kLanes);
 }
 
-extern "C" void *simple_simd_create(const struct simple_spline_field *field, double rmax) {
+extern "C" void *simple_simd_create(const struct simple_spline_field *field, double rmax,
+                                    const struct simple_collision_table *collisions) {
   constexpr double kTwoPi = 6.28318530717958;  // as in libneo and SIMPLE util
   const int nq = field->kind == SIMPLE_FIELD_BOOZER ? 1
                  : field->kind == SIMPLE_FIELD_FLUX ? 3
@@ -53,6 +50,7 @@ extern "C" void *simple_simd_create(const struct simple_spline_field *field, dou
   f.potential_slope = field->potential_slope;
   f.phi_period = kTwoPi / field->nper;
   f.rmax = rmax;
+  f.collisions = *collisions;
   const StepScales scales = step_scales(field, t->form);
   f.r_double = scales.r_double;
   f.momentum = scales.momentum;
@@ -64,10 +62,21 @@ extern "C" void simple_simd_destroy(void *tracer) { delete static_cast<GcTracer 
 extern "C" void simple_simd_trace(const void *tracer,
                                   const struct simple_trace_callbacks *callbacks,
                                   void *context) {
-  const SimdField &f = static_cast<const GcTracer *>(tracer)->field;
-#ifdef SIMPLE_SIMD_X86
-  if (best_isa() == kAvx512) return simd_avx512::kTrace(f, *callbacks, context);
-  if (best_isa() == kAvx2) return simd_avx2::kTrace(f, *callbacks, context);
-#endif
-  simd_baseline::kTrace(f, *callbacks, context);
+  SIMPLE_BEST(kTrace)(static_cast<const GcTracer *>(tracer)->field, *callbacks, context);
+}
+
+extern "C" int simple_simd_kick(const void *tracer, struct simple_simd_marker *marker,
+                                 int steps, int64_t index) {
+  return SIMPLE_BEST(kKick)(static_cast<const GcTracer *>(tracer)->field, *marker, steps, index);
+}
+
+extern "C" int simple_collide(const struct simple_collision_table *collisions, double x,
+                              double tau, int64_t id, int64_t index, double *p, double *par) {
+  return SIMPLE_BEST(kCollide)(*collisions, x, tau, id, index, p, par);
+}
+
+extern "C" int simple_collide_velocity(const struct simple_collision_table *collisions,
+                                       double x, double tau, int64_t id, int64_t index,
+                                       double *v) {
+  return SIMPLE_BEST(kCollideVelocity)(*collisions, x, tau, id, index, v, nullptr);
 }
