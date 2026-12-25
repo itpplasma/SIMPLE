@@ -6,6 +6,7 @@ program generate_orbit_systems
     ! derivative of its residual. The same file states v_par, H and p_theta
     ! once and generates their derivatives up to second order, and the
     ! guiding-centre rates of a Boozer field for OpenACC.
+    use, intrinsic :: iso_fortran_env, only: error_unit
     use fortsym_expr, only: expr_t, sym, num, func, operator(+), operator(-), &
                             operator(*), operator(/), operator(**), sqrt, &
                             pi_expr
@@ -19,7 +20,14 @@ program generate_orbit_systems
                            members, listed, suffixed, bind, jet
     use fortsym_emit, only: kernel_t, emit
     use fortgen_horner_emit, only: horner_kernel_spec_t, emit_horner_kernel
-    use fortgen_kernel_target, only: HORNER_CUDA => TARGET_CUDA
+    use fortgen_kernel_target, only: HORNER_CUDA => TARGET_CUDA, TARGET_FORTRAN_CPU
+    use fortgen_layout, only: rename_identifiers
+    use fortgen_program_parse, only: program_t, parse_program
+    use fortgen_program_ir, only: flat_t
+    use fortgen_program_flatten, only: instance_t, flatten_program
+    use fortgen_program_emit, only: emit_program_lanes, emit_lanes_support, &
+                                    emit_program_device, &
+                                    DEVICE_CUDA, DEVICE_METAL
     use fortgen_string, only: fg_str => str, fg_chars => chars
     use fortsym_string, only: str_t, str, chars, itoa, indexed, words
     implicit none
@@ -35,10 +43,13 @@ program generate_orbit_systems
     type(context_t) :: kernel_scope
     type(derivative_set_t) :: second_without_pphi
     logical :: first_in_file
+    !> The formulas that orbit_gc_program.f90 calls, as procedures of its language.
+    character(:), allocatable :: formulas
     character(4096) :: output_dir
     character(256) :: fortsym_revision
     integer :: unit, s
 
+    formulas = ''
     output_dir = 'src/generated'
     if (command_argument_count() > 0) call get_command_argument(1, output_dir)
     fortsym_revision = ''
@@ -91,6 +102,7 @@ program generate_orbit_systems
     call emit_cuda_rates_covariant(output_dir)
     call emit_shared_quintic(output_dir)
     call emit_shared_collisions(output_dir)
+    call emit_steps(output_dir)
 
     open (newunit=unit, file=trim(output_dir)//'/field_can_derivatives.inc', &
           status='replace', action='write')
@@ -941,6 +953,11 @@ contains
                      [args, inputs], words('dr vpar_end hth_end hph_end bmod_end'), c, &
                        shared=.true.)
         close (unit)
+        call add_midpoint_formula(field, 'step_system', system, &
+                                  [args, spline_inputs(splines, field, .false., 2)], &
+                                  [outputs, entries], c)
+        call add_midpoint_formula(field, 'step_residual', residual, [args, inputs], &
+                                  outputs, c)
     end subroutine emit_shared_midpoint
 
     !> CUDA device kernels of the explicit step in single precision: the
@@ -1148,12 +1165,13 @@ contains
 
     subroutine emit_shared_quintic(output_dir)
         character(*), intent(in) :: output_dir
-        type(kernel_t) :: weights, curvature, cubic, unused, profile
+        type(kernel_t) :: weights, curvature, cubic, unused, profile, values, slopes
         type(expr_t) :: c(0:5)
         integer :: unit
 
         call new_kernel()
         call bspline_weights(5, weights, curvature)
+        call bspline_weights(5, slopes, unused, values)
         call bspline_weights(3, cubic, unused)
         c = [num(0), sym('c1'), sym('c2'), sym('c3'), sym('c4'), sym('c5')]
         call profile%assign('dy', horner(c, sym('x')))
@@ -1179,13 +1197,37 @@ contains
                        words('x c1 c2 c3 c4 c5'), words('dy y_r y_rr y_rrr'), &
                        shared=.true.)
         close (unit)
+        call add_formula('bspline5_weights', weights, words('t'), &
+                         [words('w0 w1 w2 w3 w4 w5'), words('d0 d1 d2 d3 d4 d5')], &
+                         't, w, d', ['real(wp), intent(in) :: t          ', &
+                                     'real(wp), intent(out) :: w(6), d(6)'], &
+                         [numbered('w', 0, 5), numbered('d', 0, 5)], &
+                         [elements('w', 6), elements('d', 6)])
+        call add_formula('bspline5_curvatures', curvature, words('t'), &
+                         words('e0 e1 e2 e3 e4 e5'), 't, e', &
+                         ['real(wp), intent(in) :: t    ', &
+                          'real(wp), intent(out) :: e(6)'], &
+                         numbered('e', 0, 5), elements('e', 6))
+        call add_formula('quintic_profile', profile, words('x c1 c2 c3 c4 c5'), &
+                         words('dy y_r y_rr y_rrr'), 'x, c, dy, y', &
+                         ['real(wp), intent(in) :: x, c(5)  ', &
+                          'real(wp), intent(out) :: dy, y(3)'], &
+                         [numbered('c', 1, 5), words('y_r y_rr y_rrr')], &
+                         [elements('c', 5), elements('y', 3)])
+        call add_formula('bspline5_values_dp', values, words('t'), &
+                         words('w0 w1 w2 w3 w4 w5'), 't, w', &
+                         ['real(dp), intent(in) :: t    ', &
+                          'real(dp), intent(out) :: w(6)'], &
+                         numbered('w', 0, 5), elements('w', 6), 'dp')
     end subroutine emit_shared_quintic
 
     !> Weights B_0 ... B_n of the B-splines of degree n on a uniform cell, their
     !> derivatives d_i and second derivatives e_i.
-    subroutine bspline_weights(n, weights, curvature)
+    !> `values` gets the weights without their derivatives.
+    subroutine bspline_weights(n, weights, curvature, values)
         integer, intent(in) :: n
         type(kernel_t), intent(inout) :: weights, curvature
+        type(kernel_t), intent(inout), optional :: values
         type(expr_t) :: c(0:n)
         integer :: i, j, p, total
 
@@ -1200,6 +1242,7 @@ contains
                 c(p) = num(total*binomial(n, p))/num(product([(j, j=1, n)]))
             end do
             call weights%assign('w'//itoa(i), horner(c, sym('t')))
+            if (present(values)) call values%assign('w'//itoa(i), horner(c, sym('t')))
             call weights%assign('d'//itoa(i), horner(derivative(c), sym('t')))
             call curvature%assign('e'//itoa(i), &
                                   horner(derivative(derivative(c)), sym('t')))
@@ -1346,6 +1389,237 @@ contains
             call write_source(unit, chars(sources(1)))
         end if
     end subroutine emit_cuda
+
+    !> A midpoint kernel as a procedure with arrays: d are the increments, da and db the
+    !> derivatives of the profiles, y, dy and d2y those of the splines in three
+    !> dimensions, fv, grad and jac the results.
+    subroutine add_midpoint_formula(field, name, k, args, outputs, c)
+        character(*), intent(in) :: field, name
+        type(kernel_t), intent(in) :: k
+        type(str_t), intent(in) :: args(:), outputs(:)
+        type(chain_t), intent(in) :: c
+        type(str_t), allocatable :: from(:), to(:), quantity(:)
+        character(:), allocatable :: dummies, last, size_of_y
+        character(96) :: declarations(4)
+        character(3), parameter :: PARTIAL(9) = &
+            ['_r ', '_t ', '_p ', '_rr', '_rt', '_rp', '_tt', '_tp', '_pp']
+        integer :: i, j, first
+        logical :: second
+
+        second = name == 'step_system'
+        from = [words('dth dph dpph'), numbered('fvec', 1, 4), &
+                words('dpth_r dpth_t dpth_p dpth_pph'), &
+                words('jac11 jac21 jac31 jac41 jac12 jac22 jac32 jac42'), &
+                words('jac13 jac23 jac33 jac43 jac14 jac24 jac34 jac44')]
+        to = [elements('d', 3), elements('fv', 4), elements('grad', 4), &
+              [(str(indexed('jac', modulo(i, 4) + 1, i/4 + 1)), i=0, 15)]]
+        last = ''
+        if (second) last = 'd2y, '
+        declarations(2) = 'real(wp), intent(out) :: fv(4), dpth, grad(4)'
+        if (second) declarations(2) = trim(declarations(2))//', jac(4, 4)'
+        first = 1
+        select case (field)
+        case ('boozer')
+            dummies = 'r, pph, sigma, mu, ro0, torflux, dt, gap, gap_r, d, aphi, da, '// &
+                      'b, db, y, dy, '//last
+            declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, ro0, '// &
+                              'torflux, dt, gap, gap_r, d(3), aphi'
+            declarations(3) = 'real(wp), intent(in) :: da(3), b(2), db(3, 2)'
+            size_of_y = 'y, dy(3), d2y(6)'
+            from = [from, words('aphi_r aphi_rr bth bph bth_r bth_rr bph_r bph_rr'), &
+                    words('bmod bmod_r bmod_t bmod_p bmod_rr bmod_rt'), &
+                    words('bmod_rp bmod_tt bmod_tp bmod_pp')]
+            to = [to, elements('da', 2), elements('b', 2), &
+                  words('db(1,1) db(2,1) db(1,2) db(2,2) y'), elements('dy', 3), &
+                  elements('d2y', 6)]
+            quantity = [str('')]
+            first = 2
+        case ('flux')
+            dummies = 'r, pph, sigma, mu, ro0, torflux, dt, gap, gap_r, d, aphi, da, '// &
+                      'y, dy, '//last
+            declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, ro0, '// &
+                              'torflux, dt, gap, gap_r, d(3), aphi'
+            declarations(3) = 'real(wp), intent(in) :: da(3)'
+            size_of_y = 'y(3), dy(3, 3), d2y(6, 3)'
+            from = [from, words('aphi_r aphi_rr aphi_rrr')]
+            to = [to, elements('da', 3)]
+            quantity = words('sqg bth bph')
+        case default
+            dummies = 'pph, mu, ro0, dt, gap, dgap, d, zero, y, dy, '//last
+            declarations(1) = 'real(wp), intent(in) :: pph, mu, ro0, dt, gap, dgap(3), '// &
+                              'd(3), zero'
+            declarations(3) = ''
+            size_of_y = 'y(3), dy(3, 5), d2y(6, 5)'
+            from = [from, words('gap_r gap_t gap_p ath aphi hth hph bmod')]
+            to = [to, elements('dgap', 3), words('zero zero'), elements('y', 3)]
+            quantity = words('ath aphi hth hph bmod')
+        end select
+        declarations(4) = 'real(wp), intent(in) :: '//size_of_y
+        if (.not. second) declarations(4) = &
+            declarations(4) (:index(declarations(4), ', d2y') - 1)
+        do i = first, size(quantity)
+            if (field == 'flux') then
+                from = [from, quantity(i)]
+                to = [to, str(indexed('y', i))]
+            end if
+            do j = 1, size(PARTIAL)
+                from = [from, str(chars(quantity(i))//trim(PARTIAL(j)))]
+                if (j <= 3) to = [to, str(indexed('dy', j, i))]
+                if (j > 3) to = [to, str(indexed('d2y', j - 3, i))]
+            end do
+        end do
+        dummies = dummies//'fv, dpth, grad'
+        if (second) dummies = dummies//', jac'
+        call add_formula('midpoint_'//field//'_'//name, k, args, outputs, dummies, &
+                         declarations, from, to, chain=c)
+    end subroutine add_midpoint_formula
+
+    !> Append the kernel k to `formulas` with the given dummy arguments, whose elements
+    !> `to` stand for the names `from` of its arguments and outputs.
+    subroutine add_formula(name, k, args, outputs, dummies, declarations, from, to, kind, &
+                           chain)
+        character(*), intent(in) :: name, dummies, declarations(:)
+        type(kernel_t), intent(in) :: k
+        type(str_t), intent(in) :: args(:), outputs(:), from(:), to(:)
+        character(*), intent(in), optional :: kind
+        type(chain_t), intent(in), optional :: chain
+        type(kernel_emit_spec_t) :: spec
+        type(str_t), allocatable :: sources(:)
+        character(:), allocatable :: body, wp
+        character(32) :: old(size(from)), new(size(to))
+        integer :: i, first, last
+
+        spec = ir_spec_of(name)
+        spec%policy%small_power_limit = 5
+        spec%args = args
+        spec%outputs = outputs
+        sources = emit(k, spec, [TARGET_FORTRAN_CPU], chain=chain, share_products=.true.)
+        body = chars(sources(1))
+        ! What follows the declarations of the arguments and outputs.
+        first = index(body, 'intent(out)')
+        do
+            last = index(body(first:), new_line('a'))
+            first = first + last
+            if (body(first - 2:first - 2) /= '&') exit
+        end do
+        last = index(body, 'end subroutine') - 1
+        do i = 1, size(from)
+            old(i) = chars(from(i))
+            new(i) = chars(to(i))
+        end do
+        wp = 'wp'
+        if (present(kind)) wp = kind
+        body = rename_identifiers(replaced(replaced(body(first:last), '(real64)', &
+                                                    '('//wp//')'), '_real64', '_'//wp), &
+                                  old, new)
+        formulas = formulas//'pure subroutine '//name//'('//dummies//')'//new_line('a')
+        do i = 1, size(declarations)
+            if (len_trim(declarations(i)) > 0) &
+                formulas = formulas//trim(declarations(i))//new_line('a')
+        end do
+        formulas = formulas//body//'end subroutine '//name//new_line('a')
+    end subroutine add_formula
+
+    !> base//first ... base//last
+    function numbered(base, first, last) result(names)
+        character(*), intent(in) :: base
+        integer, intent(in) :: first, last
+        type(str_t) :: names(last - first + 1)
+        integer :: i
+
+        do i = first, last
+            names(i - first + 1) = str(base//itoa(i))
+        end do
+    end function numbered
+
+    !> name(1) ... name(n)
+    function elements(name, n) result(texts)
+        character(*), intent(in) :: name
+        integer, intent(in) :: n
+        type(str_t) :: texts(n)
+        integer :: i
+
+        do i = 1, n
+            texts(i) = str(indexed(name, i))
+        end do
+    end function elements
+
+    !> The midpoint step of gen/orbit_gc_program.f90 with the formulas of this file for
+    !> each kind of field.
+    subroutine emit_steps(output_dir)
+        character(*), intent(in) :: output_dir
+        character(6), parameter :: KINDS(4) = ['boozer', 'flux  ', 'meiss ', 'albert']
+        character(11), parameter :: STEPS(2) = ['double_step', 'gc_step    ']
+        integer, parameter :: QUANTITIES(4) = [1, 3, 5, 5], POTENTIALS(4) = [0, 0, 2, 1]
+        type(program_t) :: program
+        type(instance_t) :: instance
+        type(flat_t) :: flat
+        character(:), allocatable :: source, message, text, interfaces
+        integer :: i, k, lanes, cuda, metal
+        logical :: ok
+
+        call parse_program(file_text('gen/orbit_gc_program.f90')//'module formulas'// &
+                           new_line('a')//'contains'//new_line('a')//formulas, &
+                           program, ok, message)
+        if (.not. ok) call stop_with(message)
+        open (newunit=lanes, file=trim(output_dir)//'/orbit_gc_lanes.inc', &
+              status='replace', action='write')
+        call emit_lanes_support(interfaces, text)
+        write (lanes, '(a)') text
+        open (newunit=cuda, file=trim(output_dir)//'/orbit_gc_lanes_head.inc', &
+              status='replace', action='write')
+        write (cuda, '(a)') interfaces
+        close (cuda)
+        open (newunit=cuda, file=trim(output_dir)//'/orbit_gc_steps.cuh', &
+              status='replace', action='write')
+        open (newunit=metal, file=trim(output_dir)//'/orbit_gc_steps.metal.h', &
+              status='replace', action='write')
+        do k = 1, size(KINDS)
+            instance%bind = [fg_str('kind='//itoa(k - 1)), &
+                             fg_str('nq='//itoa(QUANTITIES(k))), &
+                             fg_str('np='//itoa(POTENTIALS(k)))]
+            instance%uniform = [fg_str('f')]
+            do i = 1, size(STEPS)
+                ! double_step first, which gc_step calls.
+                instance%out_of_line = i == 1
+                instance%kinds = [fg_str(trim(merge('wp=dp', 'wp=sp', i == 1)))]
+                instance%external = [fg_str('double_step=double_step_'//trim(KINDS(k)))]
+                instance%procedure = fg_str(trim(STEPS(i)))
+                instance%name = fg_str(trim(STEPS(i))//'_'//trim(KINDS(k)))
+                call flatten_program(program, instance, flat, ok, message)
+                if (.not. ok) call stop_with(message)
+                call emit_program_lanes(flat, source)
+                write (lanes, '(a)') source
+                call emit_program_device(flat, DEVICE_CUDA, source)
+                write (cuda, '(a)') source
+                call emit_program_device(flat, DEVICE_METAL, source)
+                write (metal, '(a)') source
+            end do
+        end do
+        close (lanes)
+        close (cuda)
+        close (metal)
+    end subroutine emit_steps
+
+    subroutine stop_with(message)
+        character(*), intent(in) :: message
+
+        write (error_unit, '(a)') message
+        error stop 1
+    end subroutine stop_with
+
+    function file_text(path) result(text)
+        character(*), intent(in) :: path
+        character(:), allocatable :: text
+        integer :: unit, length
+
+        open (newunit=unit, file=path, access='stream', form='unformatted', &
+              status='old', action='read')
+        inquire (unit, size=length)
+        allocate (character(length) :: text)
+        read (unit) text
+        close (unit)
+    end function file_text
 
     !> The CUDA source of the kernel `name` as a template over the type `real`, with
     !> SIMPLE_KERNEL for its qualifiers.
