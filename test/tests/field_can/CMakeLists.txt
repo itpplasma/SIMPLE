@@ -8,6 +8,11 @@ set_tests_properties(test_field_can_meiss_config PROPERTIES
     RUN_SERIAL TRUE
     TIMEOUT 120)
 
+add_executable(test_psi_transform.x test_psi_transform.f90)
+target_link_libraries(test_psi_transform.x simple)
+add_test(NAME test_psi_transform COMMAND $<TARGET_FILE:test_psi_transform.x>)
+set_tests_properties(test_psi_transform PROPERTIES LABELS "unit")
+
 add_executable (test_field_can_albert.x test_field_can_albert.f90)
 target_link_libraries(test_field_can_albert.x simple)
 add_test(NAME test_field_can_albert_config
