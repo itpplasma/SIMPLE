@@ -453,21 +453,28 @@ contains
     subroutine check_cpp_parasitic_mode(nfail)
         integer, intent(inout) :: nfail
         real(dp), parameter :: z0(5) = [0.3_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.8_dp]
-        type(fo_state_t) :: st
+        type(fo_state_t) :: st, at_rest
         real(dp) :: speed, side(3), before(3), after(3), vpar, bgc, energy
-        real(dp) :: bmod, Acov(3), dA(3, 3), dBmod(3), hcov(3)
-        integer :: ierr
+        real(dp) :: bmod
+        integer :: i, ierr
 
         orbit_model = ORBIT_CPP_BORIS
         call init_fo(st, z0, 64.0_dp*dtaumin)
         orbit_model = ORBIT_GC
         speed = norm2(st%v)
+        do i = 1, 2
+            call fo_step(st, ierr)
+            call check('cpp steps regularly before the kick', ierr == FO_OK, nfail)
+        end do
         side = [-st%v(2), st%v(1), 0.0_dp]
         st%v = st%v + 0.3_dp*speed*side/norm2(side)
         call fo_step(st, ierr)
         call check('cpp reports the parasitic mode', ierr == FO_PARASITIC, nfail)
 
-        call fo_eval_field([sqrt(z0(1)), z0(2), z0(3)], Acov, dA, bmod, dBmod, hcov)
+        ! The guiding centre of a particle at rest is its position.
+        at_rest = st
+        at_rest%v = 0.0_dp
+       call fo_to_gc(at_rest, before(1), before(2), before(3), vpar, ierr, Bmod_gc=bmod)
         energy = fo_energy(st) + st%mu*bmod
         call fo_to_gc(st, before(1), before(2), before(3), vpar, ierr)
         call cpp_restart(st, ierr)
