@@ -3391,7 +3391,8 @@ contains
             end if
             ! Full orbit with a wall is rejected before tracing.
            if (orbit_model == ORBIT_FULL_ORBIT .or. orbit_model == ORBIT_CPP_BORIS) then
-                call orbit_timestep_fo(anorb%fo, z, ierr_orbit)
+                call orbit_timestep_fo(anorb%fo, z, ierr_orbit, &
+                                       report=ktau == ntau_local)
                 if (ierr_orbit .ne. 0) then
                     if (ierr_orbit == ORBIT_FO_LOSS) then
                         z_step_end = z

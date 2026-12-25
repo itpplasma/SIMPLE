@@ -52,7 +52,7 @@ module orbit_fo_boris
 
     public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
-              fo_step_rkng_adaptive, cpp_min_steps
+              fo_step_rkng_adaptive, cpp_min_steps, fo_is_inside
 
 
     type :: fo_state_t
@@ -68,6 +68,9 @@ module orbit_fo_boris
         logical :: reference_field = .false.
         logical :: cpp = .false.   ! classical Pauli particle: mirror force -mu grad|B|
         logical :: coil_field = .false.   ! Cartesian coil field (orbit_coord = 2)
+        real(dp) :: rho_reach = 1.0_dp   ! largest rho within a step of the last push
+        real(dp) :: w_last(3, 2) = 0.0_dp   ! (X, Y, phi) of the last two pushes
+        integer :: n_last = 0   ! number of valid columns of w_last
     end type fo_state_t
 
     ! State for the RKNG right-hand side. fortnum's rkng interface passes only
@@ -510,13 +513,15 @@ contains
     end subroutine fo_step_rkng_adaptive
 
   subroutine cart_field(x, u_guess, Bvec, Bmod, gradB, u_out, status, &
-                          reference_field, coil_field)
+                          reference_field, coil_field, gradrho)
     real(dp), intent(in) :: x(3), u_guess(3)
     real(dp), intent(out) :: Bvec(3), Bmod, gradB(3), u_out(3)
     integer, intent(out) :: status
         logical, intent(in) :: reference_field, coil_field
+        real(dp), intent(out), optional :: gradrho(3)
     real(dp) :: xw(3), ca, sa, u(3), Jc(3,3), Bw(3), gw(3)
 
+        if (present(gradrho)) gradrho = 0.0_dp
         if (coil_field) then
             ! The push needs no flux coordinates; fo_to_reference_gc locates the point.
             call fo_coils_field(x, Bvec, Bmod, gradB)
@@ -532,6 +537,10 @@ contains
     if (status /= FO_OK) return
     Bvec = rotz(Bw, ca, sa)       ! wedge field vector -> global frame
     gradB = rotz(gw, ca, sa)
+        if (present(gradrho)) then
+            gw = cross(Jc(:, 2), Jc(:, 3))
+            gradrho = rotz(gw/dot_product(Jc(:, 1), gw), ca, sa)
+        end if
   end subroutine cart_field
 
   ! Logical chart of a Cartesian point and the local covariant frame, for seeding
@@ -716,17 +725,20 @@ contains
     type(fo_state_t), intent(inout) :: st
     integer, intent(out) :: status
     real(dp) :: x(3), v(3), Bvec(3), Bmod, gradB(3), u(3)
-    real(dp) :: tvec(3), svec(3), vp(3), tmag2, qcm
+        real(dp) :: tvec(3), svec(3), vp(3), tmag2, qcm, gradrho(3)
 
     x = st%x
     v = st%v
     qcm = st%charge/(c*st%ro0*st%mass)   ! rotation: dv/dt = qcm v x B
 
     x = x + 0.5_dp*st%dt*v
-    call cart_field(x, st%u, Bvec, Bmod, gradB, u, status, &
-                        st%reference_field, st%coil_field)
+        call cart_field(x, extrapolated_position(st), Bvec, Bmod, gradB, u, status, &
+                        st%reference_field, st%coil_field, gradrho)
     if (status /= FO_OK) return    ! unresolved: leave st at the last resolved state
     st%u = u
+        st%w_last(:, 2) = st%w_last(:, 1)
+        st%w_last(:, 1) = [u(1)*cos(u(2)), u(1)*sin(u(2)), u(3)]
+        st%n_last = min(st%n_last + 1, 2)
 
         ! Classical Pauli particle: half kicks of the mirror force -mu grad|B| around
         ! the rotation, the Boris form of a static force (Xiao and Qin 2021, BAP2).
@@ -752,8 +764,40 @@ contains
 
     st%x = x
     st%v = v
+        st%rho_reach = u(1) + st%dt*abs(dot_product(gradrho, v)) + &
+                       norm2(gradrho)*norm2(v)/abs(qcm*Bmod)
     status = FO_OK
   end subroutine fo_step
+
+    ! The particle and its guiding centre stay inside the last closed surface up to
+    ! the next push. rho_reach has the radial motion of a full step from the last
+    ! push and a gyroradius. The rest covers the curvature of the surfaces along a
+    ! step, at most (1/2)(2 pi nfp/n)**2 of the shaping for the n steps per turn
+    ! that cpp_min_steps allows.
+    pure logical function fo_is_inside(st)
+        type(fo_state_t), intent(in) :: st
+        real(dp), parameter :: RHO_INSIDE = 0.8_dp
+
+        fo_is_inside = .not. st%coil_field .and. st%rho_reach < RHO_INSIDE
+    end function fo_is_inside
+
+    ! Linear extrapolation of the last two push positions, a first guess for the
+    ! inversion. Next to the edge the inversion treats a guess inside and one
+    ! outside differently, so the last position itself is the guess there.
+    function extrapolated_position(st) result(u)
+        type(fo_state_t), intent(in) :: st
+        real(dp) :: u(3)
+        real(dp), parameter :: RHO_INSIDE = 0.9_dp
+        real(dp) :: dw(3), period
+
+        u = st%u
+        if (st%coil_field .or. st%n_last < 2) return
+        period = field_period()
+        dw = st%w_last(:, 1) - st%w_last(:, 2)
+        dw(3) = dw(3) - period*nint(dw(3)/period)
+        call w_to_u(st%w_last(:, 1) + dw, u)
+        if (u(1) > RHO_INSIDE) u = st%u
+    end function extrapolated_position
 
     ! Restart a Pauli particle on its guiding centre. A Boris step of any size
     ! rotates x about x - (m/qB) b x v_perp, so the parasitic gyration ends without
@@ -780,6 +824,7 @@ contains
         end if
         st%x = x_gc
         st%u = u_gc
+        st%n_last = 0
         st%v = sign(sqrt(vpar2), vpar)*b_gc
     end subroutine cpp_restart
 
