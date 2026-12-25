@@ -103,6 +103,27 @@ def bias_bound(n_cf, n_fc, n, alpha=0.05):
     return s / n
 
 
+def fraction_interval(k, n, alpha=0.05):
+    """Exact (Clopper-Pearson) interval of a fraction from k of n independent markers."""
+    j = np.arange(n + 1)
+    log_factorial = np.concatenate([[0.0], np.cumsum(np.log(np.arange(1, n + 1)))])
+    log_choose = log_factorial[n] - log_factorial[j] - log_factorial[n - j]
+
+    def tail(p, select):
+        return np.exp(
+            log_choose[select] + j[select] * np.log(p) + (n - j[select]) * np.log1p(-p)
+        ).sum()
+
+    lo, hi = 0.0, 1.0
+    if k > 0:
+        lo = _increasing_root(lambda p: tail(p, j >= k), alpha / 2, 0.0, 1.0 - 1e-12)
+    if k < n:
+        hi = 1.0 - _increasing_root(
+            lambda q: tail(1.0 - q, j <= k), alpha / 2, 1e-12, 1.0 - 1e-12
+        )
+    return lo, hi
+
+
 def markers_for(error, loss=0.5):
     """Markers for a 95 % Monte-Carlo error of the confined fraction."""
     return int(np.ceil(1.96**2 * loss * (1.0 - loss) / error**2))
@@ -117,7 +138,11 @@ def compare(coarse_path, fine_path, error=None):
         raise SystemExit("no shared particle indices; runs must share start.dat")
     tc = tc[np.searchsorted(ic, common)]
     tf = tf[np.searchsorted(iff, common)]
-    n = len(common)
+    # SIMPLE writes NaN for a marker without a result. It is neither lost nor confined.
+    resolved = np.isfinite(tc) & np.isfinite(tf)
+    n_unresolved = int(np.sum(~resolved))
+    tc, tf = tc[resolved], tf[resolved]
+    n = len(tc)
 
     conf_c = confined_mask(tc, read_trace_time(coarse_path))
     conf_f = confined_mask(tf, read_trace_time(fine_path))
@@ -151,6 +176,7 @@ def compare(coarse_path, fine_path, error=None):
         accepted=accepted,
         biased=biased,
         n=n,
+        n_unresolved=n_unresolved,
         cf_coarse=cf_c,
         cf_fine=cf_f,
         bias=bias,
@@ -195,6 +221,7 @@ def main():
         ap.error("two times_lost.dat files are needed")
     r = compare(a.coarse, a.fine, a.error)
     print(f"particles compared        : {r['n']}")
+    print(f"without a result          : {r['n_unresolved']}")
     print(f"confined fraction coarse  : {r['cf_coarse']:.4f}")
     print(f"confined fraction fine    : {r['cf_fine']:.4f}")
     print(f"bias (coarse - fine)      : {r['bias']:+.4f} +- {r['se_bias']:.4f} (paired)")
