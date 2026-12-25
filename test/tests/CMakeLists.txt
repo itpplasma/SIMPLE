@@ -1216,6 +1216,17 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         LABELS "integration;python"
         TIMEOUT 300
         FIXTURES_REQUIRED boozer_chartmap_test_data)
+    add_test(NAME test_full_orbit_simd
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_full_orbit_simd.py
+            $<TARGET_FILE:simple.x>
+            $<TARGET_FILE:export_boozer_chartmap.x>
+            ${WOUT_FILE})
+    set_tests_properties(test_full_orbit_simd PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        LABELS "integration;python"
+        PROCESSORS 3
+        TIMEOUT 300)
     add_test(NAME test_collision_euler_heating
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_collision_euler_heating.py
