@@ -159,6 +159,15 @@ the last Newton evaluation to the converged point to first order and advances
 the angles, as `sympl_euler1_extrapolate_field` and
 `sympl_euler1_advance_angles` do on the CPU.
 
+`src/generated/cuda_midpoint_boozer.cuh` does the same for the midpoint step:
+`midpoint_boozer_system` returns the residual and Jacobian in the four unknowns
+(r_mid, theta_end, phi_end, pphi_end) with the residual statement of the CPU
+file `orbit_systems_midpoint.inc`, and a second routine gives p_theta and its
+gradient for the first-order end radius.
+`src/generated/cuda_midpoint_flux.cuh` holds the same system in canonical flux
+coordinates, where sqrt(g), B_theta and B_phi are 3D splines and
+B^2 = (A_theta' B_phi - A_phi' B_theta)/sqrt(g).
+
 `gc_geometry_gradient_transport` transports the gradients of A_theta,
 A_phi, h_theta, h_phi and B to the corrected Newton stage using the packed
 Hessians already stored in `field_can_t`. Gauss endpoint Hermite extrapolation
