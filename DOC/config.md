@@ -24,8 +24,9 @@ effect of the step  -0.0086 to +0.0107 (95 %)
 
 It takes twice the step limit of the field, finds the number of markers from a pilot run and traces the same
 markers once more at half the step count. The second band limits the change of the loss fraction between the
-two runs. Errors of the equilibrium and of the guiding-centre model are not included. The tool is for
-collisionless guiding centres.
+two runs. The tool keeps `integmode = 23` (RK4) and the GPU keys of `simple.in`: with
+`gpu_mode = 'production'` it traces on the GPU. Errors of the equilibrium and of the guiding-centre model are not
+included. The tool is for collisionless guiding centres.
 
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
 The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
@@ -53,29 +54,52 @@ Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the 
 up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
 statistical error. Use twice the limit for an error below 1 %.
 
-RK4 with the energy restored after each step (`integmode = 23`) is the cheapest integrator for short
-traces. It is not symplectic: a step of plain RK4 multiplies the energy of an oscillation by
+RK4 with the energy restored after each step (`integmode = 23`) needs no iteration. At its step limit it is
+1.1 to 1.3 times faster than the midpoint rule on the CPU for 10 ms and slower for longer traces. It is not
+symplectic: a step of plain RK4 multiplies the energy of an oscillation by
 $1 - (h\omega)^6/72$, over the trace time $T$ a relative change of $\omega T (h\omega)^5/72$. Restoring the
 total energy of the particle does not remove this error in the other invariants. SIMPLE stops RK4 runs unless
 
 $$h\omega\,(\omega T)^{1/5} \le 3, \qquad h\omega \le 1,$$
 
 with the same $\omega$ as above. The needed `npoiper2` grows with $T^{1/5}$. Loss of 1024 alphas with RK4
-minus the loss with 128 to 1024 midpoint steps, in percentage points, from 85 runs in 13
+minus the loss with 128 to 1024 midpoint steps, in percentage points, from 102 runs in 13
 devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one case each):
 
 | $h\omega\,(\omega T)^{1/5}$ | cases | mean | largest |
 |---|---|---|---|
-| 0 to 1 | 103 | 0.0 | +0.5 |
-| 1 to 2 | 79 | 0.0 | +0.7 |
-| 2 to 3 | 55 | 0.0 | +1.0 |
+| 0 to 1 | 146 | 0.0 | +0.5 |
+| 1 to 2 | 102 | 0.0 | +0.7 |
+| 2 to 3 | 64 | 0.0 | +1.0 |
 | 3 to 3.5 | 19 | -0.1 | +0.4 |
-| 3.5 to 4 | 19 | +1.0 | +10.3 |
-| 4 to 5 | 31 | +2.1 | +12.8 |
-| 5 to 6 | 23 | +4.1 | +20.4 |
+| 3.5 to 4 | 21 | +0.9 | +10.3 |
+| 4 to 5 | 34 | +1.9 | +12.8 |
+| 5 to 6 | 24 | +4.2 | +20.4 |
 
-Use twice the limit for an error below 1 %, as for the midpoint rule. `gpu_method = 'rk4'` is the same
-integrator on the GPU with single-precision rates.
+Use twice the limit for an error below 1 %, as for the midpoint rule.
+
+### GPU
+
+`gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer and canonical flux
+coordinates and RK4 in Meiss, Albert and reference coordinates. Both evaluate the field in single precision
+and keep the state in double precision. The midpoint step takes two field evaluations and falls back to
+double precision for $s < 0.01$. `gpu_method = 'midpoint64'` computes everything in double precision. `gpu_method = 'rk4'` is
+RK4 as above. Lost fraction and kernel time on an RTX 5060 Ti for alphas (3.5 MeV, start at $s = 0.3$) in
+Boozer coordinates:
+
+| Field | Time | Markers | Midpoint, `npoiper2` | lost | time | RK4, `npoiper2` | lost | time |
+|---|---|---|---|---|---|---|---|---|
+| W7-X with coils | 10 ms | 32768 | 74 | 24.3 % | 10 s | 80 | 24.2 % | 19 s |
+| | | | 148 | 24.2 % | 18 s | 160 | 24.4 % | 37 s |
+| | 100 ms | 32768 | 74 | 29.6 % | 86 s | 127 | 29.6 % | 280 s |
+| | 1 s | 4096 | 74 | 31.6 % | 203 s | 192 | 31.5 % | 600 s |
+| quasisymmetric, 3 periods | 10 ms | 32768 | 28 | 24.4 % | 3 s | 26 | 24.4 % | 3 s |
+| | 100 ms | 32768 | 28 | 24.5 % | 29 s | 40 | 24.5 % | 48 s |
+| | 1 s | 16384 | 28 | 24.4 % | 183 s | 64 | 24.3 % | 390 s |
+
+The double-precision midpoint rule loses 7966 instead of 7969 markers in W7-X after 10 ms and takes 79 s.
+
+### Coordinates
 
 RK4 needs no canonical coordinates. In VMEC and reference coordinates (`integ_coords = 1` or `5`)
 `integmode = 23` steps the general guiding-centre equations and keeps the magnetic moment, and
@@ -94,6 +118,8 @@ coordinates, with 256 steps:
 
 `integ_coords = 1` differentiates the VMEC field numerically. `integ_coords = 5` splines the same field and
 is the faster and more accurate choice.
+
+### RK45 and Euler
 
 RK45 (`integmode = 0`) chooses its own step. Its error of the invariants grows linearly with the trace
 time, so the tolerance has to fall with it. SIMPLE stops unless
@@ -186,8 +212,10 @@ radially, and the drift averages out only in a field with stellarator symmetry,
 $B(s,-\vartheta,-\varphi)=B(s,\vartheta,\varphi)$. SIMPLE warns when $|B|$ deviates
 from it by more than $10^{-3}$. In a tokamak with up-down asymmetric shape, 1024
 alphas lose 5.5 % in 0.1 s as guiding centres, 8.8 % as Pauli particles with
-$N=256$ and 5.6 % with $N=512$. Such fields need the symplectic guiding centre
-(`orbit_model = 0`) for long times, or a convergence test in $N$.
+$N=256$ and 5.6 % with $N=512$. The error grows with the trace time: in an asymmetric heliotron
+Pauli particles with $N=512$ lose 25 % in 0.1 s, as guiding centres do, but 61 % in 1 s, where
+guiding centres still lose 25 %. Such fields need the symplectic guiding centre (`orbit_model = 0`)
+for long times, or a convergence test in $N$ over the full trace time.
 
 ## LCFS event location
 

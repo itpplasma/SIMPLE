@@ -111,13 +111,13 @@ module params
     integer :: integmode = MIDPOINT
 
     ! GPU execution is configured in the same namelist as the CPU run. Native
-    ! CUDA with tuned DOPRI is the default production path. The legacy
+    ! CUDA with the midpoint step is the default production path. The legacy
     ! OpenACC path remains available only when selected explicitly.
     character(16) :: gpu_mode = 'off'
     character(16) :: gpu_backend = 'cuda-native'
-    character(16) :: gpu_method = 'dopri'
+    character(16) :: gpu_method = 'auto'
     character(16) :: gpu_start_coordinates = 'reference'
-    logical :: gpu_landreman = .true.
+    logical :: gpu_landreman = .false.
     logical :: gpu_compact_init = .false.
     !> Trace VMEC files that fail libneo's Boozer equilibrium checks. The
     !> required reason is logged with the override.
@@ -414,14 +414,15 @@ contains
         gc_rk4_general = .false.
     end subroutine reset_config
 
-    !> RK4 needs no canonical coordinates. In VMEC and reference coordinates it steps the
-    !> equations of RK45 (integmode = 0).
+    !> RK4 needs no canonical momentum. It steps the equations of RK45 (integmode = 0), except
+    !> in Boozer and canonical flux coordinates. In the gauge of Meiss and Albert coordinates
+    !> p_phi varies so fast along the orbit that it needs twice the steps.
     subroutine select_rk4_equations
-        use magfie_sub, only: VMEC, REFCOORDS
+        use magfie_sub, only: VMEC, MEISS, ALBERT, REFCOORDS
         use orbit_symplectic_base, only: RK4, RK45
 
         if (integmode == RK4 .and. orbit_model == 0 .and. &
-            (isw_field_type == VMEC .or. isw_field_type == REFCOORDS)) then
+            any(isw_field_type == [VMEC, MEISS, ALBERT, REFCOORDS])) then
             integmode = RK45
             gc_rk4_general = .true.
         else if (integmode /= RK45) then
@@ -628,9 +629,10 @@ contains
         end select
 
         select case (trim(gpu_method))
-        case ('auto', 'euler', 'midpoint', 'rk4', 'cash-karp', 'dopri')
+        case ('auto', 'euler', 'midpoint', 'midpoint64', 'rk4', 'cash-karp', 'dopri')
         case default
-         error stop 'gpu_method must be auto, euler, midpoint, rk4, cash-karp, or dopri'
+            error stop 'gpu_method must be auto, euler, midpoint, midpoint64, rk4, '// &
+                'cash-karp, or dopri'
         end select
 
         select case (trim(gpu_start_coordinates))
