@@ -21,13 +21,16 @@
 
 #include "generated/cuda_euler1_boozer.cuh"
 #include "generated/cuda_midpoint_boozer.cuh"
-#include "generated/cuda_midpoint_boozer_real32.cuh"
 #include "generated/cuda_midpoint_flux.cuh"
-#include "generated/cuda_midpoint_flux_real32.cuh"
-#include "generated/cuda_quintic.cuh"
 #include "generated/cuda_rates_boozer.cuh"
 #include "generated/cuda_rates_covariant.cuh"
 #include "generated/cuda_rates_flux.cuh"
+#define SIMPLE_KERNEL __device__ __forceinline__
+#include "bspline_form.h"
+#include "generated/midpoint_boozer.h"
+#include "generated/midpoint_canonical.h"
+#include "generated/midpoint_flux.h"
+#include "generated/quintic.h"
 
 namespace {
 
@@ -51,7 +54,7 @@ enum {
 // and the flux label that decides the losses, with A_2 = potential_slope x_1. General:
 // A_i, h_i, |B|.
 enum Field { kBoozer, kFlux, kMeiss, kAlbert, kGeneral };
-constexpr int kMaxQuantities = 7;
+constexpr int kMaxQuantities = kMaxSplineQuantities;
 __host__ __device__ constexpr int quantities(Field f) {
   return f == kBoozer ? 1 : f == kFlux ? 3 : f == kGeneral ? 7 : 5;
 }
@@ -59,6 +62,10 @@ __host__ __device__ constexpr int potentials(Field f) {
   return f == kMeiss ? 2 : f == kAlbert ? 1 : f == kGeneral ? 3 : 0;
 }
 __host__ __device__ constexpr bool covariant(Field f) { return f >= kMeiss; }
+// Coordinates with A_1 = h_1 = 0 in which the midpoint step reads A and h themselves.
+__host__ __device__ constexpr bool canonical(Field f) {
+  return f == kMeiss || f == kAlbert;
+}
 enum { kPredictNone = 0, kPredictLinear = 1 };
 enum { kStopCorrection = 0 };
 constexpr int kMaxIt = 32;
@@ -80,14 +87,16 @@ struct Spline3D {
 struct Params {
   Spline1D aphi, bcov;
   Spline3D field;
-  // B-spline coefficients of `field` for the explicit step, minus the radial profile of
-  // their mean over the angles for the potentials and minus their mean for the others.
+  // B-spline coefficients of `field`, minus the radial profile of their mean over the
+  // angles for the potentials and minus their mean for the others.
   const float *nodes;
+  const double *nodes64;
   const double *profiles;
   int node_count[2];
   float node_mean[kMaxQuantities];
   double potential_slope;
   double torflux, phi_period, inv_phi_period;
+  double r_double, momentum;  // StepScales
   double rmax, stop_kappa;
   int predictor, stop_rule, warning_mode;
 };
@@ -428,15 +437,42 @@ __device__ int timestep_euler(const Params &P, State &S, int *nfev) {
 // Field at (r, th, ph) with the axis continuation of eval_field_booz and
 // evaluate_flux, then the generated midpoint system. r and pph belong to the midpoint, x = (r mid,
 // theta, phi, p_phi at the end point).
+// Residual of the midpoint equations at the midpoint z = (r, theta, phi, p_phi) with the
+// increments d of theta, phi and p_phi over the step, p_theta minus its start value and its
+// gradient, in Albert coordinates the radius that decides the losses, and with kJacobian
+// the Jacobian.
+template <typename Real>
+struct Midpoint {
+  Real f[4], dpth, grad[4], jac[16], label;
+  double aphi;
+};
+template <Field kField, bool kJacobian, typename Real>
+__device__ void midpoint_equations(const Params &P, const State &S, const double z[4],
+                                   const Real d[4], Midpoint<Real> &m);
+
 struct MidAux {
   double pth, dpth[4];
 };
 
-template <bool kFlux>
+template <Field kField>
 __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
                                                 const double x[4],
                                                 double fvec[4], double j[16],
                                                 MidAux &a) {
+  if constexpr (canonical(kField)) {
+    const double z[4] = {x[0], 0.5 * (x[1] + S.z[1]), 0.5 * (x[2] + S.z[2]),
+                         0.5 * (x[3] + S.z[3])};
+    const double d[4] = {0.0, x[1] - S.z[1], x[2] - S.z[2], x[3] - S.z[3]};
+    Midpoint<double> m;
+    midpoint_equations<kField, true>(P, S, z, d, m);
+    for (int k = 0; k < 4; ++k) {
+      fvec[k] = m.f[k];
+      a.dpth[k] = m.grad[k];
+    }
+    for (int k = 0; k < 16; ++k) j[k] = m.jac[k];
+    a.pth = S.pth + m.dpth;
+    return;
+  }
   const double r = x[0];
   const double th = 0.5 * (x[1] + S.z[1]);
   const double ph = 0.5 * (x[2] + S.z[2]);
@@ -451,7 +487,7 @@ __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
                         fmodulo(ph, P.phi_period)};
   double xl, xf_l[3], aphi, aphi_r, aphi_rr;
   const double *c = cell_1d(P.aphi, 1, s, &xl);
-  if (kFlux) {
+  if (kField == kFlux) {
     double aphi_rrr, y[3], dy[9], d2y[18];
     spline1d_o5_d3_nq1(c, xl, &aphi, &aphi_r, &aphi_rr, &aphi_rrr);
     c = cell_3d<3>(P.field, xf, xf_l);
@@ -603,12 +639,25 @@ __device__ __forceinline__ void midpoint_system(const Params &P, const State &S,
   a.dpth[3] = out.dpth_pph;
 }
 
-// p_theta, its radial derivative and A_phi at the end point.
-template <bool kFlux>
-__device__ __forceinline__ void end_pth(const Params &P, double r, double th,
-                                        double ph, double pph, double ro0,
-                                        double *pth, double *dpth_r,
-                                        double *aph) {
+// p_theta, its radial derivative and A_phi of the marker S at another point, in Albert
+// coordinates also the flux label that decides the losses.
+template <Field kField>
+__device__ __forceinline__ void end_pth(const Params &P, const State &S, double r,
+                                        double th, double ph, double pph, double *pth,
+                                        double *dpth_r, double *aph,
+                                        double *label = nullptr) {
+  const double ro0 = S.ro0;
+  if constexpr (canonical(kField)) {
+    // The residual without a step holds p_theta - S.pth.
+    const double z[4] = {r, th, ph, pph}, still[4] = {};
+    Midpoint<double> m;
+    midpoint_equations<kField, false>(P, S, z, still, m);
+    *pth = S.pth + m.dpth;
+    *dpth_r = m.grad[0];
+    *aph = m.aphi;
+    if (label) *label = m.label;
+    return;
+  }
   const bool crossed = r < 0.0;
   const double sigma = crossed ? -1.0 : 1.0;
   const double s = crossed ? -r : r;
@@ -619,7 +668,7 @@ __device__ __forceinline__ void end_pth(const Params &P, double r, double th,
                         fmodulo(ph, P.phi_period)};
   double xl, xf_l[3], aphi_r;
   const double *c = cell_1d(P.aphi, 1, s, &xl);
-  if (kFlux) {
+  if (kField == kFlux) {
     double aphi_rr, y[3], dy[3];
     spline1d_o5_d2_nq1(c, xl, aph, &aphi_r, &aphi_rr);
     c = cell_3d<3>(P.field, xf, xf_l);
@@ -715,7 +764,7 @@ __device__ __forceinline__ bool solve4(double a[16], double b[4]) {
 }
 
 // The Newton iteration of newton_begin/newton_advance for SYSTEM_MIDPOINT.
-template <bool kFlux>
+template <Field kField>
 __device__ int newton_midpoint_solve(const Params &P, const State &S,
                                      double x[4], double xlast[4], MidAux &a,
                                      int *nfev) {
@@ -728,7 +777,7 @@ __device__ int newton_midpoint_solve(const Params &P, const State &S,
   for (int kit = 1; kit <= kMaxIt; ++kit) {
     if (fabs(x[0]) > P.rmax) return kStepOutsideDomain;
     double fvec[4], fjac[16], cor[4];
-    midpoint_system<kFlux>(P, S, x, fvec, fjac, a);
+    midpoint_system<kField>(P, S, x, fvec, fjac, a);
     *nfev += 1;
     for (int k = 0; k < 4; ++k) {
       xlast[k] = x[k];
@@ -783,13 +832,13 @@ __device__ int newton_midpoint_solve(const Params &P, const State &S,
 }
 
 // gpu_newton_midpoint: on return x = (r, theta, phi, p_phi) at the end point.
-template <bool kFlux>
+template <Field kField>
 __device__ int newton_midpoint(const Params &P, State &S, double x[4],
                                double r_mid, int *nfev) {
   constexpr double kCorrectionMax = 1e-5;
   double y[4] = {r_mid, x[1], x[2], x[3]}, ylast[4];
   MidAux a;
-  int status = newton_midpoint_solve<kFlux>(P, S, y, ylast, a, nfev);
+  int status = newton_midpoint_solve<kField>(P, S, y, ylast, a, nfev);
   if (status != kStepOk) return status;
 
   const double pth_end = 2.0 * (a.pth + a.dpth[0] * (y[0] - ylast[0])) +
@@ -799,8 +848,8 @@ __device__ int newton_midpoint(const Params &P, State &S, double x[4],
   double r = fmax(-P.rmax, fmin(P.rmax, x[0] + 2.0 * (y[0] - r_mid)));
   for (int k = 1; k < 4; ++k) x[k] = y[k];
   for (int kit = 1; kit <= kMaxIt; ++kit) {
-    double pth, dpth_r;
-    end_pth<kFlux>(P, r, x[1], x[2], x[3], S.ro0, &pth, &dpth_r, &S.aph);
+    double pth, dpth_r, label = 0.0;
+    end_pth<kField>(P, S, r, x[1], x[2], x[3], &pth, &dpth_r, &S.aph, &label);
     *nfev += 1;
     const double dr = (pth_end - pth) / dpth_r;
     if (!finite(dr)) return kStepLinearSolve;
@@ -811,6 +860,7 @@ __device__ int newton_midpoint(const Params &P, State &S, double x[4],
     }
     r += dr;
     if (fabs(dr) < kCorrectionMax) {
+      if (kField == kAlbert && !(label < 1.0)) return kStepOutsideDomain;
       x[0] = r;
       S.pth = pth_end;
       return kStepOk;
@@ -820,7 +870,7 @@ __device__ int newton_midpoint(const Params &P, State &S, double x[4],
 }
 
 // gpu_step_midpoint.
-template <bool kFlux>
+template <Field kField>
 __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
   *nfev = 0;
   for (int ktau = 0; ktau < S.ntau; ++ktau) {
@@ -831,13 +881,14 @@ __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
     double x[4], mid[4];
     predict_state(P, S, x);
     predict_state(P, S, mid, 0.5);
-    int status = newton_midpoint<kFlux>(P, S, x, mid[0], nfev);
+    int status = newton_midpoint<kField>(P, S, x, mid[0], nfev);
     const bool crossed = status == kStepOk && x[0] < 0.0;
     if (crossed) {
       x[0] = -x[0];
       x[1] += kPi;
     }
-    if (status == kStepOk && x[0] > 1.0) status = kStepOutsideDomain;
+    if (status == kStepOk && x[0] > (canonical(kField) ? P.rmax : 1.0))
+      status = kStepOutsideDomain;
     if (status != kStepOk) {
       S.pthold = accepted_pthold;
       S.pth = accepted_pth;
@@ -848,8 +899,9 @@ __device__ int timestep_midpoint(const Params &P, State &S, int *nfev) {
     if (crossed) {
       // The end values do not hold in the switched chart.
       double dpth_r;
-      end_pth<kFlux>(P, S.z[0], S.z[1], S.z[2], S.z[3], S.ro0, &S.pth, &dpth_r,
-                     &S.aph);
+      double pth;
+      end_pth<kField>(P, S, S.z[0], S.z[1], S.z[2], S.z[3], &pth, &dpth_r, &S.aph);
+      S.pth = pth;
       *nfev += 1;
     }
     record_history(S, z_start, !crossed);
@@ -877,90 +929,141 @@ struct Rates {
 __device__ __forceinline__ double profile(const double *c, int nq, int q, double x,
                                           float *slope, float *curvature,
                                               float *third = nullptr) {
-  quintic_profile_real32_in in;
+  quintic_profile_in<float> in;
   in.x = (float)x;
   in.c1 = (float)c[nq + q];
   in.c2 = (float)c[2 * nq + q];
   in.c3 = (float)c[3 * nq + q];
   in.c4 = (float)c[4 * nq + q];
   in.c5 = (float)c[5 * nq + q];
-  const auto out = quintic_profile_real32(in);
+  const auto out = quintic_profile(in);
   *slope = out.y_r;
   *curvature = out.y_rr;
   if (third) *third = out.y_rrr;
   return c[q] + out.dy;
 }
 
-template <int kQuantities, int kPotentials>
-__device__ __forceinline__ void bspline_field(const Params &P, const double x[3],
-                                              float *y, float *dy) {
-  float w[3][6], d[3][6];
+template <typename Real>
+__device__ __forceinline__ const Real *spline_nodes(const Params &P) {
+  if constexpr (std::is_same_v<Real, double>) return P.nodes64;
+  else return P.nodes;
+}
+
+// The B-spline sums at x: values y, gradients dy and with kSecond the second derivatives
+// rr, rt, rp, tt, tp, pp. The first kPotentials quantities are potentials, whose values
+// go to `potential`, if given, in double precision.
+template <int kQuantities, int kPotentials, bool kSecond = false, typename Real>
+__device__ __forceinline__ void bspline_field(const Params &P, const double x[3], Real *y,
+                                              Real *dy, Real *d2y = nullptr,
+                                              double *potential = nullptr) {
+  constexpr int kOrders = kSecond ? 3 : 2, kPlane = kSecond ? 6 : 3,
+                kResults = kSecond ? 10 : 4;
+  Real w[3][kOrders][6];
+  double t0 = 0.0;
   int cell[3];
 #pragma unroll
   for (int j = 0; j < 3; ++j) {
     const double xn = (x[j] - P.field.x_min[j]) * P.field.inv_h_step[j];
     cell[j] = max(0, min(P.field.num_points[j] - 2, (int)xn));
-    bspline5_weights_real32_in in;
-    in.t = (float)(xn - cell[j]);
-    const auto o = bspline5_weights_real32(in);
-    const float value[6] = {o.w0, o.w1, o.w2, o.w3, o.w4, o.w5};
-    const float slope[6] = {o.d0, o.d1, o.d2, o.d3, o.d4, o.d5};
+    if (j == 0) t0 = xn - cell[j];
+    bspline5_weights_in<Real> in;
+    in.t = (Real)(xn - cell[j]);
+    const auto o = bspline5_weights(in);
+    const Real value[2][6] = {{o.w0, o.w1, o.w2, o.w3, o.w4, o.w5},
+                              {o.d0, o.d1, o.d2, o.d3, o.d4, o.d5}};
 #pragma unroll
     for (int i = 0; i < 6; ++i) {
-      w[j][i] = value[i];
-      d[j][i] = slope[i];
+      w[j][0][i] = value[0][i];
+      w[j][1][i] = value[1][i];
+    }
+    if constexpr (kSecond) {
+      bspline5_curvatures_in<Real> in2;
+      in2.t = in.t;
+      const auto e = bspline5_curvatures(in2);
+      const Real curvature[6] = {e.e0, e.e1, e.e2, e.e3, e.e4, e.e5};
+#pragma unroll
+      for (int i = 0; i < 6; ++i) w[j][2][i] = curvature[i];
     }
   }
   const int row = P.node_count[0] * kQuantities;
-  const float *corner =
-      P.nodes + ((size_t)cell[2] * P.node_count[1] + cell[1]) * row +
-      cell[0] * kQuantities;
-#pragma unroll
-  for (int q = 0; q < kQuantities; ++q) {
-    y[q] = P.node_mean[q];
-    dy[3 * q] = dy[3 * q + 1] = dy[3 * q + 2] = 0.0f;
-  }
+  const Real *corner = spline_nodes<Real>(P) +
+                       ((size_t)cell[2] * P.node_count[1] + cell[1]) * row +
+                       cell[0] * kQuantities;
+  // Orders of the derivative in (rho, theta) of the sums over a plane, and of each result
+  // the plane sum and the order in phi.
+  constexpr int kRho[6] = {0, 1, 0, 2, 1, 0}, kTheta[6] = {0, 0, 1, 0, 1, 2};
+  constexpr int kSum[10] = {0, 1, 2, 0, 3, 4, 1, 5, 2, 0},
+                kPhi[10] = {0, 0, 0, 1, 0, 0, 1, 0, 1, 2};
+  // The weights of a derivative add up to zero, so the grid spacing divides the sums only.
+  const Real ih[3] = {(Real)P.field.inv_h_step[0], (Real)P.field.inv_h_step[1],
+                      (Real)P.field.inv_h_step[2]};
+  const Real unit[10] = {Real(1),       ih[0],         ih[1],         ih[2],
+                         ih[0] * ih[0], ih[0] * ih[1], ih[0] * ih[2], ih[1] * ih[1],
+                         ih[1] * ih[2], ih[2] * ih[2]};
+  Real sum[kQuantities][kResults] = {};
 #pragma unroll
   for (int k = 0; k < 6; ++k) {
-    const float *plane = corner + (size_t)k * P.node_count[1] * row;
-    float a[kQuantities], a_r[kQuantities], a_t[kQuantities];
-#pragma unroll
-    for (int q = 0; q < kQuantities; ++q) a[q] = a_r[q] = a_t[q] = 0.0f;
+    const Real *plane = corner + (size_t)k * P.node_count[1] * row;
+    Real a[kQuantities][kPlane] = {};
 #pragma unroll
     for (int j = 0; j < 6; ++j) {
-      const float *c = plane + j * row;
+      const Real *c = plane + j * row;
 #pragma unroll
       for (int q = 0; q < kQuantities; ++q) {
-        float b = 0.0f, b_r = 0.0f;
+        Real b[kOrders] = {};
 #pragma unroll
-        for (int i = 0; i < 6; ++i) {
-          b = fmaf(w[0][i], c[i * kQuantities + q], b);
-          b_r = fmaf(d[0][i], c[i * kQuantities + q], b_r);
-        }
-        a[q] = fmaf(w[1][j], b, a[q]);
-        a_r[q] = fmaf(w[1][j], b_r, a_r[q]);
-        a_t[q] = fmaf(d[1][j], b, a_t[q]);
+        for (int i = 0; i < 6; ++i)
+#pragma unroll
+          for (int d = 0; d < kOrders; ++d)
+            b[d] = fma(w[0][d][i], c[i * kQuantities + q], b[d]);
+#pragma unroll
+        for (int m = 0; m < kPlane; ++m)
+          a[q][m] = fma(w[1][kTheta[m]][j], b[kRho[m]], a[q][m]);
       }
     }
 #pragma unroll
-    for (int q = 0; q < kQuantities; ++q) {
-      y[q] = fmaf(w[2][k], a[q], y[q]);
-      dy[3 * q] = fmaf(w[2][k], a_r[q], dy[3 * q]);
-      dy[3 * q + 1] = fmaf(w[2][k], a_t[q], dy[3 * q + 1]);
-      dy[3 * q + 2] = fmaf(d[2][k], a[q], dy[3 * q + 2]);
-    }
+    for (int q = 0; q < kQuantities; ++q)
+#pragma unroll
+      for (int m = 0; m < kResults; ++m)
+        sum[q][m] = fma(w[2][kPhi[m]][k], a[q][kSum[m]], sum[q][m]);
   }
 #pragma unroll
-  for (int q = 0; q < kQuantities; ++q)
+  for (int q = 0; q < kQuantities; ++q) {
+    y[q] = (Real)P.node_mean[q] + sum[q][0];
 #pragma unroll
-    for (int j = 0; j < 3; ++j) dy[3 * q + j] *= (float)P.field.inv_h_step[j];
+    for (int j = 0; j < 3; ++j) dy[3 * q + j] = sum[q][1 + j] * unit[1 + j];
+    if constexpr (kSecond) {
 #pragma unroll
-  for (int q = 0; q < kPotentials; ++q) {
-    const double *c = P.profiles + q * P.node_count[0] + cell[0];
-    float slope = 0.0f;
+      for (int j = 0; j < 6; ++j) d2y[6 * q + j] = sum[q][4 + j] * unit[4 + j];
+    }
+  }
+  if constexpr (kPotentials > 0) {
+    // The radial profile of the potentials, relative to its first coefficient.
+    double weight[6] = {};
+    if (potential) {
+      bspline5_weights_in<double> in;
+      in.t = t0;
+      const auto o = bspline5_weights(in);
+      const double value[6] = {o.w0, o.w1, o.w2, o.w3, o.w4, o.w5};
 #pragma unroll
-    for (int i = 1; i < 6; ++i) slope = fmaf(d[0][i], (float)(c[i] - c[0]), slope);
-    dy[3 * q] += slope * (float)P.field.inv_h_step[0];
+      for (int i = 0; i < 6; ++i) weight[i] = value[i];
+    }
+#pragma unroll
+    for (int q = 0; q < kPotentials; ++q) {
+      const double *c = P.profiles + q * P.node_count[0] + cell[0];
+      double value = 0.0;
+      Real slope = 0, curvature = 0;
+#pragma unroll
+      for (int i = 1; i < 6; ++i) {
+        const double step = c[i] - c[0];
+        if (potential) value = fma(weight[i], step, value);
+        slope = fma(w[0][1][i], (Real)step, slope);
+        if constexpr (kSecond) curvature = fma(w[0][2][i], (Real)step, curvature);
+      }
+      if (potential) potential[q] = c[0] + value + y[q];
+      dy[3 * q] += slope * unit[1];
+      if constexpr (kSecond) d2y[6 * q] += curvature * unit[4];
+    }
   }
 }
 
@@ -1157,114 +1260,30 @@ __device__ __forceinline__ int timestep_rk4(const Params &P, State &S, Rates &k,
 }
 
 
-// bspline_field with the second derivatives rr, rt, rp, tt, tp, pp.
-template <int kQuantities>
-__device__ __forceinline__ void bspline_field_d2(const Params &P, const double x[3],
-                                                 float *y, float *dy, float *d2y) {
-  float w[3][3][6];
-  int cell[3];
-#pragma unroll
-  for (int j = 0; j < 3; ++j) {
-    const double xn = (x[j] - P.field.x_min[j]) * P.field.inv_h_step[j];
-    cell[j] = max(0, min(P.field.num_points[j] - 2, (int)xn));
-    bspline5_weights_real32_in in;
-    in.t = (float)(xn - cell[j]);
-    const auto o = bspline5_weights_real32(in);
-    bspline5_curvatures_real32_in in2;
-    in2.t = in.t;
-    const auto e = bspline5_curvatures_real32(in2);
-    const float value[3][6] = {{o.w0, o.w1, o.w2, o.w3, o.w4, o.w5},
-                               {o.d0, o.d1, o.d2, o.d3, o.d4, o.d5},
-                               {e.e0, e.e1, e.e2, e.e3, e.e4, e.e5}};
-    const float inv_h = (float)P.field.inv_h_step[j];
-    const float unit[3] = {1.0f, inv_h, inv_h * inv_h};
-#pragma unroll
-    for (int d = 0; d < 3; ++d)
-#pragma unroll
-      for (int i = 0; i < 6; ++i) w[j][d][i] = value[d][i] * unit[d];
-  }
-  const int row = P.node_count[0] * kQuantities;
-  const float *corner =
-      P.nodes + ((size_t)cell[2] * P.node_count[1] + cell[1]) * row +
-      cell[0] * kQuantities;
-  // Orders of the derivative in (rho, theta, phi) of the ten results.
-  constexpr int kOrder[10][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {2, 0, 0},
-                                 {1, 1, 0}, {1, 0, 1}, {0, 2, 0}, {0, 1, 1}, {0, 0, 2}};
-  float sum[kQuantities][10] = {};
-#pragma unroll
-  for (int k = 0; k < 6; ++k) {
-    const float *plane = corner + (size_t)k * P.node_count[1] * row;
-    // Derivatives (rho, theta) of order (0,0) (1,0) (0,1) (2,0) (1,1) (0,2).
-    float a[kQuantities][6] = {};
-#pragma unroll
-    for (int j = 0; j < 6; ++j) {
-      const float *c = plane + j * row;
-#pragma unroll
-      for (int q = 0; q < kQuantities; ++q) {
-        float b[3] = {0.0f, 0.0f, 0.0f};
-#pragma unroll
-        for (int i = 0; i < 6; ++i)
-#pragma unroll
-          for (int d = 0; d < 3; ++d)
-            b[d] = fmaf(w[0][d][i], c[i * kQuantities + q], b[d]);
-        a[q][0] = fmaf(w[1][0][j], b[0], a[q][0]);
-        a[q][1] = fmaf(w[1][0][j], b[1], a[q][1]);
-        a[q][2] = fmaf(w[1][1][j], b[0], a[q][2]);
-        a[q][3] = fmaf(w[1][0][j], b[2], a[q][3]);
-        a[q][4] = fmaf(w[1][1][j], b[1], a[q][4]);
-        a[q][5] = fmaf(w[1][2][j], b[0], a[q][5]);
-      }
-    }
-#pragma unroll
-    for (int q = 0; q < kQuantities; ++q)
-#pragma unroll
-      for (int m = 0; m < 10; ++m) {
-        constexpr int kPlane[3][3] = {{0, 2, 5}, {1, 4, -1}, {3, -1, -1}};
-        sum[q][m] = fmaf(w[2][kOrder[m][2]][k], a[q][kPlane[kOrder[m][0]][kOrder[m][1]]],
-                         sum[q][m]);
-      }
-  }
-#pragma unroll
-  for (int q = 0; q < kQuantities; ++q) {
-    y[q] = P.node_mean[q] + sum[q][0];
-#pragma unroll
-    for (int j = 0; j < 3; ++j) dy[3 * q + j] = sum[q][1 + j];
-#pragma unroll
-    for (int j = 0; j < 6; ++j) d2y[6 * q + j] = sum[q][4 + j];
-  }
-}
-
-// Residual of the midpoint equations at the midpoint z = (r, theta, phi, p_phi) with the
-// increments d of theta, phi and p_phi over the step, p_theta minus its start value and its
-// gradient, and with kJacobian the Jacobian, all in single precision.
-struct Midpoint32 {
-  float f[4], dpth, grad[4], jac[16];
-};
-
-template <typename In, bool kJacobian>
-__device__ __forceinline__ void midpoint32_common(const Params &P, const State &S,
-                                                  const double z[4], const float d[4],
+template <typename Real, typename In>
+__device__ __forceinline__ void midpoint_common(const Params &P, const State &S,
+                                                  const double z[4], const Real d[4],
                                                   double aphi, In &in) {
-  in.r = (float)z[0];
-  in.sigma = 1.0f;
-  in.pph = (float)(z[3] - aphi * S.inv_ro0);
-  in.aphi = 0.0f;
-  in.mu = (float)S.mu;
-  in.ro0 = (float)S.ro0;
-  in.torflux = (float)P.torflux;
-  in.dt = (float)S.dt;
+  in.r = (Real)z[0];
+  in.sigma = Real(1);
+  in.pph = (Real)(z[3] - aphi * S.inv_ro0);
+  in.aphi = Real(0);
+  in.mu = (Real)S.mu;
+  in.ro0 = (Real)S.ro0;
+  in.torflux = (Real)P.torflux;
+  in.dt = (Real)S.dt;
   const double slope = P.torflux * S.inv_ro0;
-  in.gap = (float)(slope * z[0] - S.pth);
-  in.gap_r = (float)slope;
+  in.gap = (Real)(slope * z[0] - S.pth);
+  in.gap_r = (Real)slope;
   in.dth = d[1];
   in.dph = d[2];
   in.dpph = d[3];
 }
 
-template <typename Out>
-__device__ __forceinline__ void midpoint32_unpack(const Out &o, Midpoint32 &m) {
-  const float f[4] = {o.fvec1, o.fvec2, o.fvec3, o.fvec4};
-  const float g[4] = {o.dpth_r, o.dpth_t, o.dpth_p, o.dpth_pph};
+template <typename Real, typename Out>
+__device__ __forceinline__ void midpoint_unpack(const Out &o, Midpoint<Real> &m) {
+  const Real f[4] = {o.fvec1, o.fvec2, o.fvec3, o.fvec4};
+  const Real g[4] = {o.dpth_r, o.dpth_t, o.dpth_p, o.dpth_pph};
 #pragma unroll
   for (int k = 0; k < 4; ++k) {
     m.f[k] = f[k];
@@ -1273,32 +1292,23 @@ __device__ __forceinline__ void midpoint32_unpack(const Out &o, Midpoint32 &m) {
   m.dpth = o.dpth;
 }
 
-template <typename Out>
-__device__ __forceinline__ void midpoint32_jacobian(const Out &o, Midpoint32 &m) {
-  const float j[16] = {o.jac11, o.jac21, o.jac31, o.jac41, o.jac12, o.jac22,
+template <typename Real, typename Out>
+__device__ __forceinline__ void midpoint_jacobian(const Out &o, Midpoint<Real> &m) {
+  const Real j[16] = {o.jac11, o.jac21, o.jac31, o.jac41, o.jac12, o.jac22,
                        o.jac32, o.jac42, o.jac13, o.jac23, o.jac33, o.jac43,
                        o.jac14, o.jac24, o.jac34, o.jac44};
 #pragma unroll
   for (int k = 0; k < 16; ++k) m.jac[k] = j[k];
 }
 
-template <Field kField, bool kJacobian>
-__device__ void midpoint32(const Params &P, const State &S, const double z[4],
-                           const float d[4], Midpoint32 &m) {
+template <Field kField, bool kJacobian, typename Real>
+__device__ void midpoint_equations(const Params &P, const State &S, const double z[4],
+                           const Real d[4], Midpoint<Real> &m) {
   constexpr int nq = quantities(kField);
   constexpr double kInvTwoPi = 1.0 / kTwoPi;
-  const float root = fmaxf(sqrtf((float)z[0]), 1e-20f);
-  const double rho = root + (z[0] - (double)root * root) * (0.5f / root);
-  const double x[3] = {rho, z[1] - floor(z[1] * kInvTwoPi) * kTwoPi,
-                       z[2] - floor(z[2] * P.inv_phi_period) * P.phi_period};
-  float y[nq], dy[3 * nq], d2y[6 * nq], aphi_r, aphi_rr, aphi_rrr;
-  double xl;
-  const double *c = cell_1d(P.aphi, 1, z[0], &xl);
-  const double aphi = profile(c, 1, 0, xl, &aphi_r, &aphi_rr, &aphi_rrr);
-  if constexpr (kJacobian)
-    bspline_field_d2<nq>(P, x, y, dy, d2y);
-  else
-    bspline_field<nq, 0>(P, x, y, dy);
+  double x[3] = {z[0], z[1] - floor(z[1] * kInvTwoPi) * kTwoPi,
+                 z[2] - floor(z[2] * P.inv_phi_period) * P.phi_period};
+  Real y[nq], dy[3 * nq], d2y[6 * nq];
 #define FIRST(name, q)        \
   in.name = y[q];             \
   in.name##_r = dy[3 * (q)];  \
@@ -1311,11 +1321,74 @@ __device__ void midpoint32(const Params &P, const State &S, const double z[4],
   in.name##_tt = d2y[6 * (q) + 3]; \
   in.name##_tp = d2y[6 * (q) + 4]; \
   in.name##_pp = d2y[6 * (q) + 5]
-  if constexpr (kField == kFlux) {
-    using In = std::conditional_t<kJacobian, midpoint_flux_system_real32_in,
-                                  midpoint_flux_residual_real32_in>;
+  if constexpr (canonical(kField)) {
+    using In = std::conditional_t<kJacobian, midpoint_canonical_step_system_in<Real>,
+                                  midpoint_canonical_step_residual_in<Real>>;
+    // Quantity indices of A_3 and h_2.
+    constexpr int np = potentials(kField), a3 = np - 1, h2 = np;
+    double a[2];
+    bspline_field<nq, np, kJacobian>(P, x, y, dy, d2y, a);
     In in;
-    midpoint32_common<In, kJacobian>(P, S, z, d, aphi, in);
+    m.aphi = a[a3];
+    in.pph = (Real)(z[3] - a[a3] * S.inv_ro0);
+    in.mu = (Real)S.mu;
+    in.ro0 = (Real)S.ro0;
+    in.dt = (Real)S.dt;
+    in.dth = d[1];
+    in.dph = d[2];
+    in.dpph = d[3];
+    FIRST(aphi, a3);
+    in.aphi = Real(0);
+    FIRST(hth, h2);
+    FIRST(hph, h2 + 1);
+    FIRST(bmod, h2 + 2);
+    in.ath = Real(0);
+    if constexpr (kField == kMeiss) {
+      in.gap = (Real)(a[0] * S.inv_ro0 - S.pth);
+      in.ath_r = dy[0];
+      in.ath_t = dy[1];
+      in.ath_p = dy[2];
+    } else {
+      in.gap = (Real)(P.potential_slope * S.inv_ro0 * z[0] - S.pth);
+      in.ath_r = (Real)P.potential_slope;
+      in.ath_t = in.ath_p = Real(0);
+      m.label = y[4];
+    }
+    in.gap_r = in.ath_r * (Real)S.inv_ro0;
+    in.gap_t = in.ath_t * (Real)S.inv_ro0;
+    in.gap_p = in.ath_p * (Real)S.inv_ro0;
+    if constexpr (kJacobian) {
+      SECOND(aphi, a3);
+      SECOND(hth, h2);
+      SECOND(hph, h2 + 1);
+      SECOND(bmod, h2 + 2);
+      if constexpr (kField == kMeiss) {
+        SECOND(ath, 0);
+      } else {
+        in.ath_rr = in.ath_rt = in.ath_rp = in.ath_tt = in.ath_tp = in.ath_pp = Real(0);
+      }
+      const auto o = midpoint_canonical_step_system(in);
+      midpoint_unpack(o, m);
+      midpoint_jacobian(o, m);
+    } else {
+      midpoint_unpack(midpoint_canonical_step_residual(in), m);
+    }
+    return;
+  } else {
+  static_assert(std::is_same_v<Real, float>);
+  const float root = fmaxf(sqrtf((float)z[0]), 1e-20f);
+  const double rho = root + (z[0] - (double)root * root) * (0.5f / root);
+  x[0] = rho;
+  float aphi_r, aphi_rr, aphi_rrr;
+  double xl;
+  const double *c = cell_1d(P.aphi, 1, z[0], &xl);
+  const double aphi = profile(c, 1, 0, xl, &aphi_r, &aphi_rr, &aphi_rrr);
+  bspline_field<nq, 0, kJacobian>(P, x, y, dy, d2y);
+  if constexpr (kField == kFlux) {
+    using In = std::conditional_t<kJacobian, midpoint_flux_step_system_in<Real>,
+                                  midpoint_flux_step_residual_in<Real>>;
+    In in;
+    midpoint_common<Real, In>(P, S, z, d, aphi, in);
     in.aphi_r = aphi_r;
     in.aphi_rr = aphi_rr;
     FIRST(sqg, 0);
@@ -1326,55 +1399,57 @@ __device__ void midpoint32(const Params &P, const State &S, const double z[4],
       SECOND(sqg, 0);
       SECOND(bth, 1);
       SECOND(bph, 2);
-      const auto o = midpoint_flux_system_real32(in);
-      midpoint32_unpack(o, m);
-      midpoint32_jacobian(o, m);
+      const auto o = midpoint_flux_step_system(in);
+      midpoint_unpack(o, m);
+      midpoint_jacobian(o, m);
     } else {
-      midpoint32_unpack(midpoint_flux_residual_real32(in), m);
+      midpoint_unpack(midpoint_flux_step_residual(in), m);
     }
   } else {
-    using In = std::conditional_t<kJacobian, midpoint_boozer_system_real32_in,
-                                  midpoint_boozer_residual_real32_in>;
+    using In = std::conditional_t<kJacobian, midpoint_boozer_step_system_in<Real>,
+                                  midpoint_boozer_step_residual_in<Real>>;
     In in;
-    midpoint32_common<In, kJacobian>(P, S, z, d, aphi, in);
+    midpoint_common<Real, In>(P, S, z, d, aphi, in);
     in.aphi_r = aphi_r;
     FIRST(bmod, 0);
     float b_rr[2];
     c = cell_1d(P.bcov, 2, rho, &xl);
-    in.bth = (float)profile(c, 2, 0, xl, &in.bth_r, &b_rr[0]);
-    in.bph = (float)profile(c, 2, 1, xl, &in.bph_r, &b_rr[1]);
+    in.bth = (Real)profile(c, 2, 0, xl, &in.bth_r, &b_rr[0]);
+    in.bph = (Real)profile(c, 2, 1, xl, &in.bph_r, &b_rr[1]);
     if constexpr (kJacobian) {
       in.aphi_rr = aphi_rr;
       in.bth_rr = b_rr[0];
       in.bph_rr = b_rr[1];
       SECOND(bmod, 0);
-      const auto o = midpoint_boozer_system_real32(in);
-      midpoint32_unpack(o, m);
-      midpoint32_jacobian(o, m);
+      const auto o = midpoint_boozer_step_system(in);
+      midpoint_unpack(o, m);
+      midpoint_jacobian(o, m);
     } else {
-      midpoint32_unpack(midpoint_boozer_residual_real32(in), m);
+      midpoint_unpack(midpoint_boozer_step_residual(in), m);
     }
+  }
   }
 #undef FIRST
 #undef SECOND
 }
 
 // LU factors with row exchanges of a column-major 4x4 matrix, and the solution with them.
-__device__ __forceinline__ bool factor4(float a[16], int pivot[4]) {
+template <typename Real>
+__device__ __forceinline__ bool factor4(Real a[16], int pivot[4]) {
 #pragma unroll
   for (int k = 0; k < 4; ++k) {
     int p = k;
     for (int i = k + 1; i < 4; ++i)
-      if (fabsf(a[i + 4 * k]) > fabsf(a[p + 4 * k])) p = i;
+      if (fabs(a[i + 4 * k]) > fabs(a[p + 4 * k])) p = i;
     pivot[k] = p;
-    if (!(fabsf(a[p + 4 * k]) > 0.0f)) return false;
+    if (!(fabs(a[p + 4 * k]) > Real(0))) return false;
     if (p != k)
       for (int j = 0; j < 4; ++j) {
-        const float t = a[k + 4 * j];
+        const Real t = a[k + 4 * j];
         a[k + 4 * j] = a[p + 4 * j];
         a[p + 4 * j] = t;
       }
-    const float inv = 1.0f / a[5 * k];
+    const Real inv = Real(1) / a[5 * k];
 #pragma unroll
     for (int i = k + 1; i < 4; ++i) {
       a[i + 4 * k] *= inv;
@@ -1385,11 +1460,12 @@ __device__ __forceinline__ bool factor4(float a[16], int pivot[4]) {
   return true;
 }
 
-__device__ __forceinline__ void solve_factored4(const float a[16], const int pivot[4],
-                                                float b[4]) {
+template <typename Real>
+__device__ __forceinline__ void solve_factored4(const Real a[16], const int pivot[4],
+                                                Real b[4]) {
 #pragma unroll
   for (int k = 0; k < 4; ++k) {
-    const float t = b[pivot[k]];
+    const Real t = b[pivot[k]];
     b[pivot[k]] = b[k];
     b[k] = t;
   }
@@ -1406,20 +1482,20 @@ __device__ __forceinline__ void solve_factored4(const float a[16], const int piv
 }
 
 enum { kStepFallback = 100 };
-// Below this s the step runs in double precision, which continues it across the axis.
-constexpr double kSDouble = 1e-2;
 
 // The midpoint step with the field and the Jacobian in single precision. p_theta is
 // carried and r solved at the midpoint only, so no field is evaluated at the end point:
 // z[0] is an extrapolation. The Jacobian of the first iterate serves the next ones too.
 // hist_z and hist_dz hold the last three (r, d theta, d phi, d p_phi) for the predictor,
-// their number is -nhist.
+// their number is -nhist. Next to the axis and the boundary, and where the iteration
+// fails, it leaves the step to the one in double precision.
 template <Field kField>
-__device__ __forceinline__ int timestep_midpoint32(const Params &P, State &S,
-                                                   int64_t *nfev) {
+__device__ __forceinline__ int timestep_midpoint_real(const Params &P, State &S,
+                                                      int64_t *nfev) {
   constexpr float kTolerance = 1e-8f;
   constexpr int kMaxIterations = 8;
-  if (S.z[0] < kSDouble) return kStepFallback;
+  const double r_min = 0.5 * P.r_double;
+  if (S.z[0] < P.r_double) return kStepFallback;
   double start[4] = {S.z[0], 0.0, 0.0, 0.0};
 #pragma unroll
   for (int k = 0; k < 4; ++k) {
@@ -1431,27 +1507,26 @@ __device__ __forceinline__ int timestep_midpoint32(const Params &P, State &S,
   double r = start[0];
   float d[4] = {0.0f, (float)start[1], (float)start[2], (float)start[3]};
   const float scale[4] = {1.0f, 1.0f / (float)kTwoPi, 1.0f / (float)kTwoPi,
-                          (float)fabs(S.ro0 / P.torflux)};
-  Midpoint32 m;
-  float last = 0.0f;
+                         (float)fabs(S.ro0 / P.momentum)};
+  Midpoint<float> m;
+  float last = 0;
   int pivot[4];
   bool refresh = true, converged = false;
   for (int kit = 1; kit <= kMaxIterations && !converged; ++kit) {
-    if (!(r < P.rmax)) return kStepOutsideDomain;
-    if (!(r > 0.5 * kSDouble)) return kStepFallback;
+    if (!(r < P.rmax && r > r_min)) return kStepFallback;
     const double z[4] = {r, S.z[1] + 0.5f * d[1], S.z[2] + 0.5f * d[2],
                          S.z[3] + 0.5f * d[3]};
     if (refresh) {
-      midpoint32<kField, true>(P, S, z, d, m);
+      midpoint_equations<kField, true>(P, S, z, d, m);
       if (!factor4(m.jac, pivot)) return kStepFallback;
     } else {
-      midpoint32<kField, false>(P, S, z, d, m);
+      midpoint_equations<kField, false>(P, S, z, d, m);
     }
     *nfev += 1;
     solve_factored4(m.jac, pivot, m.f);
-    float norm = 0.0f;
+    float norm = 0;
 #pragma unroll
-    for (int k = 0; k < 4; ++k) norm = fmaxf(norm, fabsf(m.f[k]) * scale[k]);
+    for (int k = 0; k < 4; ++k) norm = fmax(norm, fabs(m.f[k]) * scale[k]);
     if (!isfinite(norm)) return kStepFallback;
     r -= m.f[0];
 #pragma unroll
@@ -1463,13 +1538,15 @@ __device__ __forceinline__ int timestep_midpoint32(const Params &P, State &S,
     last = norm;
   }
   if (!converged) return kStepFallback;
-  if (!(r < P.rmax)) return kStepOutsideDomain;
+  const double r_end = S.nhist < 0 ? 1.5 * r - 0.5 * S.hist_z[0] : 2.0 * r - S.z[0];
+  if (!(r_end + 0.25 * fabs(r_end - S.z[0]) < P.rmax)) return kStepFallback;
+  if (kField == kAlbert && !(m.label < 1.0f - 1e-3f)) return kStepFallback;
   S.pth += 2.0 * (m.dpth - m.grad[0] * m.f[0] -
                   0.5f * (m.grad[1] * m.f[1] + m.grad[2] * m.f[2] +
                           m.grad[3] * m.f[3]));
 #pragma unroll
   for (int k = 1; k < 4; ++k) S.z[k] += d[k];
-  S.z[0] = S.nhist < 0 ? 1.5 * r - 0.5 * S.hist_z[0] : 2.0 * r - S.z[0];
+  S.z[0] = r_end;
   const double now[4] = {r, d[1], d[2], d[3]};
 #pragma unroll
   for (int k = 0; k < 4; ++k) {
@@ -1478,19 +1555,19 @@ __device__ __forceinline__ int timestep_midpoint32(const Params &P, State &S,
     S.hist_z[k] = now[k];
   }
   S.nhist = S.nhist < 0 ? max(S.nhist - 1, -3) : -1;
-  return S.z[0] < P.rmax ? kStepOk : kStepOutsideDomain;
+  return kStepOk;
 }
 
-// The radius of S.z from p_theta after steps of timestep_midpoint32.
+// The radius of S.z from p_theta after steps of timestep_midpoint_real.
 template <Field kField>
 __device__ void settle_radius(const Params &P, State &S) {
   if (S.nhist >= 0) return;
   S.nhist = 0;
-  S.z[0] = fmin(fmax(S.z[0], 1e-12), P.rmax);
+  const double r_min = canonical(kField) ? P.field.x_min[0] : 1e-12;
+  S.z[0] = fmin(fmax(S.z[0], r_min), P.rmax);
   for (int kit = 0; kit < kMaxIt; ++kit) {
     double pth, dpth_r;
-    end_pth<kField == kFlux>(P, S.z[0], S.z[1], S.z[2], S.z[3], S.ro0, &pth, &dpth_r,
-                             &S.aph);
+    end_pth<kField>(P, S, S.z[0], S.z[1], S.z[2], S.z[3], &pth, &dpth_r, &S.aph);
     const double dr = (S.pth - pth) / dpth_r;
     if (!finite(dr)) return;
     S.z[0] = fmin(fmax(S.z[0] + dr, 0.5 * S.z[0]), P.rmax);
@@ -1513,7 +1590,7 @@ __device__ __forceinline__ int advance(const Params &P, State &S, int64_t *nfev)
     int nf;
     S.dt = ldexp(interval, -level);
     status = kStep == kEuler ? timestep_euler(P, S, &nf)
-                             : timestep_midpoint<kField == kFlux>(P, S, &nf);
+                             : timestep_midpoint<kField>(P, S, &nf);
     *nfev += nf;
     if (status == kStepOk) {
       ++slot;
@@ -1534,6 +1611,20 @@ __device__ __forceinline__ int advance(const Params &P, State &S, int64_t *nfev)
     slot *= 2;
   }
   S.dt = interval;
+  return status;
+}
+
+// One step in double precision in place of a rejected one of timestep_midpoint_real. Not
+// inlined, because it is rare and larger than the rest of the kernel.
+template <Field kField>
+__device__ __noinline__ int double_step(const Params &P, State &S, int64_t *nfev) {
+  settle_radius<kField>(P, S);
+  const int ntau = S.ntau;
+  S.ntau = 1;
+  int64_t nf = 0;
+  const int status = advance<kMidpoint, kField>(P, S, &nf);
+  *nfev += nf;
+  S.ntau = ntau;
   return status;
 }
 
@@ -1587,13 +1678,12 @@ __global__ void __launch_bounds__(kBlock)
         ierr = timestep_rk4<kField>(P, S, rates, &nfev);
     else if constexpr (kStep == kMidpoint32)
       for (int ktau = 0; ktau < S.ntau && ierr == 0; ++ktau) {
-        ierr = timestep_midpoint32<kField>(P, S, &nfev);
+        ierr = timestep_midpoint_real<kField>(P, S, &nfev);
         if (ierr != kStepFallback) continue;
-        settle_radius<kField>(P, S);
-        const int ntau = S.ntau;
-        S.ntau = 1;
-        ierr = advance<kMidpoint, kField>(P, S, &nfev);
-        S.ntau = ntau;
+        // A copy, so that S stays in registers across the call.
+        State T = S;
+        ierr = double_step<kField>(P, T, &nfev);
+        S = T;
       }
     else
       ierr = advance<kStep, kField>(P, S, &nfev);
@@ -1635,7 +1725,7 @@ __global__ void euler_system_probe_kernel(Params P, int n,
     out[(size_t)SIMPLE_CUDA_EULER_PROBE_OUTPUTS * i + k] = v[k];
 }
 
-Params make_params(const struct simple_cuda_euler_field *field,
+Params make_params(const struct simple_spline_field *field,
                    const struct simple_cuda_euler_controls *ctl,
                    double *const d_coeff[3]) {
   Params P{};
@@ -1666,97 +1756,7 @@ Params make_params(const struct simple_cuda_euler_field *field,
   return P;
 }
 
-// Coefficient (j1, j2, j3) of the B-spline form of quantity q, from the polynomial of
-// the cell with index j - 2 - shift in each direction, or the nearest one.
-double bspline_node(const struct simple_cuda_euler_field *field, int nq, int q,
-                    const int j[3], int shift) {
-  // Inverse of the matrix with the powers of t of the weights B_i(t) of
-  // bspline5_weights_real32 in column i.
-  static const double kInverse[6][6] = {
-      {1, -2, 7. / 2, -5, 24. / 5, 0},         {1, -1, 1. / 2, 1. / 2, -6. / 5, 0},
-      {1, 0, -1. / 2, 0, 4. / 5, 0},           {1, 1, 1. / 2, -1. / 2, -6. / 5, 0},
-      {1, 2, 7. / 2, 5, 24. / 5, 0},           {1, 3, 17. / 2, 45. / 2, 274. / 5, 120}};
-  double weight[3][6];
-  size_t cell[3];
-  for (int d = 0; d < 3; ++d) {
-    const int last = field->field_num_points[d] - 2;
-    cell[d] = std::max(std::max(0, j[d] - 5), std::min(last, j[d] - 2 - shift));
-    double power = 1.0;
-    for (int p = 0; p < 6; ++p) {
-      weight[d][p] = kInverse[j[d] - cell[d]][p] * power;
-      power *= field->field_h_step[d];
-    }
-  }
-  const double *c = field->field_coeff + q +
-                    ((cell[2] * field->field_num_points[1] + cell[1]) *
-                         field->field_num_points[0] +
-                     cell[0]) *
-                        216 * nq;
-  double value = 0.0;
-  for (int p3 = 0; p3 < 6; ++p3)
-    for (int p2 = 0; p2 < 6; ++p2) {
-      double line = 0.0;
-      for (int p1 = 0; p1 < 6; ++p1)
-        line += weight[0][p1] * c[nq * (p1 + 6 * (p2 + 6 * p3))];
-      value += weight[2][p3] * weight[1][p2] * line;
-    }
-  return value;
-}
-
-struct BsplineForm {
-  std::vector<float> nodes;
-  std::vector<double> profiles;
-  float mean[kMaxQuantities];
-};
-
-// The B-spline form nodes(q, j1, j2, j3), 0 <= j < num_points + 4, of nq quantities, of
-// which the first are potentials. Their profile over j1, whose derivative far exceeds that
-// of the rest, is kept in double precision.
-// False if adjacent cells disagree, so that the fourth derivatives of the splines
-// are not continuous and the form does not exist.
-bool bspline_form(const struct simple_cuda_euler_field *field, int nq, int potentials,
-                  BsplineForm &form) {
-  constexpr double kTolerance = 1e-6;
-  int n[3];
-  for (int d = 0; d < 3; ++d) n[d] = field->field_num_points[d] + 4;
-  const size_t row = (size_t)nq * n[0], angles = (size_t)n[1] * n[2];
-  std::vector<double> value(row * angles), profile(row, 0.0);
-  double scale[kMaxQuantities] = {}, jump[kMaxQuantities] = {};
-  size_t at = 0;
-  for (int j3 = 0; j3 < n[2]; ++j3)
-    for (int j2 = 0; j2 < n[1]; ++j2)
-      for (int j1 = 0; j1 < n[0]; ++j1)
-        for (int q = 0; q < nq; ++q, ++at) {
-          const int j[3] = {j1, j2, j3};
-          const double v = bspline_node(field, nq, q, j, 0);
-          value[at] = v;
-          profile[(size_t)nq * j1 + q] += v / (double)angles;
-          scale[q] = std::max(scale[q], fabs(v));
-          if (at % 61 == 0)
-            jump[q] = std::max(jump[q],
-                               fabs(v - bspline_node(field, nq, q, j, 1)));
-        }
-  form.profiles.resize((size_t)potentials * n[0]);
-  for (int q = 0; q < nq; ++q) {
-    if (!(jump[q] <= kTolerance * scale[q])) return false;
-    double mean = 0.0;
-    for (int j1 = 0; j1 < n[0]; ++j1) mean += profile[(size_t)nq * j1 + q] / n[0];
-    form.mean[q] = (float)mean;
-    for (int j1 = 0; j1 < n[0]; ++j1) {
-      double &p = profile[(size_t)nq * j1 + q];
-      if (q < potentials)
-        form.profiles[(size_t)q * n[0] + j1] = p;
-      else
-        p = (double)form.mean[q];
-    }
-  }
-  form.nodes.resize(value.size());
-  for (size_t k = 0; k < value.size(); ++k)
-    form.nodes[k] = (float)(value[k] - profile[k % row]);
-  return true;
-}
-
-cudaError_t upload_field(const struct simple_cuda_euler_field *field,
+cudaError_t upload_field(const struct simple_spline_field *field,
                          bool with_cells, double *d_coeff[3]) {
   const double *src[3] = {field->aphi_coeff, field->bcov_coeff,
                           field->field_coeff};
@@ -1782,7 +1782,7 @@ double ms_since(std::chrono::steady_clock::time_point t0) {
 }  // namespace
 
 extern "C" int simple_cuda_euler_trace(
-    int n, const struct simple_cuda_euler_field *field,
+    int n, const struct simple_spline_field *field,
     const struct simple_cuda_euler_controls *ctl, double *state, int *istate,
     int64_t nsteps, int *status, int64_t *stopped, int64_t *nfev,
     double profile_ms[SIMPLE_CUDA_EULER_PROFILE_COUNT]) {
@@ -1801,12 +1801,17 @@ extern "C" int simple_cuda_euler_trace(
   const Field kind = (Field)field->kind;
   BsplineForm form;
   float *d_nodes = nullptr;
+  double *d_nodes64 = nullptr;
   double *d_profiles = nullptr;
-  if (ctl->scheme != SIMPLE_CUDA_EULER_SCHEME_RK4 && covariant(kind))
+  const int scheme = ctl->scheme;
+  if (covariant(kind) && (scheme == SIMPLE_CUDA_EULER_SCHEME_EULER ||
+                          (scheme != SIMPLE_CUDA_EULER_SCHEME_RK4 && !canonical(kind))))
     return SIMPLE_CUDA_EULER_UNSUPPORTED;
-  const bool real32 = ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_RK4 ||
-                      ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_MIDPOINT_REAL32;
-  if (real32 &&
+  const bool real32 = scheme == SIMPLE_CUDA_EULER_SCHEME_RK4 ||
+                      scheme == SIMPLE_CUDA_EULER_SCHEME_MIDPOINT_REAL32;
+  // The double-precision step in canonical coordinates reads the B-spline form too.
+  const bool real64 = canonical(kind) && scheme != SIMPLE_CUDA_EULER_SCHEME_RK4;
+  if ((real32 || real64) &&
       !bspline_form(field, quantities(kind), potentials(kind), form))
     return SIMPLE_CUDA_EULER_SPLINE_NOT_SMOOTH;
   cudaError_t e = cudaSuccess;
@@ -1826,7 +1831,7 @@ extern "C" int simple_cuda_euler_trace(
   profile_ms[SIMPLE_CUDA_EULER_PROFILE_ALLOCATE] = ms_since(t0);
 
   t0 = std::chrono::steady_clock::now();
-  CK(upload_field(field, ctl->scheme != SIMPLE_CUDA_EULER_SCHEME_RK4, d_coeff));
+  CK(upload_field(field, scheme != SIMPLE_CUDA_EULER_SCHEME_RK4 && !real64, d_coeff));
   CK(cudaMemcpy(d_state, state, nd * sizeof(double), cudaMemcpyHostToDevice));
   CK(cudaMemcpy(d_istate, istate, 2 * (size_t)n * sizeof(int),
                 cudaMemcpyHostToDevice));
@@ -1837,10 +1842,22 @@ extern "C" int simple_cuda_euler_trace(
 
   P = make_params(field, ctl, d_coeff);
   if (!form.nodes.empty()) {
-    CK(cudaMalloc(&d_nodes, form.nodes.size() * sizeof(float)));
-    CK(cudaMemcpy(d_nodes, form.nodes.data(), form.nodes.size() * sizeof(float),
+    const std::vector<float> nodes(form.nodes.begin(), form.nodes.end());
+    CK(cudaMalloc(&d_nodes, nodes.size() * sizeof(float)));
+    CK(cudaMemcpy(d_nodes, nodes.data(), nodes.size() * sizeof(float),
                   cudaMemcpyHostToDevice));
     P.nodes = d_nodes;
+    if (real64) {
+      CK(cudaMalloc(&d_nodes64, form.nodes.size() * sizeof(double)));
+      CK(cudaMemcpy(d_nodes64, form.nodes.data(), form.nodes.size() * sizeof(double),
+                    cudaMemcpyHostToDevice));
+      P.nodes64 = d_nodes64;
+    }
+    if (kind != kGeneral) {
+      const StepScales scales = step_scales(field, form);
+      P.r_double = scales.r_double;
+      P.momentum = scales.momentum;
+    }
     for (int d = 0; d < 2; ++d) P.node_count[d] = field->field_num_points[d] + 4;
     for (int q = 0; q < quantities(kind); ++q)
       P.node_mean[q] = q < potentials(kind) ? 0.0f : form.mean[q];
@@ -1855,13 +1872,17 @@ extern "C" int simple_cuda_euler_trace(
   {
     t0 = std::chrono::steady_clock::now();
     const auto kernel =
-        ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_EULER ? trace_kernel<kEuler, kBoozer>
-        : ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_MIDPOINT
-            ? (kind == kFlux ? trace_kernel<kMidpoint, kFlux>
-                             : trace_kernel<kMidpoint, kBoozer>)
-        : ctl->scheme == SIMPLE_CUDA_EULER_SCHEME_MIDPOINT_REAL32
-            ? (kind == kFlux ? trace_kernel<kMidpoint32, kFlux>
-                             : trace_kernel<kMidpoint32, kBoozer>)
+        scheme == SIMPLE_CUDA_EULER_SCHEME_EULER ? trace_kernel<kEuler, kBoozer>
+        : scheme == SIMPLE_CUDA_EULER_SCHEME_MIDPOINT
+            ? (kind == kFlux     ? trace_kernel<kMidpoint, kFlux>
+               : kind == kMeiss  ? trace_kernel<kMidpoint, kMeiss>
+               : kind == kAlbert ? trace_kernel<kMidpoint, kAlbert>
+                                 : trace_kernel<kMidpoint, kBoozer>)
+        : scheme == SIMPLE_CUDA_EULER_SCHEME_MIDPOINT_REAL32
+            ? (kind == kFlux     ? trace_kernel<kMidpoint32, kFlux>
+               : kind == kMeiss  ? trace_kernel<kMidpoint32, kMeiss>
+               : kind == kAlbert ? trace_kernel<kMidpoint32, kAlbert>
+                                 : trace_kernel<kMidpoint32, kBoozer>)
         : kind == kBoozer ? trace_kernel<kRk4, kBoozer>
         : kind == kFlux   ? trace_kernel<kRk4, kFlux>
         : kind == kMeiss  ? trace_kernel<kRk4, kMeiss>
@@ -1895,6 +1916,7 @@ extern "C" int simple_cuda_euler_trace(
 done:
   for (double *p : d_coeff) cudaFree(p);
   cudaFree(d_nodes);
+  cudaFree(d_nodes64);
   cudaFree(d_profiles);
   cudaFree(d_state);
   cudaFree(d_istate);
@@ -1907,7 +1929,7 @@ done:
 }
 
 extern "C" int simple_cuda_euler_system_probe(
-    int n, const struct simple_cuda_euler_field *field, const double *in,
+    int n, const struct simple_spline_field *field, const double *in,
     double *out) {
   if (n <= 0) return 0;
   double *d_coeff[3] = {nullptr, nullptr, nullptr};
