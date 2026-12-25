@@ -1,4 +1,4 @@
-!> The single-precision steps of cpu_method='midpoint' against 'midpoint64' in all
+!> The single-precision steps of cpu_method='midpoint' against 'midpoint64' in one of the
 !> canonical coordinates, with markers that start next to the axis and that are lost.
 program test_orbit_simd
     use, intrinsic :: iso_fortran_env, only: dp => real64
@@ -23,6 +23,7 @@ program test_orbit_simd
     type(result_t) :: double, vector, threads
     real(dp) :: start(5, N), distance, rounding
     integer :: k, i, failures
+    character(6) :: coordinates
 
     failures = 0
     do i = 1, N
@@ -35,26 +36,27 @@ program test_orbit_simd
     start(1, :NAXIS) = 2.0e-3_dp
     start(5, :NAXIS) = sign(0.9_dp, start(5, :NAXIS))
 
-    do k = 1, size(FIELD)
-        call configure(INTEG_COORDS(k))
-        call trace('midpoint64', 3, double)
-        if (simd_tracing_applies()) call fail('midpoint64 took the vector path')
-        call trace('midpoint', 3, vector)
-        if (.not. simd_tracing_applies()) call fail('midpoint took the scalar path')
-        call trace('midpoint', 1, threads)
+    call get_command_argument(1, coordinates)
+    k = findloc(FIELD, coordinates, dim=1)
+    if (k == 0) error stop 'usage: test_orbit_simd.x flux|Boozer|Meiss|Albert'
+    call configure(INTEG_COORDS(k))
+    call trace('midpoint64', 3, double)
+    if (simd_tracing_applies()) call fail('midpoint64 took the vector path')
+    call trace('midpoint', 3, vector)
+    if (.not. simd_tracing_applies()) call fail('midpoint took the scalar path')
+    call trace('midpoint', 1, threads)
 
-        ! Independent rounding errors of the steps add up like a random walk.
-        rounding = epsilon(1.0)*sqrt(real(kt_macro(ntimstep), dp))
-        distance = difference(vector, double)
-        print '(a,a,i4,a,es9.2,a,es9.2)', FIELD(k), ': lost', &
-            count(double%code == 1), ', difference', distance, ', rounding', rounding
-        if (count(double%code == 1) < 3) call fail('too few lost markers')
-        if (any(vector%code /= double%code)) call fail('another exit code')
+    ! Independent rounding errors of the steps add up like a random walk.
+    rounding = epsilon(1.0)*sqrt(real(kt_macro(ntimstep), dp))
+    distance = difference(vector, double)
+    print '(a,a,i4,a,es9.2,a,es9.2)', FIELD(k), ': lost', &
+        count(double%code == 1), ', difference', distance, ', rounding', rounding
+    if (count(double%code == 1) < 3) call fail('too few lost markers')
+    if (any(vector%code /= double%code)) call fail('another exit code')
      if (any(vector%confined /= double%confined)) call fail('another confined fraction')
-        if (distance > 4.0_dp*rounding) call fail('difference above the rounding error')
-        if (any(vector%z /= threads%z) .or. any(vector%time /= threads%time)) &
-            call fail('the result depends on the number of threads')
-    end do
+    if (distance > 4.0_dp*rounding) call fail('difference above the rounding error')
+    if (any(vector%z /= threads%z) .or. any(vector%time /= threads%time)) &
+        call fail('the result depends on the number of threads')
     if (failures > 0) error stop 'test_orbit_simd failed'
 
 contains
