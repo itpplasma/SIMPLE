@@ -8,15 +8,21 @@ transport topology and are robust to local chaos. This tool therefore compares t
 runs at different ``npoiper2`` (same initial conditions, i.e. the same start.dat)
 at the level of the loss statistic:
 
-1. Confined-fraction bias from the paired outcome flips (McNemar). Only orbits
-   whose lost/confined outcome actually changes between the two step sizes
-   contribute, so local chaos that does not change the outcome is ignored.
+1. Confined-fraction bias from the paired outcome flips. Only orbits whose
+   lost/confined outcome changes between the two step sizes contribute, and chaotic
+   orbits that change it in both directions alike cancel. bias_bound limits the bias
+   for any number of markers, without a normal approximation (paired_difference_le and
+   deviance_count_le in Geomnum/Statistics/MarkerCount.lean of
+   https://github.com/krystophny/geomnum).
 2. Loss-time distribution distance (Kolmogorov-Smirnov and 1-Wasserstein) over
    the lost particles, compared unpaired (tolerant to chaotic loss-time jitter).
 
-The coarse step is adequate when the bias and the distribution distance are below
-the Monte-Carlo error of the confined fraction (~1/sqrt(N)). Evaluate this at the
-full trace time only: a coarse step can look converged early and diffuse later.
+The coarse step is adequate when the bias is below the error you accept (--error), by
+default the 95 % Monte-Carlo error of the confined fraction. Evaluate this at the full
+trace time only: a coarse step can look converged early and diffuse later.
+
+--markers E [--loss F] prints the markers for a 95 % Monte-Carlo error E of the confined
+fraction, for an expected loss fraction F.
 
 times_lost.dat convention: column 2 is the loss time. A particle is confined if
 it is either never traced (sentinel < 0) or survives to the trace time
@@ -72,7 +78,37 @@ def wasserstein1(a, b):
     return float(np.mean(np.abs(qa - qb)))
 
 
-def compare(coarse_path, fine_path):
+def deviance(m, k):
+    """m - k + k log(k/m), the exponent of the bound on a count k with expectation m."""
+    return m - k + (k * np.log(k / m) if k > 0 else 0.0)
+
+
+def _increasing_root(f, target, lo, hi):
+    """x in [lo, hi] with f(x) = target for increasing f. hi grows until f(hi) > target."""
+    while f(hi) < target:
+        hi *= 2.0
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if f(mid) < target else (lo, mid)
+    return hi
+
+
+def bias_bound(n_cf, n_fc, n, alpha=0.05):
+    """The bias of the coarse step differs from (n_cf - n_fc)/n by at most this value,
+    except with probability alpha. A fifth of alpha goes into the bound U on the expected
+    number of flips, the rest into the difference."""
+    k = n_cf + n_fc
+    u = _increasing_root(lambda m: deviance(m, k), np.log(5.0 / alpha), k, k + 1.0)
+    s = _increasing_root(lambda s: deviance(u, u + s), np.log(2.5 / alpha), 0.0, 1.0)
+    return s / n
+
+
+def markers_for(error, loss=0.5):
+    """Markers for a 95 % Monte-Carlo error of the confined fraction."""
+    return int(np.ceil(1.96**2 * loss * (1.0 - loss) / error**2))
+
+
+def compare(coarse_path, fine_path, error=None):
     ic, tc = read_times_lost(coarse_path)
     iff, tf = read_times_lost(fine_path)
     # Align on the shared particle indices (same initial conditions).
@@ -105,29 +141,76 @@ def compare(coarse_path, fine_path):
     ks = ks_statistic(lost_c, lost_f)
     w1 = wasserstein1(lost_c, lost_f)
 
-    converged = abs(bias) <= mc_err and flip_rate <= 3.0 * mc_err
-    return dict(n=n, cf_coarse=cf_c, cf_fine=cf_f, bias=bias, se_bias=se_bias,
-                flip_rate=flip_rate, mc_err=mc_err, ks=ks, wasserstein=w1,
-                n_cf=n_cf, n_fc=n_fc, converged=converged)
+    # The bias has to be excluded above the accepted error, not only measured below it.
+    bound = bias_bound(n_cf, n_fc, n)
+    accepted = 1.96 * mc_err if error is None else error
+    converged = abs(bias) + bound <= accepted
+    biased = abs(bias) - bound > accepted
+    return dict(
+        bias_bound=bound,
+        accepted=accepted,
+        biased=biased,
+        n=n,
+        cf_coarse=cf_c,
+        cf_fine=cf_f,
+        bias=bias,
+        se_bias=se_bias,
+        flip_rate=flip_rate,
+        mc_err=mc_err,
+        ks=ks,
+        wasserstein=w1,
+        n_cf=n_cf,
+        n_fc=n_fc,
+        converged=converged,
+    )
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("coarse", help="times_lost.dat of the coarser (larger step) run")
-    ap.add_argument("fine", help="times_lost.dat of the finer (smaller step) run")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "coarse", nargs="?", help="times_lost.dat of the coarser (larger step) run"
+    )
+    ap.add_argument(
+        "fine", nargs="?", help="times_lost.dat of the finer (smaller step) run"
+    )
+    ap.add_argument(
+        "--error", type=float, help="accepted bias of the confined fraction"
+    )
+    ap.add_argument(
+        "--markers",
+        type=float,
+        metavar="E",
+        help="print the markers for the Monte-Carlo error E and stop",
+    )
+    ap.add_argument(
+        "--loss", type=float, default=0.5, help="expected loss fraction for --markers"
+    )
     a = ap.parse_args()
-    r = compare(a.coarse, a.fine)
+    if a.markers is not None:
+        print(markers_for(a.markers, a.loss))
+        return
+    if a.fine is None:
+        ap.error("two times_lost.dat files are needed")
+    r = compare(a.coarse, a.fine, a.error)
     print(f"particles compared        : {r['n']}")
     print(f"confined fraction coarse  : {r['cf_coarse']:.4f}")
     print(f"confined fraction fine    : {r['cf_fine']:.4f}")
     print(f"bias (coarse - fine)      : {r['bias']:+.4f} +- {r['se_bias']:.4f} (paired)")
+    print(f"95 % bound on the bias    : {abs(r['bias']) + r['bias_bound']:.4f}")
     print(f"outcome flip rate         : {r['flip_rate']:.4f}  ({r['n_cf']} conf->lost, {r['n_fc']} lost->conf)")
     print(f"Monte-Carlo error of c.f. : {r['mc_err']:.4f}")
     print(f"loss-time KS distance     : {r['ks']:.4f}")
     print(f"loss-time 1-Wasserstein   : {r['wasserstein']:.4g}")
-    print(f"VERDICT                   : {'CONVERGED' if r['converged'] else 'NOT CONVERGED'} "
-          f"(bias and flips within Monte-Carlo error)")
+    verdict = (
+        "CONVERGED"
+        if r["converged"]
+        else "NOT CONVERGED"
+        if r["biased"]
+        else "UNDECIDED, trace more markers or accept a larger error"
+    )
+    print(f"VERDICT                   : {verdict} (accepted bias {r['accepted']:.4f})")
     raise SystemExit(0 if r["converged"] else 2)
 
 
