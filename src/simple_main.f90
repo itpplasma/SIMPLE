@@ -3639,7 +3639,8 @@ contains
         use profile_radius, only: profile_s
         use orbit_fo_boris, only: fo_state_t
         use orbit_symplectic, only: advance_symplectic_with_retry, &
-                                    orbit_timestep_sympl
+                                    orbit_timestep_sympl, settle_symplectic_radius
+        use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER
 
         type(tracer_t), intent(inout) :: anorb
         real(dp), intent(inout) :: z(5)
@@ -3784,6 +3785,12 @@ contains
                     ierr_orbit == SYMPLECTIC_STEP_BOUNDARY) then
                     symplectic_status = ierr_orbit
                     ierr_orbit = 0
+                    ! The radius of the Euler schemes belongs to other angles or to
+                    ! the momentum before the step. A kick there would replace the
+                    ! p_theta of the step by that of this radius.
+                    if (swcoll .and. any(integmode == [EXPL_IMPL_EULER, &
+                                                       IMPL_EXPL_EULER])) &
+                        call settle_symplectic_radius(anorb%si, anorb%f, (anorb%f%pth))
                     call to_standard_z_coordinates(anorb, z)
                     z_step_end = z
                     call validate_symplectic_endpoint(si_step_start, anorb, &
