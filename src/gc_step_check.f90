@@ -1,5 +1,5 @@
 module gc_step_check
-    !> Step limit of the guiding-centre integrators with a fixed step from the field alone.
+    !> Step and tolerance limits of the guiding-centre integrators from the field alone.
     !>
     !> Near an extremum of |B| on a field line a guiding centre oscillates or recedes at
     !> the rate omega = v sqrt(|d2B/dl2|/(2B)). The implicit midpoint rule turns this
@@ -9,11 +9,15 @@ module gc_step_check
 
     implicit none
     private
-    public :: MAX_STEP_RATE, max_step_rate_rk4, max_bounce_rate
+    public :: MAX_STEP_RATE, MAX_TOLERANCE_PHASE, max_step_rate_rk4, max_bounce_rate
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
     real(dp), parameter :: MAX_STEP_RATE = 0.4_dp
+
+    ! Largest relerr omega T of RK45. Its error of the invariants grows by up to relerr
+    ! per step, linearly in the time T (DOC/config.md).
+    real(dp), parameter :: MAX_TOLERANCE_PHASE = 1.0e-2_dp
 
 contains
 

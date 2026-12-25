@@ -11,7 +11,8 @@ program test_axis_regular_rhs
     use magfie_sub, only: BOOZER, init_magfie
     use alpha_lifetime_sub, only: velo_axis_regularized, velo_can, &
                                   axis_polar_to_cartesian, axis_cartesian_to_polar, &
-                                  axis_native_radius_squared, axis_polar_velocity
+                                  axis_native_radius_squared, axis_polar_velocity, &
+                                  orbit_timestep_axis
 
     implicit none
 
@@ -87,10 +88,45 @@ program test_axis_regular_rhs
         failed = .true.
     end if
 
+    call test_long_interval(norb%dtaumin, failed)
+
     if (failed) error stop 1
     print *, 'test_axis_regular_rhs PASSED'
 
 contains
+
+    subroutine test_long_interval(dtaumin, failed)
+        !> The first trial step spans the whole interval and may probe negative
+        !> radii. It is rejected, so the end point must be that of short intervals,
+        !> whose trial steps stay inside the plasma.
+        real(dp), intent(in) :: dtaumin
+        logical, intent(inout) :: failed
+        integer, parameter :: nshort = 1024, nstart = 8
+        real(dp), parameter :: tol = 1.0e-10_dp
+        real(dp) :: zlong(5), zshort(5), xlong(5), xshort(5)
+        integer :: i, k, ierr_long, ierr_short
+
+        do i = 1, nstart
+            zlong = [0.012_dp, twopi*real(i, dp)/real(nstart, dp), 0.1_dp, 1.0_dp, &
+                     0.4_dp]
+            zshort = zlong
+            call orbit_timestep_axis(zlong, nshort*dtaumin, nshort*dtaumin, tol, &
+                                     ierr_long)
+            do k = 1, nshort
+                call orbit_timestep_axis(zshort, dtaumin, dtaumin, tol, ierr_short)
+                if (ierr_short /= 0) exit
+            end do
+            call axis_polar_to_cartesian(zlong, xlong, .false.)
+            call axis_polar_to_cartesian(zshort, xshort, .false.)
+            print *, 'long interval', i, ierr_long, ierr_short, &
+                maxval(abs(xlong - xshort))
+            if (ierr_long /= 0 .or. ierr_short /= 0 .or. &
+                maxval(abs(xlong - xshort)) > 1.0e-7_dp) then
+                print *, 'FAIL: end point depends on the length of the interval'
+                failed = .true.
+            end if
+        end do
+    end subroutine test_long_interval
 
     subroutine test_manufactured_axis_maps(failed)
         logical, intent(inout) :: failed
