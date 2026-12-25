@@ -103,6 +103,14 @@ if(SIMPLE_ENABLE_PYTHON_TOOLS)
         LABELS "integration;python" TIMEOUT 300)
 endif()
 
+if(SIMPLE_ENABLE_PYTHON_TOOLS)
+    add_test(NAME test_rk4_coordinates
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_rk4_coordinates.py
+            $<TARGET_FILE:simple.x> ${WOUT_FILE})
+    set_tests_properties(test_rk4_coordinates PROPERTIES
+        LABELS "integration;python" TIMEOUT 300)
+endif()
+
 # netCDF-4 wout as written by netCDF4-python (e.g. VMEC++ HDF5 converters).
 if(SIMPLE_ENABLE_PYTHON_TOOLS)
     add_executable(test_vmec_netcdf4.x test_vmec_netcdf4.f90)

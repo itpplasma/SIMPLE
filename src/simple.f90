@@ -522,13 +522,13 @@ contains
   end subroutine timestep
 
   subroutine timestep_z(self, z, ierr)
-    use alpha_lifetime_sub, only : orbit_timestep_axis
+        use orbit_rk4_general, only: orbit_timestep_gc
 
     type(tracer_t), intent(inout) :: self
     real(dp), intent(inout) :: z(:)
     integer, intent(out) :: ierr
 
-    call orbit_timestep_axis(z, self%dtau, self%dtau, self%relerr, ierr)
+        call orbit_timestep_gc(z, self%dtau, self%relerr, ierr)
   end subroutine timestep_z
 
   subroutine timestep_sympl_z(si, f, z, ierr)
