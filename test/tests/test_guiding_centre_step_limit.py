@@ -8,6 +8,7 @@ The chartmap is the analytic tokamak of generate_test_boozer_chartmap.f90 with
 from the |B| and the field components in the file by Fourier derivatives, and h omega = 0.4
 gives the smallest npoiper2 of the midpoint rule. RK4 loses the fraction omega T (h omega)**5/72
 of an oscillation over the trace time T, so its smallest npoiper2 grows with T**(1/5).
+The error of RK45 grows linearly in T: relerr omega T <= 0.01.
 """
 
 import re
@@ -30,17 +31,18 @@ ntestpart = 2
 trace_time = {time}
 ntimstep = 2
 npoiper2 = {steps}
+relerr = {relerr}
 deterministic = .True.
 /
 """
 
 
-def run(simple_x, chartmap, steps, integmode=3, time=1e-6):
+def run(simple_x, chartmap, steps, integmode=3, time=1e-6, relerr=1e-13):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "chartmap.nc").symlink_to(chartmap)
         (work / "simple.in").write_text(
-            CONFIG.format(steps=steps, integmode=integmode, time=time)
+            CONFIG.format(steps=steps, integmode=integmode, time=time, relerr=relerr)
         )
         return subprocess.run(
             [simple_x, "simple.in"],
@@ -110,8 +112,13 @@ def main():
         phase,
     )
     assert abs(long - 2 * short) <= 1, (short, long)
-    # RK45 controls its own step.
-    adaptive = run(simple_x, chartmap, 1, integmode=0)
+    # RK45 controls its own step and needs a tolerance that falls with the trace time.
+    loose = run(simple_x, chartmap, 1, integmode=0, time=10.0, relerr=1e-3)
+    named = re.search(r"losses are wrong .*relerr <= +(\S+)", loose.stdout)
+    assert loose.returncode != 0 and named, loose.stdout[-3000:]
+    assert abs(float(named.group(1)) * phase / 0.01 - 1) < 0.1, (named.group(1), phase)
+    tolerance = 0.95 * 0.01 / (phase * 1e-7)
+    adaptive = run(simple_x, chartmap, 1, integmode=0, relerr=tolerance)
     assert "losses are wrong" not in adaptive.stdout, adaptive.stdout[-3000:]
     assert adaptive.returncode == 0, adaptive.stdout[-3000:]
 
