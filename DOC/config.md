@@ -37,6 +37,22 @@ python tools/step_convergence.py coarse/times_lost.dat fine/times_lost.dat
 The coarse step is adequate when the confined-fraction bias and the loss-time
 distance are below the Monte Carlo error, about $1/\sqrt{\text{markers}}$.
 
+A full orbit (`orbit_model = 7`) must resolve the gyration. The Boris scheme stays bounded
+at every step, but it takes the field on a gyration circle that is too large by the factor
+
+$$\sqrt{1 + (\pi R_0/(N\rho_L))^2},$$
+
+with the Larmor radius $\rho_L$ of the full velocity. This is exact in a uniform field. SIMPLE
+stops when the excess is above 10 % at a start point and names the smallest $N$. For 3.5 MeV
+alphas in W7-X scaled to 1.7 m and 5.9 T this is about 3000. Lost markers out of 256 in 1 ms,
+and markers whose outcome differs from $N = 8192$:
+
+| $N$ | 256 | 512 | 1024 | 2048 | 4096 |
+|---|---|---|---|---|---|
+| excess | 439 % | 183 % | 66 % | 20 % | 5 % |
+| lost ($N = 8192$: 43) | 41 | 43 | 42 | 37 | 41 |
+| different outcome | 20 | 16 | 17 | 12 | 4 |
+
 The Pauli particle (`orbit_model = 8`) is unstable for large steps. SIMPLE stops
 unless
 

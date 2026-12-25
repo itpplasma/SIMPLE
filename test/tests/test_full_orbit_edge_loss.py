@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full-orbit loss when the particle reaches the last closed surface.
+"""Full-orbit loss when the particle reaches the last closed surface, and step limit.
 
 usage: test_full_orbit_edge_loss.py SIMPLE_X CHARTMAP
 
@@ -8,7 +8,11 @@ The chartmap is the analytic circular tokamak of generate_test_boozer_chartmap
 1.2 cm inside the edge and are traced for 1.2 gyroperiods at 35 keV, where the
 guiding centre drifts by less than 0.1 cm. A particle then reaches the edge
 exactly when its Larmor radius exceeds the gap, which predicts each loss.
+
+A Boris step of gyration angle x takes the field on a circle larger by sqrt(1 + x**2/4).
+SIMPLE allows 10 %, x < 0.917, which is N = 2 pi R0/(0.917 rho_L) steps per 2 pi R0.
 """
+import re
 import subprocess
 import sys
 import tempfile
@@ -33,20 +37,40 @@ orbit_coord = 1
 sbeg = {RHO_GC**2:.6f}d0
 ntestpart = 64
 particle_energy_eV = {ENERGY_EV:.1f}d0
-trace_time = {1.2 * GYRO_PERIOD:.4e}
-npoiper2 = 16384
+trace_time = {{time:.4e}}
+ntimstep = {{ntimstep}}
+npoiper2 = {{steps}}
 deterministic = .True.
 contr_pp = -1d10
 /
 """
 
 
-def main():
-    simple_x, chartmap = str(Path(sys.argv[1]).resolve()), Path(sys.argv[2]).resolve()
+def check_step_limit(simple_x, chartmap):
+    v = np.sqrt(2 * ENERGY_EV * 1.6022e-12 / M_ALPHA)
+    limit = 2 * np.pi * R0 * Q_ALPHA * B0 / (0.9165 * M_ALPHA * v * C)
+    span = RHO_GC * A / R0
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "chartmap.nc").symlink_to(chartmap)
-        (work / "simple.in").write_text(CONFIG)
+        (work / "simple.in").write_text(CONFIG.format(
+            steps=256, time=1e-4, ntimstep=2))
+        proc = subprocess.run([simple_x, "simple.in"], cwd=work, text=True, timeout=600,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    named = re.search(r"orbit_model=7 .*set npoiper2 >= (\d+)", proc.stdout)
+    assert proc.returncode != 0 and named, proc.stdout[-3000:]
+    assert 0.99 * limit / (1 + span) < int(named.group(1)) < 1.01 * limit / (1 - span) + 1, \
+        f"{named.group(0)}, expected {limit:.0f} at B0"
+
+
+def main():
+    simple_x, chartmap = str(Path(sys.argv[1]).resolve()), Path(sys.argv[2]).resolve()
+    check_step_limit(simple_x, chartmap)
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        (work / "chartmap.nc").symlink_to(chartmap)
+        (work / "simple.in").write_text(CONFIG.format(
+            steps=16384, time=1.2 * GYRO_PERIOD, ntimstep=10000))
         proc = subprocess.run([simple_x, "simple.in"], cwd=work,
                               capture_output=True, text=True, timeout=600)
         assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-1500:]
