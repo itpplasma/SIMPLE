@@ -203,7 +203,7 @@ module params
     integer :: ntimstep = 10000, npoiper = 100, n_e = 2
     !> Steps per path length 2 pi R0 at full speed, 0 = chosen from the field and step_error
     integer :: npoiper2 = 0
-    !> Accepted relative error of the bounce frequency if npoiper2 = 0. 0 = half the largest
+    !> Accepted relative error of bounce frequency and energy if npoiper2 = 0. 0 = half the largest
     !> statistical error of a loss fraction, 1/(4 sqrt(ntestpart))
     real(dp) :: step_error = 0d0
     integer, parameter :: DEFAULT_STEPS = 256

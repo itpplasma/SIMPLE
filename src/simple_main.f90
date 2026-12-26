@@ -417,7 +417,8 @@ contains
 
     !> Steps per path length 2 pi R0 of a run with npoiper2 = 0 whose limit is min_steps.
     integer function automatic_steps(min_steps) result(steps)
-        use gc_step_check, only: step_margin
+        use gc_step_check, only: step_margin, resonance_free_steps
+        use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: DEFAULT_STEPS, ntv_tally, step_error
         ! A passing particle then moves by at most 1/5 of a radian around the torus per step.
         integer, parameter :: FEWEST = 32
@@ -428,7 +429,8 @@ contains
         ! 1/N**2, is half the statistical error sqrt(f (1 - f)/n) <= 1/(2 sqrt(n)).
         error = step_error
         if (error <= 0.0_dp) error = 0.25_dp/sqrt(real(ntestpart, dp))
-        steps = max(FEWEST, ceiling(step_margin(error)*min_steps))
+        steps = max(FEWEST, ceiling(step_margin(error)*min_steps), &
+                    resonance_free_steps(error, trace_time*v0, nper, 1d2*rmajor))
         ! Walls are hit between two steps, and classifiers and tallies count single steps.
         if (.not. whole_traces_suffice() .or. startmode == 8 .or. ntv_tally) &
             steps = max(steps, DEFAULT_STEPS)

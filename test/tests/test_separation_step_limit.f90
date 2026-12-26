@@ -2,10 +2,12 @@ program test_separation_step_limit
     !> Two markers that start 1e-12 apart stay together at the step limit of Meiss and Albert
     !> coordinates and do not at three times that step, where the midpoint map is chaotic.
     !> Field lines are straight in canonical flux and Boozer coordinates, so the rate is 0.
+    !> The steps that avoid resonances follow from one harmonic of the field.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use field_can_mod, only: field_can_t, ref_to_integ
-    use gc_step_check, only: MAX_STEP_SEPARATION, max_bounce_rate, max_separation_rate
-    use magfie_sub, only: ALBERT, BOOZER, CANFLUX, init_magfie, MEISS
+    use gc_step_check, only: MAX_STEP_SEPARATION, max_bounce_rate, &
+                             max_separation_rate, resonance_free_steps
+    use magfie_sub, only: ALBERT, BOOZER, CANFLUX, init_magfie, magfie, MEISS
     use new_vmec_stuff_mod, only: nper, rmajor
     use orbit_symplectic, only: advance_symplectic_with_retry, orbit_timestep_sympl, &
                                 symplectic_integrator_t
@@ -17,6 +19,8 @@ program test_separation_step_limit
     implicit none
 
     integer, parameter :: MIDPOINT = 3, SYSTEMS(4) = [CANFLUX, BOOZER, MEISS, ALBERT]
+    integer, parameter :: HARMONIC = 40
+    real(dp), parameter :: AMPLITUDE = 1.0e-6_dp, LENGTH = 1.0e3_dp
     type(tracer_t) :: norb
     real(dp) :: rate, bounce, limit, at_limit, above
     integer :: i
@@ -42,6 +46,7 @@ program test_separation_step_limit
         if (at_limit > 1.0e-9_dp) error stop 'the step limit admits chaotic steps'
         if (above < 1.0e-6_dp) error stop 'the step limit is much too strict'
     end do
+    call check_resonance
 
 contains
 
@@ -71,4 +76,58 @@ contains
             if (status == 0) distance = max(distance, abs(a%z(1) - b%z(1)))
         end do
     end function largest_distance
+
+    !> The energy error of steps in resonance with the harmonic 40, summed step by step for
+    !> particles of all pitches, is the one at which more than 40 steps per turn are needed.
+    subroutine check_resonance
+        integer, parameter :: STEPS = 39, COUNT = 1000, PITCHES = 20000
+        real(dp) :: phase, pitch, change, square, path, error
+        integer :: i, j, at_turn, below, above
+
+        path = COUNT*twopi*LENGTH/STEPS
+        square = 0.0_dp
+        !$omp parallel do private(pitch, phase, change, j) reduction(+:square)
+        do i = 1, PITCHES
+            pitch = (i - 0.5_dp)/PITCHES
+            phase = twopi*HARMONIC*pitch/STEPS
+            change = 0.0_dp
+            do j = 1, COUNT
+                change = change + 2.0_dp*AMPLITUDE*phase*sin(j*phase + i)
+            end do
+            square = square + change**2/PITCHES
+        end do
+        !$omp end parallel do
+        error = sqrt(square)
+
+        magfie => one_harmonic
+        ref_to_integ => same_coordinates
+        below = resonance_free_steps(1.1_dp*error, path, 1, LENGTH)
+        above = resonance_free_steps(0.9_dp*error, path, 1, LENGTH)
+        at_turn = resonance_free_steps(0.9_dp*error, path, 1, 2.0_dp*LENGTH)
+        print *, 'resonance with harmonic 40: steps', below, above, at_turn
+        if (below > 2) error stop 'an accepted resonance costs steps'
+        if (above <= HARMONIC .or. above > HARMONIC + 1) error stop &
+            'the steps do not avoid the resonance'
+        ! Steps are counted for the length 2 pi R.
+        if (abs(at_turn - 2*above) > 1) error stop 'the length of a turn is ignored'
+    end subroutine check_resonance
+
+    subroutine one_harmonic(x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
+        real(dp), intent(in) :: x(3)
+        real(dp), intent(out) :: bmod, sqrtg, bder(3), hcovar(3), hctrvr(3), hcurl(3)
+
+        bmod = 1.0_dp
+        sqrtg = 1.0_dp
+        bder = 0.0_dp
+        hcurl = 0.0_dp
+        hcovar = [0.0_dp, 0.0_dp, LENGTH*(1.0_dp + AMPLITUDE*cos(HARMONIC*x(3)))]
+        hctrvr = [0.0_dp, 0.0_dp, 1.0_dp/hcovar(3)]
+    end subroutine one_harmonic
+
+    subroutine same_coordinates(xfrom, xto)
+        real(dp), intent(in) :: xfrom(3)
+        real(dp), intent(out) :: xto(3)
+
+        xto = xfrom
+    end subroutine same_coordinates
 end program test_separation_step_limit

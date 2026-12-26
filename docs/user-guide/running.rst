@@ -37,8 +37,8 @@ Key                           Default         Meaning
                                               interval 10), resolves early losses
 ``npoiper2``                  0               steps per path length :math:`2\pi R_0` at
                                               speed :math:`v_0`, 0 = chosen from the field
-``step_error``                0               accepted relative error of the bounce
-                                              frequency for ``npoiper2 = 0``,
+``step_error``                0               accepted relative error of bounce frequency
+                                              and energy for ``npoiper2 = 0``,
                                               0 = :math:`1/(4\sqrt{N})` for :math:`N` markers
 ``contr_pp``                  ``-1d0``        markers with :math:`\kappa \le` ``contr_pp``
                                               (deeply passing) count as confined untraced

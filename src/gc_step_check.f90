@@ -15,7 +15,8 @@ module gc_step_check
     implicit none
     private
     public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
-    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate, step_margin
+    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate, step_margin, &
+              resonance_free_steps
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
@@ -44,6 +45,64 @@ contains
         step_margin = max(1.0_dp, MAX_STEP_RATE*sqrt((1.0_dp + 3.0_dp*error) &
                                                      /(12.0_dp*error)))
     end function step_margin
+
+    !> Smallest number of steps per turn for which steps in resonance with harmonics of the
+    !> field change the energy of passing particles by at most the fraction error in the root
+    !> mean square over all pitches p = |v_par|/v, over a trace of the length path (cm).
+    !>
+    !> With dl/dphi = L (1 + sum a_K cos(K phi)) along a field line, the harmonic K changes the
+    !> energy at the relative rate 2 a_K K v p/L. One step advances its phase by
+    !> 2 pi p K/N. Its changes average out unless this is a multiple of 2 pi, which needs K >= N.
+    !> The mean over p of the squared sum over the steps of a trace is at most
+    !> 4 pi (path/L) sum_{K >= N} K a_K**2.
+    integer function resonance_free_steps(error, path, nfp, rmajor_cm) result(steps)
+        use field_can_mod, only: ref_to_integ
+        use fortnum_fft, only: fft_r2c
+        real(dp), intent(in) :: error, path, rmajor_cm
+        integer, intent(in) :: nfp
+        integer, parameter :: TURNS = 16, PER_TURN = 512, NLINE = 10, N = TURNS*PER_TURN
+        real(dp), parameter :: PI = acos(-1.0_dp), DPHI = 2.0_dp*PI/PER_TURN
+        real(dp) :: x(3), k1(3), k2(3), k3(3), k4(3), length(N), window(N), mean, total
+        complex(dp) :: c(N/2 + 1)
+        integer :: i, j
+
+        window = [(sin(PI*(i - 0.5_dp)/N)**4, i=1, N)]
+        steps = 1
+        !$omp parallel do private(x, k1, k2, k3, k4, length, mean, total, c, i) &
+        !$omp reduction(max:steps)
+        do j = 1, NLINE
+            call ref_to_integ([0.1_dp + 0.2_dp*mod(j - 1, 5), 2.4_dp*j, &
+                               2.0_dp*PI*j/(NLINE*nfp)], x)
+            do i = 1, N
+                k1 = direction(x)
+                length(i) = 1.0_dp/abs(k1(3))
+                k1 = k1/k1(3)
+                k2 = per_angle(x + 0.5_dp*DPHI*k1)
+                k3 = per_angle(x + 0.5_dp*DPHI*k2)
+                k4 = per_angle(x + DPHI*k3)
+                x = x + DPHI*(k1 + 2.0_dp*(k2 + k3) + k4)/6.0_dp
+            end do
+            mean = sum(length)/N
+            call fft_r2c(window*(length/mean - 1.0_dp), c)
+            total = 0.0_dp
+            do i = N/2, TURNS, -1
+                total = total + 16.0_dp*PI*path/mean*i/TURNS*abs(c(i + 1))**2 &
+                        /(N*sum(window**2))
+                if (total > error**2) exit
+            end do
+            ! The harmonic i/TURNS is in resonance with that many steps of the length mean.
+            steps = max(steps, ceiling((i + 1)*rmajor_cm/(TURNS*mean)))
+        end do
+        !$omp end parallel do
+    end function resonance_free_steps
+
+    function per_angle(x) result(slope)
+        real(dp), intent(in) :: x(3)
+        real(dp) :: slope(3)
+
+        slope = direction(x)
+        slope = slope/slope(3)
+    end function per_angle
 
     !> Largest h omega of RK4 for a trace over the phase omega T. RK4 multiplies the energy of
     !> an oscillation by 1 - (h omega)**6/72 + ... per step, omega T (h omega)**5/72 in total.
