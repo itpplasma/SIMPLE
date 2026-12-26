@@ -1023,12 +1023,14 @@ contains
         write (unit, '(a)') '# time (s), lost fraction, its lower and upper 95 % '// &
             'limit, change by '//cause//', standard error of the change'
         do i = 1, size(time)
-            ! Wilson interval, which holds for few losses as well.
+            ! Wilson interval, which holds for few losses as well. It contains the lost
+            ! fraction, also after rounding.
             middle = (lost(i) + 0.5_dp*Z**2/n)/(1.0_dp + Z**2/n)
             width = Z*sqrt(lost(i)*(1.0_dp - lost(i))/n + (0.5_dp*Z/n)**2)/ &
                     (1.0_dp + Z**2/n)
-            write (unit, '(6es15.6)') time(i), lost(i), max(middle - width, 0.0_dp), &
-                min(middle + width, 1.0_dp), change(i), spread(i)
+            write (unit, '(6es15.6)') time(i), lost(i), &
+                min(max(middle - width, 0.0_dp), lost(i)), &
+                max(min(middle + width, 1.0_dp), lost(i)), change(i), spread(i)
         end do
         close (unit)
         call keep_loss_error(file(:index(file, '.') - 1), cause, time, change, spread)
