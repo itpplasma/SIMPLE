@@ -351,7 +351,7 @@ module params
         old_axis_healing_boundary, axis_healing_power_law, rho_axis_heal, &
         axis_healing, s_axis_heal, axis_healing_polyfit_degree, &
         am1, am2, Z1, Z2, &
-        densi1, densi2, tempi1, tempi2, tempe, &
+        densi1, densi2, tempi1, tempi2, tempe, &  ! no effect, see &profiles
         batch_size, ran_seed, particle_index_offset, reuse_batch, &
         field_input, coord_input, profile_label_file, &
         marker_weight_file, &
@@ -576,6 +576,10 @@ contains
                 'drag_only or lorentz_nustar'
         end select
         if (collision_interval < 0) error stop 'collision_interval must be nonnegative'
+        ! The background plasma comes from &profiles alone.
+        if (swcoll .and. (any([densi1, densi2] /= 0.5e14_dp) .or. &
+                          any([tempi1, tempi2, tempe] /= 1.0e4_dp))) error stop &
+            'densi1, densi2, tempi1, tempi2 and tempe have no effect: use &profiles'
         select case (trim(collision_scheme))
         case ('adaptive')
             if (trim(collision_noise) /= 'random') &

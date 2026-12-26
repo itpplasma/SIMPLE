@@ -24,9 +24,9 @@ ns_tp = 5                ! spline order for 3D quantities over theta and phi
 multharm = 5             ! angular grid factor (n_grid=multharm*n_harm_max where n_harm_max - maximum Fourier index
 isw_field_type = 2       ! -1: Testing, 0: Canonical, 1: VMEC, 2: Boozer, 3: Meiss, 4: Albert
 generate_start_only = .False. ! If .True., only initialisation is done and particle coordinates are written to file, SIMPLE does not run.
-startmode = 1            !  mode for initial conditions: 
+startmode = 1            !  mode for initial conditions:
 !                         1=only on one fieldline ("local"),
-!                         2=read and run, 
+!                         2=read and run,
 !                         3=read ANTS and run
 !                         4=read and run a batch,
 !                         5=distribute in volume ("global")
@@ -46,11 +46,7 @@ am1 = 2.0d0,             ! atomic mass of the first background species for colli
 am2 = 3.0d0,             ! atomic mass of the second background species for collisions
 Z1 = 1.0d0,              ! charge number of the first background species for collisions
 Z2 = 1.0d0,              ! charge number of the second background species for collisions
-densi1 = 0.5d14,         ! density of the first background species for collisions (cm^-3)
-densi2 = 0.5d14,         ! density of the second background species for collisions (cm^-3)
-tempi1 = 1.0d4,          ! temperature of the first background species for collisions (eV)
-tempi2 = 1.0d4,          ! temperature of the second background species for collisions (eV)
-tempe = 1.0d4            ! electron temperature for collisions (eV)
+                         ! densities and temperatures: namelist profiles, see examples/simple_full.in
 deterministic = .True.  ! if .True. put seed for the same random walk
 old_axis_healing = .True.  ! How to heal VMEC axis. Leave .True. until new version is fully tested.
 old_axis_healing_boundary = .True.  ! How to heal VMEC axis. Leave .True. until new version is fully tested.
