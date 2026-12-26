@@ -1274,7 +1274,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
             LABELS "gpu;python;collisions"
             RESOURCE_LOCK gpu)
     endif()
-    foreach(PATH_NAME IN LISTS COLLISION_PATHS)
+    foreach(PATH_NAME IN LISTS COLLISION_PATHS ITEMS double)
         add_test(NAME test_energy_drift_${PATH_NAME}
             COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/test_energy_drift.py

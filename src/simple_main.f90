@@ -146,6 +146,7 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     integer, parameter :: RECOVERY_STEP_TOROIDAL = 2
     integer, parameter :: RECOVERY_STEP_FULL_ORBIT = 3
     real(dp), parameter :: MOMENTUM_SANITY_FRACTION = 0.005_dp
+    ! Wide enough for the energy oscillation of the first-order methods.
     real(dp), parameter :: SYMPLECTIC_JUMP_FRACTION = 0.2_dp
 
     type :: rk_recovery_state_t
@@ -3460,6 +3461,7 @@ contains
     subroutine validate_symplectic_endpoint(si_start, anorb, z_start, &
                                z_candidate, z, event_fraction, ierr, reference_boundary)
         use field_can_mod, only: get_val
+        use orbit_symplectic_base, only: MIDPOINT
 
         type(symplectic_integrator_t), intent(in) :: si_start
         type(tracer_t), intent(in) :: anorb
@@ -3469,7 +3471,7 @@ contains
         integer, intent(out) :: ierr
         logical, intent(out) :: reference_boundary
         type(field_can_t) :: endpoint_field
-        real(dp) :: z_physical(5), pphi, momentum_reference
+        real(dp) :: z_physical(5), x_reference(3), pphi, momentum_reference
         integer :: momentum_ierr
 
         ierr = 0
@@ -3500,6 +3502,14 @@ contains
         momentum_ierr = 0
         call validate_rk_state(z_start, z_physical, momentum_ierr, &
                                momentum_reference, SYMPLECTIC_JUMP_FRACTION)
+        ! Next to the axis the equations of a step have several solutions. Those that
+        ! change the energy within one step are not the orbit. Elsewhere the energy may
+        ! oscillate by more.
+        if (integmode >= MIDPOINT .and. radial_electric_potential_slope == 0.0_dp) then
+            call integ_to_ref(z_start(1:3), x_reference)
+            if (x_reference(1) < RK_AXIS_ENTER) call validate_rk_state(z_start, &
+                                                  z_physical, momentum_ierr, z_start(4))
+        end if
         if (momentum_ierr /= 0) then
             z = z_start
             ierr = momentum_ierr
