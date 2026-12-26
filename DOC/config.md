@@ -99,7 +99,7 @@ prints the mean error of $|B|$, relative, and that of the parallel drift $\rho\,
 with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$. In
 flux and Boozer coordinates the grid of the angles is as fine as the radial drift needs: SIMPLE starts from `multharm`
 nodes per VMEC mode and adds nodes until splines through half of them reproduce the derivative of $|B|$ along the angles
-within 1 % (root mean square, mean over eight surfaces). At high $\beta$ these angles are compressed. With
+within 0.2 % (root mean square, mean over eight surfaces). At high $\beta$ these angles are compressed. With
 `multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
 low. The grid stops at eight times its first size, with a warning. Meiss coordinates (`isw_field_type = 3`) are not
 compressed. Increase `multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`,
