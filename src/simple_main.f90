@@ -883,7 +883,7 @@ contains
         real(dp), allocatable :: draw(:), before(:), time(:)
         !> Markers lost and unresolved before and now.
         real(dp), dimension(ntimstep) :: lost_old, wrong_old, lost_new, wrong_new
-        real(dp), dimension(ntimstep) :: fraction, change, variance
+        real(dp), dimension(ntimstep) :: fraction, change, variance, unresolved
         integer :: i, new, never
 
         ! The counts of all ranks, which only root has.
@@ -911,12 +911,14 @@ contains
             weight = 1.0_dp
             if (.not. (lost(i) .or. wrong(i))) weight = 1.0_dp/CONFINED_PART
             new = never
-            if (orbit_exit_code(i) /= ORBIT_EXIT_COMPLETED) &
+            if (orbit_exit_code(i) == ORBIT_EXIT_LCFS) then
                 new = first_not_before(times_lost(i))
-            if (orbit_exit_code(i) == ORBIT_EXIT_LCFS) &
                 call add(lost_new, new, never, weight)
-            if (orbit_exit_code(i) >= ORBIT_EXIT_NUMERICAL_DOMAIN) &
+            else if (orbit_exit_code(i) >= ORBIT_EXIT_NUMERICAL_DOMAIN) then
+                ! Unresolved markers have no time, see below.
+                new = 1
                 call add(wrong_new, new, never, weight)
+            end if
             ! The part of the run in which the state of the marker differs.
             if (lost(i)) then
                 call add(lost_new, first_not_before(before(i)), never, -1.0_dp)
@@ -929,6 +931,10 @@ contains
         end do
         call mpi_reduce_sum_r64(lost_new, ntimstep)
         call mpi_reduce_sum_r64(wrong_new, ntimstep)
+        ! The time dependence without the weights.
+        unresolved = unresolved_orbits
+        call mpi_reduce_sum_r64(unresolved, ntimstep)
+        wrong_new = wrong_new*unresolved/max(unresolved(ntimstep), 1.0_dp)
         call mpi_reduce_sum_r64(variance, ntimstep)
         lost_new = lost_old + lost_new
         fraction = lost_old/max(ntestpart - wrong_old, 1.0_dp)
