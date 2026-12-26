@@ -69,10 +69,12 @@ program test_magfie_gc_tables
         chart%rho_convention = UNKNOWN
     end select
     call build_gc_tables_coils(raw%coils, chart, coarse)
-    if (any(abs(table_error(coarse) - err_coarse) > 0.0_dp)) error stop &
+    if (.not. all(abs(table_error(coarse) - err_coarse) <= 0.0_dp)) error stop &
         'geometric-radius chart tables differ'
-    if (minval(err_coarse/err_fine) < 2.5_dp) error stop 'tables do not converge'
-    if (maxval(err_fine) > 5.0e-3_dp) error stop 'tables too far from the exact field'
+    ! Written so that NaN fails.
+    if (.not. all(err_coarse/err_fine >= 2.5_dp)) error stop 'tables do not converge'
+    if (.not. all(err_fine <= 5.0e-3_dp)) error stop &
+        'tables too far from the exact field'
     call check_axis_sqrtg(coarse)
     print *, 'PASSED: guiding-centre tables converge to the exact coil field'
 
@@ -95,12 +97,12 @@ contains
                 call exact_quantities(x, qe)
                 call evaluate_gc_tables(tab, x, q(1), q(2), q(3:5), q(6:8), q(9:11), &
                                         q(12:14))
-                if (abs(q(2)/qe(2) - 1) > 1.0e-12_dp) then
+                if (.not. abs(q(2)/qe(2) - 1) <= 1.0e-12_dp) then
                     print *, 'rho, theta, zeta', x, ' sqrt(g) table, chart', q(2), qe(2)
                     error stop 'sqrt(g) near the axis differs from the chart'
                 end if
-                err = maxval(abs(q(9:14) - qe(9:14)))/maxval(abs(qe(9:14)))
-                if (err > 0.05_dp) then
+                err = sum(abs(q(9:14) - qe(9:14)))/maxval(abs(qe(9:14)))
+                if (.not. err <= 0.05_dp) then
                     print *, 'rho, theta, zeta', x, ' h^j, curl relative error', err
                     error stop 'h^j or (curl h)^j near the axis too far from exact'
                 end if
@@ -130,7 +132,7 @@ contains
                                     q(9:11), q(12:14))
             ! compare the regular products, as tabulated
             q(9:14) = q(2)*q(9:14)
-            err = max(err, abs(q - regular(exact(:, i)))/regular_scale())
+            err = worst(err, abs(q - regular(exact(:, i)))/regular_scale())
         end do
     end function table_error
 
@@ -143,9 +145,16 @@ contains
             call magfie_splined_refcoords(splined, u(:, i), q(1), q(2), q(3:5), &
                                           q(6:8), q(9:11), q(12:14))
             q(9:14) = q(2)*q(9:14)
-            err = max(err, abs(q - regular(exact(:, i)))/regular_scale())
+            err = worst(err, abs(q - regular(exact(:, i)))/regular_scale())
         end do
     end function route_error
+
+    !> The larger value, or NaN if one is NaN; max may drop it.
+    elemental real(dp) function worst(a, b)
+        real(dp), intent(in) :: a, b
+
+        worst = merge(a, b, a > b .or. a /= a)
+    end function worst
 
     pure function regular(q) result(r)
         real(dp), intent(in) :: q(GC_COUNT)

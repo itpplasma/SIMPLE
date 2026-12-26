@@ -39,8 +39,8 @@ program test_gc_tables_selection
     call init_field(norb, 'wout_ncsx.nc', 5, 5, 3, 0)
     if (.not. gc_tables%initialized) error stop 'frozen-current file: no tables'
     call sample(from_frozen)
-    if (any(abs(from_frozen - from_coils) > 1.0e-10_dp*abs(from_coils) + &
-            1.0e-12_dp*maxval(abs(from_coils)))) then
+    if (.not. all(abs(from_frozen - from_coils) <= 1.0e-10_dp*abs(from_coils) + &
+                  1.0e-12_dp*maxval(abs(from_coils)))) then
         print *, maxval(abs(from_frozen - from_coils))
         error stop 'frozen-current and coil tables differ'
     end if
