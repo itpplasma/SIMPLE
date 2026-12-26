@@ -2,15 +2,13 @@ program test_canflux_threads
     use, intrinsic :: iso_fortran_env, only: dp => real64
 !$  use omp_lib, only: omp_set_dynamic, omp_set_num_threads, omp_get_num_threads
     use simple, only: init_vmec
-    use field, only: vmec_field_t, create_vmec_field
-    use get_can_sub, only: get_canonical_coordinates_with_field, can_to_vmec
+    use get_can_sub, only: get_canonical_coordinates, can_to_vmec
     use field_can_flux, only: eval_field_can
     use field_can_base, only: field_can_t
 
     implicit none
 
     integer, parameter :: npoints = 256, nthreads = 4
-    type(vmec_field_t) :: vmec_field
     real(dp) :: serial(7, npoints), threaded(7, npoints), rebuilt(7, npoints)
     real(dp) :: field_period
     integer :: i, observed_threads
@@ -18,8 +16,7 @@ program test_canflux_threads
 !$  call omp_set_dynamic(.false.)
 !$  call omp_set_num_threads(1)
     call init_vmec('wout.nc', 5, 5, 3, field_period)
-    call create_vmec_field(vmec_field)
-    call get_canonical_coordinates_with_field(vmec_field)
+    call get_canonical_coordinates
     do i = 1, npoints
         call sample(i, serial(:, i))
     end do
@@ -42,7 +39,7 @@ program test_canflux_threads
     end if
 
 !$  call omp_set_num_threads(nthreads)
-    call get_canonical_coordinates_with_field(vmec_field)
+    call get_canonical_coordinates
     do i = 1, npoints
         call sample(i, rebuilt(:, i))
     end do

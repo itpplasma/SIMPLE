@@ -30,7 +30,7 @@ program test_fo_boris
   use, intrinsic :: iso_fortran_env, only: dp => real64
   use parmot_mod, only: ro0
     use simple, only: init_params, init_fo, orbit_timestep_fo, &
-                      orbit_timestep_fo_bridge, tracer_t
+                      tracer_t
   use simple_main, only: init_field
     use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_step_rkng, &
                               fo_step_rkng_adaptive, &
@@ -42,7 +42,6 @@ program test_fo_boris
                       orbit_model, ORBIT_GC, ORBIT_CPP_BORIS
   use velo_mod, only: isw_field_type
   use magfie_sub, only: BOOZER, magfie_refcoords, magfie_vmec
-  use alpha_lifetime_sub, only: toroidal_regularized_position_map
   use field_can_mod, only: integ_to_ref, ref_to_integ
   use boozer_coordinates_mod, only: use_B_r, use_del_tp_B
   use boozer_sub, only: get_boozer_coordinates
@@ -69,8 +68,6 @@ program test_fo_boris
   ! Jacobian flips the field while Boris still conserves energy, so check it here.
   call check_covariant_basis_convention(nfail)
   call check_reference_fallback_field(nfail)
-  call check_reference_axis_bridge(nfail)
-  call check_toroidal_position_map(nfail)
     call check_full_orbit_wrapper_success(nfail)
     call check_cpp_min_steps(nfail)
     call check_stellarator_asymmetry(nfail)
@@ -141,25 +138,6 @@ contains
                    all(ieee_is_finite(z)), nfail)
     end subroutine check_full_orbit_wrapper_success
 
-  subroutine check_reference_axis_bridge(nfail)
-    integer, intent(inout) :: nfail
-    real(dp) :: z(5), x_reference(3)
-    integer :: ierr
-
-    x_reference = [0.01_dp, 0.7_dp, 0.2_dp]
-    call ref_to_integ(x_reference, z(1:3))
-    z(4:5) = [1.0_dp, 0.2_dp]
-    call orbit_timestep_fo_bridge(norb%fo, z, dtaumin, ierr)
-    call check('native-reference axis bridge succeeds', ierr == 0, nfail)
-    if (ierr /= 0) return
-    call integ_to_ref(z(1:3), x_reference)
-    call check('native-reference axis bridge stays finite', &
-      all(ieee_is_finite(x_reference)) .and. all(ieee_is_finite(z(4:5))), &
-      nfail)
-    call check('native-reference axis bridge preserves momentum shell', &
-      z(4) == 1.0_dp, nfail)
-  end subroutine check_reference_axis_bridge
-
   subroutine check_reference_fallback_field(nfail)
     integer, intent(inout) :: nfail
     real(dp), parameter :: x(3) = [0.36_dp, 0.7_dp, 0.2_dp]
@@ -181,29 +159,6 @@ contains
     call check('generic fallback field derivatives match VMEC', &
       relative_derivative_error < 1.0e-4_dp, nfail)
   end subroutine check_reference_fallback_field
-
-  subroutine check_toroidal_position_map(nfail)
-    integer, intent(inout) :: nfail
-    real(dp), parameter :: x(3) = [0.36_dp, 0.7_dp, 0.2_dp]
-    real(dp) :: x_regular(3), x_roundtrip(3), displacement, closure
-    integer :: ierr
-
-    call toroidal_regularized_position_map(x, 0.5_dp, 1, x_regular, ierr)
-    call check('toroidal position map succeeds', ierr == 0, nfail)
-    if (ierr /= 0) return
-    call toroidal_regularized_position_map(x_regular, 0.5_dp, -1, &
-      x_roundtrip, ierr)
-    call check('inverse toroidal position map succeeds', ierr == 0, nfail)
-    if (ierr /= 0) return
-    displacement = maxval(abs(x_regular - x))
-    closure = maxval(abs(x_roundtrip - x))
-    print '(a,es10.2,a,es10.2)', '  toroidal map displacement=', displacement, &
-      ' first-order closure=', closure
-    call check('toroidal position map leaves phi unchanged', &
-      x_regular(3) == x(3) .and. x_roundtrip(3) == x(3), nfail)
-    call check('toroidal position map closes to first order', &
-      closure < max(0.01_dp*displacement, 1.0e-10_dp), nfail)
-  end subroutine check_toroidal_position_map
 
   ! accept_or_fail must LOCATE (FO_OK) a marker that clamped to the edge while its warm
   ! guess was already near the edge -- a genuine LCFS exit, so fo_to_gc can flag the

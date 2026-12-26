@@ -30,7 +30,7 @@ program test_chartmap_wall_losses
 !$  use omp_lib, only: omp_get_max_threads
     use wall_loss_chart, only: chartmap_coords
     use netcdf
-    use simple, only: init_vmec
+    use simple, only: init_vmec, orbit_timestep_gc_sympl
     use util, only: twopi
     use new_vmec_stuff_mod, only: nper
     use magfie_sub, only: init_magfie, VMEC, BOOZER, MEISS, REFCOORDS, &
@@ -38,7 +38,7 @@ program test_chartmap_wall_losses
     use alpha_lifetime_sub, only: orbit_timestep_axis
     use parmot_mod, only: ro0, rmu
     use orbit_symplectic_base, only: symplectic_integrator_t, MIDPOINT
-    use orbit_symplectic, only: orbit_sympl_init, orbit_timestep_sympl
+    use orbit_symplectic, only: orbit_sympl_init
     use field_can_mod, only: field_can_t, eval_field => evaluate
     use field_vmec, only: vmec_field_t, create_vmec_field
     use field_splined, only: splined_field_t, create_splined_field
@@ -229,6 +229,7 @@ program test_chartmap_wall_losses
     print *, 'Mode 6: Boozer canonical coordinates (MIDPOINT)'
     call get_boozer_coordinates
     call field_can_from_id(BOOZER)
+    call init_magfie(BOOZER)
     call cpu_time(t_start)
     call trace_particles_boozer_sympl(z0, loss_times_boozer_mid, loss_pos_boozer_mid, &
                                       lost_step_boozer_mid)
@@ -571,11 +572,12 @@ contains
             f%vpar = z5(4)*z5(5)*sqrt(2.0_dp)
             z(1:3) = z5(1:3)
             z(4) = f%vpar*f%hph + f%Aph/f%ro0
+            integ%pabs = z5(4)
             call orbit_sympl_init(integ, f, z, dtau_sympl, 1, 1.0e-12_dp, MIDPOINT)
 
             do j = 1, n_steps
                 ierr = 0
-                call orbit_timestep_sympl(integ, f, ierr)
+                call orbit_timestep_gc_sympl(integ, f, ierr)
                 if (ierr /= 0 .or. integ%z(1) >= 1.0_dp) then
                     loss_times(i) = real(j, dp)*dtau/v0_alpha
                     call boozer_to_vmec(integ%z(1), integ%z(2), integ%z(3), &
@@ -632,12 +634,13 @@ contains
             f%vpar = z5(4)*z5(5)*sqrt(2.0_dp)
             z(1:3) = z5(1:3)
             z(4) = f%vpar*f%hph + f%Aph/f%ro0
+            integ%pabs = z5(4)
             call orbit_sympl_init(integ, f, z, dtau_sympl, ntau_substeps, &
                                   1.0e-12_dp, MIDPOINT)
 
             do j = 1, n_steps
                 ierr = 0
-                call orbit_timestep_sympl(integ, f, ierr)
+                call orbit_timestep_gc_sympl(integ, f, ierr)
                 if (ierr /= 0 .or. integ%z(1) >= 1.0_dp) then
                     loss_times(i) = real(j, dp)*dtau/v0_alpha
                     call integ_to_ref(integ%z(1:3), x_ref)
@@ -692,12 +695,13 @@ contains
             f%vpar = z5(4)*z5(5)*sqrt(2.0_dp)
             z(1:3) = z5(1:3)
             z(4) = f%vpar*f%hph + f%Aph/f%ro0
+            integ%pabs = z5(4)
             call orbit_sympl_init(integ, f, z, dtau_sympl, ntau_substeps, &
                                   1.0e-12_dp, MIDPOINT)
 
             do j = 1, n_steps
                 ierr = 0
-                call orbit_timestep_sympl(integ, f, ierr)
+                call orbit_timestep_gc_sympl(integ, f, ierr)
                 if (ierr /= 0 .or. integ%z(1) >= 1.0_dp) then
                     loss_times(i) = real(j, dp)*dtau/v0_alpha
                     call integ_to_ref(integ%z(1:3), x_ref)

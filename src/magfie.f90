@@ -105,8 +105,11 @@ end subroutine set_magfie_spectre_field
 
         radial_is_rho = .false.
         ierr = 0
-        if (associated(magfie, magfie_meiss)) then
-            ! choose_default_scaling makes the radius sqrt(s) or that of a rho chart.
+      if (associated(magfie, magfie_meiss) .or. associated(magfie, magfie_albert) .or. &
+            associated(magfie, magfie_spectre)) then
+            ! choose_default_scaling makes the radius sqrt(s) or that of a rho chart, that
+            ! of the Albert coordinates is the root of a flux, and so is that of the
+            ! innermost SPECTRE volume.
             radial_is_rho = .true.
             return
         end if

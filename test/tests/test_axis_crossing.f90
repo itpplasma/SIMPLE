@@ -1,8 +1,7 @@
 program test_axis_crossing
     !> Axis-crossing regression test for the symplectic Euler1 integrator
-    !> (issue #370): orbits that pass the magnetic axis must continue on the
-    !> opposite ray, (r, theta) -> (|r|, theta + pi), instead of being kicked
-    !> to r = 0.01 and random-walked out of the device.
+    !> (issue #370): orbits that pass the magnetic axis must go on beyond it
+    !> instead of being kicked to r = 0.01 and random-walked out of the device.
     !>
     !> A set of deeply trapped near-axis starts is traced on the Boozer field
     !> of the QA test equilibrium. Assertions, for every start:
@@ -10,20 +9,17 @@ program test_axis_crossing
     !>     losses),
     !>   - r stays inside [0, 1),
     !>   - the energy drift stays bounded.
-    !> The chart-switch operation is then checked directly for an interior
-    !> crossing and for a crossed radius outside the valid domain.
     use, intrinsic :: iso_fortran_env, only: dp => real64
-    use util, only: pi, twopi
+    use util, only: twopi
     use simple, only: tracer_t, init_sympl, init_params
-    use simple_main, only: init_field
-    use params, only: field_input, coord_input
+    use simple_main, only: init_field, macrostep
+    use params, only: field_input, coord_input, integmode, dtaumin, swcoll
+    use magfie_sub, only: init_magfie
     use new_vmec_stuff_mod, only: rmajor
-    use orbit_symplectic, only: orbit_timestep_sympl, apply_axis_chart_switch
-    use orbit_symplectic_base, only: symplectic_integrator_t, &
-        SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_OUTSIDE_DOMAIN
+    use orbit_symplectic_base, only: symplectic_integrator_t
     use field_can_mod, only: field_can_t, eval_field => evaluate, get_val
     use diag_counters, only: diag_counters_init, diag_counters_total, &
-                             EVT_R_NEGATIVE
+                             EVT_AXIS_STEP
     use velo_mod, only: isw_field_type
     use magfie_sub, only: BOOZER
 
@@ -43,11 +39,10 @@ program test_axis_crossing
     real(dp) :: z5(5)
     real(dp) :: r0(n_start), vpar0(n_start), th0(n_start)
     real(dp) :: rbig, dtau, h0, hdrift, rmin, hnow, hsum1, hsum2, hsec
-    real(dp) :: osc_tol, sec_tol, axis_radius, axis_theta
+    real(dp) :: osc_tol, sec_tol
     integer :: ierr, istart, kt, nh1, nh2, iphase, ksteps
-    integer(8) :: ncross0
-    integer(8) :: ncross
-    logical :: failed, crossed
+    integer(8) :: axis_steps, step
+    logical :: failed
 
     ! Mix of passing potato orbits (|vpar| large, small r: the orbit circles
     ! a drift-shifted center and sweeps through the axis) and deeply trapped
@@ -61,6 +56,9 @@ program test_axis_crossing
     coord_input = 'wout.nc'
     call init_field(norb, 'wout.nc', 5, 5, 5, 1)
     call init_params(norb, 2, 4, 3.5e6_dp, 256, 1, 1.0e-12_dp)
+    call init_magfie(BOOZER)
+    integmode = 1
+    swcoll = .false.
     call diag_counters_init
 
     rbig = rmajor*1.0e2_dp
@@ -80,6 +78,7 @@ program test_axis_crossing
         osc_tol = 1.0e-2_dp
         sec_tol = 1.0e-3_dp
     end if
+        dtaumin = dtau
     do istart = 1, n_start
         z5(1) = r0(istart)
         z5(2) = th0(istart)
@@ -96,8 +95,9 @@ program test_axis_crossing
         nh1 = 0
         nh2 = 0
 
+            step = 0
         do kt = 1, ksteps
-            call orbit_timestep_sympl(norb%si, norb%f, ierr)
+                call macrostep(norb, z5, step, ierr, 1)
             if (ierr /= 0) then
                 print *, 'FAIL: start', istart, 'lost at step', kt, &
                     ' z = ', norb%si%z
@@ -136,38 +136,16 @@ program test_axis_crossing
             end if
         end if
 
-        print '(a,i1,a,i2,a,es10.2,a,es10.2,a,es10.2,a,i12)', ' phase ', &
-            iphase, ' start ', istart, &
-            '  rmin = ', rmin, '  max|dH|/H = ', hdrift, '  sec = ', hsec, &
-            '  crossings so far = ', diag_counters_total(EVT_R_NEGATIVE)
+            print '(2(a,i0),3(a,es10.2),a,i0)', ' phase ', iphase, ' start ', istart, &
+                ' rmin ', rmin, ' max|dH|/H ', hdrift, ' sec ', hsec, &
+                ' steps beyond the axis ', diag_counters_total(EVT_AXIS_STEP)
     end do
     end do
 
-    ! A converged step beyond the polar-coordinate axis continues on the
-    ! opposite ray without changing the physical point.
-    ncross0 = diag_counters_total(EVT_R_NEGATIVE)
-    axis_radius = -2.0e-5_dp
-    axis_theta = 0.25_dp
-    call apply_axis_chart_switch(axis_radius, axis_theta, crossed, ierr)
-    if (.not. crossed .or. ierr /= SYMPLECTIC_STEP_OK &
-        .or. abs(axis_radius - 2.0e-5_dp) > epsilon(axis_radius) &
-        .or. abs(axis_theta - (0.25_dp + pi)) > epsilon(axis_theta)) then
-        print *, 'FAIL: axis chart switch', axis_radius, axis_theta, crossed, ierr
-        failed = .true.
-    end if
-
-    axis_radius = -1.01_dp
-    axis_theta = 0.5_dp
-    call apply_axis_chart_switch(axis_radius, axis_theta, crossed, ierr)
-    if (.not. crossed .or. ierr /= SYMPLECTIC_STEP_OUTSIDE_DOMAIN) then
-        print *, 'FAIL: crossed radius outside domain was accepted', &
-            axis_radius, crossed, ierr
-        failed = .true.
-    end if
-
-    ncross = diag_counters_total(EVT_R_NEGATIVE)
-    if (ncross /= ncross0 + 2) then
-        print *, 'FAIL: axis-crossing counter increment', ncross0, ncross
+    ! The starts are chosen to pass the axis.
+    axis_steps = diag_counters_total(EVT_AXIS_STEP)
+    if (axis_steps == 0) then
+        print *, 'FAIL: no orbit came to the axis'
         failed = .true.
     end if
 
@@ -175,7 +153,7 @@ program test_axis_crossing
         print *, 'TEST FAILED'
         error stop 1
     end if
-    print *, 'test_axis_crossing PASSED, crossings = ', ncross
+    print *, 'test_axis_crossing PASSED'
 
 contains
 

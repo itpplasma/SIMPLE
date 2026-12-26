@@ -12,14 +12,14 @@ module spectre_sympl_orbit
     use field_can_spectre, only: set_spectre_volume_lock
     use orbit_symplectic_base, only: symplectic_integrator_t, &
         symplectic_newton_warning_mode, symplectic_spectre_newton_warning_factor, &
-        SYMPLECTIC_STEP_OUTSIDE_DOMAIN
+                                    SYMPLECTIC_STEP_AXIS, SYMPLECTIC_STEP_OUTSIDE_DOMAIN
     use orbit_symplectic, only: orbit_timestep_sympl, orbit_sympl_init
     use spectre_fo_hybrid, only: spectre_fo_state_t, spectre_fo_enter, &
         spectre_fo_advance_until_exit, spectre_fo_radial_larmor, SPECTRE_FO_OK, &
                                  SPECTRE_FO_LOSS, SPECTRE_FO_OUTSIDE, &
                                  spectre_fo_smooth_interface
-    use params, only: spectre_fo_entry_larmor, spectre_outer_loss
-    use diag_counters, only: count_event, EVT_WARNING_STEP_SKIP
+    use params, only: spectre_fo_entry_larmor, spectre_outer_loss, relerr
+    use diag_counters, only: count_event, EVT_WARNING_STEP_SKIP, EVT_AXIS_STEP
 
     implicit none
     private
@@ -234,6 +234,8 @@ contains
             f0 = f
             si%dt = h_try
             call orbit_timestep_sympl(si, f, ierr_step)
+            if (ierr_step == SYMPLECTIC_STEP_AXIS) call step_at_axis(state, si, f, &
+                                                                     si0, f0, ierr_step)
 
             if (ierr_step == 0) then
                 if (step_teleported(si0, si, f)) then
@@ -392,9 +394,7 @@ contains
             direction = 1
         else if (si%z(1) < state%home_lo .or. &
                 (si%z(1) == state%home_lo .and. rho_start > state%home_lo)) then
-            ! home_lo = 0 is the coordinate axis, not an interface: the chart
-            ! flip (r, theta) -> (-r, theta + pi) inside the steppers handles
-            ! axis flybys (#370), so only real interfaces raise events here.
+            ! home_lo = 0 is the coordinate axis, not an interface.
             if (nint(state%home_lo) >= 1) then
                 boundary = .true.
                 iface = nint(state%home_lo)
@@ -726,6 +726,27 @@ contains
         pphi = p*lambda*sqrt2*f%hph + f%Aph/f%ro0
     end function recanon_pphi
 
+    !> Take the step si%dt from si0 and f0, which the polar chart is too curved for, in
+    !> Cartesian coordinates.
+    subroutine step_at_axis(state, si, f, si0, f0, ierr)
+        use alpha_lifetime_sub, only: orbit_timestep_axis
+        type(sympl_spectre_state_t), intent(in) :: state
+        type(symplectic_integrator_t), intent(inout) :: si
+        type(field_can_t), intent(inout) :: f
+        type(symplectic_integrator_t), intent(in) :: si0
+        type(field_can_t), intent(in) :: f0
+        integer, intent(out) :: ierr
+        real(dp) :: y(5), dtau
+
+        dtau = si%dt*sqrt2
+        call integrator_state(si0, f0, y)
+        call orbit_timestep_axis(y, dtau, dtau, relerr, ierr)
+        if (ierr /= 0) return
+        y(4) = si0%pabs
+        call recanonicalize(state, si, f, y)
+        call count_event(EVT_AXIS_STEP)
+    end subroutine step_at_axis
+
     pure function step_teleported(si0, si, f) result(bad)
         type(symplectic_integrator_t), intent(in) :: si0, si
         type(field_can_t), intent(in) :: f
@@ -742,15 +763,6 @@ contains
         if (bad) return
         bad = abs(f%H - si%pabs**2) > &
             max_relative_shell_defect*max(si%pabs**2, tiny(1.0_dp))
-        if (bad) return
-        ! The steppers commit a negative-radius Newton root as an axis chart
-        ! flip (r, theta) -> (|r|, theta + pi). Away from the axis a negative
-        ! root is a Newton divergence, not an axis crossing: a committed theta
-        ! jump of order pi at large radius is a teleport.
-        if (abs(si%z(2) - si0%z(2)) > 1.0_dp) then
-            bad = si%z(1) > 0.5_dp
-            if (bad) return
-        end if
     end function step_teleported
 
     subroutine recover_local_error(state, si, f, reason, budget, used, &

@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 MARKERS, TIME, BOUND = 256, 0.02, 5e-5
-AXIS_MARKERS, AXIS_TIME, AXIS_BOUND = 2048, 1e-4, 5e-3
+AXIS_MARKERS, AXIS_TIME, AXIS_BOUND = 2048, 1e-4, 1e-4
 CONFIG = """&config
 netcdffile = '{wout}'
 multharm = 5
@@ -65,12 +65,13 @@ def trace(simple_x, wout, kind, path, s, time):
 def main():
     simple_x, wout, path = sys.argv[1:4]
     failed = False
-    axis = 10.0**(-6 + 4*((0.7548776662*np.arange(1, AXIS_MARKERS + 1)) % 1))
+    axis = 10.0**(-12 + 10*((0.7548776662*np.arange(1, AXIS_MARKERS + 1)) % 1))
     for name, kind in FIELDS.items():
         speed = trace(simple_x, wout, kind, path, axis, AXIS_TIME)
+        lost = AXIS_MARKERS - len(speed)
         error = np.max(np.abs(speed - 1))
-        print(f"{name}: next to the axis {error:.1e}")
-        failed |= error > AXIS_BOUND
+        print(f"{name}: next to the axis {error:.1e}, {lost} lost")
+        failed |= error > AXIS_BOUND or lost > 0
         if path != "double":
             speed = trace(simple_x, wout, kind, path, np.full(MARKERS, 0.3), TIME)
             rate = np.median(speed - 1)/TIME
