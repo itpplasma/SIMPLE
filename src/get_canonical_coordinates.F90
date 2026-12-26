@@ -18,7 +18,6 @@ end module exchange_get_cancoord_mod
 module get_can_sub
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use spl_three_to_five_sub
-    use stencil_utils
     use field, only: vmec_field_t, create_vmec_field
     use interpolate, only: BatchSplineData1D, BatchSplineData3D, &
                            construct_batch_splines_1d, construct_batch_splines_3d, &
@@ -58,7 +57,7 @@ contains
         use canonical_coordinates_mod, only: ns_c, n_theta_c, n_phi_c, &
                                              hs_c, h_theta_c, h_phi_c, &
                                              ns_s_c, ns_tp_c, &
-                                             nh_stencil, G_c, sqg_c, &
+                                             G_c, sqg_c, &
                                              B_vartheta_c, B_varphi_c
         use vector_potentail_mod, only: ns, hs, torflux
         use exchange_get_cancoord_mod, only: vartheta_c, varphi_c, sqg, aiota, &
@@ -72,11 +71,10 @@ contains
         real(dp), parameter :: relerr = 1.0e-10_dp
         !> The error of the angle G, which is 0 on the axis, relative to one radian.
         real(dp), parameter :: ANGLE = 1.0_dp
-        integer :: i_theta, i_phi, i_sten, ndim
-        integer, dimension(:), allocatable :: ipoi_t, ipoi_p
-        real(dp), dimension(:), allocatable :: y, dy
-        real(dp) :: dstencil_theta(-nh_stencil:nh_stencil), &
-                    dstencil_phi(-nh_stencil:nh_stencil)
+        integer :: i_theta, i_phi
+        !> G and its derivatives over vartheta_c and varphi_c.
+        real(dp) :: y(3), dy(1)
+        real(dp), allocatable :: gradient(:, :, :, :)
 
         type(vmec_field_t) :: source
         real(dp) :: r, r1, r2, dG_c_dt, dG_c_dp, Acov(3), hcov(3), Bmod
@@ -90,43 +88,16 @@ contains
         h_phi_c = h_phi
         hs_c = hs
 
-        ! Initialize derivative stencils using stencil_utils module
-        call init_derivative_stencil(nh_stencil, h_theta_c, dstencil_theta)
-        call init_derivative_stencil(nh_stencil, h_phi_c, dstencil_phi)
-
-        allocate (ipoi_t(1 - nh_stencil:n_theta_c + nh_stencil))
-        allocate (ipoi_p(1 - nh_stencil:n_phi_c + nh_stencil))
-
-        do i_theta = 1, n_theta_c
-            ipoi_t(i_theta) = i_theta
-        end do
-
-        do i_phi = 1, n_phi_c
-            ipoi_p(i_phi) = i_phi
-        end do
-
-        do i_sten = 1, nh_stencil
-            ipoi_t(1 - i_sten) = ipoi_t(n_theta - i_sten)
-            ipoi_t(n_theta_c + i_sten) = ipoi_t(1 + i_sten)
-            ipoi_p(1 - i_sten) = ipoi_p(n_phi_c - i_sten)
-            ipoi_p(n_phi_c + i_sten) = ipoi_p(1 + i_sten)
-        end do
-
-        allocate (G_c(ns_c, n_theta_c, n_phi_c))
+        allocate (G_c(ns_c, n_theta_c, n_phi_c), gradient(2, ns_c, n_theta_c, n_phi_c))
         allocate (sqg_c(ns_c, n_theta_c, n_phi_c))
         allocate (B_vartheta_c(ns_c, n_theta_c, n_phi_c))
         allocate (B_varphi_c(ns_c, n_theta_c, n_phi_c))
 
         onlytheta = .false.
-        ndim = 1
         call create_vmec_field(source)
 
         i_ctr = 0
 !$omp parallel private(y, dy, i_theta, i_phi, is, r1, r2, r, dG_c_dt, dG_c_dp, Acov, hcov, Bmod)
-!$omp critical
-        allocate (y(ndim), dy(ndim))
-!$omp end critical
-
 !$omp do
         do i_theta = 1, n_theta_c
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
@@ -139,17 +110,18 @@ contains
             do i_phi = 1, n_phi_c
                 varphi_c = h_phi_c*real(i_phi - 1, dp)
 
-                y(1) = 0.0_dp
-                G_c(1, i_theta, i_phi) = y(1)
+                y = 0.0_dp
+                G_c(1, i_theta, i_phi) = 0.0_dp
 
                 do is = 2, ns_c
                     r1 = hs_c*real(is - 2, dp)
                     r2 = hs_c*real(is - 1, dp)
 
-                    call odeint_allroutines(y, ndim, r1, r2, relerr, &
-                                            rhs_cancoord, scale_floor=[ANGLE])
+                    call odeint_allroutines(y, 3, r1, r2, relerr, rhs_generating, &
+                                            scale_floor=[ANGLE, ANGLE, ANGLE])
 
                     G_c(is, i_theta, i_phi) = y(1)
+                    gradient(:, is, i_theta, i_phi) = y(2:3)
                 end do
             end do
         end do
@@ -173,15 +145,10 @@ contains
                     r = hs_c*real(is - 1, dp)
                     y(1) = G_c(is, i_theta, i_phi)
 
-                    call rhs_cancoord(r, y, dy)
+                    call rhs_cancoord(r, y(1:1), dy)
 
-                    dG_c_dt = sum(dstencil_theta*G_c(is, &
-                                                     ipoi_t(i_theta - &
-                                                            nh_stencil:i_theta + &
-                                                            nh_stencil), i_phi))
-                    dG_c_dp = sum(dstencil_phi*G_c(is, i_theta, &
-                                                   ipoi_p(i_phi - nh_stencil:i_phi + &
-                                                          nh_stencil)))
+                    dG_c_dt = gradient(1, is, i_theta, i_phi)
+                    dG_c_dp = gradient(2, is, i_theta, i_phi)
                     sqg_c(is, i_theta, i_phi) = sqg*(1.0_dp + aiota*dG_c_dt + dG_c_dp)
                     B_vartheta_c(is, i_theta, i_phi) = Bcovar_vartheta + &
                                                        (aiota*Bcovar_vartheta + &
@@ -199,9 +166,6 @@ contains
         end do
 !$omp end do
 
-!$omp critical
-        deallocate (y, dy)
-!$omp end critical
 !$omp end parallel
 
         ns_s_c = ns_s
@@ -214,7 +178,7 @@ contains
         call build_canflux_G_batch_spline
         call build_canflux_sqg_Bt_Bp_batch_spline
 
-        deallocate (ipoi_t, ipoi_p, sqg_c, B_vartheta_c, B_varphi_c, G_c)
+        deallocate (sqg_c, B_vartheta_c, B_varphi_c, G_c)
 
     end subroutine get_canonical_coordinates
 
@@ -378,6 +342,68 @@ contains
         end if
 
     end subroutine rhs_cancoord
+
+    !> Derivatives over r of G and of dG/dvartheta_c and dG/dvarphi_c at fixed vartheta_c and
+    !> varphi_c. Where 1 + dlambda/dtheta is small, dG/dvartheta_c and B_vartheta have
+    !> peaks narrower than the grid that cancel in B_vartheta_c. A difference of G between the
+    !> grid points would leave them in.
+    subroutine rhs_generating(r, y, dy)
+        use exchange_get_cancoord_mod, only: vartheta_c, varphi_c
+        use vmec_field_eval, only: vmec_iota_interpolate
+
+        real(dp), intent(in) :: r
+        real(dp), intent(in) :: y(:)
+        real(dp), intent(out) :: dy(:)
+
+        !> Error of the differences STEP**2/6 times the third derivative.
+        real(dp), parameter :: STEP = 1.0e-4_dp
+        real(dp) :: iota, diota_ds, theta, varphi, rate(3), over_theta(3), over_phi(3)
+        real(dp) :: drate_dt, drate_dp
+
+        call vmec_iota_interpolate(r**2, iota, diota_ds)
+        varphi = varphi_c + y(1)
+        theta = vmec_theta(r**2, vartheta_c + iota*y(1), varphi)
+
+        rate = radial_rates(r, theta, varphi)
+        over_theta = (radial_rates(r, theta + STEP, varphi) - &
+                      radial_rates(r, theta - STEP, varphi))/(2.0_dp*STEP)
+        over_phi = (radial_rates(r, theta, varphi + STEP) - &
+                    radial_rates(r, theta, varphi - STEP))/(2.0_dp*STEP)
+        ! From fixed theta to fixed vartheta = theta + lambda.
+        over_theta(1:2) = over_theta(1:2)/(1.0_dp + over_theta(3))
+        over_phi(1:2) = over_phi(1:2) - over_phi(3)*over_theta(1:2)
+
+        dy(1) = rate(1) + rate(2)*y(1)
+        drate_dt = over_theta(1) + over_theta(2)*y(1)
+        drate_dp = over_phi(1) + over_phi(2)*y(1)
+        dy(2) = drate_dt*(1.0_dp + iota*y(2)) + drate_dp*y(2) + rate(2)*y(2)
+        dy(3) = drate_dt*iota*y(3) + drate_dp*(1.0_dp + y(3)) + rate(2)*y(3)
+    end subroutine rhs_generating
+
+    !> a, b and lambda with dG/dr = a + b G at fixed VMEC angles.
+    function radial_rates(r, theta, varphi) result(rate)
+        use vmec_field_eval, only: vmec_field_evaluate, vmec_iota_interpolate, &
+                                   vmec_lambda_interpolate
+
+        real(dp), intent(in) :: r, theta, varphi
+        real(dp) :: rate(3)
+        real(dp) :: A_theta, A_phi, dA_theta_ds, dA_phi_ds, iota, diota_ds, sqg, &
+                    dl_ds, dl_dt, dl_dp, Bctr_t, Bctr_p, B_r, B_t, B_p
+        type(vmec_field_t) :: source
+        real(dp) :: Acov(3), hcov(3), Bmod
+
+        if (r > 0.0_dp) then
+            call vmec_field_evaluate(r**2, theta, varphi, A_theta, A_phi, dA_theta_ds, &
+                                     dA_phi_ds, iota, sqg, rate(3), dl_ds, dl_dt, &
+                                     dl_dp, Bctr_t, Bctr_p, B_r, B_t, B_p)
+            call vmec_iota_interpolate(r**2, iota, diota_ds)
+            rate(1:2) = -2.0_dp*r*[B_r, diota_ds*B_t]/(iota*B_t + B_p)
+        else
+            call source%evaluate_rho([r, theta, varphi], Acov, hcov, Bmod)
+            call vmec_lambda_interpolate(0.0_dp, theta, varphi, rate(3), dl_dt)
+            rate(1:2) = [-hcov(1)/hcov(3), 0.0_dp]
+        end if
+    end function radial_rates
 
     !> Root theta of theta + lambda(s, theta, varphi) = vartheta. The left side increases with
     !> theta, but where lambda is steep the plain Newton iteration can cycle. Halving a step
