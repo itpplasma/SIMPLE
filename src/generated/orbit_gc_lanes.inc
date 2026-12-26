@@ -686,7 +686,8 @@ contains
         real(dp) :: t11, t16, t27, t53, t58, t76, t101, t104, t113
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t4, t6, corner_3, t12, t14
-        integer(int32), dimension(lanes) :: t2, on, on_2, active, on_6, on_7, on_8, on_9
+        integer(int32), dimension(lanes) :: t2, turned, on, on_2, active, on_6, on_7
+        integer(int32), dimension(lanes) :: on_8, on_9
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(dp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3
         integer, parameter :: row1 = ((6 + lanes - 1)/lanes)*lanes
@@ -1373,7 +1374,7 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         good(lane) = pick(iand(good(lane), &
-                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.005_dp * &
                             before(lane))), good(lane), on_7(lane))
                     end do
                 end if
@@ -1385,7 +1386,8 @@ contains
             if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    turned(lane) = merge(-1, 0, z_1(lane) < 0.0_dp)
+                    on_9(lane) = iand(on_8(lane), turned(lane))
                 end do
                 if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
@@ -1409,6 +1411,9 @@ contains
                                 tinv_bmod_2 * (p_pph(lane) * &
                                 (1.0_dp / (p_b_2(lane) * tinv_bmod_2)))), pth(lane), &
                                 on_9(lane))
+                            d_1(lane) = pick(0.0_dp, d_1(lane), on_9(lane))
+                            d_2(lane) = pick(0.0_dp, d_2(lane), on_9(lane))
+                            d_3(lane) = pick(0.0_dp, d_3(lane), on_9(lane))
                         end block
                     end do
                 end if
@@ -1419,8 +1424,16 @@ contains
                     s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
                     s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
                     s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
+                    s%r_mid(lane) = pick(pick(z_1(lane), r(lane), turned(lane)), &
+                        s%r_mid(lane), on_8(lane))
+                    s%increments(lane, 1, 1) = pick(real(d_1(lane), sp), &
+                        s%increments(lane, 1, 1), on_8(lane))
+                    s%increments(lane, 2, 1) = pick(real(d_2(lane), sp), &
+                        s%increments(lane, 2, 1), on_8(lane))
+                    s%increments(lane, 3, 1) = pick(real(d_3(lane), sp), &
+                        s%increments(lane, 3, 1), on_8(lane))
+                    s%history(lane) = pick(pick(0, 1, turned(lane)), s%history(lane), &
+                        on_8(lane))
                 end do
             end if
         end if
@@ -2385,9 +2398,11 @@ contains
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
                         t126 = pick(norm / last(lane), 1.0_sp, t125)
-                        on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
+                        on_5 = iand(active(lane), ior(ior(merge(-1, 0, norm < &
                             9.9999994e-11_sp), iand(merge(-1, 0, t126 < 1.0_sp), &
-                            merge(-1, 0, norm * t126 < 1.0e-8_sp * (1.0_sp - t126)))))
+                            merge(-1, 0, norm * t126 < 1.0e-8_sp * (1.0_sp - t126)))), &
+                            iand(merge(-1, 0, t126 > 0.1_sp), &
+                            merge(-1, 0, norm < 1.0e-6_sp))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
@@ -3313,7 +3328,8 @@ contains
         real(dp) :: t9, t10, t11, t24, t46, t61, t64, t99, t124, t133, t144
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t4, t6, row, corner_3, t7
-        integer(int32), dimension(lanes) :: t2, on, on_2, active, on_6, on_7, on_8, on_9
+        integer(int32), dimension(lanes) :: t2, turned, on, on_2, active, on_6, on_7
+        integer(int32), dimension(lanes) :: on_8, on_9
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(dp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3
         integer, parameter :: row1 = ((18 + lanes - 1)/lanes)*lanes
@@ -4171,7 +4187,7 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         good(lane) = pick(iand(good(lane), &
-                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.005_dp * &
                             before(lane))), good(lane), on_7(lane))
                     end do
                 end if
@@ -4183,7 +4199,8 @@ contains
             if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    turned(lane) = merge(-1, 0, z_1(lane) < 0.0_dp)
+                    on_9(lane) = iand(on_8(lane), turned(lane))
                 end do
                 if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
@@ -4208,6 +4225,9 @@ contains
                             pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_2(lane) * &
                                 t152 * (p_pph(lane) * (1.0_dp / &
                                 (p_y_3(lane) * t152)))), pth(lane), on_9(lane))
+                            d_1(lane) = pick(0.0_dp, d_1(lane), on_9(lane))
+                            d_2(lane) = pick(0.0_dp, d_2(lane), on_9(lane))
+                            d_3(lane) = pick(0.0_dp, d_3(lane), on_9(lane))
                         end block
                     end do
                 end if
@@ -4218,8 +4238,16 @@ contains
                     s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
                     s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
                     s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
+                    s%r_mid(lane) = pick(pick(z_1(lane), r(lane), turned(lane)), &
+                        s%r_mid(lane), on_8(lane))
+                    s%increments(lane, 1, 1) = pick(real(d_1(lane), sp), &
+                        s%increments(lane, 1, 1), on_8(lane))
+                    s%increments(lane, 2, 1) = pick(real(d_2(lane), sp), &
+                        s%increments(lane, 2, 1), on_8(lane))
+                    s%increments(lane, 3, 1) = pick(real(d_3(lane), sp), &
+                        s%increments(lane, 3, 1), on_8(lane))
+                    s%history(lane) = pick(pick(0, 1, turned(lane)), s%history(lane), &
+                        on_8(lane))
                 end do
             end if
         end if
@@ -5338,9 +5366,11 @@ contains
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
                         t165 = pick(norm / last(lane), 1.0_sp, t164)
-                        on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
+                        on_5 = iand(active(lane), ior(ior(merge(-1, 0, norm < &
                             9.9999994e-11_sp), iand(merge(-1, 0, t165 < 1.0_sp), &
-                            merge(-1, 0, norm * t165 < 1.0e-8_sp * (1.0_sp - t165)))))
+                            merge(-1, 0, norm * t165 < 1.0e-8_sp * (1.0_sp - t165)))), &
+                            iand(merge(-1, 0, t165 > 0.1_sp), &
+                            merge(-1, 0, norm < 1.0e-6_sp))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
@@ -6469,7 +6499,8 @@ contains
         real(dp) :: t6, t8, t15, t17, t36, t50, t53, t62
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t3, t5, row, corner_3
-        integer(int32), dimension(lanes) :: on, on_2, active, on_6, on_7, on_8, on_9
+        integer(int32), dimension(lanes) :: turned, on, on_2, active, on_6, on_7, on_8
+        integer(int32), dimension(lanes) :: on_9
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(dp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3, weight
         integer, parameter :: row1 = ((30 + lanes - 1)/lanes)*lanes
@@ -7336,7 +7367,7 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         good(lane) = pick(iand(good(lane), &
-                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.005_dp * &
                             before(lane))), good(lane), on_7(lane))
                     end do
                 end if
@@ -7348,7 +7379,8 @@ contains
             if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    turned(lane) = merge(-1, 0, z_1(lane) < 0.0_dp)
+                    on_9(lane) = iand(on_8(lane), turned(lane))
                 end do
                 if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
@@ -7375,6 +7407,9 @@ contains
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
                             (p_pph(lane) * (1.0_dp / p_y_4(lane)))), pth(lane), &
                             on_9(lane))
+                        d_1(lane) = pick(0.0_dp, d_1(lane), on_9(lane))
+                        d_2(lane) = pick(0.0_dp, d_2(lane), on_9(lane))
+                        d_3(lane) = pick(0.0_dp, d_3(lane), on_9(lane))
                     end do
                 end if
                 !$omp simd simdlen(lanes)
@@ -7384,8 +7419,16 @@ contains
                     s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
                     s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
                     s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
+                    s%r_mid(lane) = pick(pick(z_1(lane), r(lane), turned(lane)), &
+                        s%r_mid(lane), on_8(lane))
+                    s%increments(lane, 1, 1) = pick(real(d_1(lane), sp), &
+                        s%increments(lane, 1, 1), on_8(lane))
+                    s%increments(lane, 2, 1) = pick(real(d_2(lane), sp), &
+                        s%increments(lane, 2, 1), on_8(lane))
+                    s%increments(lane, 3, 1) = pick(real(d_3(lane), sp), &
+                        s%increments(lane, 3, 1), on_8(lane))
+                    s%history(lane) = pick(pick(0, 1, turned(lane)), s%history(lane), &
+                        on_8(lane))
                 end do
             end if
         end if
@@ -8574,9 +8617,11 @@ contains
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
                         t73 = pick(norm / last(lane), 1.0_sp, t72)
-                        on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
+                        on_5 = iand(active(lane), ior(ior(merge(-1, 0, norm < &
                             9.9999994e-11_sp), iand(merge(-1, 0, t73 < 1.0_sp), &
-                            merge(-1, 0, norm * t73 < 1.0e-8_sp * (1.0_sp - t73)))))
+                            merge(-1, 0, norm * t73 < 1.0e-8_sp * (1.0_sp - t73)))), &
+                            iand(merge(-1, 0, t73 > 0.1_sp), &
+                            merge(-1, 0, norm < 1.0e-6_sp))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
@@ -9719,7 +9764,8 @@ contains
         real(dp) :: t6, t7, t14, t16, t35, t49, t52, t61
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t3, t5, row, corner_3
-        integer(int32), dimension(lanes) :: on, on_2, active, on_6, on_7, on_8, on_9
+        integer(int32), dimension(lanes) :: turned, on, on_2, active, on_6, on_7, on_8
+        integer(int32), dimension(lanes) :: on_9
         real(dp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_3_1_3, w_1_1_2_3
         real(dp), dimension(lanes, 6) :: w_1_2_2_3, w_1_3_2_3, w_1_1_3_3, w_1_2_3_3
         real(dp), dimension(lanes, 6) :: w_1_3_3_3, weight
@@ -10489,7 +10535,7 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         good(lane) = pick(iand(good(lane), &
-                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.005_dp * &
                             before(lane))), good(lane), on_7(lane))
                     end do
                 end if
@@ -10501,7 +10547,8 @@ contains
             if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    turned(lane) = merge(-1, 0, z_1(lane) < 0.0_dp)
+                    on_9(lane) = iand(on_8(lane), turned(lane))
                 end do
                 if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
@@ -10529,6 +10576,9 @@ contains
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
                             (p_pph(lane) * (1.0_dp / p_y_4(lane)))), pth(lane), &
                             on_9(lane))
+                        d_1(lane) = pick(0.0_dp, d_1(lane), on_9(lane))
+                        d_2(lane) = pick(0.0_dp, d_2(lane), on_9(lane))
+                        d_3(lane) = pick(0.0_dp, d_3(lane), on_9(lane))
                     end do
                 end if
                 !$omp simd simdlen(lanes)
@@ -10538,8 +10588,16 @@ contains
                     s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
                     s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
                     s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
+                    s%r_mid(lane) = pick(pick(z_1(lane), r(lane), turned(lane)), &
+                        s%r_mid(lane), on_8(lane))
+                    s%increments(lane, 1, 1) = pick(real(d_1(lane), sp), &
+                        s%increments(lane, 1, 1), on_8(lane))
+                    s%increments(lane, 2, 1) = pick(real(d_2(lane), sp), &
+                        s%increments(lane, 2, 1), on_8(lane))
+                    s%increments(lane, 3, 1) = pick(real(d_3(lane), sp), &
+                        s%increments(lane, 3, 1), on_8(lane))
+                    s%history(lane) = pick(pick(0, 1, turned(lane)), s%history(lane), &
+                        on_8(lane))
                 end do
             end if
         end if
@@ -11713,9 +11771,11 @@ contains
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
                         t76 = pick(norm / last(lane), 1.0_sp, t75)
-                        on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
+                        on_5 = iand(active(lane), ior(ior(merge(-1, 0, norm < &
                             9.9999994e-11_sp), iand(merge(-1, 0, t76 < 1.0_sp), &
-                            merge(-1, 0, norm * t76 < 1.0e-8_sp * (1.0_sp - t76)))))
+                            merge(-1, 0, norm * t76 < 1.0e-8_sp * (1.0_sp - t76)))), &
+                            iand(merge(-1, 0, t76 > 0.1_sp), &
+                            merge(-1, 0, norm < 1.0e-6_sp))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
