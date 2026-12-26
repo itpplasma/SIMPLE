@@ -1,10 +1,15 @@
 // The kernels of a Metal device around the generated steps. ORBIT_FULL selects the full
-// orbits.
+// orbits and ORBIT_RK4 the explicit step of the guiding centre.
 #ifdef ORBIT_FULL
 #include "generated/orbit_fo_steps.h"
 typedef fo_field_t field_t;
 typedef fo_marker_t marker_t;
 typedef fo_state_t state_t;
+#elif defined(ORBIT_RK4)
+#include "generated/orbit_rk4_steps.h"
+typedef gc_field_t field_t;
+typedef gc_marker_t marker_t;
+typedef rk4_state_t state_t;
 #else
 #include "generated/orbit_gc_steps.h"
 typedef gc_field_t field_t;
@@ -33,6 +38,17 @@ KERNEL(fo_advance_boris)
 KERNEL(fo_advance_boris_collide)
 KERNEL(fo_advance_pauli)
 KERNEL(fo_advance_pauli_collide)
+#elif defined(ORBIT_RK4)
+KERNEL(rk4_advance_boozer)
+KERNEL(rk4_advance_boozer_collide)
+KERNEL(rk4_advance_flux)
+KERNEL(rk4_advance_flux_collide)
+KERNEL(rk4_advance_meiss)
+KERNEL(rk4_advance_meiss_collide)
+KERNEL(rk4_advance_albert)
+KERNEL(rk4_advance_albert_collide)
+KERNEL(rk4_advance_reference)
+KERNEL(rk4_advance_reference_collide)
 #else
 KERNEL(gc_advance_boozer_single)
 KERNEL(gc_advance_boozer_single_collide)

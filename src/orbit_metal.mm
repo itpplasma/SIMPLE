@@ -12,15 +12,31 @@
 
 #include "generated/orbit_gc_steps.h"
 #include "generated/orbit_fo_steps.h"
+#include "generated/orbit_rk4_steps.h"
 #include "orbit_device.h"
 
 // The programs with their headers, preprocessed by the build.
-static const char kGuidingCentre[] = {
+static const char kMidpoint[] = {
 #embed "orbit_gc.metal.i" suffix(, )
     0};
 static const char kFullOrbit[] = {
 #embed "orbit_fo.metal.i" suffix(, )
     0};
+static const char kExplicit[] = {
+#embed "orbit_rk4.metal.i" suffix(, )
+    0};
+
+// A method of orbit_device.h: its program, the names of its kernels and its state.
+struct Method {
+  const char *program, *prefix, *kinds[5];
+  size_t state;
+};
+static const Method kMethods[] = {
+    {kMidpoint, "gc", {"boozer_single", "flux_single", "meiss_single", "albert_single"},
+     sizeof(gc_state_t)},
+    {kFullOrbit, "fo", {"boris", "pauli"}, sizeof(fo_state_t)},
+    {kExplicit, "rk4", {"boozer", "flux", "meiss", "albert", "reference"},
+     sizeof(rk4_state_t)}};
 
 // Steps of a marker in one kernel call, which macOS stops if it keeps the display waiting,
 // and columns of the collision table.
@@ -94,17 +110,16 @@ static int report(NSError *error) {
   to_pairs(&(object).first, offsetof(std::remove_reference_t<decltype(object)>, end) - \
                                 offsetof(std::remove_reference_t<decltype(object)>, first))
 
-extern "C" simple_device *simple_device_open(int full_orbit, int kind, const void *field,
+extern "C" simple_device *simple_device_open(int method, int kind, const void *field,
                                              size_t nodes, size_t profiles,
                                              const collisions_t *collisions, int markers,
                                              int *steps, int *error) {
-  static const char *const kKinds[2][4] = {{"boozer_single", "flux_single", "meiss_single",
-                                            "albert_single"},
-                                           {"boris", "pauli"}};
+  const Method &m = kMethods[method];
+  const bool full_orbit = method == SIMPLE_FULL_ORBIT;
   @autoreleasepool {
     simple_device *d = new simple_device;
     *steps = kSteps;
-    d->full_orbit = full_orbit != 0;
+    d->full_orbit = full_orbit;
     d->device = MTLCreateSystemDefaultDevice();
     d->queue = [d->device newCommandQueue];
     MTLCompileOptions *options = [MTLCompileOptions new];
@@ -113,14 +128,12 @@ extern "C" simple_device *simple_device_open(int full_orbit, int kind, const voi
     NSError *problem = nil;
     id<MTLLibrary> library = [d->device
         newLibraryWithSource:[@"#include <metal_stdlib>\n"
-                                 stringByAppendingString:@(full_orbit ? kFullOrbit
-                                                                      : kGuidingCentre)]
+                                 stringByAppendingString:@(m.program)]
                      options:options
                        error:&problem];
     id<MTLFunction> function = [library
         newFunctionWithName:[NSString stringWithFormat:@"%s_advance_%s%s_kernel",
-                                                       full_orbit ? "fo" : "gc",
-                                                       kKinds[full_orbit][kind],
+                                                       m.prefix, m.kinds[kind],
                                                        collisions->interval > 0 ? "_collide"
                                                                                 : ""]];
     if (function)
@@ -144,7 +157,7 @@ extern "C" simple_device *simple_device_open(int full_orbit, int kind, const voi
                     collisions->interval > 0 ? (size_t)collisions->num_points * kColumns : 0);
     PAIRS(d->collisions, x_min, seed);
     d->markers = d->make(markers * (full_orbit ? sizeof(fo_marker_t) : sizeof(gc_marker_t)));
-    d->states = d->make(markers * (full_orbit ? sizeof(fo_state_t) : sizeof(gc_state_t)));
+    d->states = d->make(markers * m.state);
     d->ranges = d->make(markers * sizeof(trace_range_t));
     ready = ready && d->markers && d->states && d->ranges;
     *error = ready ? 0 : report(problem);

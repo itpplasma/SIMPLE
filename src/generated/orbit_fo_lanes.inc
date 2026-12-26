@@ -169,7 +169,7 @@ contains
         real(dp), dimension(lanes) :: half_step, x_1, x_2, x_3, u_1, u_2, u_3, v_1, v_2
         real(dp), dimension(lanes) :: v_3, s_u_1, s_u_2, s_u_3
         integer(int32), dimension(lanes) :: cell_1, cell_2, cell_3, corner
-        integer(int32) :: turn, t2, t4, t6, row, corner_3, t8
+        integer(int32) :: kit_2, t2, t4, t6, row, corner_3, t8
         integer(int32), dimension(lanes) :: t1, on, active, on_5
         real(sp), dimension(lanes, 4) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((16 + lanes - 1)/lanes)*lanes
@@ -248,7 +248,7 @@ contains
                     active(lane) = on(lane)
                 end block
             end do
-            do turn = 1, 6
+            do kit_2 = 1, 6
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -736,7 +736,7 @@ contains
         real(dp), dimension(lanes) :: half_step, x_1, x_2, x_3, u_1, u_2, u_3, v_1, v_2
         real(dp), dimension(lanes) :: v_3, dv_1, dv_2, dv_3, s_u_1, s_u_2, s_u_3
         integer(int32), dimension(lanes) :: cell_1, cell_2, cell_3, corner
-        integer(int32) :: turn, t2, t4, t6, row, corner_3, t8
+        integer(int32) :: kit_2, t2, t4, t6, row, corner_3, t8
         integer(int32), dimension(lanes) :: t1, on, active, on_5
         real(sp), dimension(lanes, 4) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((16 + lanes - 1)/lanes)*lanes
@@ -815,7 +815,7 @@ contains
                     active(lane) = on(lane)
                 end block
             end do
-            do turn = 1, 6
+            do kit_2 = 1, 6
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes

@@ -4,7 +4,6 @@
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine midpoint_residual(dt, pthold, z, x, fmid, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -31,7 +30,6 @@ end subroutine midpoint_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine midpoint_jacobian(dt, pthold, z, x, fmid, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt

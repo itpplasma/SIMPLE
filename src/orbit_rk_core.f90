@@ -1,10 +1,7 @@
 module orbit_rk_core
-  ! Device-callable shared core for the implicit Gauss-collocation step used by
-  ! the guiding-center (GC) integrator. No procedure pointers and no class()
-  ! polymorphism in the hot path: the residual/Jacobian/Newton kernels are
-  ! inlinable !$acc routine seq routines, the way orbit_symplectic_euler1
-  ! already shares the symplectic-Euler residual/Jacobian/Newton between the
-  ! CPU integrator and the OpenACC GPU kernel.
+    ! Core of the implicit Gauss-collocation step of the guiding-center (GC)
+    ! integrator. No procedure pointers and no class() polymorphism in the hot
+    ! path, so that the residual, Jacobian and Newton kernels can be inlined.
   !
     ! The residual and Jacobian algebra is generated (src/generated/
     ! orbit_systems_generated.f90). coeff_rk_gauss stays in
@@ -33,7 +30,6 @@ contains
 
   ! GC Gauss residual: the field-canonical degenerate-Lagrangian residual.
   subroutine rk_gauss_residual(model, si, fs, s, x, fvec)
-    !$acc routine seq
     integer, intent(in) :: model
     type(symplectic_integrator_t), intent(inout) :: si
     integer, intent(in) :: s
@@ -46,7 +42,6 @@ contains
 
   ! GC Gauss Jacobian, analytic from the 2nd derivatives of field_can_t.
   subroutine rk_gauss_jacobian(model, si, fs, s, jac)
-    !$acc routine seq
     integer, intent(in) :: model
     type(symplectic_integrator_t), intent(in) :: si
     integer, intent(in) :: s
@@ -59,7 +54,6 @@ contains
     ! Residual: layout x(4*k-3:4*k) = (r,theta,phi,pphi) per stage. The
     ! algebra is generated from gen/generate_orbit_systems.f90.
   subroutine gauss_canfield_residual(si, fs, s, x, fvec)
-    !$acc routine seq
     type(symplectic_integrator_t), intent(inout) :: si
     integer, intent(in) :: s
     type(field_can_t), intent(inout) :: fs(:)
@@ -90,7 +84,6 @@ contains
 
     ! Jacobian, analytic from the 2nd derivatives of field_can_t.
   subroutine gauss_canfield_jacobian(si, fs, s, jac)
-    !$acc routine seq
     type(symplectic_integrator_t), intent(in) :: si
     integer, intent(in) :: s
     type(field_can_t), intent(in) :: fs(:)
@@ -116,7 +109,6 @@ contains
   ! rhs. n <= 4*S_MAX (n <= 16 for s <= 4). info = 0 on success, else the failing
   ! pivot column. Replaces dgesv on CPU and device: thread-safe, no allocation.
     pure subroutine rk_solve(n, A, rhs, info)
-        !$acc routine seq
         integer, intent(in) :: n
         real(dp), intent(inout) :: A(n, n), rhs(n)
         integer, intent(out) :: info

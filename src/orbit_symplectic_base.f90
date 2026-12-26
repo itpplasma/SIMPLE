@@ -13,7 +13,6 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     ! Upper radial bound for Newton trials: normalized-flux edge s = 1 by
     ! default; SPECTRE uses Mvol + 1, with physical loss localized at Mvol.
     real(dp) :: sympl_rmax = 1.0d0
-    !$acc declare copyin(sympl_rmax)
 
     ! Integration methods
     integer, parameter :: RK45 = 0, EXPL_IMPL_EULER = 1, IMPL_EXPL_EULER = 2, &
@@ -44,7 +43,7 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     ! not commensurable with anything here. RK4 is the classical method with fixed steps
     ! (orbit_rk4), for short traces. CASH_KARP = 8 and DORMAND_PRINCE = 9
     ! above are a different thing again: they select the RK5(4) kernels of the
-    ! GPU tracing paths (simple_gpu, simple_cuda_native). CASHKARP45 is the CPU
+    ! GPU path simple_cuda_native. CASHKARP45 is the CPU
     ! method on the canonical chart and does not dispatch to them.
     integer, parameter :: RADAU15 = 20, GBS16 = 21, CASHKARP45 = 22, &
                           RK4 = 23, TDRK24 = 24, TDRK24A = 25
@@ -68,7 +67,6 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     integer, parameter :: STOP_CORRECTION = 0, STOP_RATE = 1
     integer :: sympl_stop_rule = STOP_RATE
     real(dp) :: sympl_stop_kappa = 1d0
-    !$acc declare copyin(sympl_predictor, sympl_stop_rule, sympl_stop_kappa)
 
     logical :: symplectic_newton_warning_mode = .true.
     real(dp), parameter :: symplectic_newton_warning_factor = 100.0_dp
@@ -138,7 +136,6 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
 contains
 
     pure logical function history_valid(si)
-        !$acc routine seq
         ! The history continues the current state only if the last recorded step
         ! ended exactly here with the same step size.
         type(symplectic_integrator_t), intent(in) :: si
@@ -149,7 +146,6 @@ contains
     end function history_valid
 
     pure function predict_state(si, c) result(z)
-        !$acc routine seq
         ! Lagrange extrapolation of the accepted states z_(n-2), z_(n-1), z_n to the
         ! fraction c of the coming step. Falls back to z_n without a valid history
         ! or when the guess leaves the radial domain.
@@ -167,7 +163,6 @@ contains
     end function predict_state
 
     pure subroutine record_history(si, z_start, keep)
-        !$acc routine seq
         ! Append the accepted step z_start -> si%z to the history, or restart it
         ! when keep is false (chart switch).
         type(symplectic_integrator_t), intent(inout) :: si
@@ -190,7 +185,6 @@ contains
     end subroutine record_history
 
     pure logical function rate_converged(dnorm, dnorm_prev)
-        !$acc routine seq
         ! Error bound for x_k from the contraction rate of the last two Newton
         ! corrections, both scaled by their tolerances (Hairer & Wanner II, IV.8).
         real(dp), intent(in) :: dnorm, dnorm_prev
@@ -205,10 +199,8 @@ contains
     end function rate_converged
 
     pure subroutine retry_split(status, warning_mode, level, slot, split)
-        !$acc routine seq
         ! A failed Newton solve on the sub-interval (level, slot) of width
-        ! 2**-level is retried as its two halves. Shared by the CPU and OpenACC
-        ! steppers so that both subdivide the same steps.
+        ! 2**-level is retried as its two halves.
         integer, intent(in) :: status
         logical, intent(in) :: warning_mode
         integer, intent(inout) :: level, slot
@@ -223,7 +215,6 @@ contains
     end subroutine retry_split
 
     pure subroutine retry_next(level, slot, done)
-        !$acc routine seq
         ! After an accepted sub-interval, continue with its second half sibling,
         ! or with the parent's sibling once both halves of a split are done.
         integer, intent(inout) :: level, slot
@@ -238,7 +229,6 @@ contains
     end subroutine retry_next
 
     subroutine coeff_rk_gauss(n, a, b, c)
-        !$acc routine seq
         integer, intent(in) :: n
         real(dp), intent(inout) :: a(n, n), b(n), c(n)
 

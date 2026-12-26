@@ -9,8 +9,7 @@ program test_orbit_systems_generated
     use orbit_symplectic_base, only: coeff_rk_gauss, coeff_rk_lobatto
     use orbit_systems_generated
     use field_can_mod, only: get_val, get_derivatives, get_derivatives2
-    use field_can_boozer, only: boozer_h_first, boozer_h_rr, boozer_h_rmix, boozer_h_all
-    use simple_gpu, only: gpu_get_derivatives2_radial_mixed, gc_rates_boozer
+    use field_can_boozer, only: boozer_h_first, boozer_h_rr, boozer_h_all
     implicit none
 
     real(dp), parameter :: tol = 1d-12
@@ -27,10 +26,8 @@ program test_orbit_systems_generated
         end do
         call check_lobatto()
         call check_rates()
-        call check_radial_mixed()
         call check_field_derivatives()
         call check_boozer_h()
-        call check_rates_boozer()
         call check_random_jacobian()
 
         call check_geometry_transport()
@@ -617,19 +614,6 @@ contains
                      [old%d2vpar, old%d2H, old%d2pth])
     end subroutine compare_fields
 
-    subroutine check_radial_mixed()
-        type(field_can_t) :: f, new, old
-        real(dp) :: pphi
-
-        call random_base_field(f)
-        pphi = uniform(-1d0, 1d0)
-        new = f
-        old = f
-        call gpu_get_derivatives2_radial_mixed(new, pphi)
-        call old_radial_mixed(old, pphi)
-        call compare_fields('gpu_get_derivatives2_radial_mixed', new, old, 2)
-    end subroutine check_radial_mixed
-
     subroutine check_field_derivatives()
         type(field_can_t) :: f, new, old
         real(dp) :: pphi
@@ -722,11 +706,6 @@ contains
         call compare_h('boozer_h_rr', new, old)
         new = f
         old = f
-        call boozer_h_rmix(new, b(1), b(2), b(3), b(4), b(5), b(6))
-        call old_boozer_h(old, b, [1, 2, 3])
-        call compare_h('boozer_h_rmix', new, old)
-        new = f
-        old = f
         call boozer_h_all(new, b(1), b(2), b(3), b(4), b(5), b(6))
         call old_boozer_h(old, b, [1, 2, 3, 4, 5, 6])
         call compare_h('boozer_h_all', new, old)
@@ -776,97 +755,5 @@ contains
         f%d2hth(hessian) = d2th(hessian)
         f%d2hph(hessian) = d2ph(hessian)
     end subroutine old_boozer_h
-
-    !> The hand-written OpenACC subset of SIMPLE 0b5c0e0f, which omits
-    !> d2Phie: SIMPLE's electric potential is linear in s.
-    subroutine old_radial_mixed(f, pphi)
-        type(field_can_t), intent(inout) :: f
-        real(dp), intent(in) :: pphi
-
-        call get_derivatives(f, pphi)
-        f%d2vpar(1:3) = -f%d2Aph(1:3)/f%ro0 - f%d2hph(1:3)*f%vpar
-        f%d2vpar(1) = f%d2vpar(1) - 2.0_dp*f%dhph(1)*f%dvpar(1)
-        f%d2vpar(2) = f%d2vpar(2) - (f%dhph(1)*f%dvpar(2) + f%dhph(2)*f%dvpar(1))
-        f%d2vpar(3) = f%d2vpar(3) - (f%dhph(1)*f%dvpar(3) + f%dhph(3)*f%dvpar(1))
-        f%d2vpar(1:3) = f%d2vpar(1:3)/f%hph
-        f%d2H(1:3) = f%vpar*f%d2vpar(1:3) + f%mu*f%d2Bmod(1:3)
-        f%d2H(1) = f%d2H(1) + f%dvpar(1)**2
-        f%d2H(2) = f%d2H(2) + f%dvpar(1)*f%dvpar(2)
-        f%d2H(3) = f%d2H(3) + f%dvpar(1)*f%dvpar(3)
-        f%d2pth(1:3) = f%d2vpar(1:3)*f%hth + f%vpar*f%d2hth(1:3) + f%d2Ath(1:3)/f%ro0
-        f%d2pth(1) = f%d2pth(1) + 2.0_dp*f%dvpar(1)*f%dhth(1)
-        f%d2pth(2) = f%d2pth(2) + f%dvpar(1)*f%dhth(2) + f%dvpar(2)*f%dhth(1)
-        f%d2pth(3) = f%d2pth(3) + f%dvpar(1)*f%dhth(3) + f%dvpar(3)*f%dhth(1)
-        f%d2vpar(7:9) = -f%dhph/f%hph**2
-        f%d2H(7:9) = f%dvpar(1:3)/f%hph + f%vpar*f%d2vpar(7:9)
-        f%d2pth(7:9) = f%dhth/f%hph + f%hth*f%d2vpar(7:9)
-    end subroutine old_radial_mixed
-
-    !> The generated Boozer rates against the hand-written OpenACC rates of
-    !> SIMPLE 0b5c0e0f, including p_phi with v_par close to zero.
-    subroutine check_rates_boozer()
-        real(dp) :: pph, mu, ro0, torflux, aphi, daphi, btheta, dbtheta, bphi
-        real(dp) :: dbphi, bmod, dbmod(3), rates(4), ref(4)
-        integer :: near_zero
-
-        do near_zero = 0, 1
-            mu = uniform(0d0, 1d0)
-            ro0 = uniform(0.5d0, 2d0)
-            torflux = uniform(4d0, 6d0)
-            aphi = uniform(-1d0, 1d0)
-            daphi = uniform(-1d0, 1d0)
-            btheta = uniform(-1d0, 1d0)
-            dbtheta = uniform(-1d0, 1d0)
-            bphi = uniform(0.5d0, 1.5d0)
-            dbphi = uniform(-1d0, 1d0)
-            bmod = uniform(0.5d0, 1.5d0)
-            dbmod = [uniform(-1d0, 1d0), uniform(-1d0, 1d0), uniform(-1d0, 1d0)]
-            pph = uniform(-1d0, 1d0)
-            if (near_zero == 1) pph = aphi/ro0*(1d0 + 1d-9)
-            call gc_rates_boozer(pph, mu, ro0, torflux, aphi, daphi, btheta, &
-                                 dbtheta, bphi, dbphi, bmod, dbmod(1), dbmod(2), &
-                                 dbmod(3), rates(1), rates(2), rates(3), rates(4))
-            call old_rates_boozer(pph, mu, ro0, torflux, aphi, daphi, btheta, dbtheta, &
-                                  bphi, dbphi, bmod, dbmod, ref)
-            call compare('Boozer guiding-centre rates', rates, ref)
-        end do
-    end subroutine check_rates_boozer
-
-    subroutine old_rates_boozer(pph, mu, ro0, torflux, aphi, daphi, btheta, dbtheta, &
-                                bphi, dbphi, bmod, dbmod, dydt)
-        real(dp), intent(in) :: pph, mu, ro0, torflux, aphi, daphi, btheta, dbtheta
-        real(dp), intent(in) :: bphi, dbphi, bmod, dbmod(3)
-        real(dp), intent(out) :: dydt(4)
-        real(dp) :: hth, hph, vpar, hprime, inv_bmod, inv_bmod2, inv_hph, inv_dpth
-        real(dp) :: dhth_r, dhth_phi, dhph_r, dhph_theta, dhph_phi
-        real(dp) :: dvpar_r, dvpar_theta, dvpar_phi, dh_r, dh_theta, dh_phi
-        real(dp) :: dpth_r, dpth_phi
-
-        inv_bmod = 1.0_dp/bmod
-        inv_bmod2 = inv_bmod*inv_bmod
-        hth = btheta*inv_bmod
-        hph = bphi*inv_bmod
-        dhth_r = dbtheta*inv_bmod - btheta*dbmod(1)*inv_bmod2
-        dhth_phi = -btheta*dbmod(3)*inv_bmod2
-        dhph_r = dbphi*inv_bmod - bphi*dbmod(1)*inv_bmod2
-        dhph_theta = -bphi*dbmod(2)*inv_bmod2
-        dhph_phi = -bphi*dbmod(3)*inv_bmod2
-        inv_hph = 1.0_dp/hph
-        vpar = (pph - aphi/ro0)*inv_hph
-        dvpar_r = -(daphi/ro0 + dhph_r*vpar)*inv_hph
-        dvpar_theta = -dhph_theta*vpar*inv_hph
-        dvpar_phi = -dhph_phi*vpar*inv_hph
-        dh_r = vpar*dvpar_r + mu*dbmod(1)
-        dh_theta = vpar*dvpar_theta + mu*dbmod(2)
-        dh_phi = vpar*dvpar_phi + mu*dbmod(3)
-        dpth_r = dvpar_r*hth + vpar*dhth_r + torflux/ro0
-        dpth_phi = dvpar_phi*hth + vpar*dhth_phi
-        inv_dpth = 1.0_dp/dpth_r
-        hprime = dh_r*inv_dpth
-        dydt(1) = -(dh_theta - hth*inv_hph*dh_phi)*inv_dpth
-        dydt(2) = hprime
-        dydt(3) = (vpar - hprime*hth)*inv_hph
-        dydt(4) = -(dh_phi - hprime*dpth_phi)
-    end subroutine old_rates_boozer
 
 end program test_orbit_systems_generated

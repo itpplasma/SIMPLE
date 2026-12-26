@@ -23,6 +23,8 @@ module orbit_tracer
     !> tracer needs the target attribute.
     type :: orbit_tracer_t
         logical :: full_orbit = .false., pauli = .false.
+        !> The explicit Runge-Kutta step of the guiding centre instead of the midpoint step.
+        logical :: explicit = .false.
         !> As in spline_field.
         integer :: kind = 0
         type(gc_field_t) :: gc
@@ -73,11 +75,11 @@ module orbit_tracer
 #ifdef SIMPLE_ENABLE_GPU
     !> The device of the build (orbit_device.h).
     interface
-     type(c_ptr) function simple_device_open(full_orbit, kind, field, nodes, profiles, &
+        type(c_ptr) function simple_device_open(method, kind, field, nodes, profiles, &
                                                 collisions, markers, steps, ierr) &
             bind(c, name='simple_device_open')
             import :: c_ptr, c_int, c_size_t, collisions_t
-            integer(c_int), value :: full_orbit, kind, markers
+            integer(c_int), value :: method, kind, markers
             type(c_ptr), value :: field
             integer(c_size_t), value :: nodes, profiles
             type(collisions_t), intent(in) :: collisions
@@ -97,6 +99,7 @@ module orbit_tracer
             type(c_ptr), value :: device
         end subroutine simple_device_close
     end interface
+ integer(c_int), parameter :: DEVICE_MIDPOINT = 0, DEVICE_FULL_ORBIT = 1, DEVICE_RK4 = 2
     !> Reasons for the end of a trace on the device (gen/orbit_shared_program.f90).
     integer(int32), parameter :: STEP_REJECTED = 1, TRACE_ENDED = 2
 #endif
@@ -104,6 +107,7 @@ module orbit_tracer
     !> The markers on the lanes of one thread. The one of the model in use is set.
     type :: block_t
         type(gc_state_t_lanes) :: gc
+        type(rk4_state_t_lanes) :: rk4
         type(fo_state_t_lanes) :: fo
     end type block_t
 
@@ -112,16 +116,19 @@ module orbit_tracer
 
 contains
 
-    !> A tracer of guiding centres in the active field, up to the radius rmax. `exists` is
-    !> false if the fourth derivatives of its splines jump.
-    subroutine create_gc_tracer(t, rmax, collisions, exists)
+    !> A tracer of guiding centres in the active field, up to the radius rmax, with the
+    !> midpoint step or the explicit one. `exists` is false if the fourth derivatives of the
+    !> splines jump.
+    subroutine create_gc_tracer(t, rmax, explicit, collisions, exists)
         use spline_field, only: field_c_t, fill_field
         type(orbit_tracer_t), target, intent(out) :: t
         real(dp), intent(in) :: rmax
+        logical, intent(in) :: explicit
         type(collisions_t), intent(in) :: collisions
         logical, intent(out) :: exists
         real(dp), parameter :: TWOPI = 6.28318530717958_dp  ! as in libneo and util
-    integer, parameter :: QUANTITIES(0:3) = [1, 3, 5, 5], POTENTIALS(0:3) = [0, 0, 2, 1]
+        integer, parameter :: QUANTITIES(0:4) = [1, 3, 5, 5, 7], &
+                              POTENTIALS(0:4) = [0, 0, 2, 1, 3]
         !> Largest change of the radius for which the step expands the field about the
         !> prediction. The error of the expansion stays below the rounding error.
         real(dp), parameter :: REACH = 1.0e-2_dp
@@ -132,8 +139,9 @@ contains
 
         call fill_field(field)
         t%kind = field%kind
-        exists = t%kind >= 0 .and. t%kind <= 3
+        exists = t%kind >= 0 .and. t%kind <= merge(4, 3, explicit)
         if (.not. exists) return
+        t%explicit = explicit
         t%kernels = best_kernels(t%kind, .false.)
         t%collisions = collisions
         nq = QUANTITIES(t%kind)
@@ -210,6 +218,9 @@ contains
             case (2)
                 f%r_double = 1.0e-1_dp  ! the radius is rho
                 f%momentum = maxval(abs(t%profiles(:n(1) + 4)))
+            case (4)
+                f%r_double = 0.0_dp  ! the explicit step reads neither
+                f%momentum = 0.0_dp
             case default
                 f%r_double = 1.0e-2_dp
                 f%momentum = abs(f%torflux)
@@ -340,6 +351,8 @@ contains
 
         if (t%full_orbit) then
             call t%kernels%fo_step(t%fo, b%fo, take, good)
+        else if (t%explicit) then
+            call t%kernels%rk4_step(t%gc, b%rk4, take, good)
         else
             call t%kernels%gc_step(t%gc, b%gc, take, good)
         end if
@@ -355,11 +368,27 @@ contains
         if (t%full_orbit) then
             call t%kernels%fo_kick(t%fo, t%collisions, b%fo, steps, index, take, good, &
                                    status)
+        else if (t%explicit) then
+          call t%kernels%rk4_kick(t%gc, t%collisions, b%rk4, steps, index, take, good, &
+                                    status)
         else
             call t%kernels%gc_kick(t%gc, t%collisions, b%gc, steps, index, take, good, &
                                    status)
         end if
     end subroutine kick_block
+
+    subroutine start_gc(t, b, gc, take)
+        type(orbit_tracer_t), intent(in) :: t
+        type(block_t), intent(inout) :: b
+        type(gc_marker_t_lanes), intent(in) :: gc
+        integer(int32), intent(in) :: take(lanes)
+
+        if (t%explicit) then
+            call t%kernels%rk4_start(t%gc, gc, take, b%rk4)
+        else
+            call t%kernels%gc_start(t%gc, gc, take, b%gc)
+        end if
+    end subroutine start_gc
 
     !> Lanes without a marker compute as well. Keep them at a point inside.
     subroutine fill_idle(t, b)
@@ -389,7 +418,7 @@ contains
             gc%ro0 = 1.0_dp
             gc%dt = 0.0_dp
             gc%id = 0
-            call t%kernels%gc_start(t%gc, gc, take, b%gc)
+            call start_gc(t, b, gc, take)
         end if
     end subroutine fill_idle
 
@@ -428,7 +457,7 @@ contains
                 gc%dt = m%dt
                 gc%id = m%id
             end associate
-            call t%kernels%gc_start(t%gc, gc, take, b%gc)
+            call start_gc(t, b, gc, take)
         end if
     end subroutine load
 
@@ -449,6 +478,9 @@ contains
                 m%vperp = s%vperp(lane)
                 m%history = min(m%history + int(s%history(lane), i8), 2_i8)
             end associate
+        else if (t%explicit) then
+            source%gc(slot)%z = b%rk4%z(lane, :)
+            source%gc(slot)%mu = b%rk4%mu(lane)
         else
             associate (m => source%gc(slot), s => b%gc)
                 m%z = s%z(lane, :)
@@ -511,7 +543,7 @@ contains
             field = c_loc(t%gc)
             markers = c_loc(gc)
         end if
-        device = simple_device_open(merge(1, 0, t%full_orbit), &
+        device = simple_device_open(device_method(t), &
                                     merge(merge(1, 0, t%pauli), t%kind, t%full_orbit), &
                                     field, size(t%nodes, kind=c_size_t), &
                                     profile_size(), t%collisions, size(range), &
@@ -628,6 +660,14 @@ contains
         end subroutine take_over
 
     end subroutine trace_on_device
+
+    pure integer(c_int) function device_method(t)
+        type(orbit_tracer_t), intent(in) :: t
+
+        device_method = DEVICE_MIDPOINT
+        if (t%explicit) device_method = DEVICE_RK4
+        if (t%full_orbit) device_method = DEVICE_FULL_ORBIT
+    end function device_method
 #endif
 
 end module orbit_tracer

@@ -1,6 +1,7 @@
-!> The single-precision steps of cpu_method='midpoint' against 'midpoint64' in one of the
-!> canonical coordinates, with markers that start next to the axis and that are lost.
-!> With the second argument gpu, the same steps on the CUDA device.
+!> The vectorised single-precision steps against the steps in double precision
+!> (cpu_method='midpoint64') in one of the coordinates, with markers that start next to
+!> the axis and that are lost. The second argument is midpoint or rk4. With the third
+!> argument gpu, the same steps on the device.
 program test_orbit_simd
     use, intrinsic :: iso_fortran_env, only: dp => real64
 !$  use omp_lib, only: omp_set_num_threads
@@ -12,8 +13,9 @@ program test_orbit_simd
     implicit none
 
     integer, parameter :: N = 48, NAXIS = 8
-    character(6), parameter :: FIELD(4) = ['flux  ', 'Boozer', 'Meiss ', 'Albert']
-    integer, parameter :: INTEG_COORDS(4) = [0, 2, 3, 4]
+    character(9), parameter :: FIELD(5) = &
+                       ['flux     ', 'Boozer   ', 'Meiss    ', 'Albert   ', 'reference']
+    integer, parameter :: INTEG_COORDS(5) = [0, 2, 3, 4, 5]
 
     type :: result_t
         real(dp) :: z(5, N), time(N)
@@ -24,7 +26,8 @@ program test_orbit_simd
     type(result_t) :: double, vector, threads
     real(dp) :: start(5, N), distance, rounding
     integer :: k, i, failures
-    character(6) :: coordinates
+    character(9) :: coordinates
+    character(8) :: method
     character(3) :: device
 
     failures = 0
@@ -39,9 +42,11 @@ program test_orbit_simd
     start(5, :NAXIS) = sign(0.9_dp, start(5, :NAXIS))
 
     call get_command_argument(1, coordinates)
-    call get_command_argument(2, device)
+    call get_command_argument(2, method)
+    call get_command_argument(3, device)
     k = findloc(FIELD, coordinates, dim=1)
-    if (k == 0) error stop 'usage: test_orbit_simd.x flux|Boozer|Meiss|Albert [gpu]'
+    if (k == 0) error stop &
+        'usage: test_orbit_simd.x flux|Boozer|Meiss|Albert|reference midpoint|rk4 [gpu]'
     call configure(INTEG_COORDS(k))
     call trace('midpoint64', 3, double)
     if (simd_tracing_applies()) call fail('midpoint64 took the vector path')
@@ -72,26 +77,27 @@ contains
         integer :: status
 
         call simple_reset_config
-    write (text, '(a,i0,a)') "&config netcdffile='wout.nc' integmode=3 integ_coords=", &
-            coordinates, ' npoiper2=256 trace_time=1d-3 ntimstep=21 contr_pp=-1d10'// &
+        write (text, '(a,i0,a,i0,a)') "&config netcdffile='wout.nc' integmode=", &
+            merge(23, 3, method == 'rk4'), ' integ_coords=', coordinates, &
+            ' npoiper2=256 trace_time=1d-3 ntimstep=21 contr_pp=-1d10'// &
             ' sbeg=0.75 deterministic=.true. /'
         call simple_set_config(text, status, message)
         if (status /= 0) error stop 'test_orbit_simd: configuration'
         call simple_init
     end subroutine configure
 
-    subroutine trace(method, nthreads, res)
-        character(*), intent(in) :: method
+    subroutine trace(steps, nthreads, res)
+        character(*), intent(in) :: steps
         integer, intent(in) :: nthreads
         type(result_t), intent(out) :: res
 
         real(dp) :: trap(N), perp(N)
 
 !$      call omp_set_num_threads(nthreads)
-        cpu_method = method
+        cpu_method = steps
         gpu_mode = merge('production', 'off       ', &
-                         device == 'gpu' .and. method == 'midpoint')
-        gpu_method = 'midpoint'
+                         device == 'gpu' .and. steps == 'midpoint')
+        gpu_method = method
         call simple_set_start(N, start)
         call simple_trace
         call simple_get_results(N, res%z, res%time, trap, perp)

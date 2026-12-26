@@ -30,10 +30,10 @@ GPU jobs
 
 GPU runs use the native CUDA backend (``gpu_backend = 'cuda-native'``,
 :doc:`/user-guide/gpu`), one process per GPU. Build with
-``-DSIMPLE_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=<arch>``:
+``-DSIMPLE_ENABLE_CUDA=ON -DSIMPLE_CUDA_DEVICE=<arch>``:
 
 =========================== =================================== ============================
-System                      GPU                                 ``CMAKE_CUDA_ARCHITECTURES``
+System                      GPU                                 ``SIMPLE_CUDA_DEVICE``
 =========================== =================================== ============================
 aCluster                    NVIDIA Tesla T4                     ``75``
 Perlmutter, CINECA Leonardo NVIDIA A100                         ``80``
@@ -48,7 +48,7 @@ On Perlmutter the GNU environment suffices for the Fortran host code:
    module load PrgEnv-gnu cudatoolkit/12.9 craype-accel-nvidia80 cray-hdf5 cray-netcdf
    cmake -S . -B build-cuda -G Ninja -DCMAKE_BUILD_TYPE=Release \
      -DCMAKE_C_COMPILER=cc -DCMAKE_CXX_COMPILER=CC -DCMAKE_Fortran_COMPILER=ftn \
-     -DSIMPLE_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=80
+     -DSIMPLE_ENABLE_CUDA=ON -DSIMPLE_CUDA_DEVICE=80
    cmake --build build-cuda -j
 
 Request the GPU with ``--gpus-per-task=1`` (Perlmutter) or ``--gres=gpu:1``
@@ -72,7 +72,7 @@ the output files, which equal those of a run with one process byte for byte.
    mpirun -np $SLURM_NTASKS --map-by ppr:1:node:pe=$SLURM_CPUS_PER_TASK \
      -x OMP_NUM_THREADS /path/to/build-mpi/simple.x simple.in
 
-Several ranks reject ``gpu_mode = 'benchmark'``, orbit output,
+Several ranks reject orbit output,
 ``class_plot``, ``restart`` and ``gpu_particle_profile``, and need at least
 one marker per rank.
 

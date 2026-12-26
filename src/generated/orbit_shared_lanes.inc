@@ -101,7 +101,7 @@ contains
         real(sp), dimension(lanes) :: row_16
         real(sp) :: t2, t3, t4, t5, fraction, t28, t36
         integer(int32), dimension(lanes) :: t6, t7
-        integer(int32) :: turn
+        integer(int32) :: substep_2
         integer(i8) :: z_4, z_4b, z_4c, z_4d
         integer(int32), dimension(lanes) :: on, active
         integer(int32) :: t1, speed_kept, t30, t35
@@ -180,7 +180,7 @@ contains
                     active(lane) = on(lane)
                 end block
             end do
-            do turn = 0, 99999
+            do substep_2 = 0, 99999
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -400,7 +400,7 @@ contains
                         end block
                     end do
                 end if
-                z_4 = int(turn, i8) - 7046029250091385835_i8
+                z_4 = int(substep_2, i8) - 7046029250091385835_i8
                 z_4b = ieor(z_4, shiftr(z_4, 30)) * (-4658895280553007687_i8)
                 z_4c = ieor(z_4b, shiftr(z_4b, 27)) * (-7723592293110705685_i8)
                 z_4d = ieor(z_4c, shiftr(z_4c, 31))
@@ -538,7 +538,7 @@ contains
         real(sp), dimension(lanes) :: row_8, row_13, row_16
         real(sp) :: t2, t3, t4, t5, fraction, t28, t45
         integer(int32), dimension(lanes) :: t6, t7
-        integer(int32) :: turn
+        integer(int32) :: substep_2
         integer(i8) :: z_4, z_4b, z_4c, z_4d
         integer(int32), dimension(lanes) :: on, active
         integer(int32) :: t1, speed_kept, t30, t32
@@ -626,7 +626,7 @@ contains
                     active(lane) = on(lane)
                 end block
             end do
-            do turn = 0, 99999
+            do substep_2 = 0, 99999
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -845,7 +845,7 @@ contains
                         end block
                     end do
                 end if
-                z_4 = int(turn, i8) - 7046029250091385835_i8
+                z_4 = int(substep_2, i8) - 7046029250091385835_i8
                 z_4b = ieor(z_4, shiftr(z_4, 30)) * (-4658895280553007687_i8)
                 z_4c = ieor(z_4b, shiftr(z_4b, 27)) * (-7723592293110705685_i8)
                 z_4d = ieor(z_4c, shiftr(z_4c, 31))

@@ -113,9 +113,8 @@ module params
     !> it, 'midpoint64' traces every marker in double precision.
     character(16) :: cpu_method = 'midpoint'
 
-    ! GPU execution is configured in the same namelist as the CPU run. The midpoint
-    ! step on the device of the build, CUDA or Metal, is the default production path. The legacy
-    ! OpenACC path remains available only when selected explicitly.
+    ! GPU execution is configured in the same namelist as the CPU run. The default is
+    ! the midpoint step on the device of the build, CUDA or Metal.
     character(16) :: gpu_mode = 'off'
     character(16) :: gpu_backend = 'auto'
     character(16) :: gpu_method = 'auto'
@@ -629,24 +628,24 @@ contains
 
     subroutine validate_gpu_config
         select case (trim(gpu_mode))
-        case ('off', 'production', 'benchmark')
+        case ('off', 'production')
         case default
-            error stop 'gpu_mode must be off, production, or benchmark'
+            error stop 'gpu_mode must be off or production'
         end select
 
         select case (trim(gpu_backend))
-        case ('openacc', 'cuda-native', 'metal', 'auto')
+        case ('cuda-native', 'metal', 'auto')
         case default
-            error stop 'gpu_backend must be openacc, cuda-native, metal, or auto'
+            error stop 'gpu_backend must be cuda-native, metal, or auto'
         end select
 
         if (all(cpu_method /= ['midpoint  ', 'midpoint64'])) &
             error stop 'cpu_method must be midpoint or midpoint64'
 
         select case (trim(gpu_method))
-        case ('auto', 'euler', 'midpoint', 'rk4', 'cash-karp', 'dopri')
+        case ('auto', 'midpoint', 'rk4', 'cash-karp', 'dopri')
         case default
-            error stop 'gpu_method must be auto, euler, midpoint, rk4, '// &
+            error stop 'gpu_method must be auto, midpoint, rk4, '// &
                 'cash-karp, or dopri'
         end select
 

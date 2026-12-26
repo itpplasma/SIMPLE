@@ -23,7 +23,7 @@ module diag_counters
         EVT_WARNING_MAXIT_REJECT_LARGE, EVT_WARNING_MAXIT_NONFINITE, &
         EVT_RETRY_EXHAUSTED, EVT_WARNING_AXIS_CROSSING_ACCEPT, &
               EVT_TOROIDAL_REGULARIZATION, EVT_AXIS_FO_BRIDGE, EVT_RECOVERY_STORM, &
-              EVT_CPP_RESTART, N_EVENT
+              EVT_CPP_RESTART, EVT_LEFT_VECTOR_PATH, N_EVENT
     public :: diag_counters_init, count_event, diag_counters_total, &
         diag_counters_reset, event_name
 
@@ -56,7 +56,10 @@ module diag_counters
     integer, parameter :: EVT_RECOVERY_STORM = 24
     ! Pauli particle restarted on its guiding centre to end parasitic gyration.
     integer, parameter :: EVT_CPP_RESTART = 25
-    integer, parameter :: N_EVENT = 25
+    ! Marker that the slow path traced for longer than the step that the vectorised one
+    ! rejected.
+    integer, parameter :: EVT_LEFT_VECTOR_PATH = 26
+    integer, parameter :: N_EVENT = 26
 
     ! Whole cache lines per thread column keep neighbouring threads from sharing
     ! a line. The event id indexes within a column; STRIDE >= N_EVENT.
@@ -153,6 +156,8 @@ contains
             name = 'axis_fo_bridge'
         case (EVT_CPP_RESTART)
             name = 'cpp_restart'
+        case (EVT_LEFT_VECTOR_PATH)
+            name = 'left_vector_path'
         case (EVT_RECOVERY_STORM)
             name = 'recovery_storm'
         case default

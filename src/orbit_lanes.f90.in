@@ -20,6 +20,21 @@ module gc_lanes_@ISA@
     include 'generated/orbit_gc_lanes.inc'
 end module gc_lanes_@ISA@
 
+module rk4_lanes_@ISA@
+    use, intrinsic :: iso_c_binding, only: c_f_pointer
+    use orbit_kernel_types
+    use shared_lanes_@ISA@, only: collide
+    implicit none
+    private
+    public :: rk4_start_boozer, rk4_start_flux, rk4_start_meiss, rk4_start_albert, &
+              rk4_start_reference
+    public :: rk4_step_boozer, rk4_step_flux, rk4_step_meiss, rk4_step_albert, &
+              rk4_step_reference
+    public :: rk4_kick_boozer, rk4_kick_flux, rk4_kick_meiss, rk4_kick_albert, &
+              rk4_kick_reference
+    include 'generated/orbit_rk4_lanes.inc'
+end module rk4_lanes_@ISA@
+
 module fo_lanes_@ISA@
     use, intrinsic :: iso_c_binding, only: c_f_pointer
     use orbit_kernel_types
@@ -34,6 +49,7 @@ module kernels_@ISA@
     use orbit_kernel_types, only: kernels_t
     use shared_lanes_@ISA@
     use gc_lanes_@ISA@
+    use rk4_lanes_@ISA@
     use fo_lanes_@ISA@
     implicit none
     private
@@ -41,7 +57,7 @@ module kernels_@ISA@
 
 contains
 
-    !> The steps for the kind of field (0 to 3 as in spline_field), and for a Pauli
+    !> The steps for the kind of field (0 to 4 as in spline_field), and for a Pauli
     !> particle instead of a full orbit if `pauli`.
     function kernels_of_@ISA@(kind, pauli) result(k)
         integer, intent(in) :: kind
@@ -55,15 +71,31 @@ contains
         case (0)
             k%gc_step => gc_step_boozer
             k%gc_kick => gc_kick_boozer
+            k%rk4_start => rk4_start_boozer
+            k%rk4_step => rk4_step_boozer
+            k%rk4_kick => rk4_kick_boozer
         case (1)
             k%gc_step => gc_step_flux
             k%gc_kick => gc_kick_flux
+            k%rk4_start => rk4_start_flux
+            k%rk4_step => rk4_step_flux
+            k%rk4_kick => rk4_kick_flux
         case (2)
             k%gc_step => gc_step_meiss
             k%gc_kick => gc_kick_meiss
+            k%rk4_start => rk4_start_meiss
+            k%rk4_step => rk4_step_meiss
+            k%rk4_kick => rk4_kick_meiss
         case (3)
             k%gc_step => gc_step_albert
             k%gc_kick => gc_kick_albert
+            k%rk4_start => rk4_start_albert
+            k%rk4_step => rk4_step_albert
+            k%rk4_kick => rk4_kick_albert
+        case (4)
+            k%rk4_start => rk4_start_reference
+            k%rk4_step => rk4_step_reference
+            k%rk4_kick => rk4_kick_reference
         end select
         k%fo_start => fo_start
         if (pauli) then

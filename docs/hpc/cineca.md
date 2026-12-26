@@ -104,7 +104,7 @@ uses the CPU stack plus CUDA 12.3:
 ```bash
 module load cuda/12.3
 cmake -S . -B build-cuda -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DSIMPLE_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=80 \
+    -DSIMPLE_ENABLE_CUDA=ON -DSIMPLE_CUDA_DEVICE=80 \
     -DENABLE_PYTHON_INTERFACE=OFF -DSIMPLE_ENABLE_PYTHON_TOOLS=OFF \
     -DITP_LIBNEO_REF=f6090e8150c2f5b1c0afde09baadf79b50b1ffe7
 cmake --build build-cuda -j 4 --target \
@@ -140,7 +140,7 @@ CUDA 12.6, CMake, Ninja, OpenBLAS and Python. From the SIMPLE root:
 ```bash
 source examples/hpc/cineca/pitagora-boost-env.sh
 cmake -S . -B build-cuda -G Ninja -DCMAKE_BUILD_TYPE=Release \
-    -DSIMPLE_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=90 \
+    -DSIMPLE_ENABLE_CUDA=ON -DSIMPLE_CUDA_DEVICE=90 \
     -DENABLE_PYTHON_INTERFACE=OFF -DSIMPLE_ENABLE_PYTHON_TOOLS=OFF
 cmake --build build-cuda -j 4
 ```

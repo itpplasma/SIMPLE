@@ -54,7 +54,7 @@ module orbit_gc_program
     !> only, gap = A_theta/ro0 - p_theta with its gradient, and pph = p_phi - A_phi/ro0.
     !> label is the radius that decides the losses in Albert coordinates.
     type :: gc_point_t
-        real(wp) :: y(5), dy(3, 5), d2y(6, 5), da(3, 1), b(2), db(3, 2)
+        real(wp) :: y(7), dy(3, 7), d2y(6, 5), da(3, 1), b(2), db(3, 2)
         real(wp) :: gap, dgap(3), pph, r, rho, sigma, label, dlabel(3), d2label(6)
     end type gc_point_t
 
@@ -157,18 +157,18 @@ contains
     !> The field at the midpoint z of a step from p_theta = pth, with orders = 3 also what
     !> the Jacobian needs. With `precise`, wp = dp and a radius below zero continues the
     !> field across the axis.
-    pure subroutine look_up(kind, nq, np, orders, precise, f, s, pth, z, p)
+   pure subroutine look_up(kind, nq, np, orders, precise, f, inv_ro0_dp, inv_ro0, pth, &
+                            z, p)
         integer, intent(in) :: kind, nq, np, orders
         logical, intent(in) :: precise
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t), intent(in) :: s
-        real(dp), intent(in) :: pth, z(4)
+        real(dp), intent(in) :: inv_ro0_dp, pth, z(4)
+        real(wp), intent(in) :: inv_ro0
         type(gc_point_t), intent(inout) :: p
         real(dp) :: x(3), t1, potential(2), aphi(1), b(2), radius
-        real(wp) :: w(6, orders, 3), root, inv_ro0
+        real(wp) :: w(6, orders, 3), root
         integer :: cell
 
-        inv_ro0 = merge(real(s%inv_ro0, wp), real(s%inv_ro0_sp, wp), precise)
         p%label = 0.0_wp
         p%sigma = 1.0_wp
         p%r = real(z(1), wp)
@@ -198,8 +198,8 @@ contains
                                        p%db)
                 p%b = real(b, wp)
             end if
-            p%pph = real(z(4) - aphi(1)*s%inv_ro0, wp)
-            p%gap = real(f%torflux*s%inv_ro0*radius - pth, wp)
+            p%pph = real(z(4) - aphi(1)*inv_ro0_dp, wp)
+            p%gap = real(f%torflux*inv_ro0_dp*radius - pth, wp)
             p%dgap(1) = real(f%torflux, wp)*inv_ro0*p%sigma
         else
             ! A_theta, A_phi, h_theta, h_phi and |B|. In Albert coordinates A_theta is
@@ -208,16 +208,16 @@ contains
             p%dy = 0.0_wp
             p%d2y = 0.0_wp
             if (kind == MEISS) then
-                call evaluate_field(5, 2, orders, f, x, p%y, p%dy, p%d2y, cell, t1, w)
-            call add_profiles(5, 2, orders, f, cell, t1, w, p%y, p%dy, p%d2y, potential)
-                p%gap = real(potential(1)*s%inv_ro0 - pth, wp)
+     call evaluate_field(5, 2, orders, f, x, p%y(1:5), p%dy(:, 1:5), p%d2y, cell, t1, w)
+            call add_profiles(5, 2, orders, f, cell, t1, w, p%y(1:5), p%dy(:, 1:5), p%d2y, potential)
+                p%gap = real(potential(1)*inv_ro0_dp - pth, wp)
             else
-                call evaluate_albert(orders, f, x, p%y, p%dy, p%d2y, potential(2), &
+       call evaluate_albert(orders, f, x, p%y(1:5), p%dy(:, 1:5), p%d2y, potential(2), &
                                      p%label, p%dlabel, p%d2label)
-                p%gap = real(f%potential_slope*s%inv_ro0*z(1) - pth, wp)
+                p%gap = real(f%potential_slope*inv_ro0_dp*z(1) - pth, wp)
                 p%dy(1, 1) = real(f%potential_slope, wp)
             end if
-            p%pph = real(z(4) - potential(2)*s%inv_ro0, wp)
+            p%pph = real(z(4) - potential(2)*inv_ro0_dp, wp)
             p%dgap = p%dy(:, 1)*inv_ro0
         end if
     end subroutine look_up
@@ -339,10 +339,10 @@ contains
             end if
         else if (orders == 3) then
             call midpoint_canonical_step_system(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
-                                     0.0_wp, p%y(3:5), p%dy, p%d2y, fv, dpth, grad, jac)
+                             0.0_wp, p%y(3:5), p%dy(:, 1:5), p%d2y, fv, dpth, grad, jac)
         else
            call midpoint_canonical_step_residual(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
-                                                 0.0_wp, p%y(3:5), p%dy, fv, dpth, grad)
+                                         0.0_wp, p%y(3:5), p%dy(:, 1:5), fv, dpth, grad)
         end if
     end subroutine midpoint_system
 
@@ -470,7 +470,7 @@ contains
                     move = 0.0_wp
                     z(1) = r
                     z(2:4) = s%z(2:4) + real(0.5_wp*d, dp)
-                    call look_up(kind, nq, np, 3, .false., f, s, s%pth, z, p)
+         call look_up(kind, nq, np, 3, .false., f, s%inv_ro0, s%inv_ro0_sp, s%pth, z, p)
                   call midpoint_system(kind, 3, .false., f, s, p, d, fv, dpth, grad, lu)
                     call factor(lu, swap)
                     label = p%label
@@ -542,7 +542,8 @@ contains
         found = .false.
         still = 0.0_wp
         do kit = 1, 32
-            call look_up(kind, nq, np, 2, .true., f, s, pth, z, p)
+            call look_up(kind, nq, np, 2, .true., f, s%inv_ro0, real(s%inv_ro0, wp), &
+                         pth, z, p)
            call midpoint_system(kind, 2, .true., f, s, p, still, fv, dpth, grad, unused)
             change = -real(dpth/grad(1), dp)
             if (.not. abs(z(1) + change) < f%rmax) exit
@@ -583,7 +584,8 @@ contains
                 do kit = 1, 16
                     z(1) = r
                     z(2:4) = start(2:4) + real(0.5_wp*d, dp)
-                    call look_up(kind, nq, np, 3, .true., f, s, s%pth, z, p)
+              call look_up(kind, nq, np, 3, .true., f, s%inv_ro0, real(s%inv_ro0, wp), &
+                                 s%pth, z, p)
                    call midpoint_system(kind, 3, .true., f, s, p, d, fv, dpth, grad, lu)
                     call factor(lu, swap)
                     call solve(lu, swap, fv)
@@ -618,7 +620,8 @@ contains
                     z(1) = -z(1)
                     z(2) = z(2) + 0.5_dp*TWOPI
                     d = 0.0_wp
-                    call look_up(kind, nq, np, 2, .true., f, s, pth, z, p)
+              call look_up(kind, nq, np, 2, .true., f, s%inv_ro0, real(s%inv_ro0, wp), &
+                                 pth, z, p)
                    call midpoint_system(kind, 2, .true., f, s, p, d, fv, dpth, grad, lu)
                     pth = pth + real(dpth, dp)
                 end if
@@ -670,7 +673,7 @@ contains
                                        p%dy(:, 1:3), dr, vpar, hth, hph, bmod)
         else
             call midpoint_canonical_settled(p%pph, s%mu_sp, s%ro0_sp, s%dt_sp, p%gap, &
-                        p%dgap, still, 0.0_wp, p%y(3:5), p%dy, dr, vpar, hth, hph, bmod)
+                p%dgap, still, 0.0_wp, p%y(3:5), p%dy(:, 1:5), dr, vpar, hth, hph, bmod)
         end if
     end subroutine settled_point
 
@@ -697,7 +700,7 @@ contains
         good = .false.
         status = DONE
         if (take) then
-            call look_up(kind, nq, np, 2, .false., f, s, s%pth, s%z, p)
+       call look_up(kind, nq, np, 2, .false., f, s%inv_ro0, s%inv_ro0_sp, s%pth, s%z, p)
             call settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
             radius = p%r + dr
             if (kind == ALBERT) radius = p%label
@@ -741,7 +744,7 @@ contains
         taken = 0
         do k = 1, allowed
             call midpoint_step(kind, nq, np, f, s, take, good)
-            if (doubles .and. .not. good) call double_step(kind, nq, np, f, s, take, good)
+          if (doubles .and. .not. good) call double_step(kind, nq, np, f, s, take, good)
             if (.not. good) then
                 range%stopped = STEP_REJECTED
                 exit

@@ -14,22 +14,15 @@ public :: sympl_euler1_advance_angles
 contains
 
 subroutine sympl_euler1_residual(si, f, x, fvec)
-    !$acc routine seq
     type(symplectic_integrator_t), intent(in) :: si
     type(field_can_t), intent(in) :: f
     real(dp), intent(in) :: x(2)
     real(dp), intent(out) :: fvec(2)
 
-        real(dp) :: z(4)
-
-        ! A local copy: passing si%z itself made the OpenACC Euler step 30 times
-        ! slower with nvfortran 26.9.
-        z = si%z
-        call euler1_residual(si%dt, si%pthold, z, x, f, fvec)
+        call euler1_residual(si%dt, si%pthold, si%z, x, f, fvec)
 end subroutine sympl_euler1_residual
 
 subroutine sympl_euler1_jacobian(si, f, x, jac)
-    !$acc routine seq
     type(symplectic_integrator_t), intent(in) :: si
     type(field_can_t), intent(in) :: f
     real(dp), intent(in) :: x(2)
@@ -43,7 +36,6 @@ end subroutine sympl_euler1_jacobian
 
     subroutine sympl_euler1_solve(fjac, fvec, correction, failed)
         ! Newton correction J^{-1} F of the two-variable Euler system.
-    !$acc routine seq
         real(dp), intent(in) :: fjac(2, 2), fvec(2)
         real(dp), intent(out) :: correction(2)
         logical, intent(out) :: failed
@@ -78,7 +70,6 @@ end subroutine sympl_euler1_jacobian
     end subroutine sympl_euler1_solve
 
     subroutine sympl_euler1_extrapolate_field(si, f, x, xlast)
-    !$acc routine seq
     type(symplectic_integrator_t), intent(in) :: si
     type(field_can_t), intent(inout) :: f
     real(dp), intent(in) :: x(2)
@@ -94,7 +85,6 @@ end subroutine sympl_euler1_jacobian
 end subroutine sympl_euler1_extrapolate_field
 
 subroutine sympl_euler1_advance_angles(si, f)
-    !$acc routine seq
     type(symplectic_integrator_t), intent(inout) :: si
     type(field_can_t), intent(in) :: f
 
@@ -102,8 +92,6 @@ subroutine sympl_euler1_advance_angles(si, f)
     si%z(3) = si%z(3) + si%dt*(f%vpar - f%dH(1)/f%dpth(1)*f%hth)/f%hph
 end subroutine sympl_euler1_advance_angles
 
-! Compiled in place: called across modules, these kernels made the OpenACC
-! Euler step slower (nvfortran 26.9).
     include 'generated/orbit_systems_euler1.inc'
 
 end module orbit_symplectic_euler1

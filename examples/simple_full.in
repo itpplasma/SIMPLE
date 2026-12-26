@@ -220,7 +220,7 @@ spectre_ncon_ode_max_steps = 1000000 ! step limit of the per-volume construction
 spectre_ncon_ode_relerr = 1d-2   ! relative tolerance of the per-volume construction ODE
 
 ! GPU (no wall, orbit output or classification; collisions with 'midpoint')
-gpu_mode = 'off'                 ! 'off' (CPU/OpenMP), 'production', or 'benchmark'
+gpu_mode = 'off'                 ! 'off' (CPU/OpenMP) or 'production'
 !                                  (OpenACC kernel against the CPU path)
 gpu_backend = 'auto'      ! 'auto' (device of the build), 'cuda-native' or 'metal'
 gpu_method = 'auto'              ! 'midpoint' (integ_coords = 0, 2, 3, 4; single precision),

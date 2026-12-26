@@ -65,7 +65,7 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     use diag_counters, only: diag_counters_init, count_event, &
                 EVT_WARNING_STEP_SKIP, EVT_SYMPLECTIC_RK_RECOVERY, EVT_RECOVERY_STORM, &
                              EVT_SYMPLECTIC_RESUME, EVT_TOROIDAL_REGULARIZATION, &
-                             EVT_AXIS_FO_BRIDGE, EVT_CPP_RESTART
+                             EVT_AXIS_FO_BRIDGE, EVT_CPP_RESTART, EVT_LEFT_VECTOR_PATH
     use progress_monitor, only: progress_init, progress_tick, progress_finalize
     use orbit_tracer, only: gc_marker_t, marker_source_t
     use restart_mod, only: particle_done, read_restart_data, restore_confined_counts
@@ -96,6 +96,8 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     type, extends(marker_source_t) :: worker_t
         type(tracer_t), allocatable :: orbit(:)
         integer, allocatable :: marker(:)
+        !> Failed steps of the marker on a lane that the adaptive method took.
+        integer, allocatable :: recoveries(:)
         real(dp), allocatable :: traj(:, :), times(:)
     contains
         procedure :: next => next_marker
@@ -388,11 +390,6 @@ contains
             call print_phase_time('Restart data loaded')
         end if
 
-        if (trim(gpu_mode) == 'benchmark') then
-            call trace_compare_gpu(norb)
-            return
-        end if
-
         call diag_counters_init
         if (isw_field_type == SPECTRE) then
             block
@@ -401,8 +398,10 @@ contains
             end block
         end if
         if (trim(gpu_mode) == 'production' .and. orbit_model == ORBIT_GC .and. &
-            gpu_method /= 'midpoint') then
+            all(gpu_method /= ['midpoint', 'rk4     '])) then
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
             call trace_gpu_production(norb)
+#endif
         else
             if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
                 ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
@@ -767,7 +766,10 @@ contains
     subroutine validate_gpu_production_config
         use field_boozer_chartmap, only: has_boozer_rk_tables
         use magfie_sub, only: BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS
-        use params, only: field_input
+        use orbit_symplectic_base, only: MIDPOINT
+        use params, only: field_input, select_rk4_equations
+
+        logical :: adaptive
 
         if (trim(gpu_mode) /= 'production') return
         call resolve_gpu_backend
@@ -781,30 +783,33 @@ contains
         end if
         if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
         if (all(isw_field_type /= [BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS]) .or. &
-            (swcoll .and. gpu_method /= 'midpoint') .or. &
+            (swcoll .and. all(gpu_method /= ['midpoint', 'rk4     '])) .or. &
             len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
             error stop 'gpu_mode=production requires GC loss tracing in Boozer, '// &
             'canonical flux, Meiss, Albert or reference coordinates without '// &
             'wall, orbit output or classifiers, and with collisions '// &
-            "gpu_method='midpoint'"
-        if (isw_field_type == REFCOORDS .and. &
-            (gpu_landreman .or. gpu_method /= 'rk4')) error stop &
-            "gpu_mode=production needs gpu_method='rk4' and gpu_landreman=.false. "// &
-            'in reference coordinates'
-        if (any(isw_field_type == [CANFLUX, MEISS, ALBERT]) .and. (gpu_landreman .or. &
-                                         all(gpu_method /= ['midpoint', 'rk4     ']))) &
-            error stop 'gpu_mode=production traces canonical coordinates '// &
-            "with gpu_method='midpoint' or 'rk4' and gpu_landreman=.false."
-        if (gpu_method == 'midpoint' .and. (gpu_start_coordinates /= 'reference' .or. &
-                                            len_trim(gpu_particle_profile) > 0)) &
-            error stop "gpu_method='midpoint' supports neither "// &
+            "gpu_method='midpoint' or 'rk4'"
+        adaptive = any(gpu_method == ['dopri    ', 'cash-karp'])
+        if (adaptive .neqv. gpu_landreman) error stop &
+            "gpu_method='dopri' and 'cash-karp' compute the objective of gpu_landreman"
+        if (adaptive .and. isw_field_type /= BOOZER) error stop &
+            'gpu_landreman needs Boozer coordinates (integ_coords = 2)'
+        if (.not. adaptive .and. (gpu_start_coordinates /= 'reference' .or. &
+                                  len_trim(gpu_particle_profile) > 0)) &
+            error stop "gpu_method='midpoint' and 'rk4' support neither "// &
             "gpu_start_coordinates='boozer' nor gpu_particle_profile"
-        if (gpu_compact_init .and. all(gpu_method /= ['dopri    ', 'cash-karp'])) &
+        if (gpu_method == 'midpoint' .and. isw_field_type == REFCOORDS) error stop &
+            "gpu_mode=production needs gpu_method='rk4' in reference coordinates"
+        if (gpu_compact_init .and. .not. adaptive) &
             error stop "gpu_compact_init needs gpu_method='dopri' or 'cash-karp'"
         call require_gpu_build
-        if (gpu_backend == 'metal' .and. gpu_method /= 'midpoint') error stop &
-            "gpu_backend='metal' needs gpu_method='midpoint'"
+        if (gpu_backend == 'metal' .and. adaptive) &
+            error stop "gpu_backend='metal' needs gpu_method='midpoint' or 'rk4'"
+        ! The double-precision path takes over single steps with the same method.
+        if (gpu_method == 'midpoint') integmode = MIDPOINT
+        if (gpu_method == 'rk4') integmode = RK4
+        call select_rk4_equations
         if (run_input_kind() == INPUT_VMEC) return
         if (run_input_kind() == INPUT_CHARTMAP) then
             if (.not. gpu_compact_init) return
@@ -827,7 +832,7 @@ contains
 
         if (gpu_backend == 'auto') gpu_backend = built
 #ifdef SIMPLE_ENABLE_GPU
-        if (gpu_backend /= built .and. gpu_backend /= 'openacc') error stop &
+        if (gpu_backend /= built) error stop &
             'gpu_backend differs from the device of this build'
 #endif
     end subroutine resolve_gpu_backend
@@ -883,7 +888,6 @@ contains
         self%integmode = aintegmode
         ! Reset the default domain when a library run changes field backend.
         sympl_rmax = 1.0_dp
-        !$acc update device(sympl_rmax)
         map_boundary_exit_code = ORBIT_EXIT_LCFS
         chart_boundary_kind_effective = 'lcfs'
         invariant_edge_radius = 1.0_dp
@@ -1237,7 +1241,6 @@ contains
             ! Allow Newton trials beyond every volume, including the outer edge.
             ! Physical loss is localized at rho_g = Mvol by the event handler.
             sympl_rmax = real(sf%data%Mvol + 1, dp)
-            !$acc update device(sympl_rmax)
             call set_spectre_construction_grid(spectre_ncon_r, spectre_ncon_th, &
                                                spectre_ncon_phi, spectre_ncon_order, &
                                                spectre_ncon_ode_max_steps, &
@@ -1423,17 +1426,20 @@ contains
         end if
     end subroutine trace_parallel
 
-    !> Runs that trace midpoint losses only can take the vectorised step.
+    !> Runs that trace losses only with the midpoint rule or RK4 can take the vectorised
+    !> steps.
     logical function simd_tracing_applies() result(applies)
         use params, only: cpu_method
-        use magfie_sub, only: BOOZER, CANFLUX, MEISS
+        use magfie_sub, only: BOOZER, CANFLUX, MEISS, REFCOORDS
         use orbit_symplectic_base, only: MIDPOINT
+        use params, only: ORBIT_COORD_CARTESIAN
         use field_can_meiss, only: any_line_cut
         use spline_field, only: field_is_quintic
 
         applies = cpu_method == 'midpoint' .and. orbit_model == ORBIT_GC .and. &
-                  fixed_step_method() == MIDPOINT .and. &
-                  any(isw_field_type == [CANFLUX, BOOZER, MEISS, ALBERT])
+               (fixed_step_method() == MIDPOINT .or. fixed_step_method() == RK4) .and. &
+                  any(isw_field_type == [CANFLUX, BOOZER, MEISS, ALBERT, REFCOORDS])
+        if (gc_rk4_general) applies = applies .and. orbit_coord /= ORBIT_COORD_CARTESIAN
         if (.not. applies) return
         applies = whole_traces_suffice() .and. radial_electric_potential_slope == 0.0_dp
         if (any(isw_field_type == [MEISS, ALBERT])) &
@@ -1475,7 +1481,8 @@ contains
         type(worker_t) :: worker
 
         if (orbit_model == ORBIT_GC) then
-            call create_gc_tracer(tracer, sympl_rmax, collisions_of_radius, traced)
+            call create_gc_tracer(tracer, sympl_rmax, fixed_step_method() == RK4, &
+                                  collisions_of_radius, traced)
         else
             call create_fo_tracer(tracer, orbit_model == ORBIT_CPP_BORIS, &
                                   collisions_of_radius, traced)
@@ -1499,7 +1506,7 @@ contains
         integer, intent(in) :: slots
 
         allocate (worker%orbit(slots), source=norb)
-        allocate (worker%marker(slots))
+        allocate (worker%marker(slots), worker%recoveries(slots))
         allocate (worker%traj(5, ntimstep), worker%times(ntimstep))
         if (orbit_model == ORBIT_GC) then
             allocate (worker%gc(slots))
@@ -1592,7 +1599,8 @@ contains
                 call ref_to_integ(zstart(1:3, i), z(1:3))
                 z(4:5) = zstart(4:5, i)
                 if (orbit_model == ORBIT_GC) then
-              call init_sympl(orbit%si, orbit%f, z, dtaumin, dtaumin, relerr, integmode)
+                    if (.not. gc_rk4_general) call init_sympl(orbit%si, orbit%f, z, &
+                                                    dtaumin, dtaumin, relerr, integmode)
                 else
                     call init_fo(orbit%fo, z, dtaumin)
                 end if
@@ -1602,7 +1610,10 @@ contains
                 call progress_tick
             end do
             self%marker(lane) = i
-            if (orbit_model == ORBIT_GC) then
+            self%recoveries(lane) = 0
+            if (orbit_model == ORBIT_GC .and. gc_rk4_general) then
+                self%gc(lane) = general_marker(z, int(particle_stream_id(i), 8))
+            else if (orbit_model == ORBIT_GC) then
                 self%gc(lane) = gc_marker_t(z=orbit%si%z, pth=orbit%f%pth, &
                                             mu=orbit%f%mu, ro0=orbit%f%ro0, &
                                        dt=orbit%si%dt, id=int(particle_stream_id(i), 8))
@@ -1618,8 +1629,11 @@ contains
         class(worker_t), intent(inout) :: self
         integer, intent(in) :: lane
 
-        if (orbit_model == ORBIT_GC) then
-            accepted = double_step_gc(self%orbit(lane), self%gc(lane))
+        if (orbit_model == ORBIT_GC .and. gc_rk4_general) then
+            accepted = double_step_general(self%orbit(lane)%fper, self%gc(lane))
+        else if (orbit_model == ORBIT_GC) then
+            accepted = double_step_gc(self%orbit(lane), self%gc(lane), &
+                                      self%recoveries(lane))
         else
             accepted = double_step_fo(self%orbit(lane), self%fo(lane))
         end if
@@ -1646,21 +1660,82 @@ contains
         marker = marker_of_state(fo, marker%id)
     end function double_step_fo
 
-    logical function double_step_gc(orbit, marker) result(accepted)
-        use orbit_symplectic, only: advance_symplectic_with_retry, &
-                                    orbit_timestep_sympl, settle_symplectic_radius
+    !> The marker of the explicit step whose momentum is the parallel velocity, in the
+    !> normalization of init_sympl.
+    function general_marker(z, id) result(marker)
+        use orbit_tracer, only: gc_marker_t
+        use parmot_mod, only: ro0
+        real(dp), intent(in) :: z(5)
+        integer(8), intent(in) :: id
+        type(gc_marker_t) :: marker
+
+        marker = gc_marker_t(z=[z(1:3), z(4)*z(5)*sqrt2], pth=0.0_dp, &
+                             mu=z(4)**2*(1.0_dp - z(5)**2)/compute_bmod(z(1:3)), &
+                             ro0=ro0/sqrt2, dt=dtaumin/sqrt2, id=id)
+    end function general_marker
+
+    function general_coordinates(marker) result(z)
+        type(gc_marker_t), intent(in) :: marker
+        real(dp) :: z(5)
+
+        z(1:3) = marker%z(1:3)
+        z(4) = sqrt(marker%mu*compute_bmod(z(1:3)) + 0.5_dp*marker%z(4)**2)
+        z(5) = marker%z(4)/(z(4)*sqrt2)
+    end function general_coordinates
+
+    logical function double_step_general(field_period, marker) result(accepted)
+        use orbit_rk4_general, only: orbit_timestep_gc
+        real(dp), intent(in) :: field_period
+        type(gc_marker_t), intent(inout) :: marker
+        real(dp) :: z(5), z_start(5), z_end(5), fraction
+        integer :: ierr
+        logical :: reference_boundary
+
+        z_start = general_coordinates(marker)
+        z = z_start
+        call orbit_timestep_gc(z, dtaumin, relerr, ierr)
+        z_end = z
+        call validate_rk_step_or_reference_boundary(z_start, z_end, field_period, &
+                                      z_start(4), z, fraction, ierr, reference_boundary)
+        accepted = ierr == 0
+        if (accepted) marker = general_marker(z, marker%id)
+    end function double_step_general
+
+    !> The state of a marker of the vectorised steps in the double-precision path.
+    subroutine take_marker(orbit, marker)
+        use field_can_mod, only: evaluate, get_derivatives
+        use orbit_symplectic, only: settle_symplectic_radius
+        type(tracer_t), intent(inout) :: orbit
+        type(gc_marker_t), intent(in) :: marker
+
+        orbit%si%z = marker%z
+        orbit%f%mu = marker%mu
+        if (integmode == RK4) then
+            call evaluate(orbit%f, marker%z(1), marker%z(2), marker%z(3), 0)
+            call get_derivatives(orbit%f, marker%z(4))
+            orbit%si%energy = orbit%f%H
+        else
+            call settle_symplectic_radius(orbit%si, orbit%f, marker%pth)
+        end if
+    end subroutine take_marker
+
+    logical function double_step_gc(orbit, marker, recoveries) result(accepted)
+        use orbit_symplectic, only: advance_symplectic_with_retry, orbit_timestep_sympl
         type(tracer_t), intent(inout) :: orbit
         type(gc_marker_t), intent(inout) :: marker
+        integer, intent(inout) :: recoveries
         type(symplectic_integrator_t) :: si_start
+        type(field_can_t) :: f_start
         real(dp) :: z_start(5), z_end(5), z(5), fraction
         logical :: reference_boundary
         integer :: ierr
 
-        orbit%si%z = marker%z
-        orbit%f%mu = marker%mu
-        call settle_symplectic_radius(orbit%si, orbit%f, marker%pth)
-        si_start = orbit%si
+        call take_marker(orbit, marker)
         call to_standard_z_coordinates(orbit, z_start)
+        if (swcoll) orbit%si%pabs = z_start(4)
+        si_start = orbit%si
+        f_start = orbit%f
+        reference_boundary = .false.
      call advance_symplectic_with_retry(orbit%si, orbit%f, orbit_timestep_sympl, ierr, &
                                            fraction)
         if (ierr == 0) then
@@ -1670,10 +1745,42 @@ contains
                                               fraction, ierr, reference_boundary)
         end if
         accepted = ierr == 0
+        if (.not. (accepted .or. reference_boundary .or. &
+                   ierr == SYMPLECTIC_STEP_BOUNDARY)) then
+            ! Beyond the limit trace_orbit reports the marker as unresolved.
+            if (.not. symplectic_newton_warning_mode .or. &
+                recoveries >= max_rk_recoveries) return
+            call recover_step(orbit, si_start, f_start, accepted)
+            recoveries = recoveries + 1
+        end if
         if (.not. accepted) return
         marker%z = orbit%si%z
         marker%pth = orbit%f%pth
     end function double_step_gc
+
+    !> The interval of a failed symplectic step with the adaptive Runge-Kutta method, as in
+    !> macrostep.
+    subroutine recover_step(orbit, si_start, f_start, accepted)
+        type(tracer_t), intent(inout) :: orbit
+        type(symplectic_integrator_t), intent(in) :: si_start
+        type(field_can_t), intent(in) :: f_start
+        logical, intent(out) :: accepted
+        real(dp) :: z_start(5), z_end(5), z(5), fraction
+        logical :: reference_boundary
+        integer :: ierr, method
+
+        call symplectic_recovery_coordinates(si_start, f_start, z_start)
+        z = z_start
+       call orbit_timestep_recovery(orbit%fo, z, dtaumin, relerr, si_start%pabs, ierr, &
+                                     method)
+        z_end = z
+        call validate_rk_step_or_reference_boundary(z_start, z_end, orbit%fper, &
+                                   si_start%pabs, z, fraction, ierr, reference_boundary)
+        accepted = ierr == 0
+        if (.not. accepted) return
+        call reseed_recovery_sympl(orbit%si, orbit%f, z, si_start%pabs)
+        call count_event(EVT_SYMPLECTIC_RK_RECOVERY)
+    end subroutine recover_step
 
     !> Record a marker, whose last step, if it was rejected, trace_orbit repeats.
     subroutine finish_marker(self, lane, steps)
@@ -1690,6 +1797,8 @@ contains
           call trace_orbit(self%orbit(lane), self%marker(lane), self%traj, self%times, &
                              resume_steps=steps)
         end if
+        if (steps < sum(ntau_macro(2:ntimstep)) .and. times_lost(self%marker(lane)) > &
+           (real(steps, dp) + 1.5_dp)*dtaumin/v0) call count_event(EVT_LEFT_VECTOR_PATH)
         call progress_tick
     end subroutine finish_marker
 
@@ -1701,10 +1810,10 @@ contains
         if (mpi_ranks == 1) return
         if (ntestpart < mpi_ranks) &
             error stop 'MPI: ntestpart must be at least the number of ranks'
-        if (trim(gpu_mode) == 'benchmark' .or. output_orbits_macrostep .or. &
-            class_plot .or. restart .or. len_trim(gpu_particle_profile) > 0) &
-           error stop 'MPI with several ranks does not support gpu_mode=benchmark, '// &
-            'orbit output, class_plot, restart or gpu_particle_profile'
+        if (output_orbits_macrostep .or. class_plot .or. restart .or. &
+            len_trim(gpu_particle_profile) > 0) &
+            error stop 'MPI with several ranks does not support orbit output, '// &
+            'class_plot, restart or gpu_particle_profile'
         ! Each rank stops on the loss threshold of its own particles.
         if (trim(gpu_mode) == 'production' .and. gpu_landreman .and. &
             gpu_maxloss < 1.0_dp) &
@@ -1761,137 +1870,62 @@ contains
         end subroutine gather_logical
     end subroutine gather_results
 
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+    !> The segmented loss objective of https://arxiv.org/abs/2606.19523 with an adaptive
+    !> Runge-Kutta method on the GPU.
     subroutine trace_gpu_production(norb)
-        ! End-to-end loss-tracing path used by the Landreman comparison. This
-        ! related optimization and loss-threshold protocol is described at
-        ! https://arxiv.org/abs/2606.19523.
-        ! path deliberately excludes the separate continuous fast-classifier
-        ! campaign (J_parallel and rotation only) and all unsupported physics.
         use simple, only: init_sympl
-        use simple_gpu, only: trace_orbits_gpu_landreman, trace_orbits_gpu_method, &
-                              gpu_device_count
         use field_can_mod, only: get_val, evaluate
         use boozer_sub, only: boozer_rk_device_supported, sync_boozer_state, &
                               build_rk_tables_from_boozer
         use boozer_rk_tables, only: rk_tables_ready
-        use magfie_sub, only: BOOZER, REFCOORDS
-        use orbit_symplectic_base, only: EXPL_IMPL_EULER, &
-                                         CASH_KARP, DORMAND_PRINCE
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+        use orbit_symplectic_base, only: EXPL_IMPL_EULER, CASH_KARP, DORMAND_PRINCE
         use simple_cuda_native, only: trace_orbits_cuda_native_landreman, &
                                       cuda_native_device_count, &
                           initialize_cuda_native_particle, evaluate_cuda_native_particle
-        use simple_cuda_euler, only: trace_orbits_cuda_euler
-#endif
 
         type(tracer_t), intent(inout) :: norb
         type(symplectic_integrator_t), allocatable :: si_gpu(:)
         type(field_can_t), allocatable :: f_gpu(:)
         integer, allocatable :: loss_step(:), nfev(:)
         real(dp), allocatable :: loss_time_normalized(:), zcanonical(:, :)
-        real(dp), allocatable :: energy_error(:)
         logical, allocatable :: passing(:)
-        character(32) :: backend_name
-        character(32) :: start_coordinates
-        integer :: method, init_mode, i, k, nloc
-        integer :: particle_profile_unit
+        integer :: method, i, k, nloc, particle_profile_unit
         integer(8) :: nfev_total, warp_nfev_slots
         real(dp) :: z(5), total_time_normalized, t0, t_init, t_trace, t_finish
-        real(dp) :: block_time, loss_tau, maxloss, minimum_timestep, gpu_relerr
+        real(dp) :: gpu_relerr
         real(dp), parameter :: GPU_TABLE_RELERR = 1.0d-6
         real(dp) :: time_scale, observed_duration, energy_loss_fraction
-        real(dp) :: cuda_profile_ms(5)
-        logical :: landreman_mode, cuda_native_backend, compact_init
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        real(dp) :: surf_s, surf_bmin, surf_bmax
-#endif
+        real(dp) :: cuda_profile_ms(5), surf_s, surf_bmin, surf_bmax
 
-        call validate_gpu_production_config
-
-        backend_name = trim(gpu_backend)
-        select case (trim(backend_name))
-        case ('auto')
-            backend_name = 'cuda-native'
-        case ('openacc')
-        error stop 'gpu_backend=openacc is not supported; build with SIMPLE_ENABLE_CUDA'
-        case ('cuda-native')
-#ifndef SIMPLE_ENABLE_CUDA_NATIVE
-            error stop 'gpu_backend=cuda-native requires SIMPLE_ENABLE_CUDA'
-#endif
-        case default
-            error stop 'gpu_backend must be openacc or cuda-native'
-        end select
-        select case (trim(backend_name))
-        case ('openacc')
-            cuda_native_backend = .false.
-        case ('cuda-native')
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-            cuda_native_backend = .true.
-#else
-            error stop 'gpu_backend=cuda-native requires SIMPLE_ENABLE_CUDA'
-#endif
-        end select
-
-        select case (trim(gpu_method))
-        case ('euler')
-            method = EXPL_IMPL_EULER
-        case ('rk4')
-            method = RK4
-        case ('cash-karp', 'cash_karp', 'ck')
-            method = CASH_KARP
-        case default
-            method = DORMAND_PRINCE
-        end select
-
-        init_mode = method
-        ! The compact RK state lacks p_theta and the Newton history of the
-        ! symplectic schemes.
-        compact_init = gpu_compact_init .and. cuda_native_backend .and. &
-                       (method == CASH_KARP .or. method == DORMAND_PRINCE)
+       if (gpu_t_block > trace_time) error stop 'gpu_t_block must be in (0, trace_time]'
+        method = merge(CASH_KARP, DORMAND_PRINCE, gpu_method == 'cash-karp')
         ! A VMEC field has no chartmap rk_* tables; sample its Boozer splines.
         ! 97 x 49 x 97 refines the chartmap default 50 x 49 x 97 in s.
-        if (cuda_native_backend .and. .not. rk_tables_ready .and. &
-            (method == CASH_KARP .or. method == DORMAND_PRINCE)) &
-            call build_rk_tables_from_boozer(97, 49, 97)
+        if (.not. rk_tables_ready) call build_rk_tables_from_boozer(97, 49, 97)
         ! The RK kernels read single-precision tables; a tolerance below their
         ! resolution collapses the step size (1d-13 traced 4e3 times slower).
-        gpu_relerr = relerr
-        if (cuda_native_backend .and. (method == CASH_KARP .or. &
-                                       method == DORMAND_PRINCE)) then
-            if (relerr < GPU_TABLE_RELERR) then
-                print '(a,es9.2,a,es9.2)', ' gpu_mode=production: relerr = ', &
-                    relerr, ' is below the single-precision field tables; using ', &
-                    GPU_TABLE_RELERR
-                gpu_relerr = GPU_TABLE_RELERR
-            end if
-        end if
-        if (method == CASH_KARP .or. method == DORMAND_PRINCE) &
-            init_mode = EXPL_IMPL_EULER
+        gpu_relerr = max(relerr, GPU_TABLE_RELERR)
+        if (relerr < GPU_TABLE_RELERR) print '(a,es9.2,a,es9.2)', &
+            ' gpu_mode=production: relerr = ', relerr, &
+            ' is below the single-precision field tables; using ', GPU_TABLE_RELERR
         ! This rank traces particles i = mpi_rank + 1 + (k - 1)*mpi_ranks.
         nloc = mpi_owned_count(mpi_rank, ntestpart)
         allocate (si_gpu(nloc), f_gpu(nloc), loss_step(nloc), &
                   nfev(nloc), loss_time_normalized(nloc), &
-                  zcanonical(4, nloc), passing(nloc), energy_error(nloc))
+                  zcanonical(4, nloc), passing(nloc))
 
-        start_coordinates = trim(gpu_start_coordinates)
-        if (trim(start_coordinates) /= 'reference' .and. &
-            trim(start_coordinates) /= 'boozer') &
-            error stop 'gpu_start_coordinates must be reference or boozer'
-
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
         surf_s = -huge(1.0_dp)
-#endif
         t0 = get_wtime()
         do k = 1, nloc
             i = mpi_rank + 1 + (k - 1)*mpi_ranks
-            if (trim(start_coordinates) == 'boozer') then
+            if (gpu_start_coordinates == 'boozer') then
                 z(1:3) = zstart(1:3, i)
             else
                 call ref_to_integ(zstart(1:3, i), z(1:3))
             end if
             z(4:5) = zstart(4:5, i)
-            if (compact_init) then
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+            if (gpu_compact_init) then
                 call initialize_cuda_native_particle(si_gpu(k), f_gpu(k), z, &
                                                      dtaumin, gpu_relerr)
                 ! Markers usually share their start surface.
@@ -1903,89 +1937,33 @@ contains
                 trap_par(i) = ((1.0_dp - z(5)**2)*surf_bmax/f_gpu(k)%Bmod - &
                                1.0_dp)*surf_bmin/(surf_bmax - surf_bmin)
                 perp_inv(i) = z(4)**2*(1.0_dp - z(5)**2)/f_gpu(k)%Bmod
-#endif
-            else if (isw_field_type == REFCOORDS) then
-                call init_guiding_centre(si_gpu(k), f_gpu(k), z, dtaumin)
-                call compute_pitch_angle_params(z, passing(k), trap_par(i), &
-                                                perp_inv(i))
             else
                 call init_sympl(si_gpu(k), f_gpu(k), z, dtaumin, dtaumin, &
-                                gpu_relerr, init_mode)
+                                gpu_relerr, EXPL_IMPL_EULER)
                 call compute_pitch_angle_params(z, passing(k), trap_par(i), &
                                                 perp_inv(i))
             end if
         end do
-        if (isw_field_type == BOOZER) call sync_boozer_state
-        if ((method == CASH_KARP .or. method == DORMAND_PRINCE) .and. &
-            .not. boozer_rk_device_supported()) &
+        call sync_boozer_state
+        if (.not. boozer_rk_device_supported()) &
             error stop 'GPU RK requires scalar cubic or quintic Boozer splines'
         t_init = get_wtime() - t0
-
-        landreman_mode = gpu_landreman
-        if (cuda_native_backend .and. (landreman_mode .eqv. &
-                                       (method == EXPL_IMPL_EULER .or. &
-                                        method == RK4))) &
-            error stop 'native CUDA traces euler, midpoint and rk4 without '// &
-            'gpu_landreman, cash-karp and dopri with it'
 
         t0 = get_wtime()
         warp_nfev_slots = 0_8
         cuda_profile_ms = 0.0_dp
-        if (landreman_mode) then
-            block_time = gpu_t_block
-            loss_tau = gpu_loss_tau
-            maxloss = gpu_maxloss
-            minimum_timestep = gpu_min_timestep
-            if (block_time <= 0.0_dp .or. block_time > trace_time) &
-                error stop 'gpu_t_block must be in (0, trace_time]'
-            if (loss_tau <= 0.0_dp) &
-                error stop 'gpu_loss_tau must be positive'
-            if (maxloss < 0.0_dp) &
-                error stop 'gpu_maxloss must be nonnegative'
-            if (minimum_timestep < 0.0_dp) &
-                error stop 'gpu_min_timestep must be nonnegative'
-            time_scale = sqrt2/v0
-            total_time_normalized = &
-                real(sum(ntau_macro(2:ntimstep)), dp)*si_gpu(1)%dt
-            if (cuda_native_backend) then
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-                call trace_orbits_cuda_native_landreman(si_gpu, f_gpu, &
-                                                  nloc, method, total_time_normalized, &
-                                 block_time/time_scale, time_scale, loss_tau, maxloss, &
-                                               minimum_timestep/time_scale, loss_step, &
-                            loss_time_normalized, zcanonical, nfev, observed_duration, &
-                                 energy_loss_fraction, warp_nfev_slots, cuda_profile_ms)
-#endif
-            else
-                call trace_orbits_gpu_landreman(si_gpu, f_gpu, nloc, &
-                                  ntimstep, ntau_macro, method, block_time/time_scale, &
-                                                time_scale, loss_tau, maxloss, &
-                                               minimum_timestep/time_scale, loss_step, &
-                            loss_time_normalized, zcanonical, nfev, observed_duration, &
-                                                energy_loss_fraction, warp_nfev_slots)
-            end if
-            if (mpi_ranks > 1) energy_loss_fraction = &
-                mpi_sum_r64(energy_loss_fraction*nloc)/ntestpart
-        else if (cuda_native_backend) then
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-            call trace_orbits_cuda_euler(si_gpu, f_gpu, nloc, ntimstep, &
-                                         ntau_macro, loss_step, &
-                                         loss_time_normalized, zcanonical, &
-                                         nfev, cuda_profile_ms)
-#endif
-            observed_duration = &
-                real(sum(ntau_macro(2:ntimstep)), dp)*si_gpu(1)%dt
-            energy_loss_fraction = 0.0_dp
-        else
-            call trace_orbits_gpu_method(si_gpu, f_gpu, nloc, ntimstep, &
-                  ntau_macro, method, loss_step, loss_time_normalized, zcanonical, nfev)
-            observed_duration = &
-                real(sum(ntau_macro(2:ntimstep)), dp)*si_gpu(1)%dt
-            energy_loss_fraction = 0.0_dp
-        end if
+        time_scale = sqrt2/v0
+        total_time_normalized = real(sum(ntau_macro(2:ntimstep)), dp)*si_gpu(1)%dt
+        call trace_orbits_cuda_native_landreman(si_gpu, f_gpu, nloc, method, &
+                            total_time_normalized, gpu_t_block/time_scale, time_scale, &
+                               gpu_loss_tau, gpu_maxloss, gpu_min_timestep/time_scale, &
+                                    loss_step, loss_time_normalized, zcanonical, nfev, &
+                             observed_duration, energy_loss_fraction, warp_nfev_slots, &
+                                                cuda_profile_ms)
+        if (mpi_ranks > 1) &
+            energy_loss_fraction = mpi_sum_r64(energy_loss_fraction*nloc)/ntestpart
         t_trace = get_wtime() - t0
 
-        total_time_normalized = real(sum(ntau_macro(2:ntimstep)), dp)*si_gpu(1)%dt
         confpart_pass = 0.0_dp
         confpart_trap = 0.0_dp
         unresolved_orbits = 0
@@ -1995,56 +1973,31 @@ contains
             i = mpi_rank + 1 + (k - 1)*mpi_ranks
             nfev_total = nfev_total + int(nfev(k), 8)
             si_gpu(k)%z = zcanonical(:, k)
-            if (compact_init) then
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+            if (gpu_compact_init) then
                 call evaluate_cuda_native_particle(f_gpu(k), zcanonical(1, k), &
                                                    zcanonical(2, k), zcanonical(3, k))
-#endif
-            else if (isw_field_type /= REFCOORDS) then
+            else
                 call evaluate(f_gpu(k), zcanonical(1, k), zcanonical(2, k), &
                               zcanonical(3, k), 0)
             end if
-            if (isw_field_type /= REFCOORDS) &
-                call get_val(f_gpu(k), zcanonical(4, k))
+            call get_val(f_gpu(k), zcanonical(4, k))
             call integ_to_ref(zcanonical(1:3, k), zend(1:3, i))
             zend(4, i) = si_gpu(k)%pabs
             zend(5, i) = f_gpu(k)%vpar/(si_gpu(k)%pabs*sqrt2)
-            energy_error(k) = 0.0_dp
-            if (isw_field_type /= REFCOORDS .and. loss_step(k) == ntimstep) &
-              energy_error(k) = (0.5_dp*f_gpu(k)%vpar**2 + f_gpu(k)%mu*f_gpu(k)%Bmod)/ &
-                                  si_gpu(k)%pabs**2 - 1.0_dp
-
             call record_gpu_marker_outcome(i, passing(k), loss_step(k), &
                                            loss_time_normalized(k), &
                                            observed_duration, total_time_normalized)
         end do
-        ! The native fixed-step tracer moves live markers together, so the marker index
-        ! does not name a warp there.
-        if (.not. (landreman_mode .or. cuda_native_backend)) then
-            do i = 1, nloc, 32
-                warp_nfev_slots = warp_nfev_slots + 32_8*int( &
-                                  maxval(nfev(i:min(i + 31, nloc))), 8)
-            end do
-        end if
         t_finish = get_wtime() - t0
 
         print *, '==================== GPU production trace ==================='
         print '(a,i0)', ' integrator mode = ', method
-        print '(a,a)', ' backend = ', trim(backend_name)
+        print '(a,a)', ' backend = ', trim(gpu_backend)
         print '(a,i0)', ' particles = ', ntestpart
-        if (cuda_native_backend) then
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-            print '(a,i0)', ' GPU devices = ', &
-                cuda_native_device_count(nloc, merge(gpu_maxloss, huge(1.0_dp), &
-                                                     landreman_mode))
-#endif
-        else
-            print '(a,i0)', ' GPU devices = ', &
-                merge(1, gpu_device_count(nloc), landreman_mode)
-        end if
+        print '(a,i0)', ' GPU devices = ', cuda_native_device_count(nloc, gpu_maxloss)
         if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
             ', particles on this rank = ', nloc
-        print '(a,a)', ' start coordinates = ', trim(start_coordinates)
+        print '(a,a)', ' start coordinates = ', trim(gpu_start_coordinates)
         print '(a,f12.6,a)', ' initialization = ', t_init, ' s'
         print '(a,f12.6,a)', ' tracing        = ', t_trace, ' s'
         print '(a,f12.6,a)', ' finalization   = ', t_finish, ' s'
@@ -2058,24 +2011,15 @@ contains
         print '(a,i0)', ' physical losses = ', count(orbit_exit_code == ORBIT_EXIT_LCFS)
         print '(a,i0)', ' numerical failures = ', &
             count(orbit_exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN)
-        if (.not. landreman_mode .and. isw_field_type /= REFCOORDS) &
-            print '(a,2es10.2)', ' energy error of confined markers (mean, rms) = ', &
-            sum(energy_error)/max(count(loss_step == ntimstep), 1), &
-            sqrt(sum(energy_error**2)/max(count(loss_step == ntimstep), 1))
         print '(a,i0)', ' stopped before trace_time = ', &
             count(orbit_exit_code == ORBIT_EXIT_STOPPED)
-        if (landreman_mode) then
-            print '(a,f12.6,a)', ' observed until = ', &
-                observed_duration*sqrt2/v0, ' s'
-            print '(a,es12.4)', ' energy loss fraction = ', energy_loss_fraction
-        end if
-        if (cuda_native_backend) then
-           print '(a,f12.6,a)', ' CUDA allocation = ', cuda_profile_ms(1)/1.0e3_dp, ' s'
-           print '(a,f12.6,a)', ' CUDA upload     = ', cuda_profile_ms(2)/1.0e3_dp, ' s'
-           print '(a,f12.6,a)', ' CUDA kernel     = ', cuda_profile_ms(3)/1.0e3_dp, ' s'
-           print '(a,f12.6,a)', ' CUDA download   = ', cuda_profile_ms(4)/1.0e3_dp, ' s'
-           print '(a,f12.6,a)', ' CUDA C-ABI total= ', cuda_profile_ms(5)/1.0e3_dp, ' s'
-        end if
+        print '(a,f12.6,a)', ' observed until = ', observed_duration*sqrt2/v0, ' s'
+        print '(a,es12.4)', ' energy loss fraction = ', energy_loss_fraction
+        print '(a,f12.6,a)', ' CUDA allocation = ', cuda_profile_ms(1)/1.0e3_dp, ' s'
+        print '(a,f12.6,a)', ' CUDA upload     = ', cuda_profile_ms(2)/1.0e3_dp, ' s'
+        print '(a,f12.6,a)', ' CUDA kernel     = ', cuda_profile_ms(3)/1.0e3_dp, ' s'
+        print '(a,f12.6,a)', ' CUDA download   = ', cuda_profile_ms(4)/1.0e3_dp, ' s'
+        print '(a,f12.6,a)', ' CUDA C-ABI total= ', cuda_profile_ms(5)/1.0e3_dp, ' s'
         print *, '============================================================'
 
         if (len_trim(gpu_particle_profile) > 0) then
@@ -2095,26 +2039,6 @@ contains
             close (particle_profile_unit)
         end if
     end subroutine trace_gpu_production
-
-    !> State of the CUDA Runge-Kutta step in reference coordinates, in the normalization of
-    !> encode_symplectic_state.
-    subroutine init_guiding_centre(si, f, z, step)
-        use parmot_mod, only: ro0
-
-        type(symplectic_integrator_t), intent(out) :: si
-        type(field_can_t), intent(out) :: f
-        real(dp), intent(in) :: z(5), step
-
-        si%z(1:3) = z(1:3)
-        si%z(4) = 0.0_dp
-        si%pabs = z(4)
-        si%dt = step/sqrt2
-        si%ntau = 1
-        si%mode = RK4
-        f%ro0 = ro0/sqrt2
-        f%vpar = z(4)*z(5)*sqrt2
-        f%mu = z(4)**2*(1.0_dp - z(5)**2)/compute_bmod(z(1:3))
-    end subroutine init_guiding_centre
 
     !> Extrema of |B| on flux surface s from the compact Boozer RK table, which
     !> is the only field the compact initializer loads, sampled at twice the
@@ -2146,6 +2070,7 @@ contains
             end do
         end do
     end subroutine compact_surface_bminmax
+#endif
 
     !> Exit code, loss time and confined or unresolved counts of GPU marker i.
     !> Normalized times: t_event is the loss time, or for a failed trace
@@ -2192,303 +2117,6 @@ contains
             end if
         end do
     end subroutine record_gpu_marker_outcome
-
-    subroutine trace_compare_gpu(norb)
-        ! Validate and benchmark the OpenACC GPU tracing kernel, and with CUDA
-        ! enabled the generated direct-CUDA Euler kernel, against the CPU
-        ! symplectic integrator on identical per-particle initial states.
-        ! Triggered by gpu_mode='benchmark' and restricted to the Boozer
-        ! explicit-implicit Euler or midpoint path without wall, collision, or
-        ! classifier options.
-        use orbit_symplectic, only: orbit_timestep_sympl, &
-                                    advance_symplectic_with_retry
-        use orbit_symplectic_base, only: symplectic_integrator_t, &
-                                         EXPL_IMPL_EULER, MIDPOINT, &
-                                         SYMPLECTIC_STEP_MAXITER, &
-                                         SYMPLECTIC_STEP_LINEAR_SOLVE
-        use field_can_mod, only: field_can_t, get_derivatives
-        use field_can_boozer, only: eval_field_booz
-        use magfie_sub, only: BOOZER
-        use boozer_sub, only: sync_boozer_state
-        use simple_gpu, only: evaluate_rhs_gpu, trace_orbits_gpu_method, &
-                              gpu_device_count
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        use simple_cuda_euler, only: trace_orbits_cuda_euler, cuda_euler_supported, &
-                                     cuda_euler_system_probe
-#endif
-
-        type(tracer_t), intent(inout) :: norb
-
-        type(symplectic_integrator_t), allocatable :: si_cpu(:), si_gpu(:)
-        type(field_can_t), allocatable :: f_cpu(:), f_gpu(:)
-        integer, allocatable :: cpu_loss(:), cpu_ierr(:), gpu_loss(:), gpu_nfev(:)
-        real(dp), allocatable :: gpu_loss_time(:)
-        real(dp), allocatable :: cpu_zend(:, :), gpu_zend(:, :)
-        real(dp), allocatable :: rhs_y(:, :), rhs_mu(:), rhs_ro0(:)
-        real(dp), allocatable :: rhs_host(:, :), rhs_device(:, :)
-        real(dp) :: z(5), hprime, rhs_scale, rhs_error
-        integer :: i, it, ktau, ierr, loss_mismatch, rhs_location(2)
-        integer :: cpu_lost, gpu_lost, flip
-        logical :: newton_failed
-        real(dp) :: t0, t1, t_cpu, t_gpu, maxz
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        type(symplectic_integrator_t), allocatable :: si_cuda(:)
-        type(field_can_t), allocatable :: f_cuda(:)
-        integer, allocatable :: cuda_loss(:), cuda_nfev(:)
-        real(dp), allocatable :: cuda_loss_time(:), cuda_zend(:, :)
-        real(dp) :: t_cuda, maxz_cuda, maxz_acc_cuda, cuda_profile(5)
-        real(dp) :: system_error
-        integer :: cuda_mismatch
-        logical :: run_cuda
-#endif
-
-        if (isw_field_type /= BOOZER .or. &
-           (integmode /= EXPL_IMPL_EULER .and. integmode /= MIDPOINT) .or. swcoll .or. &
- len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. generate_start_only) then
-  error stop "simple_main.trace_compare_gpu: gpu_mode='benchmark' requires Boozer, "// &
-                "EXPL_IMPL_EULER or MIDPOINT, and no wall/collision/classifier options"
-        end if
-
-        call sync_boozer_state
-
-        allocate (si_cpu(ntestpart), si_gpu(ntestpart))
-        allocate (f_cpu(ntestpart), f_gpu(ntestpart))
-        allocate (cpu_loss(ntestpart), cpu_ierr(ntestpart), gpu_loss(ntestpart), &
-                  gpu_nfev(ntestpart))
-        allocate (gpu_loss_time(ntestpart))
-        allocate (cpu_zend(4, ntestpart), gpu_zend(4, ntestpart))
-        allocate (rhs_y(4, ntestpart), rhs_mu(ntestpart), rhs_ro0(ntestpart))
-        allocate (rhs_host(4, ntestpart), rhs_device(4, ntestpart))
-
-        ! Identical per-particle initialisation (host). init_sympl sets the
-        ! orbit_timestep_sympl procedure pointer for the CPU reference.
-        do i = 1, ntestpart
-            call ref_to_integ(zstart(1:3, i), z(1:3))
-            z(4:5) = zstart(4:5, i)
-            call init_sympl(si_cpu(i), f_cpu(i), z, dtaumin, dtaumin, relerr, integmode)
-            si_gpu(i) = si_cpu(i)
-            f_gpu(i) = f_cpu(i)
-
-            rhs_y(:, i) = si_cpu(i)%z
-            rhs_mu(i) = f_cpu(i)%mu
-            rhs_ro0(i) = f_cpu(i)%ro0
-            call eval_field_booz(f_cpu(i), rhs_y(1, i), rhs_y(2, i), &
-                                 rhs_y(3, i), 0)
-            call get_derivatives(f_cpu(i), rhs_y(4, i))
-            hprime = f_cpu(i)%dH(1)/f_cpu(i)%dpth(1)
-            rhs_host(1, i) = -(f_cpu(i)%dH(2) - &
-                              f_cpu(i)%hth/f_cpu(i)%hph*f_cpu(i)%dH(3))/f_cpu(i)%dpth(1)
-            rhs_host(2, i) = hprime
-            rhs_host(3, i) = (f_cpu(i)%vpar - hprime*f_cpu(i)%hth)/f_cpu(i)%hph
-            rhs_host(4, i) = -(f_cpu(i)%dH(3) - hprime*f_cpu(i)%dpth(3))
-        end do
-
-        call evaluate_rhs_gpu(rhs_y, rhs_mu, rhs_ro0, ntestpart, rhs_device)
-        rhs_scale = max(1.0_dp, maxval(abs(rhs_host)))
-        rhs_error = maxval(abs(rhs_device - rhs_host))/rhs_scale
-        if (rhs_error > 1.0e-11_dp) then
-            rhs_location = maxloc(abs(rhs_device - rhs_host))
-            print '(a,es12.4)', ' compact RHS relative error = ', rhs_error
-            print *, 'maximum RHS mismatch at ', rhs_location
-            print *, 'host RHS = ', rhs_host(:, rhs_location(2))
-            print *, 'compact RHS = ', rhs_device(:, rhs_location(2))
-            error stop 'compact GPU canonical RHS differs from host reference'
-        end if
-
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        run_cuda = cuda_euler_supported(integmode)
-        if (run_cuda) then
-            si_cuda = si_gpu
-            f_cuda = f_gpu
-        end if
-#endif
-
-        ! CPU reference (OpenMP over particles)
-        t0 = get_wtime()
-        !$omp parallel do private(i, it, ktau, ierr) schedule(dynamic)
-        do i = 1, ntestpart
-            ierr = 0
-            cpu_loss(i) = ntimstep
-            do it = 2, ntimstep
-                do ktau = 1, ntau_macro(it)
-                    ! The tracing loops' step-halving retry, which the GPU
-                    ! kernels share.
-                    call advance_symplectic_with_retry(si_cpu(i), f_cpu(i), &
-                                                       orbit_timestep_sympl, ierr)
-                    if (ierr /= 0) exit
-                end do
-                if (ierr /= 0) then
-                    cpu_loss(i) = it
-                    exit
-                end if
-            end do
-            cpu_ierr(i) = ierr
-            cpu_zend(:, i) = si_cpu(i)%z(1:4)
-        end do
-        !$omp end parallel do
-        t1 = get_wtime()
-        t_cpu = t1 - t0
-
-        if (any(cpu_loss < ntimstep)) then
-            newton_failed = .false.
-            do i = 1, ntestpart
-                if (cpu_loss(i) == ntimstep) cycle
-                if (cpu_ierr(i) == SYMPLECTIC_STEP_MAXITER .or. &
-                    cpu_ierr(i) == SYMPLECTIC_STEP_LINEAR_SOLVE) then
-                    newton_failed = .true.
-                    print '(a,i0,a,i0,a,i0,a)', ' CPU reference particle ', i, &
-                        ': Newton solve failed at step ', cpu_loss(i), &
-                        ' (symplectic status ', cpu_ierr(i), ')'
-                else
-                    print '(a,i0,a,i0,a,i0,a)', ' CPU reference particle ', i, &
-                        ': boundary exit at step ', cpu_loss(i), &
-                        ' (symplectic status ', cpu_ierr(i), ')'
-                end if
-            end do
-            if (newton_failed) error stop &
-                'gpu_mode=benchmark: the CPU reference Newton solve failed'
-            error stop 'gpu_mode=benchmark does not support boundary-reaching traces'
-        end if
-
-        ! GPU kernel
-        t0 = get_wtime()
-        call trace_orbits_gpu_method(si_gpu, f_gpu, ntestpart, ntimstep, &
-                     ntau_macro, integmode, gpu_loss, gpu_loss_time, gpu_zend, gpu_nfev)
-        t1 = get_wtime()
-        t_gpu = t1 - t0
-
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        if (run_cuda) then
-            call check_cuda_euler_system(si_cuda, f_cuda, system_error)
-            print '(a,es12.4)', ' CUDA generated Euler system relative error = ', &
-                system_error
-            allocate (cuda_loss(ntestpart), cuda_nfev(ntestpart), &
-                      cuda_loss_time(ntestpart), cuda_zend(4, ntestpart))
-            t0 = get_wtime()
-            call trace_orbits_cuda_euler(si_cuda, f_cuda, ntestpart, ntimstep, &
-                                         ntau_macro, cuda_loss, cuda_loss_time, &
-                                         cuda_zend, cuda_nfev, cuda_profile)
-            t1 = get_wtime()
-            t_cuda = t1 - t0
-            maxz_cuda = 0d0
-            maxz_acc_cuda = 0d0
-            cuda_mismatch = 0
-            do i = 1, ntestpart
-                maxz_cuda = max(maxz_cuda, maxval(abs(cpu_zend(:, i) - &
-                                                      cuda_zend(:, i))))
-                maxz_acc_cuda = max(maxz_acc_cuda, maxval(abs(gpu_zend(:, i) - &
-                                                              cuda_zend(:, i))))
-                if (cpu_loss(i) /= cuda_loss(i)) cuda_mismatch = cuda_mismatch + 1
-            end do
-        end if
-#endif
-
-        ! Compare
-        maxz = 0d0
-        loss_mismatch = 0
-        cpu_lost = 0
-        gpu_lost = 0
-        flip = 0
-        do i = 1, ntestpart
-            maxz = max(maxz, maxval(dabs(cpu_zend(:, i) - gpu_zend(:, i))))
-            if (cpu_loss(i) /= gpu_loss(i)) loss_mismatch = loss_mismatch + 1
-            if (cpu_loss(i) < ntimstep) cpu_lost = cpu_lost + 1
-            if (gpu_loss(i) < ntimstep) gpu_lost = gpu_lost + 1
-           if ((cpu_loss(i) < ntimstep) .neqv. (gpu_loss(i) < ntimstep)) flip = flip + 1
-        end do
-
-        print *, '==================== GPU vs CPU tracing ===================='
-        print '(a,i0,a,i0)', ' particles = ', ntestpart, '   timesteps = ', ntimstep
-        print '(a,i0)', ' integrator mode = ', integmode
-        print '(a,i0)', ' GPU devices = ', gpu_device_count(ntestpart)
-        print '(a,es12.4)', ' compact RHS relative error = ', rhs_error
-        print '(a,es12.4)', ' max |z_cpu - z_gpu| (final state) = ', maxz
-        print '(a,i0,a,i0)', ' loss-step mismatches = ', loss_mismatch, ' / ', ntestpart
-        print '(a,i0,a,i0,a,f7.4)', ' CPU lost = ', cpu_lost, ' / ', ntestpart, &
-            '   confined frac = ', 1d0 - real(cpu_lost, dp)/real(ntestpart, dp)
-        print '(a,i0,a,i0,a,f7.4)', ' GPU lost = ', gpu_lost, ' / ', ntestpart, &
-            '   confined frac = ', 1d0 - real(gpu_lost, dp)/real(ntestpart, dp)
-        print '(a,i0,a,i0)', ' lost<->confined flips = ', flip, ' / ', ntestpart
-        print '(a,f10.4,a)', ' CPU time (OpenMP) = ', t_cpu, ' s'
-        print '(a,f10.4,a)', ' GPU time          = ', t_gpu, ' s'
-        print '(a,i0)', ' GPU field evaluations = ', sum(gpu_nfev)
-        if (t_gpu > 0d0) print '(a,f8.2,a)', ' speedup (CPU/GPU) = ', t_cpu/t_gpu, ' x'
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        if (run_cuda) then
-            print '(a,es12.4)', ' CUDA max |z_cpu - z_cuda| (final state) = ', maxz_cuda
-            print '(a,es12.4)', ' CUDA max |z_gpu - z_cuda| (final state) = ', &
-                maxz_acc_cuda
-            print '(a,i0,a,i0)', ' CUDA loss-step mismatches = ', cuda_mismatch, &
-                ' / ', ntestpart
-            rhs_location = maxloc(abs(cpu_zend - cuda_zend))
-            print '(a,i0,a,i0)', ' CUDA largest difference: particle ', &
-                rhs_location(2), ' component ', rhs_location(1)
-            print '(a,4es24.16)', '   z_cpu  = ', cpu_zend(:, rhs_location(2))
-            print '(a,4es24.16)', '   z_gpu  = ', gpu_zend(:, rhs_location(2))
-            print '(a,4es24.16)', '   z_cuda = ', cuda_zend(:, rhs_location(2))
-            print '(a,f10.4,a)', ' CUDA time         = ', t_cuda, ' s'
-            print '(a,f10.4,a)', ' CUDA kernel time  = ', cuda_profile(3)*1d-3, ' s'
-            print '(a,i0)', ' CUDA field evaluations = ', sum(cuda_nfev)
-        end if
-#endif
-        print *, '============================================================'
-    end subroutine trace_compare_gpu
-
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-    !> Largest error of the generated CUDA Euler system against the host field,
-    !> get_derivatives2 and the Euler residual and Jacobian, relative to each
-    !> output's largest magnitude. Each particle contributes its start and a
-    !> point across the axis (r < 0), with a residual away from zero.
-    subroutine check_cuda_euler_system(si, f, error)
-        use orbit_symplectic_base, only: symplectic_integrator_t
-        use orbit_symplectic_euler1, only: sympl_euler1_residual, sympl_euler1_jacobian
-        use field_can_mod, only: field_can_t, get_derivatives2
-        use field_can_boozer, only: eval_field_booz
-        use simple_cuda_euler, only: cuda_euler_system_probe
-
-        type(symplectic_integrator_t), intent(in) :: si(:)
-        type(field_can_t), intent(in) :: f(:)
-        real(dp), intent(out) :: error
-
-        real(dp), allocatable :: input(:, :), output(:, :), reference(:, :)
-        type(symplectic_integrator_t) :: s
-        type(field_can_t) :: g
-        real(dp) :: x(2), fvec(2), jac(2, 2), scale
-        integer :: i, j, k, n
-
-        n = 2*size(si)
-        allocate (input(9, n), output(21, n), reference(21, n))
-        do i = 1, size(si)
-            do j = 1, 2
-                k = 2*(i - 1) + j
-                x = [si(i)%z(1), si(i)%z(4)]
-                if (j == 2) x(1) = -0.5_dp*x(1)
-                s = si(i)
-                s%z(4) = si(i)%z(4)*(1.0_dp - 1.0e-3_dp)
-                s%pthold = f(i)%pth*(1.0_dp + 1.0e-3_dp)
-                input(:, k) = [x(1), s%z(2), s%z(3), x(2), f(i)%mu, f(i)%ro0, &
-                               s%dt, s%pthold, s%z(4)]
-                g = f(i)
-                call eval_field_booz(g, x(1), s%z(2), s%z(3), 2)
-                call get_derivatives2(g, x(2))
-                call sympl_euler1_residual(s, g, x, fvec)
-                call sympl_euler1_jacobian(s, g, x, jac)
-                reference(1:6, k) = [fvec, jac(:, 1), jac(:, 2)]
-                reference(7:14, k) = [g%pth, g%dpth(1), g%dpth(4), g%dH(1), &
-                                      g%d2H(1), g%d2H(7), g%d2pth(1), g%d2pth(7)]
-                reference(15:21, k) = [g%vpar, g%dvpar(1), g%dvpar(4), g%hth, &
-                                       g%dhth(1), g%hph, g%dhph(1)]
-            end do
-        end do
-        call cuda_euler_system_probe(n, input, output)
-        error = 0.0_dp
-        do k = 1, 21
-            scale = maxval(abs(reference(k, :)))
-            if (scale > 0.0_dp) error = max(error, maxval(abs(output(k, :) - &
-                                                              reference(k, :)))/scale)
-        end do
-    end subroutine check_cuda_euler_system
-#endif
 
     subroutine classify_parallel(norb)
         use classification, only: trace_orbit_with_classifiers, classification_result_t
@@ -3188,7 +2816,6 @@ contains
         use magfie_sub, only: SPECTRE
         use orbit_symplectic_base, only: symplectic_spectre_newton_warning_factor
         use finite_check, only: quiet_nan
-        use orbit_symplectic, only: settle_symplectic_radius
 
         type(tracer_t), intent(inout) :: anorb
         integer, intent(in) :: ipart
@@ -3284,10 +2911,10 @@ contains
             ! The step that follows decides about a particle that has reached the edge.
             call full_orbit_position(anorb%fo, z, ierr_orbit)
             ierr_orbit = 0
+        else if (present(resume) .and. gc_rk4_general) then
+            z = general_coordinates(resume)
         else if (present(resume)) then
-            anorb%si%z = resume%z
-            anorb%f%mu = resume%mu
-            call settle_symplectic_radius(anorb%si, anorb%f, resume%pth)
+            call take_marker(anorb, resume)
             call to_standard_z_coordinates(anorb, z)
             if (swcoll) anorb%si%pabs = z(4)
         end if

@@ -20,15 +20,16 @@ module orbit_step_writer
         type(program_t) :: program
         type(instance_t) :: instance
         integer :: types, lanes, device
-        !> Formulas that several steps call, in the files that are open.
-        type(str_t), allocatable :: leaves(:)
+        !> Formulas that several steps call, in the open file for the lanes, and in the open
+        !> one for devices with those that it includes.
+        type(str_t), allocatable :: leaves(:), device_leaves(:)
     end type writer_t
 
 contains
 
     !> The steps of the program `source`, with the procedures of `formulas`, in the files
     !> orbit_NAME_types.inc, orbit_NAME_lanes.inc, which ends a module, and
-    !> orbit_NAME_steps.h of `directory`, where NAME is shared, gc or fo.
+    !> orbit_NAME_steps.h of `directory`, where NAME is shared, gc, rk4 or fo.
     subroutine write_orbit_steps(source, formulas, directory)
         character(*), intent(in) :: source, formulas, directory
         type(writer_t) :: w
@@ -42,6 +43,7 @@ contains
         w%instance%kinds = [str('wp=sp')]
         call write_shared(w, trim(directory)//'/orbit_')
         call write_guiding_centre(w, trim(directory)//'/orbit_')
+        call write_explicit_step(w, trim(directory)//'/orbit_')
         call write_full_orbit(w, trim(directory)//'/orbit_')
     end subroutine write_orbit_steps
 
@@ -98,6 +100,35 @@ contains
         end do
         call close_files(w)
     end subroutine write_guiding_centre
+
+    !> The explicit step of the guiding centre for each kind of field.
+    subroutine write_explicit_step(w, stem)
+        type(writer_t), intent(inout) :: w
+        character(*), intent(in) :: stem
+        character(9), parameter :: KINDS(5) = &
+                       ['boozer   ', 'flux     ', 'meiss    ', 'albert   ', 'reference']
+        integer, parameter :: QUANTITIES(5) = [1, 3, 5, 5, 7]
+        integer, parameter :: POTENTIALS(5) = [0, 0, 2, 1, 3]
+        character(:), allocatable :: kind
+        integer :: k
+
+        call open_files(w, stem, 'rk4')
+        call add_type(w, 'rk4_state_t', lanes=.true.)
+        do k = 1, size(KINDS)
+            kind = '_'//trim(KINDS(k))
+            w%instance%bind = [bound('kind', k - 1), bound('nq', QUANTITIES(k)), &
+                               bound('np', POTENTIALS(k))]
+            w%instance%external = [str('collide=collide'), &
+                                   str('rk4_start=rk4_start'//kind), &
+                                   str('rk4_step=rk4_step'//kind), &
+                                   str('rk4_kick=rk4_kick'//kind)]
+            call add_procedure(w, 'rk4_start', kind)
+            call add_procedure(w, 'rk4_step', kind)
+            call add_procedure(w, 'rk4_kick', kind)
+            call add_device_loops(w, 'rk4_advance', kind)
+        end do
+        call close_files(w)
+    end subroutine write_explicit_step
 
     !> The full orbit and the Pauli particle.
     subroutine write_full_orbit(w, stem)
@@ -156,13 +187,14 @@ contains
         if (name == 'shared') then
             call put(w%device, emit_device_prelude())
         else
-            write (w%device, '(a)') '#include "orbit_shared_steps.h"'
+            write (w%device, '(a)') '#include "orbit_'// &
+                trim(merge('gc    ', 'shared', name == 'rk4'))//'_steps.h"'
         end if
         if (allocated(w%instance%bind)) deallocate (w%instance%bind)
         if (allocated(w%instance%external)) deallocate (w%instance%external)
         w%instance%out_of_line = .false.
-        if (allocated(w%leaves)) deallocate (w%leaves)
-        allocate (w%leaves(0))
+        w%leaves = [str_t ::]
+        if (name /= 'rk4') w%device_leaves = [str_t ::]
     end subroutine open_files
 
     subroutine close_files(w)
@@ -209,28 +241,41 @@ contains
         logical, intent(in), optional :: lanes, device
         type(flat_t), allocatable :: parts(:)
         character(:), allocatable :: source, message
-        integer :: k, i
-        logical :: ok
+        integer :: k
+        logical :: ok, to_lanes, to_device
 
         w%instance%procedure = str(procedure)
         w%instance%name = str(procedure//suffix)
         call flatten_program(w%program, w%instance, parts, ok, message)
         call require(ok, message)
         do k = 1, size(parts)
+            to_lanes = .not. present(lanes)
+            to_device = .not. present(device)
             if (parts(k)%leaf) then
-                if (any([(chars(w%leaves(i)) == parts(k)%name, &
-                          i=1, size(w%leaves))])) cycle
-                w%leaves = [w%leaves, str(parts(k)%name)]
+                call add_leaf(w%leaves, parts(k)%name, to_lanes)
+                call add_leaf(w%device_leaves, parts(k)%name, to_device)
             end if
-            if (.not. present(lanes) .or. parts(k)%leaf) then
+            if (to_lanes) then
                 call emit_program_lanes(parts(k), source)
                 call put(w%lanes, source)
             end if
-            if (present(device) .and. .not. parts(k)%leaf) cycle
-            call emit_program_device(parts(k), source)
-            call put(w%device, source)
+            if (to_device) then
+                call emit_program_device(parts(k), source)
+                call put(w%device, source)
+            end if
         end do
     end subroutine add_procedure
+
+    !> The leaf `name` is `new` in a file with these leaves, to which it is added.
+    subroutine add_leaf(leaves, name, new)
+        type(str_t), allocatable, intent(inout) :: leaves(:)
+        character(*), intent(in) :: name
+        logical, intent(out) :: new
+        integer :: i
+
+        new = .not. any([(chars(leaves(i)) == name, i=1, size(leaves))])
+        if (new) leaves = [leaves, str(name)]
+    end subroutine add_leaf
 
     !> A piece of source after an empty line, with one end of line.
     subroutine put(unit, source)

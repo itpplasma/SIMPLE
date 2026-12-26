@@ -4,7 +4,6 @@
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine get_val(f, pphi)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     type(field_can_t), intent(inout) :: f
@@ -26,7 +25,6 @@ end subroutine get_val
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine get_derivatives(f, pphi)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     type(field_can_t), intent(inout) :: f
@@ -67,7 +65,6 @@ end subroutine get_derivatives
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine get_derivatives2(f, pphi)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     type(field_can_t), intent(inout) :: f

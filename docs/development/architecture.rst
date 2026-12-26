@@ -79,8 +79,10 @@ Module map
      - bounce and toroidal frequencies; invariants to starting states
    * - ``netcdf_results_output``, ``netcdf_orbit_output``
      - ``results.nc``, ``orbits.nc``
-   * - ``simple_gpu``, ``simple_cuda_native``, ``*.cu``
-     - OpenACC and native CUDA tracing for Boozer fields
+   * - ``orbit_tracer``, ``orbit_cuda.cu``, ``orbit_metal.mm``
+     - generated orbit steps on the vector registers of the CPU, on CUDA and on Metal
+   * - ``simple_cuda_native``, ``simple_cuda_native_rk54.cu``
+     - adaptive Runge-Kutta loss objective in Boozer coordinates on CUDA
    * - ``python/pysimple/``
      - Python layer over ``simple_api`` and ``params``
 
