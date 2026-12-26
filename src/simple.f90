@@ -366,28 +366,27 @@ contains
     !> Stop if the spurious gyration of Pauli particles runs away at the step of the run,
     !> and name a step count at which it does not.
     subroutine check_pauli_step(z, dtaumin)
-        use new_vmec_stuff_mod, only: rmajor
+        use params, only: npoiper2, step_length
         real(dp), intent(in) :: z(:, :)
         real(dp), intent(in) :: dtaumin
         real(dp), parameter :: REFINE = 1.1_dp
         integer, parameter :: MAX_REFINE = 20
-        real(dp) :: dtau
-        integer :: k, n_runaway, n_first
+        integer :: k, n_runaway, n_first, steps
         character(200) :: message
 
         n_first = pauli_runaways(z, dtaumin)
         if (n_first == 0) return
-        dtau = dtaumin
+        steps = npoiper2
         do k = 1, MAX_REFINE
-            dtau = dtau/REFINE
-            n_runaway = pauli_runaways(z, dtau)
+            steps = ceiling(REFINE*steps)
+            n_runaway = pauli_runaways(z, step_length(steps))
             if (n_runaway == 0) exit
         end do
         if (n_runaway > 0) error stop 'orbit_model=8: v_perp exceeds 0.1 v at every &
          &tested step, the field varies too fast for the Pauli particle (DOC/config.md)'
        write (message, '(a,i0,a,i0,a)') 'orbit_model=8 is unstable at this step for ', &
             n_first, ' test particles, set npoiper2 >= ', &
-            ceiling(twopi*1d2*rmajor/dtau), ' (DOC/config.md)'
+            steps, ' (DOC/config.md)'
         error stop trim(message)
     end subroutine check_pauli_step
 

@@ -365,6 +365,13 @@ module params
 
 contains
 
+    !> Step of a run with the given steps per 2 pi R, a whole fraction of the output interval.
+    real(dp) function step_length(steps)
+        integer, intent(in) :: steps
+
+        step_length = dtau/ceiling(dtau/(2.d0*pi*rbig/steps))
+    end function step_length
+
     subroutine read_config(config_file)
         character(*), intent(in) :: config_file
 
@@ -696,9 +703,8 @@ contains
             L1i = 1             ! One field period (full torus)
             rbig = 1.0d0        ! Major radius R0=1
             dphi = 2.d0*pi/(L1i*npoiper)
-            dtaumin = 2.d0*pi*rbig/npoiper2
-            ntau = ceiling(dtau/dtaumin)
-            dtaumin = dtau/ntau
+            dtaumin = step_length(npoiper2)
+            ntau = nint(dtau/dtaumin)
             fper = 2d0*pi       ! Full torus
         else
             ! set alpha energy, velocity, and Larmor radius
@@ -718,9 +724,8 @@ contains
             ! field line integration step step over phi (to check chamber wall crossing)
             dphi = 2.d0*pi/(L1i*npoiper)
             ! orbit integration time step (to check chamber wall crossing)
-            dtaumin = 2.d0*pi*rbig/npoiper2
-            ntau = ceiling(dtau/dtaumin)
-            dtaumin = dtau/ntau
+            dtaumin = step_length(npoiper2)
+            ntau = nint(dtau/dtaumin)
             fper = 2d0*pi/dble(L1i)
         end if
 
