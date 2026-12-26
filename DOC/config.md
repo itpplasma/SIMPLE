@@ -60,14 +60,17 @@ that are now lost and $n$ markers in total, twice the steps change the lost frac
 
 $$\Delta = \frac{b/q - a}{n} \pm \frac{\sqrt{a + b/q^2}}{n}.$$
 
-The sample is random, so the mean of $\Delta$ is the difference between the two steps for any field and trace time,
-without an assumption on the relation between energy and losses. Orbits are chaotic: at 100 ms about 1.5 % of the
+At least one change counts as sampled, so the error is never below $1/(qn)$. The sample is random, so the mean of
+$\Delta$ is the difference between the two steps for any field and trace time, without an assumption on the relation
+between energy and losses. Only unresolved markers, which are left out of $n$, shift it. Orbits are chaotic: at 100 ms about 1.5 % of the
 markers change their fate at any refinement, as many in one direction as in the other. The step has an effect only if
 $\Delta$ exceeds its error.
 
 If $|\Delta|$ exceeds both $\varepsilon$ and twice its error, an automatic run takes $2N$ for all markers, writes the
-output again and repeats the comparison, at most three times. The markers of the comparison are not traced again. With a
-given `npoiper2` SIMPLE prints a warning instead.
+output again and repeats the comparison. It doubles $N$ at most three times. The markers of the comparison are not traced again. With a
+given `npoiper2` SIMPLE prints a warning instead. A difference below twice the error can stay undetected, so the
+error of the losses from the steps is known to $|\Delta|$ plus twice its error. If the error of the losses falls as
+$N^{-2}$, that of the run with $N$ steps is $4/3$ of the difference to $2N$.
 
 In 123 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ up to 5 %, in Boozer and Meiss
 coordinates, the lost fraction with the first $N$ differs from that with $8N$ by 0.50 % in the root mean square and by
@@ -76,8 +79,8 @@ gives 0.24 %, and the statistical error of 2048 alphas is up to 1.1 %.
 
 **Radial field component.** Boozer coordinates leave out the covariant component $B_s$, which vanishes without pressure
 gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
-file, SIMPLE traces such a selection of markers with $2N$ steps in canonical flux coordinates, which keep $B_s$, and
-writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$
+file, SIMPLE traces such a selection of markers with $2N$ steps, or twice as many as these need, in canonical
+flux coordinates, which keep $B_s$, and writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$
 and twice its error. In ten equilibria with $\beta$ of 1 to 5 % this $\Delta$ agrees with complete runs of 4096 alphas
 for 100 ms in both coordinates, for example $-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with
 the largest change. The bound alone does not predict the change. In a survey of 80 such equilibria the losses changed by
@@ -98,8 +101,9 @@ table. At the start of a run from a VMEC file SIMPLE compares the table with the
 prints the mean error of $|B|$, relative, and that of the parallel drift $\rho\,\mathbf h\cdot\nabla\times\mathbf h$
 with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$. In
 flux and Boozer coordinates the grid of the angles is as fine as the radial drift needs: SIMPLE starts from `multharm`
-nodes per VMEC mode and adds nodes until splines through half of them reproduce the derivative of $|B|$ along the angles
-within 0.2 % (root mean square, mean over eight surfaces). At high $\beta$ these angles are compressed. With
+nodes per VMEC mode and adds nodes until splines through them agree with splines through twice as many in the
+derivative of $|B|$ along the angles within 0.2 % (root mean square, mean over eight surfaces). The error of the table
+is then at most 0.21 %, if every harmonic of $|B|$ has more than two nodes per period. At high $\beta$ these angles are compressed. With
 `multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
 low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.26 percentage points in the
 root mean square over the 80 equilibria, of which chance gives 0.18. The grid stops at eight times its first size, with
