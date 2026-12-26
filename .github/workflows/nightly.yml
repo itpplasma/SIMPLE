@@ -2,7 +2,7 @@ name: nightly
 
 # The slow tier once a night on main: the full sCluster suite (fast, slow and
 # regression tests with coverage) and the VMEC++ direct-geometry tests. The
-# merge queue runs only the fast tier. When a job fails, a triage job bisects
+# run after each merge covers only the fast tier. When a job fails, a triage job bisects
 # that job's command (ci/nightly-jobs.json) between the last green nightly and
 # this commit and files or updates one issue labelled nightly-failure; the
 # next green nightly closes it. Each triage job runs on the runner its jobs need.

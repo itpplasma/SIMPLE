@@ -28,7 +28,7 @@ def workflow_step():
 
 
 class ClusterDispatchResult(unittest.TestCase):
-    def run_step(self, outcome, event="push", full="false", stale=False):
+    def run_step(self, outcome, event="workflow_dispatch", full="true", stale=False):
         with tempfile.TemporaryDirectory(prefix="cluster-result-") as tmp:
             root = Path(tmp)
             for directory in ("ci", "bin", "sci-out"):
@@ -77,17 +77,13 @@ class ClusterDispatchResult(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_manual_smoke_does_not_require_full_results(self):
-        result = self.run_step("missing", event="workflow_dispatch")
+        result = self.run_step("missing", full="false")
         self.assertEqual(result.returncode, 0, result.stdout)
 
-    def test_merge_queue_runs_the_fast_tier(self):
-        result = self.run_step("missing", event="merge_group")
+    def test_merge_runs_the_fast_tier(self):
+        result = self.run_step("missing", event="push", full="")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("tier: fast", result.stdout)
-
-    def test_manual_full_requires_completed_results(self):
-        result = self.run_step("missing", event="workflow_dispatch", full="true")
-        self.assertNotEqual(result.returncode, 0, result.stdout)
 
 
 if __name__ == "__main__":
