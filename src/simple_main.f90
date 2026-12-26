@@ -443,6 +443,7 @@ contains
     integer function automatic_steps(min_steps, bounce) result(steps)
         use gc_step_check, only: max_mean_step_rate, mean_bounce_rate
         use new_vmec_stuff_mod, only: rmajor
+        use orbit_tracer, only: orbit_tracer_t
         use params, only: DEFAULT_STEPS, ntv_tally, set_steps
         integer, intent(in) :: min_steps
         logical, intent(in) :: bounce
@@ -453,6 +454,8 @@ contains
         real(dp), parameter :: MARGIN = 0.5_dp
         real(dp) :: error, change
         real(dp), allocatable :: z(:, :)
+        type(orbit_tracer_t), target :: tracer
+        logical :: vector
         integer :: first, needed, i
 
         error = accepted_error()
@@ -472,9 +475,10 @@ contains
         end if
         steps = first
         if (radial_electric_potential_slope /= 0.0_dp) return
+        call create_pilot_tracer(tracer, vector)
         do
             call set_steps(steps)
-            change = pilot_energy_change(error)
+            change = pilot_energy_change(error, tracer, vector)
       print '(a,i0,a,es8.1)', ' Pilot: energy change of the markers with npoiper2 = ', &
                 steps, ', rms at the end of the run: ', change
             if (change <= MARGIN*error) exit
@@ -503,12 +507,15 @@ contains
     !> Steps in resonance with harmonics of the field scatter the energy. The mean square
     !> over the pitch grows at most linearly with time, and the bounded oscillation of the
     !> other steps does not grow. RK4 loses energy at a constant rate.
-    real(dp) function pilot_energy_change(error) result(change)
+    real(dp) function pilot_energy_change(error, tracer, vector) result(change)
+        use orbit_tracer, only: orbit_tracer_t
         use params, only: dtaumin
         use new_vmec_stuff_mod, only: rmajor
         real(dp), intent(in) :: error
+        type(orbit_tracer_t), target, intent(in) :: tracer
+        logical, intent(in) :: vector
         ! Part of the steps of the run that one pilot takes.
-        real(dp), parameter :: SHARE = 0.03_dp
+        real(dp), parameter :: SHARE = 0.01_dp
         real(dp), parameter :: FEWEST_TURNS = 10.0_dp
         integer, parameter :: STAGES = 3
         real(dp) :: length, path, square, before, growth
@@ -531,7 +538,7 @@ contains
         do stage = 1, STAGES
             ! Stages end at 1/4, 1/2 and all of the pilot.
         pilot_steps = max(1_8, nint(length/dtaumin/2.0_dp**(STAGES - stage), 8) - steps)
-            call trace_pilot(stage == 1)
+            call trace_pilot(stage == 1, tracer, vector)
             before = square
          square = sum((pilot_marker%energy/pilot_marker%energy_start - 1.0_dp)**2)/count
             change = sqrt(square)
@@ -550,26 +557,34 @@ contains
         end do
     end function pilot_energy_change
 
-    subroutine trace_pilot(from_start)
+    !> The vectorised steps for the pilot. exists is false if the field has none.
+    subroutine create_pilot_tracer(tracer, exists)
         use orbit_symplectic_base, only: sympl_rmax
-        use orbit_tracer, only: orbit_tracer_t, create_gc_tracer, trace_on_lanes, lanes
+        use orbit_tracer, only: orbit_tracer_t, create_gc_tracer
         use orbit_fo_tracer, only: create_fo_tracer
-        logical, intent(in) :: from_start
-        type(orbit_tracer_t), target :: tracer
+        type(orbit_tracer_t), target, intent(out) :: tracer
+        logical, intent(out) :: exists
+
+        exists = simd_tracing_applies() .or. fo_simd_tracing_applies()
+        if (.not. exists) return
+        if (orbit_model == ORBIT_GC) then
+            call create_gc_tracer(tracer, sympl_rmax, fixed_step_method() == RK4, &
+                                  NO_COLLISIONS, exists)
+        else
+            call create_fo_tracer(tracer, orbit_model == ORBIT_CPP_BORIS, &
+                                  NO_COLLISIONS, exists)
+        end if
+    end subroutine create_pilot_tracer
+
+    subroutine trace_pilot(from_start, tracer, vector)
+        use orbit_tracer, only: orbit_tracer_t, trace_on_lanes, lanes
+        logical, intent(in) :: from_start, vector
+        type(orbit_tracer_t), target, intent(in) :: tracer
         type(pilot_t) :: worker
-        logical :: vector
         integer(8) :: left
 
         pilot_from_start = from_start
         last_started = 0
-        vector = simd_tracing_applies() .or. fo_simd_tracing_applies()
-        if (vector .and. orbit_model == ORBIT_GC) then
-            call create_gc_tracer(tracer, sympl_rmax, fixed_step_method() == RK4, &
-                                  NO_COLLISIONS, vector)
-        else if (vector) then
-          call create_fo_tracer(tracer, orbit_model == ORBIT_CPP_BORIS, NO_COLLISIONS, &
-                                  vector)
-        end if
         !$omp parallel private(worker, left)
         allocate (worker%orbit(lanes), worker%marker(lanes), worker%recoveries(lanes))
         allocate (worker%gc(lanes), worker%fo(lanes))

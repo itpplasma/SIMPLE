@@ -15,41 +15,51 @@ setting at a time and compare loss statistics, not single trajectories.
 
 ### Automatic step
 
-Near an extremum of $B$ on a field line a guiding centre oscillates or recedes at a rate of at most
+`npoiper2 = 0` takes the fewest steps $N$ per path length $2\pi R_0$ for which both errors below stay under the
+accepted error $\varepsilon$ = `step_error`, and prints them. If the loss probability of a marker changes by at most
+$C$ times a relative change of its energy or bounce frequency, the lost fraction changes by at most $C\varepsilon$.
 
-$$\omega = v\,\max\sqrt{\frac{1}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|}.$$
+**Bounce frequency.** Near an extremum of $B$ on a field line a guiding centre with the pitch $\lambda$ oscillates or
+recedes at a rate of at most
+
+$$\omega = v\sqrt{\frac{1-\lambda^2}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|}.$$
 
 A midpoint step $h$ turns the phase of the oscillation by $2\arctan(h\omega/2)$ in a well and stretches it by
 $2\,\mathrm{artanh}(h\omega/2)$ at a maximum, instead of $h\omega$. The amplitude stays exact, so the error does not
-depend on the trace time. The relative error of the rate is
+depend on the trace time. The relative error of the rate is at most $(h\omega)^2/9$ for $h\omega \le 1$. SIMPLE takes
+$h\omega \le 1$ in the whole plasma and
 
-$$\varepsilon \le \frac{(h\omega)^2/12}{1 - (h\omega)^2/4}, \qquad\text{so}\qquad
-h\omega = \sqrt{\frac{12\,\varepsilon}{1 + 3\,\varepsilon}}$$
+$$\left\langle (h\omega)^2\right\rangle \le 9\,\varepsilon$$
 
-suffices for an accepted error $\varepsilon$ = `step_error`. `npoiper2 = 0` sets
-$N = 2\pi R_0\,\omega/(v\,h\omega)$, at least the step limit below, 32 and the steps of the next criterion, and
-prints it.
+in the mean over the markers, each at the radius where its rate is largest.
 
-Passing particles see the field once per step. Along a field line the length per angle is
-$dl/d\varphi = L\,(1 + \sum_K a_K\cos K\varphi)$. With $N$ steps per turn a harmonic $K \ge N$ is in resonance with
-the steps of some particles and changes their energy at random. The mean square over all pitches after the time $T$ is
+**Energy.** A particle sees the field once per step. Harmonics of the field along its orbit that are in resonance with
+the steps change its energy at random. The mean square over all pitches grows linearly with time. For a harmonic with
+the relative amplitude $a$ that turns by at most $(2n+1)\pi$ per step it is, after $M$ steps,
 
-$$\left\langle\left(\frac{\Delta E}{E}\right)^2\right\rangle \le \frac{4\pi v T}{L}\sum_{K\ge N} K a_K^2.$$
+$$D M \le \left\langle\left(\frac{\Delta E}{E}\right)^2\right\rangle \le D M + 2\pi^2 a^2, \qquad
+D = \frac{4\pi a^2}{(2n+1)\pi}\sum_{j=1}^{n} (2\pi j)^2 .$$
 
-SIMPLE computes $a_K$ on ten field lines in the integration coordinates and takes the smallest $N$ for which this
-root mean square stays below $\varepsilon$. The harmonics of the interpolation grid count too. They are smallest in
-Boozer coordinates and largest in Meiss and Albert coordinates.
+SIMPLE measures it in the field of the run: some of its markers are traced for a short time without collisions, and
+the values after half and all of this pilot are continued linearly to the end of the run. If the root mean square then
+exceeds $\varepsilon/2$, $N$ grows by 20 % and the pilot is repeated. A pilot has $3/\varepsilon$ markers, which miss an
+affected fraction $\varepsilon$ of all markers with a probability below 5 %, and at most 1 % of the steps of the run,
+but at least ten turns. If eight times the first $N$ is not enough, the grid does not resolve the field and SIMPLE
+stops.
+
+At the end of a run without collisions and radial electric field SIMPLE prints the mean energy change of the confined
+markers and warns if it exceeds $\varepsilon$. This measures the error of the steps of the whole run.
 
 The default $\varepsilon = 1/(4\sqrt n)$ is half the largest statistical error of a loss fraction from $n$ markers.
 At a given cost $nN$ the total error is smallest there, because the statistical variance falls as $1/n$ and the
-squared error of the step as $1/N^4$. The formulas are proved in
-[simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the linearized motion and the
-energy to first order in $a_K$.
+squared error of the step as $1/N^4$.
 
-The same factor above the limit applies to RK4, whose limit grows with the trace time, to Pauli particles and to
-full orbits. Symplectic Euler takes at least the steps for $h\omega = 0.06$. Runs with a wall, orbit output,
-classification or tallies take at least 256 steps, and so do RK45, the test field and SPECTRE fields, for which
-$\omega$ is not computed.
+These estimates are proved in [simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the
+linearized motion and the energy to first order in $a$.
+
+RK4 and symplectic Euler start from their limits below, Pauli particles from $h\omega = 0.4$ and full orbits from the
+limit of the gyration. Runs with a wall, orbit output, classification or tallies take at least 256 steps, and so do
+RK45, the test field and SPECTRE fields, for which $\omega$ is not computed.
 
 BIASTABLE
 
@@ -71,7 +81,7 @@ included. The tool is for collisionless guiding centres.
 
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
 The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
-second order. SIMPLE stops guiding-centre runs unless
+second order. With a given `npoiper2` SIMPLE stops guiding-centre runs unless
 
 $$N \ge \frac{2\pi R_0}{0.4}\,\max\sqrt{\frac{1}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|},$$
 
