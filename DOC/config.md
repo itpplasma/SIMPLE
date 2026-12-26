@@ -61,7 +61,33 @@ RK4 and symplectic Euler start from their limits below, Pauli particles from $h\
 limit of the gyration. Runs with a wall, orbit output, classification or tallies take at least 256 steps, and so do
 RK45, the test field and SPECTRE fields, for which $\omega$ is not computed.
 
-BIASTABLE
+Alphas in ConStellaration equilibria at 0 to 5 % beta (`tools/step_survey.py`), 1024 markers from $s = 0.3$, or 2048
+for 100 ms. The energy change is a mean over the confined markers. The same markers with $4N$ steps give the last
+column. *Stopped* counts fields that the grid does not resolve. The devices of the rows with $\varepsilon$ = 7.8e-3
+were not used to develop the rule.
+
+| Coordinates | Accepted | Time | Runs | Stopped | N, median, largest | Energy change / accepted, median, 95 %, largest | More lost than with finer steps |
+|---|---|---|---|---|---|---|---|
+| Boozer | 7.8e-03 | 1 ms | 137 | 0 | 62, 292 | 0.19, 0.38, 0.49 | -0.00 ± 0.04 % |
+| Boozer | 7.8e-03 | 10 ms | 137 | 0 | 65, 351 | 0.18, 0.41, 0.69 | -0.00 ± 0.04 % |
+| Boozer | 5.5e-03 | 100 ms | 43 | 0 | 87, 264 | 0.20, 0.43, 0.58 | +0.03 ± 0.03 % |
+| Boozer | 1.0e-03 | 1 ms | 95 | 1 | 161, 579 | 0.29, 0.42, 0.50 | +0.02 ± 0.04 % |
+| Boozer | 2.5e-04 | 1 ms | 95 | 1 | 320, 1152 | 0.30, 0.42, 0.50 | +0.04 ± 0.03 % |
+| Canonical flux | 7.8e-03 | 1 ms | 137 | 0 | 50, 748 | 0.17, 0.58, 0.80 | +0.07 ± 0.04 % |
+| Canonical flux | 7.8e-03 | 10 ms | 135 | 2 | 57, 1072 | 0.17, 0.48, 0.86 | +0.14 ± 0.04 % |
+| Canonical flux | 5.5e-03 | 100 ms | 39 | 3 | 84, 393 | 0.18, 0.38, 0.58 | +0.27 ± 0.04 % |
+| Canonical flux | 1.0e-03 | 1 ms | 92 | 4 | 140, 622 | 0.25, 0.38, 0.56 | -0.00 ± 0.03 % |
+| Canonical flux | 2.5e-04 | 1 ms | 92 | 4 | 267, 1239 | 0.26, 0.41, 0.46 | -0.03 ± 0.03 % |
+| Meiss | 7.8e-03 | 1 ms | 137 | 0 | 109, 1207 | 0.18, 0.36, 0.47 | -0.01 ± 0.04 % |
+| Meiss | 7.8e-03 | 10 ms | 137 | 0 | 118, 1207 | 0.17, 0.42, 0.60 | +0.05 ± 0.04 % |
+| Meiss | 5.5e-03 | 100 ms | 37 | 0 | 147, 950 | 0.23, 0.41, 0.44 | -0.02 ± 0.04 % |
+| Meiss | 1.0e-03 | 1 ms | 95 | 1 | 346, 1940 | 0.21, 0.39, 0.41 | -0.02 ± 0.04 % |
+| Meiss | 2.5e-04 | 1 ms | 94 | 2 | 672, 3353 | 0.22, 0.41, 0.46 | -0.01 ± 0.03 % |
+
+In canonical flux coordinates the loss is too large by up to half of $\varepsilon$, mostly in the devices with the
+largest energy errors, and by nothing measurable at $\varepsilon = 10^{-3}$. In Boozer coordinates, with
+65536 markers and 100 ms, the losses of four published devices between 0.4 and 30 % change by at most 0.05 ± 0.05 %
+when the 32 to 143 steps are refined.
 
 `tools/loss_fraction.py` chooses the settings from the error you accept and prints error bands:
 
