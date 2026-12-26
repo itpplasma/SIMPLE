@@ -254,6 +254,7 @@ contains
             call write_output
             call print_phase_time('Output writing completed')
         end if
+        call report_step_effect(norb)
 
         call stl_wall_finalize(wall)
     end subroutine main
@@ -745,6 +746,55 @@ contains
             ' exceed the accepted ', error, &
             ', tracing the wrong markers again with npoiper2 = ', 2*steps
     end function markers_to_repeat
+
+    !> Traces markers again with half the steps, after the output is written, and prints by how
+    !> much this changes the lost fraction. No model of the error enters, only the assumption
+    !> that the error falls at least fourfold with twice the steps.
+    !>
+    !> All lost markers are traced again, since they take little time and most changes are
+    !> among the late losses, but only a random part of the confined ones. Each of these
+    !> stands for 1/CONFINED_PART markers, which makes the sum unbiased.
+    subroutine report_step_effect(norb)
+        use orbit_symplectic_base, only: RK45
+        use params, only: ORBIT_EXIT_NUMERICAL_DOMAIN, restart, set_steps, steps_per_turn
+        type(tracer_t), intent(inout) :: norb
+        real(dp), parameter :: CONFINED_PART = 0.125_dp
+        !> Fewer markers have a statistical error above 5 %.
+        integer, parameter :: FEWEST_MARKERS = 100
+        logical, allocatable :: lost(:), chosen(:), usable(:)
+        real(dp), allocatable :: draw(:)
+        real(dp) :: gained, missed, change, error
+        integer :: i
+
+        if (ntestpart < FEWEST_MARKERS .or. orbit_model /= ORBIT_GC) return
+        if (swcoll .or. radial_electric_potential_slope /= 0.0_dp .or. restart) return
+        if (.not. whole_traces_suffice() .or. max_weighted_loss < 1.0_dp) return
+        if (fixed_step_method() == RK45 .or. steps_per_turn < 2) return
+
+        usable = [(modulo(i - 1, mpi_ranks) == mpi_rank, i=1, ntestpart)] .and. &
+                 orbit_exit_code /= ORBIT_EXIT_SKIPPED .and. &
+                 orbit_exit_code < ORBIT_EXIT_NUMERICAL_DOMAIN
+        lost = orbit_exit_code == ORBIT_EXIT_LCFS
+        allocate (draw(ntestpart))
+        call random_number(draw)
+        chosen = usable .and. (lost .or. draw < CONFINED_PART)
+        particle_done = .not. chosen
+        call set_steps(steps_per_turn/2)
+        call forget_unfinished_markers
+        call trace_parallel(norb)
+
+        chosen = chosen .and. orbit_exit_code < ORBIT_EXIT_NUMERICAL_DOMAIN
+        gained = mpi_sum_r64(real(count(chosen .and. .not. lost .and. &
+                                        orbit_exit_code == ORBIT_EXIT_LCFS), dp))
+        missed = mpi_sum_r64(real(count(chosen .and. lost .and. &
+                                        orbit_exit_code /= ORBIT_EXIT_LCFS), dp))
+        change = (gained/CONFINED_PART - missed)/ntestpart
+        ! Counts of rare changes are Poisson distributed. At least one stands for none.
+        error = sqrt(max(gained, 1.0_dp)/CONFINED_PART**2 + max(missed, 1.0_dp))/ntestpart
+        if (.not. mpi_is_root()) return
+        print '(2(a,f0.4))', ' Half the steps change the lost fraction by ', change, &
+            ' +- ', error
+    end subroutine report_step_effect
 
     !> Counters as they are when only the markers of particle_done have been traced.
     subroutine forget_unfinished_markers
