@@ -76,14 +76,26 @@ def changed_lines(base: str) -> dict[Path, set[int]]:
 def formatting_lines(source: str, formatted: str) -> set[int]:
     """Locate formatter edits in the ORIGINAL file, even after line wrapping."""
     original = source.splitlines(keepends=True)
+    output = formatted.splitlines(keepends=True)
     result: set[int] = set()
+    # Formatters mostly change spaces. Aligned by raw lines, a file with many such
+    # changes pairs the wrong passages and reports lines that are already correct.
     matcher = difflib.SequenceMatcher(
-        None, original, formatted.splitlines(keepends=True), autojunk=False
+        None,
+        ["".join(line.split()) for line in original],
+        ["".join(line.split()) for line in output],
+        autojunk=False,
     )
-    for tag, start, end, _, _ in matcher.get_opcodes():
-        if tag in ("replace", "delete"):
+    for tag, start, end, out, _ in matcher.get_opcodes():
+        if tag == "equal":
+            result.update(
+                start + k + 1
+                for k in range(end - start)
+                if original[start + k] != output[out + k]
+            )
+        elif tag in ("replace", "delete"):
             result.update(range(start + 1, end + 1))
-        elif tag == "insert":
+        else:
             # Attribute inserted whitespace to the following source line (or EOF).
             result.add(min(start + 1, len(original)))
     return result

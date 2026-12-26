@@ -21,7 +21,7 @@ module orbit_fo_boris
   ! retried/reported, never a loss.
   use, intrinsic :: iso_fortran_env, only: dp => real64
   use reference_coordinates, only: ref_coords
-  use orbit_fo_field, only: fo_eval_field, fo_eval_reference_field
+    use orbit_fo_field, only: fo_eval_field
     use orbit_fo_coils, only: fo_coils_field, fo_coils_cart, fo_coils_locate
   use libneo_coordinates, only: chartmap_coordinate_system_t, chartmap_from_cyl_ok, &
                                 CHARTMAP_NO_ROOT
@@ -50,7 +50,7 @@ module orbit_fo_boris
     !> v_perp of a Pauli particle alternates in sign between steps.
     real(dp), parameter, public :: CPP_MAX_VPERP = 0.1_dp
 
-    public :: fo_state_t, fo_init, fo_init_reference, fo_step, cpp_restart, fo_energy, &
+    public :: fo_state_t, fo_init, fo_step, cpp_restart, fo_energy, &
               fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
               fo_step_rkng_adaptive, cpp_min_steps, fo_min_steps, &
               fo_is_inside, field_period, fo_collide
@@ -66,7 +66,6 @@ module orbit_fo_boris
         real(dp) :: charge = 1.0_dp
         real(dp) :: ro0 = 1.0_dp
         real(dp) :: pabs = 0.0_dp    ! normalized speed (carried for z(4) write-back)
-        logical :: reference_field = .false.
         logical :: cpp = .false.   ! classical Pauli particle: mirror force -mu grad|B|
         logical :: coil_field = .false.   ! Cartesian coil field (orbit_coord = 2)
         real(dp) :: rho_reach = 1.0_dp   ! largest rho within a step of the last push
@@ -302,52 +301,18 @@ contains
   ! Cartesian B, |B|, grad|B| at logical u from the chartmap field (field_can) and
   ! geometry (ref_coords): B^i = |B| g^{ij} h_j, B_cart = Jc B^i; grad|B| covariant
   ! d|B|/du -> Cartesian by Jc^{-T}. Jc returned for downstream Larmor offsets.
-  subroutine field_at_logical(u, Bvec, Bmod, gradB, Jc, status, reference_field)
+    subroutine field_at_logical(u, Bvec, Bmod, gradB, Jc, status)
     real(dp), intent(in) :: u(3)
     real(dp), intent(out) :: Bvec(3), Bmod, gradB(3), Jc(3,3)
     integer, intent(out) :: status
-    logical, intent(in) :: reference_field
     real(dp) :: ue(3), Acov(3), dA(3,3), dBmod(3), hcov(3)
     real(dp) :: Jw(3,3), Jwinv(3,3), cth, sth, rho, detJw, Bw(3), dBw(3), Bn
-    real(dp) :: hw(3)
     integer :: i
 
     ! A particle may gyro-excurse a Larmor radius past s=1; evaluate the field at
     ! the clamped edge there (field_can is undefined past the last closed surface).
     ue = u
     ue(1) = min(ue(1), 1.0_dp - 1.0e-9_dp)
-    if (reference_field) then
-      call fo_eval_reference_field(ue, hcov, Bmod, status)
-      if (status /= 0) then
-        status = FO_LOCATE_FAIL
-        return
-      end if
-      call ref_coords%covariant_basis(ue, Jc)
-      ! Assemble the covector in the regular rotating (X,Y,phi) frame.  Directly
-      ! inverting the polar Jc becomes ill-conditioned as rho->0 even though the
-      ! Cartesian field is smooth.  The same frame is used by the chart inverse;
-      ! to_wedge supplies the exact field-period rotation on return to global
-      ! Cartesian coordinates.
-      call pseudocart_basis(ue, Jc, Jw, cth, sth, rho)
-      if (.not. jacobian_ok(Jw)) then
-        status = FO_LOCATE_FAIL
-        return
-      end if
-      hw(1) = cth*hcov(1) - (sth/rho)*hcov(2)
-      hw(2) = sth*hcov(1) + (cth/rho)*hcov(2)
-      hw(3) = hcov(3)
-      call inv3(Jw, Jwinv)
-      Bvec = matmul(transpose(Jwinv), hw)
-      Bn = norm2(Bvec)
-      if (Bn <= 0.0_dp) then
-        status = FO_LOCATE_FAIL
-        return
-      end if
-      Bvec = Bvec*(Bmod/Bn)
-      gradB = 0.0_dp
-      status = FO_OK
-      return
-    end if
     call fo_eval_field(ue, Acov, dA, Bmod, dBmod, hcov)
     call ref_coords%covariant_basis(ue, Jc)
     ! Heal the axis: work in the pseudo-Cartesian chart w=(X,Y,phi). The polar
@@ -418,7 +383,7 @@ contains
         if (rkng_status /= FO_OK) return
 
         call cart_field(y(1:3), rkng_st%u, Bvec, Bmod, gradB, u, status, &
-                        rkng_st%reference_field, rkng_st%coil_field)
+                        rkng_st%coil_field)
         if (status /= FO_OK) then
             rkng_status = status
             return
@@ -515,11 +480,11 @@ contains
     end subroutine fo_step_rkng_adaptive
 
   subroutine cart_field(x, u_guess, Bvec, Bmod, gradB, u_out, status, &
-                          reference_field, coil_field, gradrho)
+                          coil_field, gradrho)
     real(dp), intent(in) :: x(3), u_guess(3)
     real(dp), intent(out) :: Bvec(3), Bmod, gradB(3), u_out(3)
     integer, intent(out) :: status
-        logical, intent(in) :: reference_field, coil_field
+        logical, intent(in) :: coil_field
         real(dp), intent(out), optional :: gradrho(3)
     real(dp) :: xw(3), ca, sa, u(3), Jc(3,3), Bw(3), gw(3)
 
@@ -535,7 +500,7 @@ contains
     call invert_cart_warm(xw, u_guess, u, status)
     if (status /= FO_OK) return
     u_out = u
-    call field_at_logical(u, Bw, Bmod, gw, Jc, status, reference_field)
+        call field_at_logical(u, Bw, Bmod, gw, Jc, status)
     if (status /= FO_OK) return
     Bvec = rotz(Bw, ca, sa)       ! wedge field vector -> global frame
     gradB = rotz(gw, ca, sa)
@@ -547,12 +512,12 @@ contains
 
   ! Logical chart of a Cartesian point and the local covariant frame, for seeding
   ! and Larmor offsets. status as in cart_field. u_guess warm-starts the inversion.
-    subroutine locate(x, u_guess, u_out, bhat, eperp, Bmod, status, reference_field, &
+    subroutine locate(x, u_guess, u_out, bhat, eperp, Bmod, status, &
                       coil_field)
     real(dp), intent(in) :: x(3), u_guess(3)
     real(dp), intent(out) :: u_out(3), bhat(3), eperp(3), Bmod
     integer, intent(out) :: status
-        logical, intent(in) :: reference_field, coil_field
+        logical, intent(in) :: coil_field
     real(dp) :: xw(3), ca, sa, u(3), Jc(3,3), Bw(3), gw(3), bw_hat(3), ew(3)
         integer :: side
 
@@ -571,7 +536,7 @@ contains
     u_out = u
     ! Same axis-healed field assembly as the push (field_at_logical), so the seed
     ! frame and the orbit-step field are identical.
-    call field_at_logical(u, Bw, Bmod, gw, Jc, status, reference_field)
+        call field_at_logical(u, Bw, Bmod, gw, Jc, status)
     if (status /= FO_OK) return
     bw_hat = Bw/max(sqrt(Bw(1)**2 + Bw(2)**2 + Bw(3)**2), 1.0e-30_dp)
     call perp_ref(bw_hat, ew)     ! arbitrary unit vector perpendicular to b
@@ -628,31 +593,20 @@ contains
                 ! Classical Pauli particle: the particle sits on its guiding centre with
                 ! v_perp filtered out, and mu enters as the mirror force in fo_step.
                 call fo_init_logical(st, u_gc, vpar0, 0.0_dp, mu_in, mass, charge, dt, &
-                                     ro0_in, pabs, .false., coil_field)
+                                     ro0_in, pabs, coil_field)
                 st%cpp = .true.
                 return
             end if
         end if
     call fo_init_logical(st, u_gc, vpar0, vperp0, mu_in, mass, charge, dt, &
-                             ro0_in, pabs, .false., coil_field)
+                             ro0_in, pabs, coil_field)
   end subroutine fo_init
 
-  subroutine fo_init_reference(st, u_gc, vpar0, vperp0, mu_in, mass, &
-      charge, dt, ro0_in, pabs)
-    type(fo_state_t), intent(out) :: st
-    real(dp), intent(in) :: u_gc(3), vpar0, vperp0, mu_in, mass, charge, dt, &
-      ro0_in, pabs
-
-    call fo_init_logical(st, u_gc, vpar0, vperp0, mu_in, mass, charge, dt, &
-      ro0_in, pabs, .true.)
-  end subroutine fo_init_reference
-
   subroutine fo_init_logical(st, u_gc, vpar0, vperp0, mu_in, mass, charge, &
-                               dt, ro0_in, pabs, reference_field, coil_field)
+                               dt, ro0_in, pabs, coil_field)
     type(fo_state_t), intent(out) :: st
     real(dp), intent(in) :: u_gc(3), vpar0, vperp0, mu_in, mass, charge, dt, &
       ro0_in, pabs
-    logical, intent(in) :: reference_field
         logical, intent(in), optional :: coil_field
     real(dp) :: xyz_gc(3), u_p(3), x_p(3), qc
     real(dp) :: bhat(3), eperp(3), Bmod
@@ -660,7 +614,6 @@ contains
 
     st%mass = mass; st%charge = charge; st%dt = dt; st%ro0 = ro0_in
     st%mu = mu_in; st%pabs = pabs
-    st%reference_field = reference_field
         if (present(coil_field)) st%coil_field = coil_field
 
         if (st%coil_field) then
@@ -679,7 +632,7 @@ contains
       ! and a genuine edge orbit is then lost during integration, not at init. Never
       ! abort -- this runs per particle inside the OpenMP loop.
             call gc_to_particle(xyz_gc, u_gc, vperp0, mass, qc, x_p, u_p, status, &
-                                reference_field, st%coil_field)
+                                st%coil_field)
       if (status /= FO_OK) then
         x_p = xyz_gc
         u_p = u_gc
@@ -688,7 +641,7 @@ contains
 
     st%x = x_p
     st%u = u_p
-        call locate(x_p, u_p, u_p, bhat, eperp, Bmod, status, reference_field, &
+        call locate(x_p, u_p, u_p, bhat, eperp, Bmod, status, &
                     st%coil_field)
     if (status /= FO_OK) then
       ! Cannot even seed the frame at the guiding centre: leave v=0 so the first
@@ -706,11 +659,11 @@ contains
   ! vector built from the perpendicular speed at x_p (same gyrophase reference as
   ! the velocity seed), so the seed offset and the GC reconstruction are inverses.
   subroutine gc_to_particle(xyz_gc, u_gc, vperp0, mass, qc, x_p, u_p, status, &
-                              reference_field, coil_field)
+                              coil_field)
     real(dp), intent(in) :: xyz_gc(3), u_gc(3), vperp0, mass, qc
     real(dp), intent(out) :: x_p(3), u_p(3)
     integer, intent(out) :: status
-        logical, intent(in) :: reference_field, coil_field
+        logical, intent(in) :: coil_field
     integer, parameter :: maxfp = 50
     real(dp), parameter :: tol = 1.0e-10_dp
     real(dp) :: bhat(3), eperp(3), Bmod
@@ -719,7 +672,7 @@ contains
 
     x_p = xyz_gc
     do it = 1, maxfp
-            call locate(x_p, u_gc, u_p, bhat, eperp, Bmod, status, reference_field, &
+            call locate(x_p, u_gc, u_p, bhat, eperp, Bmod, status, &
                         coil_field)
       if (status /= FO_OK) return
       ! rho = (m/(qc|B|)) bhat x v_perp, v_perp = vperp0 eperp (Cartesian).
@@ -727,7 +680,7 @@ contains
       xnew = xyz_gc + rho_l
       if (maxval(abs(xnew - x_p)) < tol) then
         x_p = xnew
-               call locate(x_p, u_gc, u_p, bhat, eperp, Bmod, status, reference_field, &
+                call locate(x_p, u_gc, u_p, bhat, eperp, Bmod, status, &
                             coil_field)
         return
       end if
@@ -749,7 +702,7 @@ contains
 
     x = x + 0.5_dp*st%dt*v
         call cart_field(x, extrapolated_position(st), Bvec, Bmod, gradB, u, status, &
-                        st%reference_field, st%coil_field, gradrho)
+                        st%coil_field, gradrho)
     if (status /= FO_OK) return    ! unresolved: leave st at the last resolved state
     st%u = u
         st%w_last(:, 2) = st%w_last(:, 1)
@@ -844,7 +797,7 @@ contains
             st%pabs = norm2(v)/SQRT2
             return
         end if
-        call locate(st%x, st%u, u, b, eperp, bmod, ierr, st%reference_field, &
+        call locate(st%x, st%u, u, b, eperp, bmod, ierr, &
                     st%coil_field)
         if (ierr /= FO_OK) return
         par_start = dot_product(st%v, b)/SQRT2
@@ -868,12 +821,12 @@ contains
         real(dp) :: Bmod_p, Bmod_gc, vpar, vpar2
 
         call locate(st%x, st%u, u_p, b_p, eperp, Bmod_p, status, &
-                    st%reference_field, st%coil_field)
+                    st%coil_field)
         if (status /= FO_OK) return
         vpar = dot_product(st%v, b_p)
         x_gc = st%x - st%mass*st%ro0/(st%charge*Bmod_p)*cross(b_p, st%v - vpar*b_p)
         call locate(x_gc, u_p, u_gc, b_gc, eperp, Bmod_gc, status, &
-                    st%reference_field, st%coil_field)
+                    st%coil_field)
         if (status /= FO_OK) return
         vpar2 = dot_product(st%v, st%v) + 2.0_dp*st%mu/st%mass*(Bmod_p - Bmod_gc)
         if (vpar2 < 0.0_dp) then
@@ -945,7 +898,7 @@ contains
     if (present(Bmod_gc)) Bmod_gc = 0.0_dp
 
     call locate(st%x, st%u, u_p, bhat, eperp, Bmod, status, &
-                    st%reference_field, st%coil_field)
+                    st%coil_field)
     if (status /= FO_OK) return
     ! Confinement loss: the particle reaches the last closed surface. The chart and
     ! its field end there; past it the inverse pins rho at 1 and the field would be
@@ -968,7 +921,7 @@ contains
     x_gc = st%x - rho_l
 
         call locate(x_gc, u_p, u_gc, bhat, eperp, Bmod, status, &
-                    st%reference_field, st%coil_field)
+                    st%coil_field)
     if (status /= FO_OK) return
     vpar = st%v(1)*bhat(1) + st%v(2)*bhat(2) + st%v(3)*bhat(3)
     if (present(Bmod_gc)) Bmod_gc = Bmod

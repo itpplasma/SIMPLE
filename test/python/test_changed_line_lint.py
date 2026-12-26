@@ -27,6 +27,11 @@ class SourceCoordinates(unittest.TestCase):
             lint.formatting_lines("x = 1\n\n\n\ny = 2\n", "x = 1\n\n\ny = 2\n"), {4}
         )
 
+    def test_correct_line_between_reindented_lines_is_not_reported(self):
+        source = "  x\n  y\nkept\n  z\nx\ny\n"
+        formatted = "x\ny\nkept\nz\nx\ny\n"
+        self.assertEqual(lint.formatting_lines(source, formatted), {1, 2, 4})
+
 
 @unittest.skipUnless(
     shutil.which("ruff") and shutil.which("fprettify"),
