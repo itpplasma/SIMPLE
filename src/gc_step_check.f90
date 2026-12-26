@@ -15,17 +15,12 @@ module gc_step_check
     implicit none
     private
     public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
-    public :: LARGEST_BOUNCE_STEP
-  public :: max_step_rate_rk4, max_bounce_rate, mean_bounce_rate, max_separation_rate, &
-              max_mean_step_rate
+    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate
+    public :: bounce_phases, bounce_error, steps_for_bounce, steps_for_separation
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
     real(dp), parameter :: MAX_STEP_RATE = 0.4_dp
-
-    ! Largest h omega of any marker where the mean over the markers decides. The equation of
-    ! the step has one solution there, and its rate is wrong by at most 1/9.
-    real(dp), parameter :: LARGEST_BOUNCE_STEP = 1.0_dp
 
     ! Largest step times the separation rate for the same.
     real(dp), parameter :: MAX_STEP_SEPARATION = 0.15_dp
@@ -40,16 +35,63 @@ module gc_step_check
 
 contains
 
-    !> Largest root mean square of h omega over the markers whose bounce frequencies then are
-    !> wrong by at most the fraction error in the mean. One step turns the phase of an
-    !> oscillation by 2 atan(x/2) in a well and stretches it by 2 atanh(x/2) at a maximum
-    !> instead of x = h omega, a relative change of at most x**2/12/(1 - x**2/4) <= x**2/9
-    !> for x <= LARGEST_BOUNCE_STEP.
-    elemental real(dp) function max_mean_step_rate(error)
-        real(dp), intent(in) :: error
+    !> Mean error of the bounce frequencies with `steps` steps per path length, from the phases
+    !> of the bounces over that length. One step turns the phase of an oscillation by
+    !> 2 atan(x/2) in a well and stretches it by 2 atanh(x/2) at a maximum instead of
+    !> x = h omega, a relative change of at most x**2/12/(1 - x**2/4) <= x**2/9 for x <= 1.
+    !> A marker counts as wrong above that.
+    pure real(dp) function bounce_error(phase, steps) result(error)
+        real(dp), intent(in) :: phase(:)
+        integer, intent(in) :: steps
 
-        max_mean_step_rate = 3.0_dp*sqrt(error)
-    end function max_mean_step_rate
+        error = sum(merge((phase/steps)**2/9.0_dp, 1.0_dp, phase <= steps))/size(phase)
+    end function bounce_error
+
+    !> Fewest steps with a bounce_error of at most `error`.
+    pure integer function steps_for_bounce(phase, error) result(steps)
+        real(dp), intent(in) :: phase(:), error
+        integer :: below, middle
+
+        below = 0
+        steps = max(1, ceiling(maxval(phase)/min(1.0_dp, 3.0_dp*sqrt(error))))
+        do while (steps - below > 1)
+            middle = below + (steps - below)/2
+            if (bounce_error(phase, middle) > error) then
+                below = middle
+            else
+                steps = middle
+            end if
+        end do
+    end function steps_for_bounce
+
+    !> Phases length*omega/v of markers with the coordinates (s, theta, phi) and pitch
+    !> z(1:3), z(5), at the rate omega/v = sqrt((1 - lambda**2) |d2B/dl2|/(2B)). With spread
+    !> each marker counts at 11 values of the radial coordinate from 0.01 to 0.99, since it
+    !> may drift there.
+    function bounce_phases(z, rmajor_cm, length, spread) result(phase)
+        use field_can_mod, only: ref_to_integ
+        real(dp), intent(in) :: z(:, :), rmajor_cm, length
+        logical, intent(in) :: spread
+        integer, parameter :: RADII = 11
+        real(dp), allocatable :: phase(:)
+        real(dp) :: x_ref(3), x(3)
+        integer :: i, j, ns
+
+        ns = merge(RADII, 1, spread)
+        allocate (phase(ns*size(z, 2)))
+        !$omp parallel do private(x_ref, x, j)
+        do i = 1, size(z, 2)
+            x_ref = z(1:3, i)
+            do j = 1, ns
+                if (spread) x_ref(1) = 0.01_dp + 0.98_dp*(j - 1)/(RADII - 1)
+                call ref_to_integ(x_ref, x)
+                phase(ns*(i - 1) + j) = &
+                    length*sqrt(0.5_dp*max(0.0_dp, 1.0_dp - z(5, i)**2)* &
+                                abs(curvature(x, 1.0e-3_dp*rmajor_cm)))
+            end do
+        end do
+        !$omp end parallel do
+    end function bounce_phases
 
     !> Largest h omega of RK4 for a trace over the phase omega T. RK4 multiplies the energy of
     !> an oscillation by 1 - (h omega)**6/72 + ... per step, omega T (h omega)**5/72 in total.
@@ -89,44 +131,44 @@ contains
         rate = sqrt(square)
     end function max_bounce_rate
 
-    !> Root mean square of omega/v = sqrt((1 - lambda**2) |d2B/dl2|/(2B)) (1/cm) over markers
-    !> with the integration coordinates and pitch z(1:3), z(5), each at the radius of the
-    !> largest rate on 0.01 <= s <= 0.99, since the radius of a marker changes during the run.
-    real(dp) function mean_bounce_rate(z, rmajor_cm) result(rate)
-        use field_can_mod, only: ref_to_integ, integ_to_ref
-        real(dp), intent(in) :: z(:, :), rmajor_cm
-        integer, parameter :: NS = 11
-        real(dp) :: x_ref(3), x(3), square, largest
-        integer :: i, j
-
-        square = 0.0_dp
-        !$omp parallel do private(x_ref, x, largest, j) reduction(+:square)
-        do i = 1, size(z, 2)
-            call integ_to_ref(z(1:3, i), x_ref)
-            largest = 0.0_dp
-            do j = 1, NS
-                x_ref(1) = 0.01_dp + 0.98_dp*(j - 1)/(NS - 1)
-                call ref_to_integ(x_ref, x)
-                largest = max(largest, 0.5_dp*abs(curvature(x, 1.0e-3_dp*rmajor_cm)))
-            end do
-            square = square + (1.0_dp - z(5, i)**2)*largest
-        end do
-        !$omp end parallel do
-        rate = sqrt(square/size(z, 2))
-    end function mean_bounce_rate
-
     !> Largest |h^phi d(h^theta/h^phi)/d theta| (1/cm) in the integration coordinates on
     !> 0.1 <= s <= 0.9, with the contravariant components h^i of B/|B|.
     real(dp) function max_separation_rate(nfp) result(rate)
+        integer, intent(in) :: nfp
+
+        rate = maxval(separation_rates(nfp))
+    end function max_separation_rate
+
+    !> Fewest steps per path length `length` that resolve the separation of the field lines
+    !> everywhere but in the fraction error of 0.1 <= s <= 0.9.
+    integer function steps_for_separation(nfp, length, error) result(steps)
+        integer, intent(in) :: nfp
+        real(dp), intent(in) :: length, error
+        real(dp), allocatable :: needed(:)
+        integer :: below, i
+
+        needed = length/MAX_STEP_SEPARATION*separation_rates(nfp)
+        below = 0
+        steps = max(1, ceiling(maxval(needed)))
+        do while (steps - below > 1)
+            i = below + (steps - below)/2
+            if (count(needed > i) > error*size(needed)) then
+                below = i
+            else
+                steps = i
+            end if
+        end do
+    end function steps_for_separation
+
+    function separation_rates(nfp) result(rate)
         use field_can_mod, only: ref_to_integ
         integer, intent(in) :: nfp
         integer, parameter :: NS = 9, NT = 48, NP = 48
         real(dp), parameter :: TWOPI = 2.0_dp*acos(-1.0_dp), STEP = 1.0e-4_dp
-        real(dp) :: x_ref(3), x(3), ahead(3), behind(3), h(3)
+        real(dp) :: rate(NP*NT*NS), x_ref(3), x(3), ahead(3), behind(3), h(3)
         integer :: i, j, k
 
-        rate = 0.0_dp
-        !$omp parallel do collapse(3) private(x_ref, x, ahead, behind, h) reduction(max:rate)
+        !$omp parallel do collapse(3) private(x_ref, x, ahead, behind, h)
         do i = 1, NS
             do j = 1, NT
                 do k = 1, NP
@@ -135,13 +177,13 @@ contains
                     h = direction(x)
                     ahead = direction(x + [0.0_dp, STEP, 0.0_dp])
                     behind = direction(x - [0.0_dp, STEP, 0.0_dp])
-                   rate = max(rate, abs(h(3)*(ahead(2)/ahead(3) - behind(2)/behind(3)) &
-                                         /(2.0_dp*STEP)))
+                    rate(k + NP*(j - 1 + NT*(i - 1))) = abs(h(3)/(2.0_dp*STEP) &
+                                        *(ahead(2)/ahead(3) - behind(2)/behind(3)))
                 end do
             end do
         end do
         !$omp end parallel do
-    end function max_separation_rate
+    end function separation_rates
 
     function direction(x) result(h)
         use magfie_sub, only: magfie

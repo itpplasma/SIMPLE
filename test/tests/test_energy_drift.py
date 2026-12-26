@@ -13,7 +13,7 @@ oscillation grows with the square of the step.
 With the automatic step passing markers gained 1.5e-3 of the speed in 0.1 s when the
 solve of a step expanded the field too far from its first iterate.
 
-SIMPLE reports the root mean square of the energy change itself.
+SIMPLE reports the mean energy change of all markers itself.
 
 Next to the axis the equations of a step have several solutions. Without a check of the
 energy some markers took a wrong one, which changed their speed by up to 19 % here.
@@ -71,7 +71,7 @@ def trace(simple_x, wout, kind, path, s, time, steps=256, pitch=None):
     assert not np.isnan(end[:, 1]).any(), "unresolved markers"
     kept = end[:, 1] >= 0.99999*time
     assert kept.sum() > n//2
-    change = np.mean(np.abs(end[kept, 8]**2 - 1))
+    change = np.mean(np.minimum(np.abs(end[:, 8]**2 - 1), 1))
     assert abs(float(reported.group(1))/change - 1) < 0.06, (reported.group(1), change)
     # The accepted error is 1/(4 sqrt(n)).
     assert ("exceeds the accepted" in proc.stdout) == (change > 0.25/np.sqrt(n)), change

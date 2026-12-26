@@ -149,6 +149,11 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
 
     integer, parameter :: RK_RECOVERY_STEP_LIMIT = 10000
     real(dp), parameter :: MOMENTUM_SANITY_FRACTION = 0.005_dp
+    !> A run is not traced again above this multiple of its first steps.
+    real(dp), parameter :: LARGEST_INCREASE = 8.0_dp
+
+    ! The pilot found that more steps do not help.
+    logical, save :: grid_limits_steps = .false.
     ! Wide enough for the energy oscillation of the first-order methods.
     real(dp), parameter :: SYMPLECTIC_JUMP_FRACTION = 0.2_dp
 
@@ -236,7 +241,11 @@ contains
         if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
             ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
         call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
-        call trace_parallel(norb)
+        do
+            call trace_parallel(norb)
+            if (.not. more_steps_needed()) exit
+            call init_counters
+        end do
         call progress_finalize
         if (max_weighted_loss < 1.0_dp) print '(a,f0.4,a,es11.4,a,i0,a)', &
             ' Losses weighted with exp(-t/', loss_tau, ' s): ', weighted_loss, ', ', &
@@ -246,7 +255,6 @@ contains
 
         call gather_results
         if (mpi_is_root()) then
-            call report_energy_error
             call write_output
             call print_phase_time('Output writing completed')
         end if
@@ -437,56 +445,68 @@ contains
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
 
+    !> Fewest steps per path length 2 pi R0 of the midpoint rule for guiding centres.
+    integer function midpoint_steps() result(steps)
+        use gc_step_check, only: bounce_phases, steps_for_bounce, steps_for_separation
+        use new_vmec_stuff_mod, only: nper, rmajor
+        real(dp) :: error, turn
+
+        error = accepted_error()
+        turn = twopi*1d2*rmajor
+        steps = max(steps_for_separation(nper, turn, error), &
+                    steps_for_bounce(bounce_phases(zstart(:, pilot_indices(error)), &
+                                             1d2*rmajor, turn, spread=.true.), error))
+    end function midpoint_steps
+
     !> Steps per path length 2 pi R0 of a run with npoiper2 = 0: at least min_steps, and as
-    !> many as the energy of the markers and, with bounce, the mean error of their bounce
-    !> frequencies need.
-    integer function automatic_steps(min_steps, bounce) result(steps)
-        use gc_step_check, only: max_mean_step_rate, mean_bounce_rate
-        use new_vmec_stuff_mod, only: rmajor
+    !> many as the energy of the markers needs.
+    integer function automatic_steps(min_steps) result(steps)
         use orbit_tracer, only: orbit_tracer_t
-        use params, only: DEFAULT_STEPS, ntv_tally, set_steps
+        use params, only: allow_poor_equilibrium, DEFAULT_STEPS, ntv_tally, &
+                          set_steps
         integer, intent(in) :: min_steps
-        logical, intent(in) :: bounce
         ! A passing particle then moves by at most 1/5 of a radian around the torus per step.
         integer, parameter :: FEWEST = 32
-        real(dp), parameter :: INCREASE = 1.2_dp, LARGEST = 8.0_dp
+        real(dp), parameter :: INCREASE = 1.2_dp
         ! A few markers carry most of the energy change, so the pilot can miss part of it.
         real(dp), parameter :: MARGIN = 0.5_dp
-        real(dp) :: error, change
-        real(dp), allocatable :: z(:, :)
+        ! 1.2**12 = 9 times as many steps divide the error of a resolved field by 80.
+        integer, parameter :: PILOTS = 13
+        real(dp) :: error, change(PILOTS)
         type(orbit_tracer_t), target :: tracer
         logical :: vector
-        integer :: first, needed, i
+        integer :: first, i, given(PILOTS)
+        character(300) :: message
 
         error = accepted_error()
         first = max(FEWEST, min_steps)
         ! Walls are hit between two steps, and classifiers and tallies count single steps.
         if (.not. whole_traces_suffice() .or. startmode == 8 .or. ntv_tally) &
             first = max(first, DEFAULT_STEPS)
-        if (bounce) then
-            z = zstart(:, pilot_indices(error))
-            do i = 1, size(z, 2)
-                call ref_to_integ(z(1:3, i), z(1:3, i))
-            end do
-            needed = ceiling(twopi*1d2*rmajor*mean_bounce_rate(z, 1d2*rmajor) &
-                             /max_mean_step_rate(error))
-            print '(a,i0)', ' Bounce frequencies of the markers: npoiper2 >= ', needed
-            first = max(first, needed)
-        end if
         steps = first
         if (radial_electric_potential_slope /= 0.0_dp) return
         call create_pilot_tracer(tracer, vector)
-        do
+        do i = 1, PILOTS
+            given(i) = steps
             call set_steps(steps)
-            change = pilot_energy_change(error, tracer, vector)
-      print '(a,i0,a,es8.1)', ' Pilot: energy change of the markers with npoiper2 = ', &
-                steps, ', rms at the end of the run: ', change
-            if (change <= MARGIN*error) exit
-       if (steps > LARGEST*first) error stop 'The energy of the markers changes at '// &
-                'every step, because the grid does not resolve the field. Increase '// &
-                'multharm, use isw_field_type = 2 or set npoiper2 (DOC/config.md).'
+            change(i) = pilot_energy_change(error, tracer, vector)
+            print '(a,i0,a,es8.1)', &
+                ' Pilot: energy change of the markers with npoiper2 = ', steps, &
+                ', mean at the end of the run: ', change(i)
+            if (change(i) <= MARGIN*error) return
             steps = ceiling(INCREASE*steps)
         end do
+
+        ! More steps do not help where the grid does not resolve the field.
+        steps = given(findloc(change <= 2.0_dp*minval(change), .true., dim=1))
+        call set_steps(steps)
+        if (minval(change) <= error) return
+        grid_limits_steps = .true.
+        write (message, '(a,f0.4,a)') 'The grid does not resolve the field for about ', &
+            minval(change), ' of the markers at any step. Increase multharm or use '// &
+            'isw_field_type = 2 (DOC/config.md)'
+        if (.not. allow_poor_equilibrium) error stop trim(message)
+        print '(a)', ' WARNING: '//trim(message)
     end function automatic_steps
 
     !> Markers of the pilot, spread over all markers. An error that none of n markers shows
@@ -501,8 +521,8 @@ contains
         indices = [(1 + int((i - 1)*int(ntestpart, 8)/count), i=1, count)]
     end function pilot_indices
 
-    !> Root mean square of the relative energy change by the steps at the end of the run,
-    !> from a short trace of some of its markers without collisions.
+    !> Mean relative energy change by the steps at the end of the run, from a short trace of
+    !> some of its markers without collisions. A marker counts as at most 1, a wrong one.
     !>
     !> Steps in resonance with harmonics of the field scatter the energy. The mean square
     !> over the pitch grows at most linearly with time, and the bounded oscillation of the
@@ -518,7 +538,7 @@ contains
         real(dp), parameter :: SHARE = 0.01_dp
         real(dp), parameter :: FEWEST_TURNS = 10.0_dp
         integer, parameter :: STAGES = 3
-        real(dp) :: length, path, square, before, growth
+        real(dp) :: length, path, mean, before, growth
         integer :: count, stage
         integer(8) :: steps
         integer, allocatable :: indices(:)
@@ -533,26 +553,27 @@ contains
         pilot_marker%index = indices
         pilot_marker%energy = 0.0_dp
         pilot_on = .true.
-        square = 0.0_dp
+        mean = 0.0_dp
         steps = 0
         do stage = 1, STAGES
             ! Stages end at 1/4, 1/2 and all of the pilot.
-        pilot_steps = max(1_8, nint(length/dtaumin/2.0_dp**(STAGES - stage), 8) - steps)
+            pilot_steps = nint(length/dtaumin/2.0_dp**(STAGES - stage), 8)
+            pilot_steps = max(1_8, pilot_steps - steps)
             call trace_pilot(stage == 1, tracer, vector)
-            before = square
-         square = sum((pilot_marker%energy/pilot_marker%energy_start - 1.0_dp)**2)/count
-            change = sqrt(square)
+            before = mean
+            mean = sum(wrong_part(pilot_marker%energy/pilot_marker%energy_start))/count
+            change = mean
             if (change > error) return
             if (stage == 1) then
                 steps = pilot_steps
                 cycle
             end if
-            growth = max(0.0_dp, square - before)/pilot_steps
+            growth = max(0.0_dp, mean**2 - before**2)/pilot_steps
             steps = steps + pilot_steps
             if (fixed_step_method() == RK4) then
-                change = sqrt(square)*path/(steps*dtaumin)
+                change = mean*path/(steps*dtaumin)
             else
-                change = sqrt(square + growth*max(0.0_dp, path/dtaumin - steps))
+                change = sqrt(mean**2 + growth*max(0.0_dp, path/dtaumin - steps))
             end if
         end do
     end function pilot_energy_change
@@ -613,29 +634,81 @@ contains
         if (error <= 0.0_dp) error = 0.25_dp/sqrt(real(ntestpart, dp))
     end function accepted_error
 
+    !> Relative energy change of a marker without collisions from the ratio of its energies.
+    !> A marker without a finite energy or with a larger change counts as 1, a wrong marker.
+    elemental real(dp) function wrong_part(ratio)
+        real(dp), intent(in) :: ratio
+
+        wrong_part = 1.0_dp
+        if (abs(ratio - 1.0_dp) < 1.0_dp) wrong_part = abs(ratio - 1.0_dp)
+    end function wrong_part
+
     !> Without collisions the energy is constant, so its change measures the error of the
     !> steps in this field, whatever the field is. If the loss probability of a marker changes
-    !> by at most C times a relative change of its energy, the losses change by at most C times
-    !> the mean.
-    subroutine report_energy_error
-        use params, only: dtaumin
+    !> by at most C >= 1 times its relative change of energy, the losses change by at most C
+    !> times the mean of wrong_part over the markers. The bounce frequencies count at the end
+    !> points, a sample of the places where the markers stay, or at the birth of a lost one.
+    !>
+    !> True if a run that chose its steps itself needs more, which this sets.
+    logical function more_steps_needed() result(needed)
+        use gc_step_check, only: bounce_error, bounce_phases
+        use params, only: dtaumin, npoiper2, ORBIT_EXIT_NUMERICAL_DOMAIN, restart, &
+                          set_steps
         use new_vmec_stuff_mod, only: rmajor
-        real(dp) :: change, error
-        logical :: kept(ntestpart)
+        use orbit_symplectic_base, only: MIDPOINT
+        real(dp), parameter :: INCREASE = 1.5_dp
+        real(dp) :: change, bounce, error, traced, turn
+        real(dp), allocatable :: z(:, :)
+        logical, allocatable :: failed(:)
+        integer, allocatable :: indices(:)
+        integer, save :: first = 0
+        integer :: i, steps
 
+        needed = .false.
         if (swcoll .or. radial_electric_potential_slope /= 0.0_dp) return
-        kept = orbit_exit_code(1:ntestpart) == ORBIT_EXIT_COMPLETED &
-               .and. zstart(4, 1:ntestpart) > 0.0_dp
-        if (.not. any(kept)) return
-        change = sum(abs((zend(4, :)/zstart(4, :))**2 - 1.0_dp), mask=kept)/count(kept)
+        indices = [(i, i=mpi_rank + 1, ntestpart, mpi_ranks)]
+        indices = pack(indices, orbit_exit_code(indices) /= ORBIT_EXIT_SKIPPED &
+                       .and. zstart(4, indices) > 0.0_dp)
+        traced = mpi_sum_r64(real(size(indices), dp))
+        if (traced == 0.0_dp) return
+        failed = orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN
+        change = mpi_sum_r64(sum(merge(1.0_dp, wrong_part((zend(4, indices) &
+                                     /zstart(4, indices))**2), failed)))/traced
         error = accepted_error()
-     print '(a,es8.1)', ' Energy change of the confined markers by the steps, mean: ', &
-            change
-        if (change > error) print '(a,es8.1,a,i0,a)', &
-            ' WARNING: this exceeds the accepted error', error, &
-            ', compare with npoiper2 = ', 2*nint(twopi*1d2*rmajor/dtaumin), &
-            ' (DOC/config.md)'
-    end subroutine report_energy_error
+        turn = twopi*1d2*rmajor
+        steps = nint(turn/dtaumin)
+        if (mpi_is_root()) print '(a,es8.1)', &
+            ' Energy change of the markers by the steps, mean: ', change
+        bounce = 0.0_dp
+        if (npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. &
+            fixed_step_method() == MIDPOINT) then
+            z = zstart(:, indices)
+            do i = 1, size(indices)
+                if (orbit_exit_code(indices(i)) == ORBIT_EXIT_COMPLETED) &
+                    z(:, i) = zend(:, indices(i))
+            end do
+            bounce = mpi_sum_r64(size(indices)*bounce_error( &
+                      bounce_phases(z, 1d2*rmajor, turn, spread=.false.), steps))/traced
+        end if
+        if (max(change, bounce) <= error) return
+        if (first == 0) first = steps
+        needed = npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. .not. restart &
+                 .and. whole_traces_suffice() .and. .not. grid_limits_steps &
+                 .and. steps < LARGEST_INCREASE*first
+        if (needed) then
+            steps = ceiling(INCREASE*steps)
+            call set_steps(steps)
+            if (mpi_is_root()) print '(a,2es8.1,a,es8.1,a,i0)', &
+                ' The errors of energy and bounce frequency', change, bounce, &
+                ' exceed the accepted ', error, ', tracing again with npoiper2 = ', steps
+        else if (mpi_is_root() .and. grid_limits_steps) then
+            print '(a,es8.1,a)', ' WARNING: this exceeds the accepted error', error, &
+                ', because the grid does not resolve the field (DOC/config.md)'
+        else if (mpi_is_root()) then
+            print '(a,es8.1,a,i0,a)', ' WARNING: this exceeds the accepted error', error, &
+                ', compare with npoiper2 = ', 2*steps, ' (DOC/config.md)'
+        end if
+    end function more_steps_needed
 
     !> Integrator of a run that traces guiding centres with a fixed step, else RK45.
     integer function fixed_step_method() result(method)
@@ -666,45 +739,46 @@ contains
         use gc_step_check, only: MAX_STEP_RATE, MAX_STEP_SEPARATION, &
                                  MAX_TOLERANCE_PHASE, EULER_STEP_RATE, &
                                  max_step_rate_rk4, max_bounce_rate, &
-                                 max_separation_rate, LARGEST_BOUNCE_STEP
-        use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER
+                                 max_separation_rate
+        use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER, MIDPOINT
         use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: dtaumin, npoiper2, set_steps
         real(dp) :: rate, limit, turn, least
         integer :: min_steps, steps
-        logical :: euler, bounce
+        logical :: euler
         character(200) :: message
 
-        rate = max_bounce_rate(nper, 1d2*rmajor)
-        if (fixed_step_method() <= 0) then
-            limit = MAX_TOLERANCE_PHASE/max(rate*trace_time*v0, MAX_TOLERANCE_PHASE)
-            print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
-            if (relerr > limit*(1d0 + 1d-9)) then
-                write (message, '(a,es8.1,a)') 'guiding-centre losses are wrong at this &
-                    &tolerance, set relerr <= ', limit, ' (DOC/config.md)'
-                error stop trim(message)
-            end if
-            return
-        end if
-        limit = MAX_STEP_RATE
-        if (fixed_step_method() == RK4) limit = max_step_rate_rk4(rate*trace_time*v0)
         turn = twopi*1d2*rmajor
         euler = any(fixed_step_method() == [EXPL_IMPL_EULER, IMPL_EXPL_EULER])
-        least = 0.0_dp
-        if (fixed_step_method() /= RK4) &
-            least = turn*max_separation_rate(nper)/MAX_STEP_SEPARATION
+        if (fixed_step_method() == MIDPOINT) then
+            least = midpoint_steps()
+        else
+            rate = max_bounce_rate(nper, 1d2*rmajor)
+            if (fixed_step_method() <= 0) then
+                limit = MAX_TOLERANCE_PHASE/max(rate*trace_time*v0, MAX_TOLERANCE_PHASE)
+                print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
+                if (relerr > limit*(1d0 + 1d-9)) then
+                    write (message, '(a,es8.1,a)') 'guiding-centre losses are wrong at '// &
+                        'this tolerance, set relerr <= ', limit, ' (DOC/config.md)'
+                    error stop trim(message)
+                end if
+                return
+            end if
+            limit = MAX_STEP_RATE
+            if (fixed_step_method() == RK4) limit = max_step_rate_rk4(rate*trace_time*v0)
+            if (euler .and. npoiper2 == 0) limit = EULER_STEP_RATE
+            least = turn*rate/limit
+            if (fixed_step_method() /= RK4) &
+                least = max(least, turn*max_separation_rate(nper)/MAX_STEP_SEPARATION)
+        end if
+        min_steps = ceiling(least)
+        print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
         if (npoiper2 == 0) then
-            if (euler) limit = EULER_STEP_RATE
-            bounce = .not. euler .and. fixed_step_method() /= RK4
-            if (bounce) limit = LARGEST_BOUNCE_STEP
-            steps = automatic_steps(ceiling(max(least, turn*rate/limit)), bounce)
+            steps = automatic_steps(min_steps)
             call set_steps(steps)
             print '(a,i0)', ' Automatic step: npoiper2 = ', steps
             return
         end if
-        least = max(least, turn*rate/limit)
-        min_steps = ceiling(least)
-        print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
         if (turn/dtaumin < least*(1d0 - 1d-9)) then
             write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
                 &set npoiper2 >= ', min_steps, ' (DOC/config.md)'
@@ -740,7 +814,7 @@ contains
                 rate = max_bounce_rate(nper, 1d2*rmajor)
                 min_steps = max(min_steps, ceiling(twopi*1d2*rmajor*rate/MAX_STEP_RATE))
             end if
-            steps = automatic_steps(min_steps, .false.)
+            steps = automatic_steps(min_steps)
         end if
         if (steps < min_steps) call stop_full_orbit_step(min_steps)
         if (orbit_model == ORBIT_CPP_BORIS) steps = stable_pauli_steps(z, steps)

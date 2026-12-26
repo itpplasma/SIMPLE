@@ -197,33 +197,36 @@ def trace(simple_x, work, data, kind, time, error, steps, markers, radius):
     done = subprocess.run(
         [simple_x, "simple.in"], cwd=work, capture_output=True, text=True
     )
-    chosen = re.search(r"Automatic step: npoiper2 = (\d+)", done.stdout)
+    # Every pilot and every repeat of the trace prints its steps, the last one counts.
+    chosen = re.findall(
+        r"(?:Automatic step:|tracing again with) npoiper2 = (\d+)", done.stdout
+    )
     if done.returncode:
         lines = (done.stdout + done.stderr).splitlines()
         text = "; ".join(x.strip() for x in lines if re.search(r"rror|STOP", x))
-        return None, "FAILED " + text[:200]
+        return None, "FAILED " + text[:200], ""
     end = np.loadtxt(work / "times_lost.dat")
     end = end[np.argsort(end[:, 0])]
-    return int(chosen.group(1)) if chosen else steps, end
+    notes = " unresolved" * ("does not resolve" in done.stdout)
+    notes += f" repeated {len(chosen) - 1}" * (len(chosen) > 1)
+    return int(chosen[-1]) if chosen else steps, end, notes
 
 
 def compare(args, work, data, kind, time, error):
-    """Energy change of the confined alphas and the losses with the finer step."""
+    """Energy change of the alphas, at most 1 each, and the losses with the finer step."""
     case = (args.simple_x, work, data, kind, time, error)
     accepted = error or 0.25 / np.sqrt(args.markers)
-    steps, end = trace(*case, args.steps, args.markers, args.radius)
+    steps, end, notes = trace(*case, args.steps, args.markers, args.radius)
     if steps is None:
         return end
     kept = end[:, 1] > 0.9999 * time
-    result = f"steps {steps:4d} lost {np.sum(~kept):4d}"
-    if kept.any():
-        change = np.abs(end[kept, 8] ** 2 - 1)
-        result += (
-            f" mean {change.mean():.2e} rms {np.sqrt(np.mean(change**2)):.2e} "
-            f"{'above' if change.mean() > accepted else 'below'} {change.mean() / accepted:.3f}"
-        )
+    change = np.minimum(np.nan_to_num(np.abs(end[:, 8] ** 2 - 1), nan=1.0), 1.0).mean()
+    result = (
+        f"steps {steps:4d} lost {np.sum(~kept):4d} mean {change:.2e} "
+        f"{'above' if change > accepted else 'below'} {change / accepted:.3f}{notes}"
+    )
     if args.finer:
-        finer, end = trace(*case, args.finer * steps, args.markers, args.radius)
+        finer, end, _ = trace(*case, args.finer * steps, args.markers, args.radius)
         if finer is None:
             return result + " finer " + end
         still = end[:, 1] > 0.9999 * time
@@ -269,32 +272,37 @@ def summary(args):
     """Table of DOC/config.md from the output of `run`."""
     line = re.compile(
         r"beta .* (\w+) +error (\S+) time (\S+) steps +(\d+) lost +(\d+)"
-        r"(?: mean \S+ rms \S+ \w+ (\S+))?(?: finer \d+ lost +\d+ \(\+(\d+) -(\d+),)?"
+        r" mean \S+ \w+ (\S+)(?: repeated (\d+))?"
+        r"(?: finer \d+ lost +\d+ \(\+(\d+) -(\d+),)?"
     )
     groups, failed = {}, {}
     for text in (text for name in args.logs for text in open(name)):
         found = line.search(text)
-        if found:
+        if " unresolved" in text:
+            key = re.search(r"(\w+) +error (\S+) time (\S+)", text).groups()
+            failed[key] = failed.get(key, 0) + 1
+        elif found:
             groups.setdefault(found.groups()[:3], []).append(found.groups()[3:])
         elif "FAILED" in text:
             key = re.search(r"(\w+) +error (\S+) time (\S+)", text).groups()
             failed[key] = failed.get(key, 0) + 1
     print(
-        "| Coordinates | Accepted | Time | Runs | Stopped | N, median, largest | "
+        "| Coordinates | Accepted | Time | Resolved | Unresolved | N, median, largest | Repeated | "
         "Energy change / accepted, median, 95 %, largest | More lost than with finer steps |"
     )
-    print("|---|---|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|---|---|")
     for key, rows in sorted(groups.items()):
         steps = np.array([int(row[0]) for row in rows])
-        change = np.array([float(row[2]) for row in rows if row[2]])
-        pairs = np.array([[int(row[3]), int(row[4])] for row in rows if row[3]])
+        change = np.array([float(row[2]) for row in rows])
+        repeated = sum(row[3] is not None for row in rows)
+        pairs = np.array([[int(row[4]), int(row[5])] for row in rows if row[4]])
         more = "-"
         if len(pairs):
             unit = 100 / (len(pairs) * args.markers)
             more = f"{np.sum(pairs[:, 0] - pairs[:, 1]) * unit:+.2f} ± {np.sqrt(pairs.sum()) * unit:.2f} %"
         print(
             f"| {key[0]} | {float(key[1]) or 0.25 / np.sqrt(args.markers):.1e} | {key[2]} s | "
-            f"{len(rows)} | {failed.get(key, 0)} | {np.median(steps):.0f}, {steps.max()} | "
+            f"{len(rows)} | {failed.get(key, 0)} | {np.median(steps):.0f}, {steps.max()} | {repeated} | "
             f"{np.median(change):.2f}, {np.quantile(change, 0.95):.2f}, {change.max():.2f} | {more} |"
         )
 
