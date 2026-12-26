@@ -105,7 +105,7 @@ For a compatible existing FortSym build, which also provides FortGen:
 ```sh
 gfortran -I/path/to/fortsym/build/include \
   -I/path/to/fortsym/build/_deps/fortgen-build/include \
-  gen/generate_orbit_systems.f90 \
+  gen/orbit_step_writer.f90 gen/generate_orbit_systems.f90 \
   -L/path/to/fortsym/build/lib -Wl,-rpath,/path/to/fortsym/build/lib \
   -lfortsym -lfortgen -o /scratch/generate_orbit_systems
 /scratch/generate_orbit_systems src/generated <fortsym revision>
@@ -159,9 +159,25 @@ the last Newton evaluation to the converged point to first order and advances
 the angles, as `sympl_euler1_extrapolate_field` and
 `sympl_euler1_advance_angles` do on the CPU.
 
-`src/generated/midpoint_boozer.h`, `midpoint_flux.h` and `midpoint_canonical.h` hold the
-midpoint system with and without its Jacobian for the step in `src/orbit_gc_step.h`, which
-the vector registers of the CPU and the CUDA device share.
+The orbit steps come from kernel programs, procedures in a subset of Fortran that
+fortgen describes in its reference under "Kernel programs":
+
+| Program | Contents |
+|---|---|
+| `gen/orbit_shared_program.f90` | B-spline sums, random numbers and collisions |
+| `gen/orbit_gc_program.f90` | midpoint step of the guiding centre in single precision, and its version in double precision near the axis and the edge |
+| `gen/orbit_fo_program.f90` | steps of the full orbit and of the Pauli particle |
+
+They call formulas that the generator derives with FortSym: the midpoint system and its
+Jacobian, the B-spline weights and the collision rates. Each program is written twice,
+
+| File in `src/generated` | Reader |
+|---|---|
+| `orbit_*_types.inc` | `src/orbit_kernel_types.f90`, types for Fortran and C |
+| `orbit_*_lanes.inc` | `src/orbit_lanes.f90.in`, eight markers per call for the vector registers of a CPU |
+| `orbit_*_steps.h` | `src/orbit_cuda.cu` and `src/orbit_kernels.metal`, one marker per thread |
+
+The generator reads the programs from `gen/`, so it runs in the root of the repository.
 
 The device RK4 step reads three single-precision files. `cuda_rates_boozer.cuh` and
 `cuda_rates_flux.cuh` hold the guiding-centre rates of `gc_rates_canonical` with the field
@@ -216,7 +232,7 @@ v), the speed diffusion D_par and the pitch rate nu. It proves, with
   logarithm L depends on v (D_par' includes dL/dv);
 - upstream ASCOT5's K misses D_par L'/L, and itpplasma/ascot5 (with the
   Coulomb-logarithm derivative of its PR #23) equals SIMPLE's drift;
-- the kernels `collisions.h` of `generate_orbit_systems`, which use one function
+- the collision formulas of `generate_orbit_systems`, which use one function
   g(x) = erf(x)/x^3 - 2 exp(-x^2)/(sqrt(pi) x^2) for all rates, give D_par, D_perp
   and the drift of the velocity vector, friction + D_par L'/L.
 

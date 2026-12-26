@@ -1,5 +1,5 @@
 module spline_field
-    ! The quintic splines of the active field for the C tracers (spline_field.h).
+    ! The quintic splines of the active field as the orbit kernels read them.
     use, intrinsic :: iso_c_binding, only: c_double, c_int, c_size_t, c_ptr, c_loc, &
                                                                               c_null_ptr
     use, intrinsic :: iso_fortran_env, only: dp => real64

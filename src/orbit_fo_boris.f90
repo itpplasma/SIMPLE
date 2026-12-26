@@ -825,19 +825,20 @@ contains
     !> background tabulated over s. A full orbit has the whole velocity, a Pauli particle
     !> that along the field and the magnetic moment. st is unchanged unless ierr is 0.
     subroutine fo_collide(st, table, tau, id, index, ierr)
-        use, intrinsic :: iso_c_binding, only: c_int64_t
-        use orbit_simd, only: collision_table_t, simple_collide, simple_collide_velocity
+        use, intrinsic :: iso_fortran_env, only: int64
+        use orbit_kernel_types, only: collisions_t
+        use orbit_kernels, only: collide_marker, collide_vector
         type(fo_state_t), intent(inout) :: st
-        type(collision_table_t), intent(in) :: table
+        type(collisions_t), intent(in) :: table
         real(dp), intent(in) :: tau
-        integer(c_int64_t), intent(in) :: id, index
+        integer(int64), intent(in) :: id, index
         integer, intent(out) :: ierr
         real(dp), parameter :: SQRT2 = sqrt(2.0_dp)
         real(dp) :: u(3), b(3), eperp(3), bmod, v(3), p, par, par_start
 
         if (.not. st%cpp) then
             v = st%v
-            ierr = simple_collide_velocity(table, st%u(1)**2, tau, id, index, v)
+            call collide_vector(table, st%u(1)**2, tau, id, index, v, ierr)
             if (ierr /= 0) return
             st%v = v
             st%pabs = norm2(v)/SQRT2
@@ -849,7 +850,7 @@ contains
         par_start = dot_product(st%v, b)/SQRT2
         p = sqrt(st%mu/st%mass*bmod + par_start**2)
         par = par_start
-        ierr = simple_collide(table, u(1)**2, tau, id, index, p, par)
+        call collide_marker(table, u(1)**2, tau, id, index, p, par, ierr)
         if (ierr /= 0) return
         st%v = st%v + SQRT2*(par - par_start)*b
         st%mu = st%mass*max(p**2 - par**2, 0.0_dp)/bmod

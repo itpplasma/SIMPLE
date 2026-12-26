@@ -1,0 +1,633 @@
+module orbit_tracer
+    ! Trace many markers at once with the generated single-precision steps: on the vector
+    ! lanes of the threads of the CPU, or on a GPU. The caller supplies the markers and the
+    ! double-precision step that takes over where a step of the kernels fails.
+    use, intrinsic :: iso_c_binding, only: c_ptr, c_int, c_size_t, c_loc, c_null_ptr, &
+                                                               c_f_pointer, c_associated
+    use batch_interpolate_types, only: BatchSplineData1D
+    use orbit_kernel_types
+    use orbit_kernels, only: best_kernels
+    use spline_nodes, only: quintic_nodes
+    implicit none
+    private
+
+    public :: orbit_tracer_t, marker_source_t
+    public :: gc_marker_t, fo_marker_t, collisions_t
+    public :: create_gc_tracer, finish_fo_tracer
+    public :: trace_on_lanes, kick_marker, lanes
+#ifdef SIMPLE_ENABLE_GPU
+    public :: trace_on_device
+#endif
+
+    !> What the steps read. The pointers in the fields refer to the arrays below, so a
+    !> tracer needs the target attribute.
+    type :: orbit_tracer_t
+        logical :: full_orbit = .false., pauli = .false.
+        !> As in spline_field.
+        integer :: kind = 0
+        type(gc_field_t) :: gc
+        type(fo_field_t) :: fo
+        type(collisions_t) :: collisions
+        real(sp), allocatable :: nodes(:)
+        real(dp), allocatable :: profiles(:)
+        type(BatchSplineData1D) :: pitch
+        type(kernels_t) :: kernels
+    end type orbit_tracer_t
+
+    !> The markers of one thread, of which gc or fo passes the one of a lane between the
+    !> source and the tracer.
+    type, abstract :: marker_source_t
+        type(gc_marker_t), allocatable :: gc(:)
+        type(fo_marker_t), allocatable :: fo(:)
+    contains
+        !> Set the next marker on a lane. Its number of steps, or 0 if none is left.
+        procedure(next_i), deferred :: next
+        !> One step of the marker in double precision. False, without a change of the
+        !> marker, if its trace ends.
+        procedure(step_i), deferred :: step
+        !> Take the marker back after `steps` steps.
+        procedure(finish_i), deferred :: finish
+    end type marker_source_t
+
+    abstract interface
+        integer(i8) function next_i(self, lane)
+            import :: marker_source_t, i8
+            class(marker_source_t), intent(inout) :: self
+            integer, intent(in) :: lane
+        end function next_i
+
+        logical function step_i(self, lane)
+            import :: marker_source_t
+            class(marker_source_t), intent(inout) :: self
+            integer, intent(in) :: lane
+        end function step_i
+
+        subroutine finish_i(self, lane, steps)
+            import :: marker_source_t, i8
+            class(marker_source_t), intent(inout) :: self
+            integer, intent(in) :: lane
+            integer(i8), intent(in) :: steps
+        end subroutine finish_i
+    end interface
+
+#ifdef SIMPLE_ENABLE_GPU
+    !> The device of the build (orbit_device.h).
+    interface
+     type(c_ptr) function simple_device_open(full_orbit, kind, field, nodes, profiles, &
+                                                collisions, markers, steps, ierr) &
+            bind(c, name='simple_device_open')
+            import :: c_ptr, c_int, c_size_t, collisions_t
+            integer(c_int), value :: full_orbit, kind, markers
+            type(c_ptr), value :: field
+            integer(c_size_t), value :: nodes, profiles
+            type(collisions_t), intent(in) :: collisions
+            integer(c_int), intent(out) :: steps, ierr
+        end function simple_device_open
+
+        integer(c_int) function simple_device_run(device, n, markers, ranges) &
+            bind(c, name='simple_device_run')
+            import :: c_ptr, c_int, trace_range_t
+            type(c_ptr), value :: device, markers
+            integer(c_int), value :: n
+            type(trace_range_t), intent(inout) :: ranges(*)
+        end function simple_device_run
+
+        subroutine simple_device_close(device) bind(c, name='simple_device_close')
+            import :: c_ptr
+            type(c_ptr), value :: device
+        end subroutine simple_device_close
+    end interface
+    !> Reasons for the end of a trace on the device (gen/orbit_shared_program.f90).
+    integer(int32), parameter :: STEP_REJECTED = 1, TRACE_ENDED = 2
+#endif
+
+    !> The markers on the lanes of one thread. The one of the model in use is set.
+    type :: block_t
+        type(gc_state_t_lanes) :: gc
+        type(fo_state_t_lanes) :: fo
+    end type block_t
+
+    !> The kernels load whole registers from the end of a row of nodes.
+    integer, parameter :: PADDING = 32
+
+contains
+
+    !> A tracer of guiding centres in the active field, up to the radius rmax. `exists` is
+    !> false if the fourth derivatives of its splines jump.
+    subroutine create_gc_tracer(t, rmax, collisions, exists)
+        use spline_field, only: field_c_t, fill_field
+        type(orbit_tracer_t), target, intent(out) :: t
+        real(dp), intent(in) :: rmax
+        type(collisions_t), intent(in) :: collisions
+        logical, intent(out) :: exists
+        real(dp), parameter :: TWOPI = 6.28318530717958_dp  ! as in libneo and util
+    integer, parameter :: QUANTITIES(0:3) = [1, 3, 5, 5], POTENTIALS(0:3) = [0, 0, 2, 1]
+        !> Largest change of the radius for which the step expands the field about the
+        !> prediction. The error of the expansion stays below the rounding error.
+        real(dp), parameter :: REACH = 1.0e-2_dp
+        type(field_c_t) :: field
+        real(dp), pointer, contiguous :: coeff(:, :, :, :, :, :, :)
+        real(dp), allocatable :: nodes(:, :, :, :), profile(:, :)
+        integer :: n(3), nq, np, q, j1, j2, j3, at
+
+        call fill_field(field)
+        t%kind = field%kind
+        exists = t%kind >= 0 .and. t%kind <= 3
+        if (.not. exists) return
+        t%kernels = best_kernels(t%kind, .false.)
+        t%collisions = collisions
+        nq = QUANTITIES(t%kind)
+        np = POTENTIALS(t%kind)
+        n = field%field_num_points
+        allocate (nodes(nq, 0:n(1) + 3, 0:n(2) + 3, 0:n(3) + 3))
+        q = nq
+        if (c_associated(field%label_coeff)) then
+            q = nq - 1
+            call c_f_pointer(field%label_coeff, coeff, [1, 6, 6, 6, n])
+            call quintic_nodes(coeff, field%field_h_step, nq, nodes, exists)
+            if (.not. exists) return
+        end if
+        call c_f_pointer(field%field_coeff, coeff, [q, 6, 6, 6, n])
+        call quintic_nodes(coeff, field%field_h_step, 1, nodes, exists)
+        if (.not. exists) return
+
+        ! The derivative of the mean radial profile of the potentials far exceeds that of
+        ! the rest, so it stays in double precision.
+        allocate (profile(nq, 0:n(1) + 3))
+        profile = sum(sum(nodes, 4), 3)/real((n(2) + 4)*(n(3) + 4), dp)
+        t%gc%mean = 0.0_sp
+        do q = np + 1, nq
+            t%gc%mean(q) = real(sum(profile(q, :))/(n(1) + 4), sp)
+            profile(q, :) = real(t%gc%mean(q), dp)
+        end do
+        t%profiles = reshape(transpose(profile(:np, :)), [np*(n(1) + 4)])
+        allocate (t%nodes(size(nodes) + PADDING), source=0.0_sp)
+        !$omp parallel do collapse(2) private(j1, at)
+        do j3 = 0, n(3) + 3
+            do j2 = 0, n(2) + 3
+                do j1 = 0, n(1) + 3
+                    at = nq*(j1 + (n(1) + 4)*(j2 + (n(2) + 4)*j3))
+               t%nodes(at + 1:at + nq) = real(nodes(:, j1, j2, j3) - profile(:, j1), sp)
+                end do
+            end do
+        end do
+        !$omp end parallel do
+
+        associate (f => t%gc)
+            f%nodes = c_loc(t%nodes)
+            f%profiles = c_null_ptr
+            if (np > 0) f%profiles = c_loc(t%profiles)
+            f%aphi = field%aphi_coeff
+            f%bcov = field%bcov_coeff
+            f%aphi_grid = [0.0_dp, 1.0_dp, 1.0_dp]
+            f%bcov_grid = f%aphi_grid
+            f%aphi_points = 0
+            f%bcov_points = 0
+            if (c_associated(f%aphi)) then
+                f%aphi_grid = [field%aphi_x_min, field%aphi_h_step, 1/field%aphi_h_step]
+                f%aphi_points = field%aphi_num_points
+            end if
+            if (c_associated(f%bcov)) then
+                f%bcov_grid = [field%bcov_x_min, field%bcov_h_step, 1/field%bcov_h_step]
+                f%bcov_points = field%bcov_num_points
+            end if
+            f%num_points = n
+            f%node_count = n(:2) + 4
+            f%x_min = field%field_x_min
+            f%inv_h_step = field%field_inv_h_step
+            f%torflux = field%torflux
+            f%potential_slope = field%potential_slope
+            f%phi_period = TWOPI/field%nper
+            f%inv_phi_period = 1.0_dp/f%phi_period
+            f%rmax = rmax
+            f%reach = REACH
+            ! Below r_double a step is taken in double precision, which continues it across
+            ! the axis. momentum is the flux that scales p_phi ro0 in the convergence test.
+            select case (t%kind)
+            case (3)
+                f%r_double = f%x_min(1) + 1.0e-2_dp*(n(1) - 1)*field%field_h_step(1)
+                f%momentum = abs(f%potential_slope)
+            case (2)
+                f%r_double = 1.0e-1_dp  ! the radius is rho
+                f%momentum = maxval(abs(t%profiles(:n(1) + 4)))
+            case default
+                f%r_double = 1.0e-2_dp
+                f%momentum = abs(f%torflux)
+            end select
+        end associate
+    end subroutine create_gc_tracer
+
+    !> Complete a tracer of full orbits, whose field and pitch are set, with the nodes of
+    !> the position and |B|.
+    subroutine finish_fo_tracer(t, nodes, pauli, collisions)
+        type(orbit_tracer_t), target, intent(inout) :: t
+        real(dp), intent(in), contiguous :: nodes(:, :, :, :)
+        logical, intent(in) :: pauli
+        type(collisions_t), intent(in) :: collisions
+        real(dp) :: mean(4)
+        integer :: i, j, k, at
+
+        t%full_orbit = .true.
+        t%pauli = pauli
+        t%kernels = best_kernels(0, pauli)
+        t%collisions = collisions
+        mean = sum(sum(sum(nodes, 4), 3), 2)/real(size(nodes)/4, dp)
+        allocate (t%nodes(size(nodes) + PADDING), source=0.0_sp)
+        !$omp parallel do collapse(2) private(i, at)
+        do k = 1, size(nodes, 4)
+            do j = 1, size(nodes, 3)
+                do i = 1, size(nodes, 2)
+                    at = 4*(i - 1 + size(nodes, 2)*(j - 1 + size(nodes, 3)*(k - 1)))
+                    t%nodes(at + 1:at + 4) = real(nodes(:, i, j, k) - mean, sp)
+                end do
+            end do
+        end do
+        !$omp end parallel do
+        t%fo%nodes = c_loc(t%nodes)
+        t%fo%pitch = c_loc(t%pitch%coeff)
+        t%fo%origin = mean(:3)
+        t%fo%mean = real(mean(4), sp)
+    end subroutine finish_fo_tracer
+
+    !> Trace markers on the lanes of the calling thread until the source has none left.
+    !> All lanes collide together: a new marker waits for the next collisions.
+    subroutine trace_on_lanes(t, source)
+        type(orbit_tracer_t), intent(in) :: t
+        class(marker_source_t), intent(inout) :: source
+        type(block_t) :: b
+        integer(i8), dimension(lanes) :: left, done, index
+        integer(i8) :: phase, run, until, interval
+        integer(int32), dimension(lanes) :: moving, good, due, steps, status
+        logical, dimension(lanes) :: waiting, over
+        integer :: l
+
+        interval = t%collisions%interval
+        waiting = .false.
+        phase = 0
+        call fill_idle(t, b)
+        do l = 1, lanes
+            call refill(l)
+        end do
+        do while (any(left > 0))
+            if (phase == 0 .or. .not. any(left > 0 .and. .not. waiting)) then
+                phase = 0
+                waiting = .false.
+            end if
+            moving = merge(LANE_ON, LANE_OFF, left > 0 .and. .not. waiting)
+            until = huge(until)
+            if (interval > 0) until = interval - phase
+            until = min(until, minval(left, mask=moving /= 0))
+            good = moving
+            run = 0
+            do while (run < until .and. all(good == moving))
+                call step_block(t, b, moving, good)
+                good = iand(good, moving)
+                run = run + 1
+            end do
+
+            over = .false.
+            do l = 1, lanes
+                if (moving(l) == 0) cycle
+                done(l) = done(l) + run
+                left(l) = left(l) - run
+                if (good(l) /= 0) cycle
+                call store(t, b, l, source, l)
+                over(l) = .not. source%step(l)
+                if (over(l)) then
+                    done(l) = done(l) - 1
+                    left(l) = left(l) + 1
+                else
+                    call load(t, b, l, source, l)
+                end if
+            end do
+            if (interval > 0) then
+                phase = mod(phase + run, interval)
+              due = merge(moving, LANE_OFF,.not. over .and. (phase == 0 .or. left == 0))
+                if (any(due /= 0)) then
+                    index = (done - 1)/interval
+                    steps = int(done - index*interval, int32)
+                    call kick_block(t, b, steps, index, due, good, status)
+                    over = over .or. (due /= 0 .and. good == 0)
+                end if
+            end if
+            do l = 1, lanes
+                if (moving(l) == 0 .or. .not. (over(l) .or. left(l) == 0)) cycle
+                call store(t, b, l, source, l)
+                call source%finish(l, done(l))
+                call refill(l)
+            end do
+        end do
+
+    contains
+
+        subroutine refill(l)
+            integer, intent(in) :: l
+
+            done(l) = 0
+            left(l) = source%next(l)
+            if (left(l) <= 0) return
+            waiting(l) = interval > 0
+            call load(t, b, l, source, l)
+        end subroutine refill
+
+    end subroutine trace_on_lanes
+
+    subroutine step_block(t, b, take, good)
+        type(orbit_tracer_t), intent(in) :: t
+        type(block_t), intent(inout) :: b
+        integer(int32), intent(in) :: take(lanes)
+        integer(int32), intent(inout) :: good(lanes)
+
+        if (t%full_orbit) then
+            call t%kernels%fo_step(t%fo, b%fo, take, good)
+        else
+            call t%kernels%gc_step(t%gc, b%gc, take, good)
+        end if
+    end subroutine step_block
+
+    subroutine kick_block(t, b, steps, index, take, good, status)
+        type(orbit_tracer_t), intent(in) :: t
+        type(block_t), intent(inout) :: b
+        integer(int32), intent(in) :: steps(lanes), take(lanes)
+        integer(i8), intent(in) :: index(lanes)
+        integer(int32), intent(inout) :: good(lanes), status(lanes)
+
+        if (t%full_orbit) then
+            call t%kernels%fo_kick(t%fo, t%collisions, b%fo, steps, index, take, good, &
+                                   status)
+        else
+            call t%kernels%gc_kick(t%gc, t%collisions, b%gc, steps, index, take, good, &
+                                   status)
+        end if
+    end subroutine kick_block
+
+    !> Lanes without a marker compute as well. Keep them at a point inside.
+    subroutine fill_idle(t, b)
+        type(orbit_tracer_t), intent(in) :: t
+        type(block_t), intent(inout) :: b
+        type(gc_marker_t_lanes) :: gc
+        type(fo_marker_t_lanes) :: fo
+        integer(int32) :: take(lanes)
+
+        take = LANE_ON
+        if (t%full_orbit) then
+            fo%x = 1.0_dp
+            fo%v = 0.0_dp
+            fo%u = 0.5_dp
+            fo%dv = 0.0_dp
+            fo%dt = 0.0_dp
+            fo%qm = 1.0_dp
+            fo%mu = 0.0_dp
+            fo%vperp = 1.0_dp
+            fo%history = 0
+            fo%id = 0
+            call t%kernels%fo_start(fo, take, b%fo)
+        else
+            gc%z = 0.5_dp
+            gc%pth = 0.0_dp
+            gc%mu = 0.0_dp
+            gc%ro0 = 1.0_dp
+            gc%dt = 0.0_dp
+            gc%id = 0
+            call t%kernels%gc_start(t%gc, gc, take, b%gc)
+        end if
+    end subroutine fill_idle
+
+    !> Put marker number `slot` of the source on a lane.
+    subroutine load(t, b, lane, source, slot)
+        type(orbit_tracer_t), intent(in) :: t
+        type(block_t), intent(inout) :: b
+        integer, intent(in) :: lane, slot
+        class(marker_source_t), intent(in) :: source
+        type(gc_marker_t_lanes) :: gc
+        type(fo_marker_t_lanes) :: fo
+        integer(int32) :: take(lanes)
+
+        take = LANE_OFF
+        take(lane) = LANE_ON
+        if (t%full_orbit) then
+            associate (m => source%fo(slot))
+                fo%x = spread(m%x, 1, lanes)
+                fo%v = spread(m%v, 1, lanes)
+                fo%u = spread(m%u, 1, lanes)
+                fo%dv = spread(m%dv, 1, lanes)
+                fo%dt = m%dt
+                fo%qm = m%qm
+                fo%mu = m%mu
+                fo%vperp = m%vperp
+                fo%history = m%history
+                fo%id = m%id
+            end associate
+            call t%kernels%fo_start(fo, take, b%fo)
+        else
+            associate (m => source%gc(slot))
+                gc%z = spread(m%z, 1, lanes)
+                gc%pth = m%pth
+                gc%mu = m%mu
+                gc%ro0 = m%ro0
+                gc%dt = m%dt
+                gc%id = m%id
+            end associate
+            call t%kernels%gc_start(t%gc, gc, take, b%gc)
+        end if
+    end subroutine load
+
+    !> Give the marker on a lane back to the source.
+    subroutine store(t, b, lane, source, slot)
+        type(orbit_tracer_t), intent(in) :: t
+        type(block_t), intent(in) :: b
+        integer, intent(in) :: lane, slot
+        class(marker_source_t), intent(inout) :: source
+
+        if (t%full_orbit) then
+            associate (m => source%fo(slot), s => b%fo)
+                m%x = s%x(lane, :)
+                m%v = s%v(lane, :)
+                m%u = s%u(lane, :)
+                m%dv = s%dv(lane, :)
+                m%mu = s%mu(lane)
+                m%vperp = s%vperp(lane)
+                m%history = min(m%history + int(s%history(lane), i8), 2_i8)
+            end associate
+        else
+            associate (m => source%gc(slot), s => b%gc)
+                m%z = s%z(lane, :)
+                m%pth = s%pth(lane)
+                m%mu = s%mu(lane)
+            end associate
+        end if
+    end subroutine store
+
+    !> Collisions number `index` of marker number `slot` of the source, over `steps` steps.
+    !> False if its trace ends.
+    logical function kick_marker(t, source, slot, steps, index)
+        type(orbit_tracer_t), intent(in) :: t
+        class(marker_source_t), intent(inout) :: source
+        integer, intent(in) :: slot, steps
+        integer(i8), intent(in) :: index
+        type(block_t) :: b
+        integer(int32), dimension(lanes) :: take, good, status
+
+        take = LANE_OFF
+        take(1) = LANE_ON
+        call fill_idle(t, b)
+        call load(t, b, 1, source, slot)
+   call kick_block(t, b, spread(steps, 1, lanes), spread(index, 1, lanes), take, good, &
+                        status)
+        call store(t, b, 1, source, slot)
+        kick_marker = good(1) /= 0
+    end function kick_marker
+
+#ifdef SIMPLE_ENABLE_GPU
+    !> Trace markers on the GPU until the sources, one per thread with `slots` markers at
+    !> once, have none left. ierr is the error code of the device.
+    subroutine trace_on_device(t, sources, slots, ierr)
+        type(orbit_tracer_t), target, intent(in) :: t
+        class(marker_source_t), intent(inout) :: sources(:)
+        integer, intent(in) :: slots
+        integer, intent(out) :: ierr
+        !> Steps in double precision after the device gave a marker back.
+        integer, parameter :: HOST_STEPS = 64
+        type(gc_marker_t), allocatable, target :: gc(:)
+        type(fo_marker_t), allocatable, target :: fo(:)
+        type(trace_range_t), allocatable :: range(:)
+        integer(i8), allocatable :: left(:, :), done(:, :)
+        logical, allocatable :: fresh(:, :)
+        type(c_ptr) :: device, field, markers
+        integer(i8) :: interval
+        integer(c_int) :: device_steps
+        integer :: first(size(sources) + 1), i, l, n, threads
+
+        threads = size(sources)
+        interval = t%collisions%interval
+        allocate (left(slots, threads), done(slots, threads), fresh(slots, threads))
+        allocate (range(slots*threads))
+        if (t%full_orbit) then
+            allocate (gc(0), fo(slots*threads))
+            field = c_loc(t%fo)
+            markers = c_loc(fo)
+        else
+            allocate (gc(slots*threads), fo(0))
+            field = c_loc(t%gc)
+            markers = c_loc(gc)
+        end if
+        device = simple_device_open(merge(1, 0, t%full_orbit), &
+                                    merge(merge(1, 0, t%pauli), t%kind, t%full_orbit), &
+                                    field, size(t%nodes, kind=c_size_t), &
+                                    profile_size(), t%collisions, size(range), &
+                                    device_steps, ierr)
+        !$omp parallel do num_threads(threads) schedule(static, 1) private(l)
+        do i = 1, threads
+            do l = 1, slots
+                call refill(i, l)
+            end do
+        end do
+        !$omp end parallel do
+        do while (ierr == 0)
+            first(1) = 0
+            do i = 1, threads
+                first(i + 1) = first(i) + count(left(:, i) > 0)
+            end do
+            n = first(threads + 1)
+            if (n == 0) exit
+            !$omp parallel do num_threads(threads) schedule(static, 1)
+            do i = 1, threads
+                call pack_markers(i, first(i))
+            end do
+            !$omp end parallel do
+            ierr = simple_device_run(device, n, markers, range)
+            if (ierr /= 0) exit
+            !$omp parallel do num_threads(threads) schedule(static, 1)
+            do i = 1, threads
+                call unpack_markers(i, first(i) + 1, first(i + 1))
+            end do
+            !$omp end parallel do
+        end do
+        call simple_device_close(device)
+
+    contains
+
+        pure integer(c_size_t) function profile_size()
+            profile_size = 0
+            if (allocated(t%profiles)) profile_size = size(t%profiles, kind=c_size_t)
+        end function profile_size
+
+        subroutine refill(i, l)
+            integer, intent(in) :: i, l
+
+            done(l, i) = 0
+            fresh(l, i) = .true.
+            left(l, i) = sources(i)%next(l)
+        end subroutine refill
+
+        !> The markers of thread i that are still tracing, behind entry `at`.
+        subroutine pack_markers(i, at)
+            integer, intent(in) :: i, at
+            integer :: k, l
+
+            k = at
+            do l = 1, slots
+                if (left(l, i) <= 0) cycle
+                k = k + 1
+                if (t%full_orbit) then
+                    fo(k) = sources(i)%fo(l)
+                else
+                    gc(k) = sources(i)%gc(l)
+                end if
+                range(k)%done = done(l, i)
+                range(k)%total = done(l, i) + left(l, i)
+                range(k)%slot = l - 1 + slots*(i - 1)
+                range(k)%steps = int(min(left(l, i), int(device_steps, i8)), int32)
+                range(k)%stopped = 0
+                range(k)%fresh = merge(1, 0, fresh(l, i))
+            end do
+        end subroutine pack_markers
+
+        subroutine unpack_markers(i, from, to)
+            integer, intent(in) :: i, from, to
+            integer :: k, l
+
+            do k = from, to
+                l = range(k)%slot - slots*(i - 1) + 1
+                if (t%full_orbit) then
+                    sources(i)%fo(l) = fo(k)
+                else
+                    sources(i)%gc(l) = gc(k)
+                end if
+                done(l, i) = done(l, i) + range(k)%steps
+                left(l, i) = left(l, i) - range(k)%steps
+                fresh(l, i) = range(k)%stopped == STEP_REJECTED
+                if (fresh(l, i)) call take_over(i, l)
+                if (range(k)%stopped == TRACE_ENDED) left(l, i) = 0
+                if (left(l, i) > 0) cycle
+                call sources(i)%finish(l, done(l, i))
+                call refill(i, l)
+            end do
+        end subroutine unpack_markers
+
+        !> Continue a marker in double precision where the device cannot.
+        subroutine take_over(i, l)
+            integer, intent(in) :: i, l
+            integer(i8) :: index
+            integer :: k
+
+            do k = 1, HOST_STEPS
+                if (left(l, i) <= 0) return
+                if (.not. sources(i)%step(l)) then
+                    left(l, i) = 0
+                    return
+                end if
+                done(l, i) = done(l, i) + 1
+                left(l, i) = left(l, i) - 1
+                if (interval == 0) cycle
+                if (mod(done(l, i), interval) /= 0 .and. left(l, i) > 0) cycle
+                index = (done(l, i) - 1)/interval
+             if (.not. kick_marker(t, sources(i), l, int(done(l, i) - index*interval), &
+                                      index)) left(l, i) = 0
+            end do
+        end subroutine take_over
+
+    end subroutine trace_on_device
+#endif
+
+end module orbit_tracer

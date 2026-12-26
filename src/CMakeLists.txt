@@ -72,6 +72,9 @@
     profiles.f90
     collis_alphas.f90
     collision_noise.c
+    orbit_kernel_types.f90
+    orbit_kernels.f90
+    cpu_isa.c
     profile_label.f90
     profile_radius.f90
     netcdf_orbit_output.f90
@@ -90,10 +93,9 @@
     simple_mpi.F90
     simple_gpu.f90
     spline_field.f90
-    orbit_simd.f90
-    orbit_simd.cpp
-    orbit_fo_simd.f90
-    orbit_fo_simd.cpp
+    spline_nodes.f90
+    orbit_tracer.f90
+    orbit_fo_tracer.f90
     simple_main.f90
     simple_api.f90
     simple_entry.f90
@@ -102,7 +104,7 @@
     set_source_files_properties(version.F90 PROPERTIES
         COMPILE_DEFINITIONS "SIMPLE_VERSION_STRING=\"${SIMPLE_VERSION}\"")
     set_source_files_properties(magfie.f90 simple_main.f90
-        orbit_simd.f90 orbit_fo_simd.f90
+        orbit_kernels.f90 orbit_tracer.f90
         PROPERTIES Fortran_PREPROCESS ON)
     if(SIMPLE_ENABLE_VMECPP)
         list(APPEND SOURCES field/field_vmecpp.f90)
@@ -118,18 +120,18 @@
         enable_language(OBJCXX)
         set(SIMPLE_METAL_DIR ${CMAKE_CURRENT_BINARY_DIR}/metal)
         file(MAKE_DIRECTORY ${SIMPLE_METAL_DIR})
-        foreach(program orbit_gc orbit_fo)
-            set(source ${CMAKE_CURRENT_SOURCE_DIR}/${program}.metal)
-            set(output ${SIMPLE_METAL_DIR}/${program}.metal.i)
+        foreach(program IN ITEMS gc fo)
+            set(output ${SIMPLE_METAL_DIR}/orbit_${program}.metal.i)
+            set(source ${CMAKE_CURRENT_SOURCE_DIR}/orbit_kernels.metal)
             add_custom_command(OUTPUT ${output}
                 COMMAND ${CMAKE_OBJCXX_COMPILER} -E -P -nostdinc -x c++
-                    -D__METAL_VERSION__=400 -MD -MF ${output}.d -MT ${output}
-                    -o ${output} ${source}
-                DEPENDS ${source} DEPFILE ${output}.d VERBATIM)
+                    -D__METAL_VERSION__=400 $<$<STREQUAL:${program},fo>:-DORBIT_FULL>
+                    -MD -MF ${output}.d -MT ${output} -o ${output} ${source}
+                DEPENDS ${source} DEPFILE ${output}.d VERBATIM COMMAND_EXPAND_LISTS)
             list(APPEND SIMPLE_METAL_PROGRAMS ${output})
         endforeach()
-        list(APPEND SOURCES orbit_metal.cpp metal_device.mm)
-        set_source_files_properties(metal_device.mm PROPERTIES
+        list(APPEND SOURCES orbit_metal.mm)
+        set_source_files_properties(orbit_metal.mm PROPERTIES
             COMPILE_OPTIONS "-std=c++20;-fobjc-arc;-Wno-c23-extensions;--embed-dir=${SIMPLE_METAL_DIR}"
             OBJECT_DEPENDS "${SIMPLE_METAL_PROGRAMS}")
     endif()
@@ -154,28 +156,24 @@ list(APPEND SOURCES
     diag/diag_orbit.f90
 )
 
-    # The vectorised tracer, once per instruction set and chosen at run time.
-    set(SIMPLE_SIMD_SETS "baseline")
+    # The generated steps, once per instruction set and chosen at run time.
+    set(ORBIT_LANES "baseline")
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
-        list(APPEND SIMPLE_SIMD_SETS "avx2\;-march=x86-64-v3"
+        list(APPEND ORBIT_LANES "avx2\;-march=x86-64-v3"
             "avx512\;-march=x86-64-v4\;-mprefer-vector-width=512")
-        set_source_files_properties(orbit_simd.cpp orbit_fo_simd.cpp PROPERTIES
+        set_source_files_properties(orbit_kernels.f90 PROPERTIES
             COMPILE_DEFINITIONS SIMPLE_SIMD_X86)
     endif()
-    foreach(set IN LISTS SIMPLE_SIMD_SETS)
-        list(POP_FRONT set isa)
-        add_library(orbit_simd_${isa} OBJECT orbit_simd_kernels.cpp
-            orbit_fo_simd_kernels.cpp)
-        target_compile_definitions(orbit_simd_${isa} PRIVATE
-            SIMPLE_SIMD_ISA=simd_${isa})
-        target_compile_features(orbit_simd_${isa} PRIVATE cxx_std_17)
-        # Optimised in every build type: without inlining the vector types cost more
-        # than the scalar step.
-        target_compile_options(orbit_simd_${isa} PRIVATE -O3 -fno-math-errno
-            -fno-trapping-math -ffp-contract=fast -Wno-psabi ${set})
-        set_target_properties(orbit_simd_${isa} PROPERTIES
-            INTERPROCEDURAL_OPTIMIZATION OFF)
-        list(APPEND SOURCES $<TARGET_OBJECTS:orbit_simd_${isa}>)
+    foreach(set IN LISTS ORBIT_LANES)
+        list(POP_FRONT set ISA)
+        set(source ${CMAKE_CURRENT_BINARY_DIR}/orbit_lanes_${ISA}.f90)
+        configure_file(orbit_lanes.f90.in ${source} @ONLY)
+        # Optimised in every build type: without vector registers the lanes cost more than
+        # the scalar step.
+        set_source_files_properties(${source} PROPERTIES
+            INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}
+            COMPILE_OPTIONS "-O3;-fno-math-errno;-fno-trapping-math;-ffp-contract=fast;-fopenmp-simd;-fstack-arrays;-fwrapv;-fcheck=no-all;${set}")
+        list(APPEND SOURCES ${source})
     endforeach()
 
     add_library (simple STATIC ${SOURCES})
@@ -199,12 +197,13 @@ list(APPEND SOURCES
     if(SIMPLE_ENABLE_CUDA)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_CUDA_NATIVE
             SIMPLE_ENABLE_GPU)
-        target_link_libraries(simple PUBLIC simple_cuda_native_rk54 simple_cuda_euler)
+        target_link_libraries(simple PUBLIC simple_cuda_native_rk54 simple_cuda_euler
+            orbit_cuda)
     endif()
     if(SIMPLE_ENABLE_METAL)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_METAL SIMPLE_ENABLE_GPU)
         target_link_libraries(simple PUBLIC "-framework Metal" "-framework CoreGraphics"
-            "-framework Foundation" objc)
+            "-framework Foundation" objc c++)
     endif()
 
     target_include_directories(simple PUBLIC
