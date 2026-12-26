@@ -18,7 +18,7 @@ end module exchange_get_cancoord_mod
 module get_can_sub
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use spl_three_to_five_sub
-    use periodic_grid, only: periodic_lines_t, table_intervals
+    use periodic_grid, only: periodic_lines_t, resolve_angles
     use field, only: vmec_field_t, create_vmec_field
     use interpolate, only: BatchSplineData1D, BatchSplineData3D, &
                            construct_batch_splines_1d, construct_batch_splines_3d, &
@@ -56,7 +56,6 @@ module get_can_sub
     !> the grid. The step G along the field to the flux angles is too smooth to matter.
     type, extends(periodic_lines_t) :: flux_lines_t
         type(vmec_field_t) :: source
-        logical :: poloidal = .true.
     contains
         procedure :: sample => sample_flux_lines
     end type flux_lines_t
@@ -99,14 +98,13 @@ contains
         call create_vmec_field(source)
         lines%source = source
         ns_c = ns
-        n_theta_c = 1 + table_intervals(lines, LINE_SURFACES*LINE_ANGLES, n_theta - 1, ns_tp)
-        lines%poloidal = .false.
-        n_phi_c = 1 + table_intervals(lines, LINE_SURFACES*LINE_ANGLES, n_phi - 1, ns_tp)
-        h_theta_c = h_theta*real(n_theta - 1, dp)/real(n_theta_c - 1, dp)
-        h_phi_c = h_phi*real(n_phi - 1, dp)/real(n_phi_c - 1, dp)
-        if (n_theta_c > n_theta .or. n_phi_c > n_phi) &
-            print '(a,i0,a,i0)', ' Finer grid of the flux angles: ', n_theta_c - 1, ' x ', &
-            n_phi_c - 1
+        n_theta_c = n_theta - 1
+        n_phi_c = n_phi - 1
+        call resolve_angles(lines, LINE_SURFACES*LINE_ANGLES, ns_tp, n_theta_c, n_phi_c)
+        h_theta_c = h_theta*real(n_theta - 1, dp)/real(n_theta_c, dp)
+        h_phi_c = h_phi*real(n_phi - 1, dp)/real(n_phi_c, dp)
+        n_theta_c = n_theta_c + 1
+        n_phi_c = n_phi_c + 1
         hs_c = hs
 
         allocate (G_c(ns_c, n_theta_c, n_phi_c), gradient(2, ns_c, n_theta_c, n_phi_c))

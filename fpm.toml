@@ -7,7 +7,7 @@ copyright = "Copyright 2025, Plasma Physics at TU Graz"
 
 [dependencies]
 # Revisions as in cmake/dependency_versions.json (test_fpm_pins).
-libneo = { git = "https://github.com/itpplasma/libneo.git", rev = "1ca4007bde4f301b6f46d053e06e0dec194e4083" }
+libneo = { git = "https://github.com/itpplasma/libneo.git", rev = "c8d141067b585b737d7db049c40d423257433b2a" }
 fortio = { git = "https://github.com/lazy-fortran/fortio.git", rev = "970a34fdf47e0f4248ee90117c8d0f2714e6df71" }
 fortnum = { git = "https://github.com/lazy-fortran/fortnum.git", rev = "ae94d4433d51d04162900f8ccc7e9ba4727a3ec0" }
 openmp = "*"

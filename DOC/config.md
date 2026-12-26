@@ -95,7 +95,12 @@ squared error of the step as $1/N^4$.
 table. At the start of a run from a VMEC file SIMPLE compares the table with the file at 4096 points of the plasma. It
 prints the mean error of $|B|$, relative, and that of the parallel drift $\rho\,\mathbf h\cdot\nabla\times\mathbf h$
 with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$.
-Increase `multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the
+In flux and Boozer coordinates the grid
+of the angles is as fine as the radial drift needs: SIMPLE starts from `multharm` nodes per VMEC mode and adds nodes
+until splines through half of them reproduce the derivative of $|B|$ along the angles within 1 % (root mean square,
+mean over eight surfaces). At high $\beta$ these angles are compressed, and with `multharm = 5` alone this error is
+28 % in an equilibrium with $\beta = 5$ % and its losses in 20 ms are 20 % too low. If the warning appears, increase
+`multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the
 warning is gone. Boozer coordinates leave out the radial covariant component of $\mathbf B$ on purpose, so only
 $|B|$ is compared there.
 
