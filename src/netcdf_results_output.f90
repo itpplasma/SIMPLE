@@ -49,7 +49,7 @@ contains
             collision_model, nu_star_standard, &
             lorentz_major_radius_cm, lorentz_iota, lorentz_nu, &
             radial_electric_potential_slope, &
-                          integmode, gc_rk4_general, relerr, npoiper, npoiper2, &
+                          integmode, gc_rk4_general, relerr, npoiper, steps_per_turn, &
             boundary_event_fraction_tolerance, &
             boundary_event_radial_tolerance, &
             canonical_grid_nr, canonical_grid_ntheta, &
@@ -500,7 +500,7 @@ contains
         call check_nc(status, 'put_att multharm')
         status = nf90_put_att(ncid, nf90_global, 'npoiper', npoiper)
         call check_nc(status, 'put_att npoiper')
-        status = nf90_put_att(ncid, nf90_global, 'npoiper2', npoiper2)
+        status = nf90_put_att(ncid, nf90_global, 'npoiper2', steps_per_turn)
         call check_nc(status, 'put_att npoiper2')
         status = nf90_put_att(ncid, nf90_global, 'ntimstep', ntimstep)
         call check_nc(status, 'put_att ntimstep')

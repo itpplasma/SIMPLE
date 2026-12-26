@@ -411,8 +411,23 @@ contains
         if (orbit_model == ORBIT_GC .and. &
             isw_field_type /= TEST .and. isw_field_type /= SPECTRE) &
             call check_guiding_centre_step
+        if (swcoll .and. orbit_model == ORBIT_GC) call set_collision_interval
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
+
+    !> Steps per path length 2 pi R0 of a run with npoiper2 = 0 whose limit is min_steps.
+    integer function automatic_steps(min_steps) result(steps)
+        use gc_step_check, only: step_margin
+        use params, only: DEFAULT_STEPS, ntv_tally, step_error
+        ! Passing particles turn by at most 1/5 of a radian per step in both angles.
+        integer, parameter :: FEWEST = 32
+        integer, intent(in) :: min_steps
+
+        steps = max(FEWEST, ceiling(step_margin(step_error)*min_steps))
+        ! Walls are hit between two steps, and classifiers and tallies count single steps.
+        if (.not. whole_traces_suffice() .or. startmode == 8 .or. ntv_tally) &
+            steps = max(steps, DEFAULT_STEPS)
+    end function automatic_steps
 
     !> Integrator of a run that traces guiding centres with a fixed step, else RK45.
     integer function fixed_step_method() result(method)
@@ -445,9 +460,10 @@ contains
                                  max_step_rate_rk4, max_bounce_rate, max_separation_rate
         use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER
         use new_vmec_stuff_mod, only: nper, rmajor
-        use params, only: dtaumin
+        use params, only: dtaumin, npoiper2, set_steps, steps_per_turn
         real(dp) :: rate, limit
-        integer :: min_steps
+        integer :: min_steps, euler_steps
+        logical :: euler
         character(200) :: message
 
         rate = max_bounce_rate(nper, 1d2*rmajor)
@@ -469,30 +485,56 @@ contains
         end if
         min_steps = ceiling(twopi*1d2*rmajor*rate/limit)
         print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
+        euler = any(fixed_step_method() == [EXPL_IMPL_EULER, IMPL_EXPL_EULER])
+        euler_steps = ceiling(twopi*1d2*rmajor*rate/EULER_STEP_RATE)
+        if (npoiper2 == 0) then
+            call set_steps(max(automatic_steps(min_steps), merge(euler_steps, 0, euler)))
+            print '(a,i0)', ' Automatic step: npoiper2 = ', steps_per_turn
+        end if
         if (dtaumin*rate > limit*(1d0 + 1d-9)) then
             write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
                 &set npoiper2 >= ', min_steps, ' (DOC/config.md)'
             error stop trim(message)
         end if
-        if (any(fixed_step_method() == [EXPL_IMPL_EULER, IMPL_EXPL_EULER]) .and. &
-            dtaumin*rate > EULER_STEP_RATE) print '(a,i0,a)', &
+        if (euler .and. dtaumin*rate > EULER_STEP_RATE) print '(a,i0,a)', &
             ' WARNING: symplectic Euler is of first order and can report spurious '// &
             'losses at this step, use integmode = 3 or npoiper2 >= ', &
-            ceiling(twopi*1d2*rmajor*rate/EULER_STEP_RATE), ' (DOC/config.md)'
+            euler_steps, ' (DOC/config.md)'
     end subroutine check_guiding_centre_step
 
+    !> Choose the step of full orbits and Pauli particles, or stop if npoiper2 is too small
+    !> for one of the markers.
     subroutine check_full_orbit_markers
-        use params, only: dtaumin
-        use simple, only: check_full_orbit_step, check_pauli_step
+        use gc_step_check, only: MAX_STEP_RATE, max_bounce_rate
+        use new_vmec_stuff_mod, only: nper, rmajor
+        use params, only: npoiper2, set_steps
+        use simple, only: full_orbit_limit, stable_pauli_steps, stop_full_orbit_step
         real(dp) :: z(5, ntestpart)
-        integer :: i
+        integer :: i, min_steps, steps, given
 
         do i = 1, ntestpart
             call ref_to_integ(zstart(1:3, i), z(1:3, i))
             z(4:5, i) = zstart(4:5, i)
         end do
-        call check_full_orbit_step(z, dtaumin)
-        if (orbit_model == ORBIT_CPP_BORIS) call check_pauli_step(z, dtaumin)
+        min_steps = full_orbit_limit(z)
+        ! Short macrosteps hold more steps than npoiper2 asks for.
+        steps = nint(twopi*1d2*rmajor/dtaumin)
+        given = steps
+        if (npoiper2 == 0) then
+            ! Pauli particles bounce like guiding centres.
+            if (orbit_model == ORBIT_CPP_BORIS) min_steps = max(min_steps, &
+                ceiling(twopi*1d2*rmajor*max_bounce_rate(nper, 1d2*rmajor)/MAX_STEP_RATE))
+            steps = automatic_steps(min_steps)
+        end if
+        if (steps < min_steps) call stop_full_orbit_step(min_steps)
+        if (orbit_model == ORBIT_CPP_BORIS) steps = stable_pauli_steps(z, steps)
+        if (npoiper2 == 0) then
+            call set_steps(steps)
+            print '(a,i0)', ' Automatic step: npoiper2 = ', steps
+        else if (steps > given) then
+            call stop_full_orbit_step(steps)
+        end if
+        if (swcoll) call set_collision_interval
     end subroutine check_full_orbit_markers
 
     ! Reject orbit_model values this build does not implement, with a clear message,
@@ -1729,10 +1771,7 @@ contains
         if (trim(collision_model) == 'full_no_pitch') full_operator_mode = 2
         if (trim(collision_model) == 'pitch_only') full_operator_mode = 4
         if (trim(collision_model) == 'drag_only') full_operator_mode = 3
-        call set_collision_interval
-        if (trim(collision_scheme) == 'euler') &
-            print '(a,es24.17,a)', ' collision step h = ', dtaumin/v0, &
-            ' s (one euler collision step per microstep)'
+        call set_collision_seed
         if (trim(collision_model) == 'lorentz_nustar') then
             collision_kind = COLLISIONS_LORENTZ_NUSTAR
             call configure_lorentz_nustar(nu_star_standard, &
@@ -1780,22 +1819,32 @@ contains
         end if
     end subroutine init_collisions
 
-    !> The collisions act after every collision_interval steps, by default 16 times per
-    !> field period and thus often against the structure of the field.
+    !> The collisions act after every collision_interval steps, by default 16 times per path
+    !> length 2 pi R0 and thus often against the structure of the field.
     subroutine set_collision_interval
-      use params, only: collision_interval, collision_scheme, deterministic, npoiper2, &
-                          ran_seed
-        real(dp) :: u
+        use params, only: collision_interval, collision_scheme, steps_per_turn
 
         collisions_of_s%interval = collision_interval
-        if (collision_interval == 0) collisions_of_s%interval = max(1, npoiper2/16)
-        if (trim(collision_scheme) == 'euler') collisions_of_s%interval = 1
+        if (collision_interval == 0) &
+            collisions_of_s%interval = max(1, steps_per_turn/16)
+        if (trim(collision_scheme) == 'euler') then
+            collisions_of_s%interval = 1
+            print '(a,es24.17,a)', ' collision step h = ', dtaumin/v0, &
+                ' s (one euler collision step per microstep)'
+        end if
+        collisions_of_radius%interval = collisions_of_s%interval
+    end subroutine set_collision_interval
+
+    subroutine set_collision_seed
+        use params, only: deterministic, ran_seed
+        real(dp) :: u
+
         collisions_of_s%seed = ran_seed
         if (.not. deterministic) then
             call random_number(u)
             collisions_of_s%seed = int(u*2.0_dp**53, c_int64_t)
         end if
-    end subroutine set_collision_interval
+    end subroutine set_collision_seed
 
     !> True after the step number `steps` of a marker if its collisions follow.
     logical function collisions_due(steps)

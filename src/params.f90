@@ -200,7 +200,13 @@ module params
     real(dp) :: particle_energy_eV = -1.0_dp
     real(dp) :: particle_energy_eV_effective = 3.5d6
     real(dp) :: trace_time = 1d-1
-    integer :: ntimstep = 10000, npoiper = 100, npoiper2 = 256, n_e = 2
+    integer :: ntimstep = 10000, npoiper = 100, n_e = 2
+    !> Steps per path length 2 pi R0 at full speed, 0 = chosen from the field and step_error
+    integer :: npoiper2 = 0
+    !> Accepted relative error of the bounce frequency in the midpoint rule if npoiper2 = 0
+    real(dp) :: step_error = 3.3d-3
+    integer, parameter :: DEFAULT_STEPS = 256
+    integer, protected :: steps_per_turn = DEFAULT_STEPS !< npoiper2 or the chosen number
     real(dp) :: n_d = 4
     real(dp) :: m_ion = 3.97259969009d0 !< test-ion mass in proton masses
 
@@ -216,7 +222,7 @@ module params
     ! > or 'euler', one Euler-Maruyama step per microstep in (p, lambda), term
     ! > for term ASCOT5's mccc_gc_euler step, for marker-wise comparison.
     character(16) :: collision_scheme = 'adaptive'
-    !> Steps between two collisions of a marker, 0 = npoiper2/16
+    !> Steps between two collisions of a marker, 0 = 1/16 of the steps per 2 pi R0
     integer :: collision_interval = 0
     ! > Noise of the 'euler' scheme: 'random' (the marker's stream),
     ! > 'counter' (shared with ASCOT5: a function of collision_noise_seed,
@@ -315,7 +321,7 @@ module params
 
     namelist /config/ notrace_passing, nper, npoiper, ntimstep, ntestpart, &
         trace_time, num_surf, sbeg, phibeg, thetabeg, contr_pp, &
-        facE_al, particle_energy_eV, npoiper2, n_e, n_d, netcdffile, &
+        facE_al, particle_energy_eV, npoiper2, step_error, n_e, n_d, netcdffile, &
         ns_s, ns_tp, multharm, &
         isw_field_type, generate_start_only, startmode, fusion_grid, grid_density, &
         nbi_file, nbi_path_step, nbi_path_length, nbi_torque_bins, &
@@ -507,6 +513,9 @@ contains
         call validate_radial_electric_potential
         call set_radial_electric_potential_slope(radial_electric_potential_slope)
 
+        if (npoiper2 < 0) error stop 'npoiper2 must be positive, or 0 for the automatic step'
+        if (.not. (step_error > 0d0 .and. step_error < 1d0)) &
+            error stop 'step_error must be between 0 and 1'
         call validate_gpu_config
     end subroutine finalize_config
 
@@ -683,10 +692,6 @@ contains
         real(dp) :: E_alpha
         integer :: energy_status
         integer :: L1i
-        real(dp) :: weight_sum, cumul_weight, w
-        integer :: i, nintv
-        integer(8) :: kt_target, kt_prev
-        character(16) :: grid_kind
         call resolve_particle_energy(E_alpha, energy_status)
         if (energy_status /= 0) error stop 'Invalid particle energy configuration'
         particle_energy_eV_effective = E_alpha
@@ -703,8 +708,6 @@ contains
             L1i = 1             ! One field period (full torus)
             rbig = 1.0d0        ! Major radius R0=1
             dphi = 2.d0*pi/(L1i*npoiper)
-            dtaumin = step_length(npoiper2)
-            ntau = nint(dtau/dtaumin)
             fper = 2d0*pi       ! Full torus
         else
             ! set alpha energy, velocity, and Larmor radius
@@ -723,11 +726,31 @@ contains
             rbig = rt0
             ! field line integration step step over phi (to check chamber wall crossing)
             dphi = 2.d0*pi/(L1i*npoiper)
-            ! orbit integration time step (to check chamber wall crossing)
-            dtaumin = step_length(npoiper2)
-            ntau = nint(dtau/dtaumin)
             fper = 2d0*pi/dble(L1i)
         end if
+
+        call set_steps(merge(npoiper2, DEFAULT_STEPS, npoiper2 > 0))
+
+        zerolam = 0.d0
+        nplagr = 4
+        nder = 0
+        npl_half = nplagr/2
+
+        call init_batch
+        call reallocate_arrays
+    end subroutine params_init
+
+    !> Step and macrostep schedule for a number of steps per path length 2 pi R0.
+    subroutine set_steps(steps)
+        integer, intent(in) :: steps
+        real(dp) :: weight_sum, cumul_weight, w
+        integer :: i, nintv
+        integer(8) :: kt_target, kt_prev
+        character(16) :: grid_kind
+
+        steps_per_turn = steps
+        dtaumin = step_length(steps)
+        ntau = nint(dtau/dtaumin)
 
         ! Macrostep schedule (number of microsteps per macrostep).
         ! - Default is linear: constant ntau per macrostep.
@@ -776,17 +799,9 @@ contains
         end if
 
         ntcut = microstep_cut_index(ntimstep, ntau, tcut, trace_time)
-        norbper = ceiling(1d0*ntau*ntimstep/(L1i*npoiper2))
-        nfp = L1i*norbper
-
-        zerolam = 0.d0
-        nplagr = 4
-        nder = 0
-        npl_half = nplagr/2
-
-        call init_batch
-        call reallocate_arrays
-    end subroutine params_init
+        norbper = ceiling(1d0*ntau*ntimstep/(nint(2d0*pi/fper)*steps))
+        nfp = nint(2d0*pi/fper)*norbper
+    end subroutine set_steps
 
     pure function microstep_cut_index(ntimstep_in, ntau_in, tcut_in, &
                                       trace_time_in) result(ntcut_out)

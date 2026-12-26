@@ -9,6 +9,10 @@ from the |B| and the field components in the file by Fourier derivatives, and h 
 gives the smallest npoiper2 of the midpoint rule. RK4 loses the fraction omega T (h omega)**5/72
 of an oscillation over the trace time T, so its smallest npoiper2 grows with T**(1/5).
 The error of RK45 grows linearly in T: relerr omega T <= 0.01.
+
+npoiper2 = 0 takes the fewest steps at which the midpoint rule changes omega by at most step_error.
+A midpoint step maps an unstable extremum z' = +-omega z to z (1 +- x/2)/(1 -+ x/2) with x = h omega,
+so the relative change is ln((1 + x/2)/(1 - x/2))/x - 1.
 """
 
 import re
@@ -33,16 +37,19 @@ ntimstep = 2
 npoiper2 = {steps}
 relerr = {relerr}
 deterministic = .True.
+{extra}
 /
 """
 
 
-def run(simple_x, chartmap, steps, integmode=3, time=1e-6, relerr=1e-13):
+def run(simple_x, chartmap, steps, integmode=3, time=1e-6, relerr=1e-13, extra=""):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "chartmap.nc").symlink_to(chartmap)
         (work / "simple.in").write_text(
-            CONFIG.format(steps=steps, integmode=integmode, time=time, relerr=relerr)
+            CONFIG.format(
+                steps=steps, integmode=integmode, time=time, relerr=relerr, extra=extra
+            )
         )
         return subprocess.run(
             [simple_x, "simple.in"],
@@ -92,12 +99,40 @@ def named_steps(result):
     return int(named.group(1))
 
 
+def rate_error(steps, expected):
+    x = 0.4 * expected / steps
+    return np.log((1 + x / 2) / (1 - x / 2)) / x - 1
+
+
+def check_automatic_steps(simple_x, chartmap, expected):
+    def chosen(extra="", **keys):
+        result = run(simple_x, chartmap, 0, extra=extra, **keys)
+        named = re.search(r"Automatic step: npoiper2 = (\d+)", result.stdout)
+        assert result.returncode == 0 and named, result.stdout[-3000:]
+        return int(named.group(1))
+
+    # 3 % is the error of expected, 1 step the rounding, and the error is quadratic in the step.
+    for error in (1e-5, 1e-6):
+        steps = chosen(f"step_error = {error}")
+        assert abs(rate_error(steps, expected) / error - 1) < 0.08, (error, steps)
+    assert chosen("step_error = 1e-6", time=1e-5) == steps
+    fewest = chosen()
+    assert fewest >= 32 and rate_error(fewest, expected) < 3.3e-3 * 1.08, fewest
+    assert fewest < 256
+    # Orbit output and classification follow single steps.
+    assert chosen("output_orbits_macrostep = .True.") == 256
+    rejected = run(simple_x, chartmap, 0, extra="step_error = 0")
+    assert rejected.returncode != 0 and "step_error" in rejected.stdout, rejected.stdout
+
+
 def main():
     simple_x, chartmap = (str(Path(a).resolve()) for a in sys.argv[1:3])
     expected = expected_steps(chartmap)
     coarse = run(simple_x, chartmap, 1)
     steps = named_steps(coarse)
     assert abs(steps - expected) <= 1 + 0.03 * expected, (steps, expected)
+
+    check_automatic_steps(simple_x, chartmap, expected)
 
     fine = run(simple_x, chartmap, steps)
     assert fine.returncode == 0, fine.stdout[-3000:]

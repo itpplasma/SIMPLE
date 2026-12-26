@@ -9,8 +9,29 @@ setting at a time and compare loss statistics, not single trajectories.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `npoiper2` | 256 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps |
+| `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
+| `step_error` | `3.3d-3` | accepted relative error of the bounce frequency for `npoiper2 = 0` |
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
+
+### Automatic step
+
+Near an extremum of $B$ on a field line a guiding centre oscillates or recedes at a rate of at most
+
+$$\omega = v\,\max\sqrt{\frac{1}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|}.$$
+
+A midpoint step $h$ turns the phase of the oscillation by $2\arctan(h\omega/2)$ in a well and stretches it by
+$2\,\mathrm{artanh}(h\omega/2)$ at a maximum, instead of $h\omega$. The amplitude stays exact, so the error does not
+depend on the trace time. The relative error of the rate is
+
+$$\varepsilon \le \frac{(h\omega)^2/12}{1 - (h\omega)^2/4}, \qquad\text{so}\qquad
+h\omega = \sqrt{\frac{12\,\varepsilon}{1 + 3\,\varepsilon}}$$
+
+suffices for an accepted error $\varepsilon$ = `step_error`. `npoiper2 = 0` sets
+$N = 2\pi R_0\,\omega/(v\,h\omega)$, at least 32, and prints it. The default `step_error = 3.3d-3` gives twice the smallest $N$
+below. A quarter of the error takes twice the steps. The same factor above the limit applies to RK4, whose limit
+grows with the trace time, to Pauli particles and to full orbits. Symplectic Euler takes at least the steps for
+$h\omega = 0.06$. Runs with a wall, orbit output, classification or tallies take at least 256 steps, and so do RK45,
+the test field and SPECTRE fields, for which $\omega$ is not computed.
 
 `tools/loss_fraction.py` chooses the settings from the error you accept and prints error bands:
 
@@ -225,9 +246,6 @@ not sufficient. It is of first order and can report spurious losses at 256 steps
 |---|---|---|---|---|---|
 | midpoint | 0 | 0 | 0 | 0 | not run |
 | Euler | 0.180 | 0.134 | 0.027 | 0.002 | 0 |
-
-With collisions (`swcoll = .true.`), which scatter markers into the passing
-region, keep `npoiper2 = 256` or more for both.
 
 To check a coarser step, run the same `start.dat` at two values of `npoiper2`
 and compare the loss statistics at the full trace time:

@@ -198,13 +198,25 @@
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "256",
-          "default_value": "256",
-          "documentation": "",
+          "default": "0",
+          "default_value": "0",
+          "documentation": "Steps per path length 2 pi R0 at full speed, 0 = chosen from the field and step_error",
           "source": "src/params.f90",
           "validation": {
-            "min": 1
+            "min": 0
           }
+        },
+        {
+          "name": "step_error",
+          "type": "real",
+          "kind": "dp",
+          "length": "",
+          "shape": [],
+          "extent": [],
+          "default": "3.3d-3",
+          "default_value": "3.3d-3",
+          "documentation": "Accepted relative error of the bounce frequency in the midpoint rule if npoiper2 = 0",
+          "source": "src/params.f90"
         },
         {
           "name": "n_e",
@@ -965,7 +977,7 @@
           "extent": [],
           "default": "0",
           "default_value": "0",
-          "documentation": "Steps between two collisions of a marker, 0 = npoiper2/16",
+          "documentation": "Steps between two collisions of a marker, 0 = 1/16 of the steps per 2 pi R0",
           "source": "src/params.f90"
         },
         {

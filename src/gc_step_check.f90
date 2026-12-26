@@ -15,7 +15,7 @@ module gc_step_check
     implicit none
     private
     public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
-    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate
+    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate, step_margin
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
@@ -33,6 +33,17 @@ module gc_step_check
     real(dp), parameter :: MAX_TOLERANCE_PHASE = 1.0e-2_dp
 
 contains
+
+    !> Factor above the step limit at which the midpoint rule changes the frequency omega of
+    !> an oscillation by at most the fraction error. One step turns its phase by exactly
+    !> 2 atan(h omega/2) in a well and stretches it by 2 atanh(h omega/2) at a maximum, so
+    !> the relative change is at most x**2/12/(1 - x**2/4) for x = h omega < 2.
+    elemental real(dp) function step_margin(error)
+        real(dp), intent(in) :: error
+
+        step_margin = max(1.0_dp, MAX_STEP_RATE*sqrt((1.0_dp + 3.0_dp*error) &
+                                                     /(12.0_dp*error)))
+    end function step_margin
 
     !> Largest h omega of RK4 for a trace over the phase omega T. RK4 multiplies the energy of
     !> an oscillation by 1 - (h omega)**6/72 + ... per step, omega T (h omega)**5/72 in total.

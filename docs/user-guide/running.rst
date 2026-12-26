@@ -35,8 +35,10 @@ Key                           Default         Meaning
                                               ``trace_time``, rows of ``confined_fraction.dat``
 ``macrostep_time_grid``       ``'linear'``    ``'log'``: logarithmic spacing (last/first
                                               interval 10), resolves early losses
-``npoiper2``                  256             steps per path length :math:`2\pi R_0` at
-                                              speed :math:`v_0`
+``npoiper2``                  0               steps per path length :math:`2\pi R_0` at
+                                              speed :math:`v_0`, 0 = chosen from the field
+``step_error``                3.3d-3          accepted relative error of the bounce
+                                              frequency for ``npoiper2 = 0``
 ``contr_pp``                  ``-1d0``        markers with :math:`\kappa \le` ``contr_pp``
                                               (deeply passing) count as confined untraced
                                               (exit code 3); ``-1d10`` traces all

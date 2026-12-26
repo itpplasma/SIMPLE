@@ -12,7 +12,8 @@ module simple_api
     use params, only: ntestpart, startmode, num_surf, sbeg, zstart, zend, &
         times_lost, trap_par, perp_inv, iclass, class_passing, class_lost, &
         ntimstep, bmod00, bmin, bmax, reallocate_arrays, reset_config, &
-        finalize_config, isw_field_type, config
+        finalize_config, isw_field_type, config, npoiper2, set_steps, steps_per_turn, &
+        DEFAULT_STEPS, orbit_model, ORBIT_GC
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
     use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
@@ -22,7 +23,7 @@ module simple_api
         trace_parallel, classify_parallel, trace_orbit, write_output, &
         compute_canonical_frequencies_flat, invariants_from_state_flat, &
         potato_invariants_to_simple_flat, states_from_invariants_flat, &
-        trace_to_cut_flat
+        trace_to_cut_flat, check_full_orbit_markers
 
     implicit none
     private
@@ -43,6 +44,7 @@ module simple_api
     type(tracer_t), save :: tracer
     integer, save :: active_field = FIELD_NONE
     real(dp), save :: sampling_surface = -1.0_dp
+    integer, save :: loss_steps = DEFAULT_STEPS   ! automatic step count of a loss run
     !> reallocate_arrays resets the starting-line arrays (xstart, volstart) that
     !> init_starting_surf fills, so they must be integrated again before sampling.
     logical, save :: starting_line_stale = .true.
@@ -252,7 +254,8 @@ contains
 
     !> Trace the start states to trace_time or loss, as simple.x does.
     subroutine simple_trace()
-        call use_tracing_field
+        call use_tracing_field(whole_traces=.true.)
+        if (orbit_model /= ORBIT_GC) call check_full_orbit_markers
         call init_counters
         call trace_parallel(tracer)
     end subroutine simple_trace
@@ -430,10 +433,21 @@ contains
         sampling_surface = sbeg(1)
     end subroutine use_sampling_field
 
-    subroutine use_tracing_field
+    !> The automatic step for the accuracy of losses suffices only for whole traces.
+    subroutine use_tracing_field(whole_traces)
+        logical, intent(in), optional :: whole_traces
+        logical :: only_losses
+
         if (active_field == FIELD_NONE) error stop 'simple_api: call simple_init first'
-        if (active_field /= FIELD_TRACING) call init_tracing_field
+        if (active_field /= FIELD_TRACING) then
+            call init_tracing_field
+            loss_steps = steps_per_turn
+        end if
         active_field = FIELD_TRACING
+        only_losses = .false.
+        if (present(whole_traces)) only_losses = whole_traces
+        if (npoiper2 == 0) call set_steps(merge(loss_steps, &
+                                       max(loss_steps, DEFAULT_STEPS), only_losses))
     end subroutine use_tracing_field
 
 end module simple_api

@@ -53,7 +53,9 @@ contr_pp = -1d0                  ! passing particles with trapping parameter <= 
 ! Time stepping and integrator
 trace_time = 1d-1                ! total tracing time, s
 ntimstep = 10000                 ! macrosteps over trace_time (rows of confined_fraction.dat)
-npoiper2 = 256                   ! integration microsteps per path length 2*pi*R0 at speed v0
+npoiper2 = 0                     ! integration microsteps per path length 2*pi*R0 at speed v0;
+!                                  0 = chosen from the field and step_error
+step_error = 3.3d-3              ! accepted relative error of the bounce frequency (npoiper2 = 0)
 macrostep_time_grid = 'linear'   ! macrostep spacing: 'linear' or 'log' (last/first interval
 !                                  = 10, same total number of microsteps)
 integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical),
@@ -145,7 +147,7 @@ cut_in_per = 0d0                 ! cut phi as a fraction of one field period, [0
 ! Collisions (&config scalars)
 swcoll = .false.                 ! .true.: collisions with the background plasma (&profiles);
 !                                  incompatible with classification
-collision_interval = 0           ! orbit steps per collision step; 0 = npoiper2/16
+collision_interval = 0           ! orbit steps per collision step; 0 = 1/16 of npoiper2
 collision_model = 'full'         ! 'full': Coulomb operator; 'lorentz_nustar': monoenergetic
 !                                  pitch-angle scattering, p_abs unchanged;
 !                                  'full_no_pitch', 'pitch_only', 'drag_only':

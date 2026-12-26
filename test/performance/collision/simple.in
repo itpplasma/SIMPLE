@@ -1,4 +1,5 @@
 &config
+npoiper2 = 256
 multharm = 3
 contr_pp = -1e10
 trace_time = 1d-3
