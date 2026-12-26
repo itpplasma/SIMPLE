@@ -123,6 +123,39 @@ devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one cas
 
 Use twice the limit for an error below 1 %, as for the midpoint rule.
 
+### Comparison of the integrators
+
+Use the midpoint rule for alpha losses. It needs the fewest steps for a given error of the symplectic methods,
+and it alone keeps its step limit for long traces. Alphas of 2048 that are lost in one run but not in the midpoint
+run with 256 steps, after 5 ms in canonical flux coordinates, only in the run + only in the reference:
+
+| Field | Method | $N=24$ | 32 | 48 | 64 | 128 | 256 |
+|---|---|---|---|---|---|---|---|
+| quasi-isodynamic, 2 periods, $\beta$ = 0.5 %, 180 lost | midpoint | 6+4 | 3+3 | 2+0 | 2+0 | 0+0 | |
+| | Euler, `integmode = 1` | 51+25 | 41+20 | 29+15 | 23+14 | 13+6 | 5+4 |
+| | Euler, `integmode = 2` | 53+26 | 42+23 | 22+13 | 18+12 | 8+9 | 3+3 |
+| | RK4 | 0+0 | 0+0 | 0+0 | 0+0 | 0+0 | 0+0 |
+| quasi-isodynamic, 3 periods, $\beta$ = 2.5 %, 142 lost | midpoint | | 5+3 | 2+2 | 1+1 | 2+0 | |
+| | Euler, `integmode = 1` | | | | 8+9 | 2+7 | 5+3 |
+| | Euler, `integmode = 2` | | | | 13+5 | 5+2 | 1+2 |
+| | RK4 | | 2+1 | 4+2 | 2+2 | 3+1 | 3+1 |
+
+An Euler step is not cheaper than a midpoint step in double precision, and the same error takes 4 to 10 times as many steps.
+Tracing time in s for 1024 alphas and 10 ms in a W7-X field of reactor size on 8 threads of a Ryzen 9 5950X,
+without / with collisions, 256 steps, `relerr = 2.5d-8` for RK45:
+
+| Method | Boozer | canonical flux | Meiss | Albert |
+|---|---|---|---|---|
+| midpoint, single precision (default) | 3.5 / 4.3 | 7.2 / 6.2 | 6.6 / 8.2 | 6.8 / 8.4 |
+| RK4, `integmode = 23` | 4.6 / 8.5 | 6.2 / 12.3 | 15.7 / 16.1 | 8.0 / 15.9 |
+| midpoint, double precision | 31 / 55 | 37 / 60 | 69 / 98 | 53 / 80 |
+| Euler, `integmode = 1` | 33 / 37 | 41 / 45 | 61 / 76 | 55 / 58 |
+| Euler, `integmode = 2` | 37 / 36 | 43 / 51 | 67 / 76 | 57 / 61 |
+| RK45, `integmode = 0` | 103 / 75 | 64 / 90 | 98 / 105 | 86 / 109 |
+
+Beyond guiding centres, 128 alphas for 0.5 ms in W7-X take 0.22 s as guiding centres (midpoint, double precision, 128 steps),
+0.73 s as Pauli particles (512 steps) and 6.2 s as full orbits (4096 steps).
+
 ### GPU
 
 `gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer, canonical flux,
