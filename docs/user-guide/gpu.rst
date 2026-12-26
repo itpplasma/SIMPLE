@@ -2,9 +2,7 @@ GPU tracing
 ===========
 
 SIMPLE traces alpha losses on an NVIDIA GPU with CUDA or on the GPU of a Mac with
-Metal, by default with the implicit midpoint rule of the CPU. With
-``gpu_landreman = .true.`` it computes the segmented loss objective of
-`arXiv:2606.19523 <https://arxiv.org/abs/2606.19523>`_.
+Metal, by default with the implicit midpoint rule of the CPU.
 
 Build and run
 -------------
@@ -40,16 +38,7 @@ canonical coordinates (``integ_coords = 0, 2, 3, 4``), RK4 also in reference
 coordinates (``5``). Other combinations stop at input validation, before the
 field setup.
 
-The methods ``'dopri'`` and ``'cash-karp'`` need ``integ_coords = 2`` and a VMEC
-file or a Boozer chartmap carrying the compact RK tables (``rk_Bmod``, ... as written by
-libneo's ``booz_xform_to_boozer_chartmap``). For a VMEC file the tables
-are sampled from its Boozer splines on 97 x 49 x 97 points in
-(:math:`s`, :math:`\vartheta`, :math:`\varphi`). Coil and SPECTRE fields are
-not supported.
-
-The tables are single precision. The Runge-Kutta methods therefore use
-``relerr`` no smaller than ``1d-6``; a smaller value, such as the default
-``1d-13``, is raised to it with a note in the log.
+Coil and SPECTRE fields are not supported.
 
 Keys
 ----
@@ -60,56 +49,27 @@ Key                         Default            Meaning
 ``gpu_mode``                ``'off'``          ``'production'`` runs on the GPU
 ``gpu_backend``             ``'auto'``         ``'cuda-native'`` or ``'metal'``, by default
                                                the one of the build
-``gpu_method``              ``'auto'``         ``'midpoint'``, ``'rk4'``,
-                                               ``'dopri'``
-                                               (Dormand-Prince) or ``'cash-karp'``,
-                                               both with tolerance ``relerr``;
-                                               ``'auto'`` is ``'midpoint'``,
-                                               ``'rk4'`` with ``integ_coords = 5``
-                                               and ``'dopri'`` with
-                                               ``gpu_landreman``
-``gpu_landreman``           ``.false.``        segmented loss objective, with
-                                               ``'dopri'`` or ``'cash-karp'``
-``gpu_t_block``             ``1d-3``           segment length in s, at most ``trace_time``
-``gpu_loss_tau``            ``1d-1``           decay time :math:`\tau_L` (s) of the loss
-                                               weight :math:`e^{-t/\tau_L}`
-``gpu_maxloss``             ``2d-2``           stop threshold, see below
-``gpu_min_timestep``        ``1d-10``          smallest Runge-Kutta step in s
-``gpu_start_coordinates``   ``'reference'``    ``'boozer'``: ``start.dat`` is in Boozer
-                                               coordinates
-``gpu_compact_init``        ``.false.``        compact initializer; needs a Boozer chartmap
-                                               and ``gpu_start_coordinates = 'boozer'``
-``gpu_particle_profile``    ``''``             CSV with start/end state, field evaluations,
-                                               loss step and loss time (s) per marker
+``gpu_method``              ``'auto'``         ``'midpoint'`` or ``'rk4'``; ``'auto'``
+                                               is ``'midpoint'``, or ``'rk4'`` with
+                                               ``integ_coords = 5``
+``gpu_num_devices``         ``1``              GPUs per process, ``0`` for all visible
+                                               ones
 ==========================  =================  ==========================================
 
-Early stop
-----------
+Every marker runs with ``npoiper2`` steps on the quintic splines of the CPU field,
+evaluated in single precision. The vector registers of the CPU, CUDA and Metal run the
+same steps, which ``gen/generate_orbit_systems.f90`` writes for all three from one
+program. A trace that serves an optimisation can stop early, see
+:doc:`/model/extensions`.
 
-After each segment SIMPLE evaluates :math:`L = N^{-1}\sum_{\text{lost } i}
-e^{-t_i/\tau_L}`. When :math:`L >` ``gpu_maxloss``, tracing stops and the
-markers still in the plasma are written as confined to ``trace_time`` (exit
-code 0). The log line ``observed until`` gives the time actually traced.
-For loss fractions over the full ``trace_time``, set ``gpu_maxloss = 1``,
-which :math:`L \le 1` never exceeds. The stop rule is in
-``src/simple_cuda_native_rk54.cu``.
+Several GPUs
+------------
 
-The run writes the usual :doc:`outputs`. With ``gpu_maxloss = 1`` it uses
-``gpu_num_devices`` GPUs (``0``: all visible), one host thread per GPU, with
-the markers dealt to them in turn; the output equals that of one GPU. A
-smaller threshold is decided per GPU for its own markers, so such a run uses
-one GPU. An MPI build also splits the markers over ranks
-(:doc:`/hpc/index`). Tests (with CUDA): ``test_cuda_native_rk54``,
-``test_cuda_native_bridge``; with two GPUs: ``test_gpu_two_devices``.
+``gpu_num_devices`` GPUs share the markers of a process, and the output equals that of
+one GPU. An MPI build also splits the markers over ranks (:doc:`/hpc/index`).
 
-Fixed-step methods
-------------------
-
-With ``gpu_landreman = .false.`` every marker runs for the whole
-``trace_time`` with ``npoiper2`` steps of the midpoint rule or RK4 on the quintic splines of
-the CPU field, evaluated in single precision. The vector registers of the CPU, CUDA and
-Metal run the same steps, which ``gen/generate_orbit_systems.f90`` writes for all three
-from one program.
+Tests
+-----
 
 The tests ``test_gpu_midpoint_*`` and ``test_gpu_rk4_*`` compare them with the
 double-precision step of the CPU.

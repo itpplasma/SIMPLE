@@ -1284,9 +1284,18 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
             PROCESSORS 4
             ENVIRONMENT "OMP_NUM_THREADS=4"
             TIMEOUT 600)
+        add_test(NAME test_loss_limit_${PATH_NAME}
+            COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/test_loss_limit.py
+                $<TARGET_FILE:simple.x> ${WOUT_FILE} ${PATH_NAME})
+        set_tests_properties(test_loss_limit_${PATH_NAME} PROPERTIES
+            LABELS "integration;python"
+            PROCESSORS 4
+            ENVIRONMENT "OMP_NUM_THREADS=4"
+            TIMEOUT 600)
     endforeach()
     if(SIMPLE_ENABLE_CUDA OR SIMPLE_ENABLE_METAL)
-        set_tests_properties(test_energy_drift_gpu PROPERTIES
+        set_tests_properties(test_energy_drift_gpu test_loss_limit_gpu PROPERTIES
             LABELS "gpu;python"
             RESOURCE_LOCK gpu)
     endif()
@@ -1374,7 +1383,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
     set_tests_properties(test_e2e_boozer_chartmap PROPERTIES
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         LABELS "slow;plot;python"
-        ENVIRONMENT "SIMPLE_BOOZER_CASES=QA"
+        ENVIRONMENT "SIMPLE_BOOZER_CASES=QA;SIMPLE_BUILD_DIR=${CMAKE_BINARY_DIR}"
         TIMEOUT 7200)
 
     # booz_xform -> Boozer chartmap converter: spectral reference, golden
@@ -1385,6 +1394,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
                 ${CMAKE_CURRENT_SOURCE_DIR}/test_booz_xform_chartmap.py)
         set_tests_properties(test_booz_xform_chartmap PROPERTIES
             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+            ENVIRONMENT "SIMPLE_BUILD_DIR=${CMAKE_BINARY_DIR}"
             LABELS "slow;python"
             TIMEOUT 7200)
     endif()
@@ -1602,43 +1612,6 @@ set_tests_properties(test_batch_splines PROPERTIES
 )
 
 if(SIMPLE_ENABLE_CUDA)
-    add_executable(test_cuda_firm_rk54.x test_cuda_firm_rk54.cu)
-    # Replace directory-wide Fortran I/O links: this C++/CUDA oracle only
-    # exercises the standalone CUDA C ABI.
-    set_property(TARGET test_cuda_firm_rk54.x PROPERTY
-        LINK_LIBRARIES simple_cuda_firm_rk54)
-    set_property(TARGET test_cuda_firm_rk54.x PROPERTY LINK_OPTIONS "")
-    add_test(NAME test_cuda_firm_rk54 COMMAND test_cuda_firm_rk54.x)
-    set_tests_properties(test_cuda_firm_rk54 PROPERTIES
-        LABELS "unit;gpu;cuda"
-        TIMEOUT 120)
-
-    add_executable(test_cuda_native_rk54.x test_cuda_native_rk54.cu)
-    set_property(TARGET test_cuda_native_rk54.x PROPERTY
-        LINK_LIBRARIES simple_cuda_native_rk54)
-    set_property(TARGET test_cuda_native_rk54.x PROPERTY LINK_OPTIONS "")
-    add_test(NAME test_cuda_native_rk54 COMMAND test_cuda_native_rk54.x)
-    set_tests_properties(test_cuda_native_rk54 PROPERTIES
-        LABELS "unit;gpu;cuda"
-        TIMEOUT 120)
-
-    add_executable(test_cuda_native_bridge.x test_cuda_native_bridge.f90)
-    target_link_libraries(test_cuda_native_bridge.x simple)
-    add_test(NAME test_cuda_native_bridge COMMAND test_cuda_native_bridge.x)
-    set_tests_properties(test_cuda_native_bridge PROPERTIES
-        LABELS "unit;gpu;cuda"
-        TIMEOUT 120)
-
-    # #569: a VMEC field on the native CUDA path matches the CPU marker by marker.
-    add_test(NAME test_cuda_native_vmec
-        COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/test_cuda_native_vmec.py
-            $<TARGET_FILE:simple.x> ${WOUT_FILE}
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(test_cuda_native_vmec PROPERTIES
-        LABELS "integration;gpu;cuda"
-        TIMEOUT 600)
-
     if(TARGET generate_test_boozer_chartmap.x)
         add_test(NAME test_cuda_chartmap
             COMMAND ${Python3_EXECUTABLE}
@@ -1651,16 +1624,6 @@ if(SIMPLE_ENABLE_CUDA)
             TIMEOUT 200
             FIXTURES_REQUIRED boozer_chartmap_test_data)
     endif()
-
-    # One OpenMP thread for two devices must still trace both particle
-    # shares; a host with one visible device skips the test.
-    add_test(NAME test_cuda_native_bridge_thread_limit
-        COMMAND test_cuda_native_bridge.x)
-    set_tests_properties(test_cuda_native_bridge_thread_limit PROPERTIES
-        LABELS "unit;gpu;cuda"
-        ENVIRONMENT "OMP_THREAD_LIMIT=1"
-        SKIP_REGULAR_EXPRESSION "native CUDA devices = 1[^0-9]"
-        TIMEOUT 120)
 endif()
 
 if(SIMPLE_ENABLE_MPI)

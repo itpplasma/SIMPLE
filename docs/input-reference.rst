@@ -301,72 +301,24 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``'auto'``
      -
-   * - ``gpu_start_coordinates``
-     - ``character(len=16)``
-     - ``default``
-     - ``scalar``
-     - ``'reference'``
-     -
-   * - ``gpu_landreman``
-     - ``logical``
-     - ``default``
-     - ``scalar``
-     - ``.false.``
-     -
-   * - ``gpu_compact_init``
-     - ``logical``
-     - ``default``
-     - ``scalar``
-     - ``.false.``
-     -
-   * - ``gpu_work_order``
-     - ``logical``
-     - ``default``
-     - ``scalar``
-     - ``.true.``
-     -
    * - ``gpu_num_devices``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1``
      - GPUs per process; 0 = every visible GPU
-   * - ``gpu_t_block``
-     - ``real``
-     - ``dp``
-     - ``scalar``
-     - ``1.0d-3``
-     -
-   * - ``gpu_loss_tau``
+   * - ``loss_tau``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.1d0``
-     -
-   * - ``gpu_maxloss``
+     - The trace stops once the sum of exp(-t/loss_tau) over the losses, divided by the number of markers, exceeds max_weighted_loss (arXiv:2606.19523). It never does for 1.
+   * - ``max_weighted_loss``
      - ``real``
      - ``dp``
      - ``scalar``
-     - ``0.02d0``
-     -
-   * - ``gpu_min_timestep``
-     - ``real``
-     - ``dp``
-     - ``scalar``
-     - ``1.0d-10``
-     -
-   * - ``gpu_pilot_fraction``
-     - ``real``
-     - ``dp``
-     - ``scalar``
-     - ``0.04d0``
-     -
-   * - ``gpu_particle_profile``
-     - ``character(len=1000)``
-     - ``default``
-     - ``scalar``
-     - ``''``
-     -
+     - ``1.0d0``
+     - The trace stops once the sum of exp(-t/loss_tau) over the losses, divided by the number of markers, exceeds max_weighted_loss (arXiv:2606.19523). It never does for 1.
    * - ``symplectic_newton_warning_mode``
      - ``logical``
      - ``default``

@@ -115,21 +115,21 @@ per-volume field (RK45 with located sheet crossings), and returns beyond
 derives why fixed-:math:`\mu` guiding-centre maps across a sheet are invalid
 (:doc:`/development/design-notes`).
 
-GPU loss objective
-------------------
+Loss objective
+--------------
 
-The CUDA backend (:doc:`/user-guide/gpu`) traces guiding-centre orbits in
-Boozer coordinates in segments of ``gpu_t_block`` and after each segment
-evaluates
+Optimisations minimise the losses weighted with their time, after Landreman et al. (2026),
 
 .. math::
 
-   W = \frac1N\sum_{i\ \text{lost}} e^{-t_i/\tau_\text{loss}}, \qquad
-   \tau_\text{loss} = \texttt{gpu\_loss\_tau},
+   W = \frac1N\sum_{i\ \text{lost}} e^{-t_i/\tau}, \qquad
+   \tau = \texttt{loss\_tau}.
 
-stopping when :math:`W > \texttt{gpu\_maxloss}`
-(``src/simple_cuda_native_rk54.cu``). This follows the objective of Landreman
-et al. (2026).
+:math:`W` grows with every loss, so a trace that exceeds ``max_weighted_loss`` can stop
+before ``trace_time``: the configuration is worse than the limit whatever the other
+markers do. With ``max_weighted_loss < 1`` SIMPLE stops all markers then and prints
+:math:`W`, on the CPU and on the GPU, in all coordinates and with all methods.
+``max_weighted_loss = 1``, the default, traces every marker to its end.
 
 References
 ----------
