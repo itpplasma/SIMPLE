@@ -4,7 +4,7 @@ program test_profiles
     use simple_profiles
     use collis_alp
     use params, only: facE_al, particle_energy_eV, resolve_particle_energy, &
-                      deterministic, ran_seed, reset_seed_if_deterministic
+                      deterministic, ran_seed, reset_seed
     implicit none
 
     logical :: all_passed
@@ -53,7 +53,7 @@ contains
         print *, 'Testing deterministic per-particle random streams...'
         deterministic = .true.
         ran_seed = 314159
-        call reset_seed_if_deterministic
+        call reset_seed
         call random_seed(size=seedsize)
         allocate (legacy_seed(seedsize))
         call random_seed(get=legacy_seed)
@@ -62,11 +62,11 @@ contains
             passed = .false.
             nfail = nfail + 1
         end if
-        call reset_seed_if_deterministic(17)
+        call reset_seed(17)
         call random_number(first)
-        call reset_seed_if_deterministic(17)
+        call reset_seed(17)
         call random_number(replay)
-        call reset_seed_if_deterministic(18)
+        call reset_seed(18)
         call random_number(other)
         if (any(first /= replay) .or. all(first == other)) then
             print *, '  FAIL: particle streams do not replay/separate'

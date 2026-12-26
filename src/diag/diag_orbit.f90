@@ -5,7 +5,7 @@ module diag_orbit
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
 use params, only: dtaumin, ntestpart, ntimstep, ntau, zstart, &
-    special_ants_file, reuse_batch, num_surf, sbeg, integmode, relerr, reset_seed_if_deterministic
+           special_ants_file, reuse_batch, num_surf, sbeg, integmode, relerr, reset_seed
     use field_can_mod, only: field_can_t, get_val, eval_field => evaluate, ref_to_integ
     use field_can_base, only: n_field_evaluations, n_field_evaluations_d2
     use orbit_symplectic_base, only: symplectic_integrator_t, SYMPLECTIC_STEP_OK
@@ -43,7 +43,7 @@ contains
 
         ! CRITICAL: Follow simple_main.f90 trace_orbit EXACTLY
         ! 1. Reset random seed if deterministic
-        call reset_seed_if_deterministic
+        call reset_seed
 
         ! 2. Get particle coordinates and transform ref -> integ (CRITICAL STEP MISSING!)
         call ref_to_integ(zstart(1:3, particle_number), z(1:3))

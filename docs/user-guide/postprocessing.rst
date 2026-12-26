@@ -55,8 +55,7 @@ Classes, wall hits, Poincaré sections
    toroidal positions combined, in ``cart_units``. Colour is
    :math:`E/E_0 = (v/v_0)^2` from ``zend`` (default) or
    ``wall_hit_cos_incidence`` (``--color incidence``; 0 grazing, 1 normal).
-   Needs ``results.nc`` from a run with ``wall_input`` and
-   ``output_results_netcdf = .true.``; LCFS losses have no wall footprint.
+   Needs ``results.nc`` from a run with ``wall_input``; LCFS losses have no wall footprint.
 ``poincare``
    R–Z field-line sections from the ``poincare_vol<N>.dat`` files of
    ``spectre_poincare.x``, coloured by the volume-local :math:`s`.

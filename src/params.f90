@@ -236,13 +236,15 @@ module params
     real(dp) :: radial_electric_potential_slope = 0.0_dp
 
     logical :: debug = .False.
-    logical :: output_results_netcdf = .False.
+    logical :: output_results_netcdf = .True.
     logical :: restart = .False.
     integer :: ierr
 
     integer :: batch_size = 2000000000  ! Initialize large so batch mode is not default
     integer :: particle_index_offset = 0
     integer :: ran_seed = 42
+    !> Seed of a run without `deterministic`, new in every run and kept in results.nc.
+    integer, protected :: drawn_seed = 42
     integer :: num_surf = 1
     logical :: reuse_batch = .False.
     integer, dimension(:), allocatable :: idx
@@ -447,7 +449,8 @@ contains
         collision_scheme = to_lower(trim(collision_scheme))
         collision_noise = to_lower(trim(collision_noise))
 
-        call reset_seed_if_deterministic
+        if (.not. deterministic) call draw_seed
+        call reset_seed
 
         if (integmode > 0 .and. symplectic_newton_warning_mode) then
             print *, 'WARNING: symplectic integrators accept bounded Newton ', &
@@ -1041,32 +1044,69 @@ contains
         classification_enabled = (ntcut > 0) .or. class_plot .or. fast_class
     end function classification_enabled
 
-    subroutine reset_seed_if_deterministic(stream_id)
-        ! for run with fixed random seed
+    subroutine draw_seed
+        use simple_mpi, only: mpi_broadcast_r64
+        real(dp) :: draw(1)
+
+        call random_number(draw)
+        call mpi_broadcast_r64(draw, 1)
+        drawn_seed = int(draw(1)*huge(drawn_seed))
+    end subroutine draw_seed
+
+    !> Seed of the random streams of this run.
+    integer function run_seed()
+        run_seed = merge(ran_seed, drawn_seed, deterministic)
+    end function run_seed
+
+    !> Start the random stream of the run, or that of a marker, which thus does not
+    !> depend on the threads.
+    subroutine reset_seed(stream_id)
         integer, intent(in), optional :: stream_id
-        integer :: seedsize, i, stream
+        integer :: seedsize, i
         integer, allocatable :: seed(:)
         integer(int64) :: state
         integer(int64), parameter :: modulus = 2147483647_int64
 
-        if (deterministic) then
-            call random_seed(size=seedsize)
-            if (.not. allocated(seed)) allocate (seed(seedsize))
-            if (.not. present(stream_id)) then
-                seed = ran_seed
-                call random_seed(put=seed)
-                return
-            end if
-            stream = stream_id
-            state = modulo(int(ran_seed, int64) + 104729_int64*int(stream, int64), &
-                           modulus - 1_int64) + 1_int64
-            do i = 1, seedsize
-                state = modulo(48271_int64*state + 7919_int64*int(i, int64), &
-                               modulus - 1_int64) + 1_int64
-                seed(i) = int(state)
-            end do
+        call random_seed(size=seedsize)
+        allocate (seed(seedsize))
+        if (.not. present(stream_id)) then
+            seed = run_seed()
             call random_seed(put=seed)
+            return
         end if
-    end subroutine reset_seed_if_deterministic
+        state = modulo(int(run_seed(), int64) + 104729_int64*int(stream_id, int64), &
+                       modulus - 1_int64) + 1_int64
+        do i = 1, seedsize
+            state = modulo(48271_int64*state + 7919_int64*int(i, int64), &
+                           modulus - 1_int64) + 1_int64
+            seed(i) = int(state)
+        end do
+        call random_seed(put=seed)
+    end subroutine reset_seed
+
+    !> The &config group with the current values, from which the same markers take the
+    !> same steps and collisions again.
+    function resolved_config() result(text)
+        use orbit_symplectic_base, only: RK4
+        use util, only: text_of_unit, without_fill
+        character(:), allocatable :: text
+        integer :: unit, input_integmode, input_seed
+        logical :: input_deterministic
+
+        input_integmode = integmode
+        input_seed = ran_seed
+        input_deterministic = deterministic
+        if (gc_rk4_general) integmode = RK4
+        ran_seed = run_seed()
+        deterministic = .true.
+        open (newunit=unit, status='scratch', delim='apostrophe')
+        write (unit, nml=config)
+        rewind (unit)
+        text = without_fill(text_of_unit(unit))
+        close (unit)
+        integmode = input_integmode
+        ran_seed = input_seed
+        deterministic = input_deterministic
+    end function resolved_config
 
 end module params

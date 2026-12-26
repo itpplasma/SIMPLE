@@ -32,7 +32,7 @@ module simple_main
                    fast_class, generate_start_only, ntcut, iclass, bmin, bmax, zstart, &
                       zend, trap_par, perp_inv, class_scores, sbeg, ntimstep, &
                       should_skip, &
-                      reset_seed_if_deterministic, particle_stream_id, &
+                      reset_seed, particle_stream_id, &
                       classification_enabled, field_input, &
                       isw_field_type, reuse_batch, &
                       max_consecutive_warning_holds, &
@@ -178,7 +178,7 @@ contains
         character(256) :: config_file
         type(tracer_t) :: norb
 
-        print '(A,A)', 'SIMPLE version ', simple_version
+        print '(A,A)', 'SIMPLE version ', simple_version()
         call init_timer()
 
         if (command_argument_count() == 0) then
@@ -196,7 +196,7 @@ contains
         call init_run(norb)
         call init_sampling_field
         call sample_start
-        ! Ranks that sampled with their own random state trace root's markers.
+        ! Different processors may round the start points differently.
         if (mpi_ranks > 1) call mpi_broadcast_r64(zstart, size(zstart))
         if (generate_start_only) stop 'stopping after generating start.dat'
         call init_tracing_field
@@ -256,11 +256,13 @@ contains
     !> Read and validate a simple.in file, including its &profiles group.
     subroutine load_config(config_file)
         use params, only: read_config
+        use run_record, only: record_config_file
         use timing, only: print_phase_time
 
         character(*), intent(in) :: config_file
 
         call read_config(config_file)
+        call record_config_file(config_file)
         call validate_orbit_model_config
         call validate_skipped_physics
         call validate_restart_starts
@@ -274,10 +276,12 @@ contains
     !> Load the field and derive run parameters from the current &config values.
     subroutine init_run(norb)
         use params, only: netcdffile, ns_s, ns_tp, multharm, params_init
+        use run_record, only: record_input_files
         use timing, only: print_phase_time
 
         type(tracer_t), intent(inout) :: norb
 
+        call record_input_files
         call init_field(norb, netcdffile, ns_s, ns_tp, multharm, integmode)
         call print_phase_time('Field initialization completed')
         call params_init
@@ -680,6 +684,7 @@ contains
         chart_boundary_kind_effective = 'lcfs'
         invariant_edge_radius = 1.0_dp
         ! Drop a chart left by a previous library run; canonical fields set their own.
+        if (allocated(ref_coords)) deallocate (ref_coords)
         call set_refcoords_transform(.false.)
 
         ! Check if field_input is a Boozer chartmap or SPECTRE file (no VMEC needed)
@@ -1248,6 +1253,7 @@ contains
         use orbit_symplectic_base, only: sympl_rmax
         use orbit_tracer, only: orbit_tracer_t, create_gc_tracer, trace_on_lanes, lanes
         use orbit_fo_tracer, only: create_fo_tracer
+        use run_record, only: tracing_path
         type(tracer_t), intent(in) :: norb
         logical, intent(out) :: traced
         type(orbit_tracer_t), target :: tracer
@@ -1265,8 +1271,10 @@ contains
         last_started = mpi_rank + 1 - mpi_ranks
         allocate (confined_until(ntimstep, 2), source=0)
         if (trim(gpu_mode) == 'production') then
+            tracing_path = gpu_backend
             call trace_on_devices(tracer, norb)
         else
+            tracing_path = 'vector'
             print '(a,i0,a)', ' Tracing ', lanes, ' markers per thread at once'
             !$omp parallel private(worker)
             call allocate_worker(worker, norb, lanes)
@@ -1301,6 +1309,7 @@ contains
         use orbit_tracer, only: orbit_tracer_t
 #ifdef SIMPLE_ENABLE_GPU
         use orbit_tracer, only: trace_on_device
+        use run_record, only: devices_in_use
 #endif
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
         use cuda_devices, only: device_count, select_device
@@ -1320,6 +1329,7 @@ contains
         threads = 1
 !$      threads = max(1, omp_get_max_threads()/ndev)
 !$      if (ndev > 1) call omp_set_max_active_levels(2)
+        devices_in_use = ndev
         slots = (min((markers - 1)/ndev + 1, MAX_MARKERS) - 1)/threads + 1
         !$omp parallel num_threads(ndev) if(ndev > 1) default(shared) &
         !$omp&   private(worker, dev, first, team, i, ierr)
@@ -1698,7 +1708,7 @@ contains
             end if
 #endif
 
-            if (swcoll) call reset_seed_if_deterministic(particle_stream_id(i))
+            if (swcoll) call reset_seed(particle_stream_id(i))
             call trace_orbit_with_classifiers(norb, i, class_result)
 
             ! Store classification flags in params arrays
@@ -1797,18 +1807,12 @@ contains
     !> The collisions act after every collision_interval steps, by default 16 times per
     !> field period and thus often against the structure of the field.
     subroutine set_collision_interval
-      use params, only: collision_interval, collision_scheme, deterministic, npoiper2, &
-                          ran_seed
-        real(dp) :: u
+        use params, only: collision_interval, collision_scheme, npoiper2, run_seed
 
         collisions_of_s%interval = collision_interval
         if (collision_interval == 0) collisions_of_s%interval = max(1, npoiper2/16)
         if (trim(collision_scheme) == 'euler') collisions_of_s%interval = 1
-        collisions_of_s%seed = ran_seed
-        if (.not. deterministic) then
-            call random_number(u)
-            collisions_of_s%seed = int(u*2.0_dp**53, c_int64_t)
-        end if
+        collisions_of_s%seed = run_seed()
     end subroutine set_collision_interval
 
     !> True after the step number `steps` of a marker if its collisions follow.
@@ -1958,7 +1962,7 @@ contains
         !> TEST field uses (r, theta, phi) coordinates with B0=1, R0=1, a=0.5, iota=1.
         !> bmod = B0 * (1 - r/R0 * cos(theta))
         use params, only: ntestpart, sbeg, bmod00, bmin, bmax, zstart, &
-                          reset_seed_if_deterministic
+                          reset_seed
 
         real(dp), parameter :: B0 = 1.0d0, R0 = 1.0d0, a = 0.5d0
         real(dp) :: r_start, tmp_rand
@@ -1978,7 +1982,7 @@ contains
 
         print *, 'TEST field: bmod00 = ', bmod00, 'bmin = ', bmin, 'bmax = ', bmax
 
-        call reset_seed_if_deterministic
+        call reset_seed
 
         ! Sample particles uniformly in (theta, phi) at fixed r
         do ipart = 1, ntestpart
@@ -2027,6 +2031,10 @@ contains
     end function needs_bminmax_cache
 
     subroutine init_counters
+        use run_record, only: tracing_path, devices_in_use
+
+        tracing_path = 'scalar'
+        devices_in_use = 0
         icounter = 0 ! evaluation counter
         kpart = 0
 
@@ -2343,7 +2351,7 @@ contains
             orbit_times = quiet_nan()
         end if
 
-        if (swcoll) call reset_seed_if_deterministic(particle_stream_id(ipart))
+        if (swcoll) call reset_seed(particle_stream_id(ipart))
 
         if (classification_enabled()) then
             call trace_orbit_with_classifiers(anorb, ipart, class_result)

@@ -55,6 +55,7 @@ contains
             canonical_grid_nr, canonical_grid_ntheta, &
             canonical_grid_nphi, canonical_ode_relerr, &
             ntimstep, startmode, num_surf, sbeg, &
+                          particle_index_offset, particle_stream_id, &
             contr_pp, notrace_passing, &
             isw_field_type, swcoll, deterministic, ran_seed, &
             max_consecutive_warning_holds, &
@@ -73,7 +74,7 @@ contains
         use chartmap_metadata, only: chartmap_metadata_t, read_chartmap_metadata
         use libneo_coordinates, only: chartmap_coordinate_system_t
         use reference_coordinates, only: ref_coords
-        use version, only: simple_version
+        use run_record, only: write_run_record
         use diag_counters, only: N_EVENT, diag_counters_total, event_name
         use orbit_symplectic_base, only: symplectic_newton_warning_factor, &
             symplectic_spectre_newton_warning_factor
@@ -91,7 +92,7 @@ contains
         integer :: var_iclass, var_class_lost, var_wall_hit, var_wall_hit_cart
         integer :: var_wall_hit_normal_cart, var_wall_hit_cos_incidence
         integer :: var_wall_hit_angle_rad, var_wall_hit_triangle
-        integer :: i, nvars, var_energy, var_weight
+        integer :: i, nvars, var_energy, var_weight, var_stream
         integer :: dim_profile, dim_column, var_profile
         real(dp), allocatable :: kinetic_energy(:), weights(:), profile_table(:, :)
         character(:), allocatable :: profile_configuration
@@ -148,14 +149,18 @@ contains
 
         coord_type = 'vmec'
         cart_units = 'cm'
-        select type (ref_coords)
-        class is (chartmap_coordinate_system_t)
-            coord_type = 'chartmap'
-            call read_chartmap_metadata(coord_input, meta)
-            cart_units = meta%cart_units
-        class default
-            continue
-        end select
+        if (allocated(ref_coords)) then
+            select type (ref_coords)
+            class is (chartmap_coordinate_system_t)
+                coord_type = 'chartmap'
+                call read_chartmap_metadata(coord_input, meta)
+                cart_units = meta%cart_units
+            class default
+                continue
+            end select
+        else
+            coord_type = 'none'
+        end if
 
         ! Create file
         status = nf90_create(filename, nf90_netcdf4, ncid)
@@ -355,6 +360,13 @@ contains
             'Final kinetic energy = particle_energy_eV*zend(p)^2; '// &
             'select wall_hit=1 and orbit_exit_code=2 for impacts')
         call check_nc(status, 'energy description')
+        status = nf90_def_var(ncid, 'particle_stream_id', nf90_int, &
+                              [dim_particle], var_stream)
+        call check_nc(status, 'def_var particle_stream_id')
+        status = nf90_put_att(ncid, var_stream, 'description', &
+                          'particle_index_offset + row of the marker in start.dat; '// &
+                              'selects its random numbers')
+        call check_nc(status, 'put_att particle_stream_id description')
         status = nf90_def_var(ncid, 'marker_weight', nf90_double, &
             [dim_particle], var_weight)
         call check_nc(status, 'def_var marker_weight')
@@ -388,7 +400,7 @@ contains
             call check_nc(status, 'profile table columns')
         end if
         status = nf90_put_att(ncid, nf90_global, 'results_schema_version', &
-            '1.1')
+                              '1.2')
         call check_nc(status, 'put_att results_schema_version')
         status = nf90_put_att(ncid, nf90_global, 'cartesian_frame', &
             'Right-handed Cartesian frame shared with field/chart and wall mesh')
@@ -422,9 +434,7 @@ contains
         status = nf90_put_att(ncid, nf90_global, 'title', &
             'SIMPLE particle tracing results')
         call check_nc(status, 'put_att title')
-        status = nf90_put_att(ncid, nf90_global, 'simple_version', &
-            trim(simple_version))
-        call check_nc(status, 'put_att simple_version')
+        call write_run_record(ncid)
         status = nf90_put_att(ncid, nf90_global, 'cart_units', trim(cart_units))
         call check_nc(status, 'put_att cart_units')
         status = nf90_put_att(ncid, nf90_global, 'created', trim(timestamp))
@@ -506,6 +516,9 @@ contains
         call check_nc(status, 'put_att ntimstep')
         status = nf90_put_att(ncid, nf90_global, 'startmode', startmode)
         call check_nc(status, 'put_att startmode')
+        status = nf90_put_att(ncid, nf90_global, 'particle_index_offset', &
+                              particle_index_offset)
+        call check_nc(status, 'put_att particle_index_offset')
         status = nf90_put_att(ncid, nf90_global, 'num_surf', num_surf)
         call check_nc(status, 'put_att num_surf')
         status = nf90_put_att(ncid, nf90_global, 'sbeg', sbeg)
@@ -593,6 +606,9 @@ contains
 
         status = nf90_put_var(ncid, var_energy, kinetic_energy)
         call check_nc(status, 'put energy')
+        status = nf90_put_var(ncid, var_stream, &
+                              [(particle_stream_id(i), i=1, ntestpart)])
+        call check_nc(status, 'put particle_stream_id')
         status = nf90_put_var(ncid, var_weight, weights)
         call check_nc(status, 'put weights')
         if (size(profile_table, 2) > 0) then
@@ -653,6 +669,7 @@ contains
         !> This avoids round-trip coordinate conversion errors when from_cart
         !> fails in ill-conditioned chartmap regions.
 
+        use finite_check, only: quiet_nan
         use params, only: ntestpart, zstart, zend, wall_hit, wall_hit_cart
         use reference_coordinates, only: ref_coords
 
@@ -661,10 +678,11 @@ contains
         integer :: i
         logical :: zend_is_zero
 
+        ! The analytic test field and SPECTRE files come without a reference chart.
         if (.not. allocated(ref_coords)) then
-            print *, 'ERROR: ref_coords not allocated - cannot compute Cartesian'
-            print *, 'This indicates init_reference_coordinates was not called'
-            error stop 'NetCDF results output requires initialized coordinate system'
+            xstart_cart = quiet_nan()
+            xend_cart = quiet_nan()
+            return
         end if
 
         do i = 1, ntestpart

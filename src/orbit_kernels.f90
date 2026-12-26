@@ -11,7 +11,7 @@ module orbit_kernels
     implicit none
     private
 
-    public :: best_kernels, collide_marker, collide_vector
+    public :: best_kernels, kernel_instruction_set, collide_marker, collide_vector
 
     interface
         integer(c_int) function simple_cpu_isa() bind(c, name='simple_cpu_isa')
@@ -39,6 +39,17 @@ contains
             k = kernels_of_baseline(kind, pauli)
         end select
     end function best_kernels
+
+    !> Instruction set of the kernels that best_kernels takes.
+    function kernel_instruction_set() result(name)
+        character(:), allocatable :: name
+
+        name = 'baseline'
+#ifdef SIMPLE_SIMD_X86
+        if (simple_cpu_isa() == 1) name = 'avx2'
+        if (simple_cpu_isa() == 2) name = 'avx512'
+#endif
+    end function kernel_instruction_set
 
     !> Collisions number `index` of the marker `id` over the path length tau at the radius
     !> x of the table, for the speed p over that at birth and its part par along the field.
