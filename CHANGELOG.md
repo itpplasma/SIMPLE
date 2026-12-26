@@ -10,6 +10,7 @@ results or differ by rounding, below 1e-10 in s for orbits that do not amplify i
 
 | Commit | Change | Effect | Previous behaviour |
 |---|---|---|---|
+| [#917](https://github.com/itpplasma/SIMPLE/pull/917) | `results.nc` is written by default and holds all settings, checksums and revisions. `tools/repeat_run.py` repeats a run from it | Without `deterministic` the run draws one seed for all random streams, so collisions do not depend on the threads. With it nothing changes | `output_results_netcdf = .false.` |
 | [9220ad0d](https://github.com/itpplasma/SIMPLE/commit/9220ad0d) (#909) | The guiding-centre tables of coil fields on a chart are finite on the axis | Since 7fc8a12c every marker with `isw_field_type = 5` in such a field stopped at its first step with exit code 104 | none, defect |
 | [2704f9fb](https://github.com/itpplasma/SIMPLE/commit/2704f9fb) (#908) | Measured masses for `n_d = 2, 3, 4` instead of whole multiples of the proton mass | The 3.5 MeV alpha was 0.69 % too heavy, its step in gyroradius 0.34 % too large. Of 1024 alphas, 27 had another fate in W7-X after 1 ms than in ESSOS, now 6 | `n_d = 4.0001` |
 | [ccecc875](https://github.com/itpplasma/SIMPLE/commit/ccecc875) (#905) | All kernels are generated with one FortSym revision | Rounding. The scalar path is up to 8 % faster | none |
