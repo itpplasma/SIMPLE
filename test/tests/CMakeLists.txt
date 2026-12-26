@@ -1102,6 +1102,18 @@ foreach(case field rk full_orbit gpu)
         PASS_REGULAR_EXPRESSION "radial_electric_potential_slope (requires|is not)")
 endforeach()
 
+add_executable(test_collision_config.x test_collision_config.f90)
+target_link_libraries(test_collision_config.x simple)
+foreach(case defaults no_collisions density temperature)
+    add_test(NAME test_collision_config_${case}
+        COMMAND test_collision_config.x ${case})
+    set_tests_properties(test_collision_config_${case} PROPERTIES LABELS "unit")
+endforeach()
+foreach(case density temperature)
+    set_tests_properties(test_collision_config_${case} PROPERTIES
+        PASS_REGULAR_EXPRESSION "tempe have no effect")
+endforeach()
+
 # Unit tests for refactored modules
 add_executable(test_stencil_utils.x test_stencil_utils.f90)
 target_link_libraries(test_stencil_utils.x simple)
