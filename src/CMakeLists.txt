@@ -177,7 +177,6 @@ list(APPEND SOURCES
     endforeach()
 
     add_library (simple STATIC ${SOURCES})
-    target_compile_features(simple PRIVATE cxx_std_17)
 
     # The automatic arrays of the Newton kernels hold a few dozen doubles; keep
     # them off the heap. Not global, since larger automatic arrays elsewhere

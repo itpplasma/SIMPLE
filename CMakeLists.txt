@@ -6,12 +6,14 @@ set(CMAKE_DISABLE_IN_SOURCE_BUILD ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)
 
-project (SIMPLE)
-enable_language(C CXX Fortran)
+project (SIMPLE LANGUAGES C Fortran)
 include(${PROJECT_SOURCE_DIR}/cmake/ItpDeps.cmake)
 
 # Optional: enable CGAL-based STL wall intersection support.
 option(SIMPLE_ENABLE_CGAL "Enable CGAL STL wall intersection support" OFF)
+if(SIMPLE_ENABLE_CGAL)
+    enable_language(CXX)
+endif()
 
 # Get version from git describe (format: v1.5.2-42-g62fed6e[-dirty])
 execute_process(
