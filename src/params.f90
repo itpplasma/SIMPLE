@@ -57,7 +57,6 @@ module params
     ! axis-local core after all recovery methods are exhausted. It is not a
     ! physical loss and is conservatively counted confined, with the distinct
     ! code retained for auditability.
-    integer, parameter :: ORBIT_EXIT_NUMERICAL_CONFINED = 4
     ! A collisional marker whose kinetic energy fell below
     ! thermal_stop_factor times the local main-ion temperature. It has joined
     ! the thermal population and is counted confined, not lost.

@@ -13,8 +13,8 @@ program test_field_can_albert_coils_diagnostic
     use simple_main, only: init_field
     use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, &
         field_input
-    use field_can_albert, only: psi_inner, psi_outer, psi_of_x, Ath_norm, &
-        dpsi_dr_positive, r_of_xc, Aph_of_xc, hth_of_xc, hph_of_xc, Bmod_of_xc
+    use field_can_albert, only: rho_inner, rho_outer, rho_of_x, Ath_norm, &
+                                r_of_xc, Aph_of_xc, hth_of_xc, hph_of_xc, Bmod_of_xc
     use field_can_meiss, only: spl_field_batch, xmin, xmax, n_r, n_th, n_phi
     use interpolate, only: evaluate_batch_splines_3d
 
@@ -42,20 +42,19 @@ program test_field_can_albert_coils_diagnostic
     write(unit_id, '(A,3E24.16)') '# xmax:', xmax
     write(unit_id, '(A,3I8)') '# n_r, n_th, n_phi:', n_r, n_th, n_phi
     write(unit_id, '(A,E24.16)') '# Ath_norm:', Ath_norm
-    write(unit_id, '(A,E24.16)') '# psi_inner:', psi_inner
-    write(unit_id, '(A,E24.16)') '# psi_outer:', psi_outer
-    write(unit_id, '(A,L2)') '# dpsi_dr_positive:', dpsi_dr_positive
+    write (unit_id, '(A,E24.16)') '# rho_inner:', rho_inner
+    write (unit_id, '(A,E24.16)') '# rho_outer:', rho_outer
     write(unit_id, *)
 
-    write(unit_id, '(A)') '# psi_of_x at corners and center:'
-    write(unit_id, '(A,E24.16)') '# psi_of_x(1,1,1):', psi_of_x(1,1,1)
-    write(unit_id, '(A,E24.16)') '# psi_of_x(n_r,1,1):', psi_of_x(n_r,1,1)
+    write (unit_id, '(A)') '# rho_of_x at corners and center:'
+    write (unit_id, '(A,E24.16)') '# rho_of_x(1,1,1):', rho_of_x(1, 1, 1)
+    write (unit_id, '(A,E24.16)') '# rho_of_x(n_r,1,1):', rho_of_x(n_r, 1, 1)
     mid_th = n_th/2
     mid_phi = n_phi/2
-    write(unit_id, '(A,E24.16)') '# psi_of_x(1,n_th/2,n_phi/2):', &
-        psi_of_x(1,mid_th,mid_phi)
-    write(unit_id, '(A,E24.16)') '# psi_of_x(n_r,n_th/2,n_phi/2):', &
-        psi_of_x(n_r,mid_th,mid_phi)
+    write (unit_id, '(A,E24.16)') '# rho_of_x(1,n_th/2,n_phi/2):', &
+        rho_of_x(1, mid_th, mid_phi)
+    write (unit_id, '(A,E24.16)') '# rho_of_x(n_r,n_th/2,n_phi/2):', &
+        rho_of_x(n_r, mid_th, mid_phi)
     write(unit_id, *)
 
     mid_r = n_r/2

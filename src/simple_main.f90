@@ -6,7 +6,8 @@ module simple_main
     use timing, only: get_wtime
     use util, only: sqrt2, twopi
     use simple, only: init_vmec, init_sympl, init_fo, orbit_timestep_fo, &
-                      orbit_timestep_fo_bridge, reseed_sympl, tracer_t, ORBIT_FO_LOSS, &
+                      reseed_sympl, reseed_recovery_sympl, orbit_timestep_gc_sympl, &
+                      symplectic_recovery_coordinates, tracer_t, ORBIT_FO_LOSS, &
                       ORBIT_FO_NUMERICAL, full_orbit_position
     use diag_mod, only: icounter
     use collis_alp, only: loacol_alpha, stost, init_collision_profiles, &
@@ -45,7 +46,7 @@ module simple_main
                       gpu_mode, gpu_backend, gpu_method, &
                       loss_tau, max_weighted_loss, &
    ORBIT_GC, ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS, ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, &
-                   ORBIT_EXIT_WALL, ORBIT_EXIT_SKIPPED, ORBIT_EXIT_NUMERICAL_CONFINED, &
+                      ORBIT_EXIT_WALL, ORBIT_EXIT_SKIPPED, &
                       ORBIT_EXIT_STOPPED, &
                       ORBIT_EXIT_NUMERICAL_DOMAIN, &
                       ORBIT_EXIT_NUMERICAL_MAXITER, ORBIT_EXIT_NUMERICAL_LINEAR, &
@@ -63,8 +64,7 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
                       canonical_grid_nphi, canonical_ode_relerr
     use diag_counters, only: diag_counters_init, count_event, &
                 EVT_WARNING_STEP_SKIP, EVT_SYMPLECTIC_RK_RECOVERY, EVT_RECOVERY_STORM, &
-                             EVT_SYMPLECTIC_RESUME, EVT_TOROIDAL_REGULARIZATION, &
-                             EVT_AXIS_FO_BRIDGE, EVT_CPP_RESTART, EVT_LEFT_VECTOR_PATH
+                             EVT_CPP_RESTART, EVT_LEFT_VECTOR_PATH
     use progress_monitor, only: progress_init, progress_tick, progress_finalize
     use orbit_tracer, only: gc_marker_t, marker_source_t
     use restart_mod, only: particle_done, read_restart_data, restore_confined_counts
@@ -126,46 +126,10 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     integer, parameter :: INPUT_CHARTMAP = 3
     integer, parameter :: INPUT_VMECPP = 4
 
-    integer, parameter :: RK_RECOVERY_GENERIC = 1
-    integer, parameter :: RK_RECOVERY_AXIS = 2
-    integer, parameter :: RK_RECOVERY_EDGE = 3
-    real(dp), parameter :: RK_AXIS_ENTER = 0.1_dp
-    real(dp), parameter :: RK_AXIS_EXIT = 0.12_dp
-    real(dp), parameter :: FO_AXIS_ENTER = 0.02_dp
-    real(dp), parameter :: RK_EDGE_ENTER = 0.98_dp
     integer, parameter :: RK_RECOVERY_STEP_LIMIT = 10000
-    integer, parameter :: TOROIDAL_RECOVERY_STEP_LIMIT = 100000
-    integer, parameter :: RK_SAFE_STREAK_TO_RESUME = 256
-    real(dp), parameter :: RK_RECOVERY_AXIS_ENTER = 0.1_dp
-    real(dp), parameter :: NUMERICAL_CONFINED_S_MAX = 0.01_dp
-    ! Retry only a failed legacy axis solve with a smoother, still axis-local
-    ! Cartesian regularization. Successful release-era RK paths stay unchanged.
-    real(dp), parameter :: RK_RECOVERY_AXIS_FLOOR = 1.0e-3_dp
-    real(dp), parameter :: FO_BRIDGE_BSTAR_ENTER = 0.2_dp
-    real(dp), parameter :: RK_RECOVERY_BSTAR_EXIT = 0.3_dp
-    integer, parameter :: RECOVERY_STEP_STANDARD = 0
-    integer, parameter :: RECOVERY_STEP_AXIS = 1
-    integer, parameter :: RECOVERY_STEP_TOROIDAL = 2
-    integer, parameter :: RECOVERY_STEP_FULL_ORBIT = 3
     real(dp), parameter :: MOMENTUM_SANITY_FRACTION = 0.005_dp
     ! Wide enough for the energy oscillation of the first-order methods.
     real(dp), parameter :: SYMPLECTIC_JUMP_FRACTION = 0.2_dp
-    ! Of a midpoint step next to the axis. Two of them add up to
-    ! MOMENTUM_SANITY_FRACTION.
-    real(dp), parameter :: AXIS_JUMP_FRACTION = 0.0025_dp
-
-    type :: rk_recovery_state_t
-        logical :: active = .false.
-        logical :: has_momentum_reference = .false.
-        integer :: reason = RK_RECOVERY_GENERIC
-        integer :: steps = 0
-        integer :: safe_steps = 0
-        integer :: failures = 0
-        integer :: symplectic_steps = 0
-        real(dp) :: momentum_reference = 0.0_dp
-        ! Recoveries of this marker so far; survives the reset after resumption.
-        integer :: total_activations = 0
-    end type rk_recovery_state_t
 
     ! Collision operator, fixed by init_collisions from collision_model.
     integer, parameter :: COLLISIONS_FULL = 0, COLLISIONS_LORENTZ_NUSTAR = 1
@@ -201,161 +165,6 @@ contains
                                      abs(z(4) - expected_momentum) <= &
                       MOMENTUM_SANITY_FRACTION*max(abs(expected_momentum), tiny(1.0_dp))
     end function recovery_state_is_physical
-
-    subroutine orbit_timestep_recovery(fo, z, interval, tolerance, &
-                                       expected_momentum, ierr, method)
-        use alpha_lifetime_sub, only: orbit_timestep_axis, &
-                              bstar_parallel_factor, orbit_timestep_toroidal_regularized
-        use orbit_fo_boris, only: fo_state_t
-
-        type(fo_state_t), intent(inout) :: fo
-        real(dp), intent(inout) :: z(5)
-        real(dp), intent(in) :: interval, tolerance, expected_momentum
-        integer, intent(out) :: ierr
-        integer, intent(out) :: method
-        real(dp) :: z_start(5)
-        real(dp) :: bstar_factor
-        real(dp) :: x_reference(3)
-
-        method = RECOVERY_STEP_STANDARD
-        z_start = z
-        call orbit_timestep_axis(z, interval, interval, tolerance, ierr, &
-                                 RK_RECOVERY_STEP_LIMIT)
-        if (ierr == 0) then
-            if (.not. recovery_state_is_physical(z, expected_momentum)) ierr = 2
-        else if (ierr == 1) then
-            if (.not. recovery_state_has_valid_phase_space(z)) ierr = 2
-        end if
-        if (ierr /= 2) return
-
-        call bstar_parallel_factor(z_start, bstar_factor)
-        call integ_to_ref(z_start(1:3), x_reference)
-        if (x_reference(1) < RK_RECOVERY_AXIS_ENTER .and. &
-            abs(bstar_factor) >= FO_BRIDGE_BSTAR_ENTER) then
-            z = z_start
-            call orbit_timestep_axis(z, interval, interval, tolerance, ierr, &
-                                     RK_RECOVERY_STEP_LIMIT, RK_RECOVERY_AXIS_FLOOR, &
-                                     RK_RECOVERY_AXIS_ENTER)
-            if (ierr == 0) then
-                if (.not. recovery_state_is_physical(z, expected_momentum)) &
-                    ierr = 2
-            else if (ierr == 1) then
-                if (.not. recovery_state_has_valid_phase_space(z)) ierr = 2
-            end if
-            if (ierr /= 2) then
-                method = RECOVERY_STEP_AXIS
-                return
-            end if
-        end if
-
-        z = z_start
-        call orbit_timestep_toroidal_regularized(z, interval, &
-                                                 max(tolerance, 1.0e-10_dp), ierr, &
-                                                 TOROIDAL_RECOVERY_STEP_LIMIT)
-        if (ierr == 0) then
-            if (recovery_state_is_physical(z, expected_momentum)) then
-                method = RECOVERY_STEP_TOROIDAL
-                call count_event(EVT_TOROIDAL_REGULARIZATION)
-                return
-            end if
-            ierr = 2
-        end if
-        if (ierr == 1) then
-            if (.not. recovery_state_has_valid_phase_space(z)) ierr = 2
-        end if
-        if (ierr /= 2 .or. x_reference(1) >= FO_AXIS_ENTER) return
-
-        z = z_start
-        call orbit_timestep_fo_bridge(fo, z, interval, ierr)
-        if (ierr == 0) then
-            if (recovery_state_is_physical(z, expected_momentum)) then
-                method = RECOVERY_STEP_FULL_ORBIT
-                call count_event(EVT_AXIS_FO_BRIDGE)
-            else
-                ierr = 2
-            end if
-        end if
-    end subroutine orbit_timestep_recovery
-
-    subroutine activate_rk_recovery(state, z, momentum_reference)
-        type(rk_recovery_state_t), intent(inout) :: state
-        real(dp), intent(in) :: z(5), momentum_reference
-        real(dp) :: x_reference(3)
-
-        call integ_to_ref(z(1:3), x_reference)
-        state%active = .true.
-        state%has_momentum_reference = .true.
-        state%steps = 0
-        state%safe_steps = 0
-        state%symplectic_steps = 0
-        state%momentum_reference = momentum_reference
-        state%failures = min(state%failures + 1, 9)
-        state%total_activations = state%total_activations + 1
-        if (x_reference(1) < RK_AXIS_ENTER) then
-            state%reason = RK_RECOVERY_AXIS
-        else if (x_reference(1) > RK_EDGE_ENTER) then
-            state%reason = RK_RECOVERY_EDGE
-        else
-            state%reason = RK_RECOVERY_GENERIC
-        end if
-    end subroutine activate_rk_recovery
-
-    subroutine record_symplectic_success(state)
-        type(rk_recovery_state_t), intent(inout) :: state
-
-        ! The first accepted step is a provisional probe. A second consecutive
-        ! accepted step confirms resumption and clears the old failure history.
-        state%has_momentum_reference = .false.
-        if (state%failures == 0) return
-        state%symplectic_steps = state%symplectic_steps + 1
-        if (state%symplectic_steps >= 2) state = rk_recovery_state_t( &
-                                              total_activations=state%total_activations)
-    end subroutine record_symplectic_success
-
-    logical function should_resume_symplectic(state, z)
-        type(rk_recovery_state_t), intent(in) :: state
-        real(dp), intent(in) :: z(5)
-        integer :: cooldown
-        real(dp) :: x_reference(3)
-
-        should_resume_symplectic = .false.
-        ! Resume only where the reference shell can hold the carried mu.
-        if (state%has_momentum_reference .and. z(4)**2*(1.0_dp - z(5)**2) > &
-            state%momentum_reference**2) return
-        call integ_to_ref(z(1:3), x_reference)
-        select case (state%reason)
-        case (RK_RECOVERY_AXIS)
-            should_resume_symplectic = x_reference(1) >= RK_AXIS_EXIT .and. &
-                                       state%safe_steps >= RK_SAFE_STREAK_TO_RESUME
-        case (RK_RECOVERY_EDGE)
-            should_resume_symplectic = x_reference(1) <= RK_EDGE_ENTER .and. &
-                                       state%safe_steps >= RK_SAFE_STREAK_TO_RESUME
-        case default
-            cooldown = 2**(7 + state%failures)
-            should_resume_symplectic = state%safe_steps >= cooldown
-        end select
-    end function should_resume_symplectic
-
-    subroutine update_recovery_streak(state, z, method)
-        use alpha_lifetime_sub, only: bstar_parallel_factor
-
-        type(rk_recovery_state_t), intent(inout) :: state
-        real(dp), intent(in) :: z(5)
-        integer, intent(in) :: method
-        real(dp) :: bstar_factor
-
-        state%steps = state%steps + 1
-        if (method /= RECOVERY_STEP_STANDARD) then
-            state%safe_steps = 0
-            return
-        end if
-        call bstar_parallel_factor(z, bstar_factor)
-        if (abs(bstar_factor) < RK_RECOVERY_BSTAR_EXIT) then
-            state%safe_steps = 0
-            return
-        end if
-        state%safe_steps = state%safe_steps + 1
-    end subroutine update_recovery_streak
 
     subroutine main
         use params, only: restart
@@ -1677,7 +1486,7 @@ contains
     end subroutine take_marker
 
     logical function double_step_gc(orbit, marker, recoveries) result(accepted)
-        use orbit_symplectic, only: advance_symplectic_with_retry, orbit_timestep_sympl
+        use orbit_symplectic, only: advance_symplectic_with_retry
         type(tracer_t), intent(inout) :: orbit
         type(gc_marker_t), intent(inout) :: marker
         integer, intent(inout) :: recoveries
@@ -1693,7 +1502,7 @@ contains
         si_start = orbit%si
         f_start = orbit%f
         reference_boundary = .false.
-     call advance_symplectic_with_retry(orbit%si, orbit%f, orbit_timestep_sympl, ierr, &
+  call advance_symplectic_with_retry(orbit%si, orbit%f, orbit_timestep_gc_sympl, ierr, &
                                            fraction)
         if (ierr == 0) then
             call to_standard_z_coordinates(orbit, z_end)
@@ -1707,34 +1516,43 @@ contains
             ! Beyond the limit trace_orbit reports the marker as unresolved.
             if (.not. symplectic_newton_warning_mode .or. &
                 recoveries >= max_rk_recoveries) return
-            call recover_step(orbit, si_start, f_start, accepted)
             recoveries = recoveries + 1
+            call recover_step(orbit, si_start, f_start, z, fraction, ierr, &
+                              reference_boundary)
+            accepted = ierr == 0
         end if
         if (.not. accepted) return
         marker%z = orbit%si%z
         marker%pth = orbit%f%pth
     end function double_step_gc
 
-    !> The interval of a failed symplectic step with the adaptive Runge-Kutta method, as in
-    !> macrostep.
-    subroutine recover_step(orbit, si_start, f_start, accepted)
+    !> Take the interval of a failed symplectic step from si_start and f_start with the
+    !> adaptive Runge-Kutta method and keep the magnetic moment and the momentum. status is
+    !> 0 for a step that the symplectic scheme can continue, 1 for a boundary event at z
+    !> after `fraction` of the step, and 2 for a failure.
+    subroutine recover_step(orbit, si_start, f_start, z, fraction, status, &
+                            reference_boundary)
+        use alpha_lifetime_sub, only: orbit_timestep_axis
         type(tracer_t), intent(inout) :: orbit
         type(symplectic_integrator_t), intent(in) :: si_start
         type(field_can_t), intent(in) :: f_start
-        logical, intent(out) :: accepted
-        real(dp) :: z_start(5), z_end(5), z(5), fraction
-        logical :: reference_boundary
-        integer :: ierr, method
+        real(dp), intent(out) :: z(5), fraction
+        integer, intent(out) :: status
+        logical, intent(out) :: reference_boundary
+        real(dp) :: z_start(5), z_end(5)
 
         call symplectic_recovery_coordinates(si_start, f_start, z_start)
         z = z_start
-       call orbit_timestep_recovery(orbit%fo, z, dtaumin, relerr, si_start%pabs, ierr, &
-                                     method)
+        call orbit_timestep_axis(z, dtaumin, dtaumin, relerr, status, &
+                                 RK_RECOVERY_STEP_LIMIT)
         z_end = z
         call validate_rk_step_or_reference_boundary(z_start, z_end, orbit%fper, &
-                                   si_start%pabs, z, fraction, ierr, reference_boundary)
-        accepted = ierr == 0
-        if (.not. accepted) return
+                                 si_start%pabs, z, fraction, status, reference_boundary)
+        if (status == 1 .and. .not. reference_boundary) then
+            z_end = z
+            call locate_validated_lcfs(z_start, z_end, orbit%fper, z, fraction, status)
+        end if
+        if (status /= 0) return
         call reseed_recovery_sympl(orbit%si, orbit%f, z, si_start%pabs)
         call count_event(EVT_SYMPLECTIC_RK_RECOVERY)
     end subroutine recover_step
@@ -2470,62 +2288,6 @@ contains
         end if
     end function classify_orbit_exit
 
-    !> Normalized flux at a reference radius. chart_convention is 0 for VMEC
-    !> reference coordinates, whose radius is s, else the chartmap
-    !> rho_convention. rho_tor charts put the LCFS at rho_lcfs <= 1.
-    pure real(dp) function normalized_flux_from_reference_radial( &
-        reference_radial, chart_convention, rho_lcfs)
-        use libneo_coordinates, only: PSI_TOR_NORM, PSI_POL_NORM
-        real(dp), intent(in) :: reference_radial, rho_lcfs
-        integer, intent(in) :: chart_convention
-
-        normalized_flux_from_reference_radial = reference_radial
-        select case (chart_convention)
-        case (0, PSI_TOR_NORM, PSI_POL_NORM)
-            continue
-        case default
-            if (reference_radial >= 0.0_dp) &
-                normalized_flux_from_reference_radial = &
-                (reference_radial/rho_lcfs)**2
-        end select
-    end function normalized_flux_from_reference_radial
-
-    real(dp) function reference_normalized_flux_s(reference_radial)
-        real(dp), intent(in) :: reference_radial
-        integer :: chart_convention
-
-        chart_convention = 0
-        if (allocated(ref_coords)) then
-            select type (ref_coords)
-            class is (chartmap_coordinate_system_t)
-                chart_convention = ref_coords%rho_convention
-            class default
-                continue
-            end select
-        end if
-        reference_normalized_flux_s = normalized_flux_from_reference_radial( &
-                                      reference_radial, chart_convention, &
-                                      reference_rho_lcfs)
-    end function reference_normalized_flux_s
-
-    pure logical function should_classify_numerically_confined(exit_code, &
-                       model, mode, warning_mode, collisions_enabled, recovery_active, &
-                                                               normalized_flux_s)
-        use finite_check, only: is_finite
-
-        integer, intent(in) :: exit_code, model, mode
-        logical, intent(in) :: warning_mode, collisions_enabled, recovery_active
-        real(dp), intent(in) :: normalized_flux_s
-
-        should_classify_numerically_confined = &
-            exit_code == ORBIT_EXIT_NUMERICAL_MAXITER .and. &
-            warning_mode .and. .not. collisions_enabled .and. &
-            model == ORBIT_GC .and. mode > 0 .and. recovery_active .and. &
-            is_finite(normalized_flux_s) .and. &
-            normalized_flux_s >= 0.0_dp .and. &
-            normalized_flux_s < NUMERICAL_CONFINED_S_MAX
-    end function should_classify_numerically_confined
-
     !> Trace marker ipart. resume is its state after resume_steps accepted steps, whose
     !> trajectory is not known.
     subroutine trace_orbit(anorb, ipart, orbit_traj, orbit_times, resume, resume_steps)
@@ -2546,23 +2308,21 @@ contains
         real(dp), dimension(5) :: z
         real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step
         integer :: it, ierr_orbit, it_final, it_f
-        integer :: first_unresolved_it, hold_streak
+        integer :: first_unresolved_it, hold_streak, recoveries
         integer(8) :: kt, kt_end
         logical :: passing, faulted, numerical_hold, physical_exit
-        logical :: numerically_confined, thermalized_exit, recovery_storm, stopped
-        type(rk_recovery_state_t) :: rk_recovery
+        logical :: thermalized_exit, recovery_storm, stopped
         type(classification_result_t) :: class_result
 
         ierr_orbit = 0
         faulted = .false.
         physical_exit = .false.
-        numerically_confined = .false.
         thermalized_exit = .false.
         recovery_storm = .false.
         stopped = .false.
         first_unresolved_it = 0
         hold_streak = 0
-        rk_recovery = rk_recovery_state_t()
+        recoveries = 0
         exit_step = -1d0
         orbit_traj = quiet_nan()
         orbit_times = quiet_nan()
@@ -2653,15 +2413,15 @@ contains
                     call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
                                    exit_step, hold_streak=hold_streak, &
                                    numerical_hold_any=numerical_hold, &
-                                   rk_recovery=rk_recovery, ipart=ipart, &
+                                   recoveries=recoveries, ipart=ipart, &
                                    x_prev_m=x_prev_m)
                 else
                     call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
                                    exit_step, hold_streak=hold_streak, &
                                    numerical_hold_any=numerical_hold, &
-                                   rk_recovery=rk_recovery, ipart=ipart)
+                                   recoveries=recoveries, ipart=ipart)
                 end if
-                if (rk_recovery%total_activations > max_rk_recoveries .and. &
+                if (recoveries > max_rk_recoveries .and. &
                     .not. recovery_storm) then
                     recovery_storm = .true.
                     call count_event(EVT_RECOVERY_STORM)
@@ -2673,26 +2433,9 @@ contains
                 orbit_exit_code(ipart) = classify_orbit_exit( &
                              ierr_orbit, orbit_model, integmode, map_boundary_exit_code)
                 it_final = it
-                call integ_to_ref(z(1:3), u_ref_prev)
-                numerically_confined = should_classify_numerically_confined( &
-                                       orbit_exit_code(ipart), orbit_model, integmode, &
-                           symplectic_newton_warning_mode, swcoll, rk_recovery%active, &
-                                       reference_normalized_flux_s(u_ref_prev(1)))
                 thermalized_exit = orbit_exit_code(ipart) == ORBIT_EXIT_THERMALIZED
                 if (thermalized_exit) then
                     ! Joined the thermal population: confined from here on.
-                    do it_f = it, ntimstep
-                        call increase_confined_count(it_f, passing)
-                    end do
-                end if
-                if (numerically_confined) then
-                    ! All pushers failed from the same validated state in the
-                    ! axis-local core s < 0.01.
-                    ! This is neither a wall nor an LCFS event. Preserve it as
-                    ! an explicit audited outcome and apply the established
-                    ! numerical-fault-as-
-                    ! confined convention instead of fabricating a loss.
-                    orbit_exit_code(ipart) = ORBIT_EXIT_NUMERICAL_CONFINED
                     do it_f = it, ntimstep
                         call increase_confined_count(it_f, passing)
                     end do
@@ -2710,7 +2453,7 @@ contains
                         boundary_event_time_width(ipart) = &
                             anorb%si%last_event_fraction_width*dtaumin/v0
                     end if
-                else if (.not. (numerically_confined .or. thermalized_exit)) then
+                else if (.not. thermalized_exit) then
                     if (first_unresolved_it == 0) first_unresolved_it = it
                     faulted = .true.
                 end if
@@ -2760,7 +2503,7 @@ contains
             !$omp atomic update
             weighted_loss = weighted_loss + &
                             exp(-times_lost(ipart)/loss_tau)/ntestpart
-        else if (numerically_confined .or. thermalized_exit) then
+        else if (thermalized_exit) then
             times_lost(ipart) = trace_time
         else if (faulted) then
             times_lost(ipart) = quiet_nan()
@@ -2908,10 +2651,8 @@ contains
 
     subroutine trace_orbit_spectre(ipart, z, passing, orbit_traj, orbit_times)
         !> Single-volume RK45 guiding-center trace for SPECTRE.
-        use spectre_orbit, only: spectre_orbit_state_t, spectre_event_t, &
-                                 spectre_state_reset, orbit_timestep_spectre, &
-                                 SPECTRE_OK, SPECTRE_BOUNDARY, SPECTRE_FAULT
-        use magfie_sub, only: spectre_field
+        use spectre_orbit, only: orbit_timestep_spectre, SPECTRE_OK, &
+                                 SPECTRE_BOUNDARY, SPECTRE_FAULT
         use finite_check, only: quiet_nan
 
         integer, intent(in) :: ipart
@@ -2920,13 +2661,9 @@ contains
         real(dp), intent(out) :: orbit_traj(:, :)
         real(dp), intent(out) :: orbit_times(:)
 
-        type(spectre_orbit_state_t) :: state
-        type(spectre_event_t) :: event
         integer :: it, it_f, ktau, ierr_orbit, it_final
         integer(8) :: kt
-        real(dp) :: t_stop
-
-        call spectre_state_reset(state, spectre_field%data%Mvol)
+        real(dp) :: t_stop, t_frac
 
         kt = 0
         it_final = 0
@@ -2934,8 +2671,7 @@ contains
         do it = 1, ntimstep
             if (it >= 2) then
                 do ktau = 1, ntau_macro(it)
-                    call orbit_timestep_spectre(state, z, dtaumin, relerr, &
-                                                ierr_orbit, event)
+                    call orbit_timestep_spectre(z, dtaumin, relerr, ierr_orbit, t_frac)
                     if (ierr_orbit == SPECTRE_FAULT .and. &
                         symplectic_newton_warning_mode) then
                         ! orbit_timestep_spectre rolls back to the last accepted
@@ -2980,7 +2716,7 @@ contains
         end if
 
         if (ierr_orbit == SPECTRE_BOUNDARY) then
-            t_stop = (real(kt, dp) + event%t_frac)*dtaumin/v0
+            t_stop = (real(kt, dp) + t_frac)*dtaumin/v0
         else if (ierr_orbit /= SPECTRE_OK) then
             t_stop = quiet_nan()
         else
@@ -3050,7 +2786,7 @@ contains
 
     logical function crosses_reference_boundary(z_start, z_end)
         use finite_check, only: is_finite
-        use field_can_albert, only: integ_to_ref_radius_albert, albert_psi_inside
+        use field_can_albert, only: integ_to_ref_radius_albert, albert_rho_inside
 
         real(dp), intent(in) :: z_start(5), z_end(5)
         real(dp) :: s_start, s_end
@@ -3059,7 +2795,7 @@ contains
         if (.not. all(is_finite(z_start)) .or. &
             .not. all(is_finite(z_end))) return
         ! Most steps end well inside the plasma; no radius map is needed there.
-        if (albert_psi_inside(z_end(1))) return
+        if (albert_rho_inside(z_end(1))) return
         ! Only the radius decides the crossing; skip the angular splines.
         s_start = integ_to_ref_radius_albert(z_start(1:3))
         s_end = integ_to_ref_radius_albert(z_end(1:3))
@@ -3230,15 +2966,6 @@ contains
         momentum_ierr = 0
         call validate_rk_state(z_start, z_physical, momentum_ierr, &
                                momentum_reference, SYMPLECTIC_JUMP_FRACTION)
-        ! Next to the axis the equations of a step have several solutions. Those that
-        ! change the energy within one step are not the orbit. Elsewhere the energy may
-        ! oscillate by more.
-        if (integmode >= MIDPOINT .and. radial_electric_potential_slope == 0.0_dp) then
-            call integ_to_ref(z_start(1:3), x_reference)
-            if (x_reference(1) < RK_AXIS_ENTER) &
-                call validate_rk_state(z_start, z_physical, momentum_ierr, z_start(4), &
-                                       AXIS_JUMP_FRACTION)
-        end if
         if (momentum_ierr /= 0) then
             z = z_start
             ierr = momentum_ierr
@@ -3247,12 +2974,11 @@ contains
     end subroutine validate_symplectic_endpoint
 
     subroutine macrostep(anorb, z, kt, ierr_orbit, ntau_local, exit_step, &
-                         hold_streak, numerical_hold_any, rk_recovery, ipart, x_prev_m)
+                         hold_streak, numerical_hold_any, recoveries, ipart, x_prev_m)
         use orbit_rk4_general, only: orbit_timestep_gc
         use profile_radius, only: profile_s
         use orbit_fo_boris, only: fo_state_t
-        use orbit_symplectic, only: advance_symplectic_with_retry, &
-                                    orbit_timestep_sympl
+        use orbit_symplectic, only: advance_symplectic_with_retry
 
         type(tracer_t), intent(inout) :: anorb
         real(dp), intent(inout) :: z(5)
@@ -3262,28 +2988,27 @@ contains
         real(dp), intent(out), optional :: exit_step
         integer, intent(inout), optional :: hold_streak
         logical, intent(out), optional :: numerical_hold_any
-        type(rk_recovery_state_t), intent(inout), optional :: rk_recovery
+        !> Failed steps of the marker that the adaptive Runge-Kutta method took.
+        integer, intent(inout), optional :: recoveries
         ! Marker index and last accepted Cartesian position (m) enable STL
         ! wall queries; both are present exactly when a wall is loaded.
         integer, intent(in), optional :: ipart
         real(dp), intent(inout), optional :: x_prev_m(3)
 
-        integer :: hold_streak_local, ktau, recovery_method, symplectic_status
+        integer :: hold_streak_local, ktau, symplectic_status
         integer :: ierr_coll, collision_hold_start
-        real(dp) :: z_step_start(5), z_step_end(5), z_recovery_start(5), loss_fraction
+        real(dp) :: z_step_start(5), z_step_end(5), loss_fraction
         real(dp) :: s_collision
         real(dp) :: z_nbi_drift(5)
         real(dp) :: u_ref_prev(3), u_ref_cur(3), x_cur_m(3)
         real(dp) :: segment_duration, wall_exit_step
         logical :: kick, hit, wall_query, numerical_hold, numerical_hold_any_local
-        logical :: reference_boundary, symplectic_accepted, tally_nbi_step
-        type(rk_recovery_state_t) :: rk_recovery_local
+        logical :: reference_boundary, tally_nbi_step
         type(symplectic_integrator_t) :: si_step_start
         type(field_can_t) :: f_step_start
         type(symplectic_integrator_t) :: collision_si_start
         type(field_can_t) :: collision_field_start
         type(fo_state_t) :: collision_fo_start
-        type(rk_recovery_state_t) :: collision_recovery_start
 
         wall_query = present(ipart) .and. present(x_prev_m)
         tally_nbi_step = nbi_tally_enabled .and. present(ipart)
@@ -3292,13 +3017,10 @@ contains
         hold_streak_local = 0
         if (present(hold_streak)) hold_streak_local = hold_streak
         numerical_hold_any_local = .false.
-        rk_recovery_local = rk_recovery_state_t()
-        if (present(rk_recovery)) rk_recovery_local = rk_recovery
 
         do ktau = 1, ntau_local
             numerical_hold = .false.
             reference_boundary = .false.
-            symplectic_accepted = .false.
             hit = .false.
             segment_duration = 1.0_dp
             z_step_start = z
@@ -3307,7 +3029,6 @@ contains
                 collision_si_start = anorb%si
                 collision_field_start = anorb%f
                 collision_fo_start = anorb%fo
-                collision_recovery_start = rk_recovery_local
                 collision_hold_start = hold_streak_local
             end if
             ! Full orbit with a wall is rejected before tracing.
@@ -3352,27 +3073,12 @@ contains
                 kt = kt + 1
                 cycle
             end if
-            if (integmode <= 0 .or. rk_recovery_local%active) then
-                if (rk_recovery_local%active) then
-                    call orbit_timestep_recovery(anorb%fo, z, dtaumin, relerr, &
-                                           merge(rk_recovery_local%momentum_reference, &
-                                                       z_step_start(4), &
-                                rk_recovery_local%has_momentum_reference), ierr_orbit, &
-                                                 recovery_method)
-                else
-                    call orbit_timestep_gc(z, dtaumin, relerr, ierr_orbit)
-                end if
+            if (integmode <= 0) then
+                call orbit_timestep_gc(z, dtaumin, relerr, ierr_orbit)
                 z_step_end = z
-                if (rk_recovery_local%has_momentum_reference) then
-                    call validate_rk_step_or_reference_boundary(z_step_start, &
-                                                               z_step_end, anorb%fper, &
-                               rk_recovery_local%momentum_reference, z, loss_fraction, &
+                call validate_rk_step_or_reference_boundary(z_step_start, z_step_end, &
+                                        anorb%fper, z_step_start(4), z, loss_fraction, &
                                                          ierr_orbit, reference_boundary)
-                else
-                    call validate_rk_step_or_reference_boundary(z_step_start, &
-                                           z_step_end, anorb%fper, z_step_start(4), z, &
-                                          loss_fraction, ierr_orbit, reference_boundary)
-                end if
                 if (ierr_orbit == 1 .and. .not. reference_boundary) then
                     z_step_end = z
                     call locate_validated_lcfs(z_step_start, z_step_end, &
@@ -3390,23 +3096,19 @@ contains
                             exit_step = real(kt, dp) + loss_fraction
                         end if
                     end if
-                    if (hit) then
-                        ierr_orbit = WALL_HIT_EXIT
-                    else if (rk_recovery_local%active) then
-                        call record_rk_boundary_event(anorb%si, z, loss_fraction, &
-                                                      reference_boundary)
-                        ierr_orbit = SYMPLECTIC_STEP_BOUNDARY
-                    end if
+                    if (hit) ierr_orbit = WALL_HIT_EXIT
                 else if (ierr_orbit /= 0) then
                     call hold_isolated_warning_failure(z, z_step_start, &
                                         ierr_orbit, hold_streak_local, numerical_hold, &
                                                        numerical_hold_any_local)
+                else
+                    hold_streak_local = 0
                 end if
             else
                 si_step_start = anorb%si
                 f_step_start = anorb%f
                 call advance_symplectic_with_retry(anorb%si, anorb%f, &
-                                     orbit_timestep_sympl, ierr_orbit, segment_duration)
+                                  orbit_timestep_gc_sympl, ierr_orbit, segment_duration)
                 if (ierr_orbit == 0 .or. &
                     ierr_orbit == SYMPLECTIC_STEP_BOUNDARY) then
                     symplectic_status = ierr_orbit
@@ -3428,7 +3130,6 @@ contains
                         ierr_orbit = SYMPLECTIC_STEP_BOUNDARY
                     end if
                 end if
-                if (ierr_orbit /= 0) rk_recovery_local%symplectic_steps = 0
                 if (ierr_orbit == SYMPLECTIC_STEP_BOUNDARY) then
                     if (.not. reference_boundary) &
                         call to_standard_z_coordinates(anorb, z)
@@ -3452,37 +3153,13 @@ contains
                 end if
                 if (ierr_orbit .ne. 0 .and. &
                     symplectic_newton_warning_mode) then
-                    ! A failed symplectic map has restored its last accepted
-                    ! state. Advance that same interval with the established
-                    ! adaptive RK/axis path, then thread-locally reseed the
-                    ! symplectic state. Keep this marker on RK while it remains
-                    ! in the failing axis/edge region; generic failures use an
-                    ! exponentially backed-off probe interval.
-                    ! Seed RK with both collisionless invariants: the carried
-                    ! magnetic moment and the reference momentum (#639).
-                    call symplectic_recovery_coordinates(si_step_start, &
-                                                         f_step_start, z_recovery_start)
-                    z = z_recovery_start
-                    call orbit_timestep_recovery(anorb%fo, z, dtaumin, relerr, &
-                                        si_step_start%pabs, ierr_orbit, recovery_method)
-                    z_step_end = z
-                    call validate_rk_step_or_reference_boundary(z_recovery_start, &
-                                        z_step_end, anorb%fper, si_step_start%pabs, z, &
-                                          loss_fraction, ierr_orbit, reference_boundary)
-                    if (ierr_orbit == 1 .and. .not. reference_boundary) then
-                        z_step_end = z
-                        call locate_validated_lcfs(z_recovery_start, z_step_end, &
-                                               anorb%fper, z, loss_fraction, ierr_orbit)
-                    end if
+                    if (present(recoveries)) recoveries = recoveries + 1
+                    call recover_step(anorb, si_step_start, f_step_start, z, &
+                                      loss_fraction, ierr_orbit, reference_boundary)
                     if (ierr_orbit == 0) then
-                        call reseed_recovery_sympl(anorb%si, anorb%f, z, &
-                                                   si_step_start%pabs)
-                        call count_event(EVT_SYMPLECTIC_RK_RECOVERY)
-                        call activate_rk_recovery(rk_recovery_local, &
-                                                  z_recovery_start, si_step_start%pabs)
                         hold_streak_local = 0
                     else if (ierr_orbit == 1) then
-                        if (wall_query) call query_wall_segment(z, z_recovery_start, &
+                        if (wall_query) call query_wall_segment(z, z_step_start, &
                                               ipart, x_prev_m, u_ref_prev, anorb%fper, &
                                                      real(kt, dp), loss_fraction, hit, &
                                                      wall_exit_step, x_cur_m, u_ref_cur)
@@ -3512,7 +3189,6 @@ contains
                 else if (ierr_orbit == 0) then
                     call to_standard_z_coordinates(anorb, z)
                     hold_streak_local = 0
-                    symplectic_accepted = .true.
                 end if
                 if (ierr_orbit .ne. 0) exit
             end if
@@ -3526,26 +3202,21 @@ contains
                                         anorb%fper, real(kt, dp), segment_duration, &
                                         hit, wall_exit_step, x_cur_m, u_ref_cur)
                 if (hit) then
-                   if (swcoll .and. symplectic_accepted) call carried_momentum(anorb, z)
-                    rk_recovery_local%symplectic_steps = 0
+                    if (swcoll .and. integmode > 0) call carried_momentum(anorb, z)
                     ierr_orbit = WALL_HIT_EXIT
                     if (present(exit_step)) exit_step = wall_exit_step
                     exit
                 end if
                 if (outside_meiss_domain(z)) then
-                    rk_recovery_local%symplectic_steps = 0
                     ierr_orbit = SYMPLECTIC_STEP_OUTSIDE_DOMAIN
                     exit
                 end if
-            else
-                call advance_rk_recovery(anorb, z, rk_recovery_local, &
-                                         hold_streak_local, recovery_method)
             end if
             if (ntv_tally_enabled .and. present(ipart)) &
                 call ntv_tally_drift(ipart, z, real(kt + 1, dp)*dtaumin/v0, &
                                      anorb%si%z(4))
             if (kick) then
-                if (symplectic_accepted) call carried_z_coordinates(anorb, z)
+                if (integmode > 0) call carried_z_coordinates(anorb, z)
                 if (tally_nbi_step) z_nbi_drift = z
                 ! Collisions change only the momentum, so the profile radius
                 ! of this position serves both the collision and the stop test.
@@ -3559,17 +3230,11 @@ contains
                     anorb%si = collision_si_start
                     anorb%f = collision_field_start
                     anorb%fo = collision_fo_start
-                    rk_recovery_local = collision_recovery_start
-                    rk_recovery_local%symplectic_steps = 0
                     hold_streak_local = collision_hold_start
                     ierr_orbit = SYMPLECTIC_STEP_EVENT_NOT_CONVERGED
                     exit
                 end if
-                if (rk_recovery_local%active) then
-                    rk_recovery_local%momentum_reference = z(4)
-                end if
-                if (integmode > 0 .and. .not. rk_recovery_local%active) &
-                    call update_momentum(anorb, z)
+                if (integmode > 0) call update_momentum(anorb, z)
                 ! A failed collision rejects the drift as well.
                 if (tally_nbi_step) then
                     call nbi_tally_drift(ipart, z_nbi_drift, dtaumin/v0)
@@ -3585,14 +3250,8 @@ contains
             else if (tally_nbi_step) then
                 call nbi_tally_drift(ipart, z, dtaumin/v0)
             end if
-            if (symplectic_accepted) &
-                call record_symplectic_success(rk_recovery_local)
             kt = kt + 1
             if (wall_query) then
-                ! Wall runs historically update the recovery streak after
-                ! collisions; kept until a wall test distinguishes the orders.
-                call advance_rk_recovery(anorb, z, rk_recovery_local, &
-                                         hold_streak_local, recovery_method)
                 x_prev_m = x_cur_m
                 u_ref_prev = u_ref_cur
             end if
@@ -3600,32 +3259,7 @@ contains
         if (present(hold_streak)) hold_streak = hold_streak_local
         if (present(numerical_hold_any)) &
             numerical_hold_any = numerical_hold_any_local
-        if (present(rk_recovery)) rk_recovery = rk_recovery_local
     end subroutine macrostep
-
-    subroutine advance_rk_recovery(anorb, z, state, hold_streak, method)
-        type(tracer_t), intent(inout) :: anorb
-        real(dp), intent(inout) :: z(5)
-        type(rk_recovery_state_t), intent(inout) :: state
-        integer, intent(inout) :: hold_streak
-        integer, intent(in) :: method
-
-        if (state%active) then
-            hold_streak = 0
-            call update_recovery_streak(state, z, method)
-            if (should_resume_symplectic(state, z)) then
-                if (state%has_momentum_reference) then
-                    call reseed_recovery_sympl(anorb%si, anorb%f, z, &
-                                               state%momentum_reference)
-                else
-                    call reseed_sympl(anorb%si, anorb%f, z)
-                end if
-                state%active = .false.
-                call count_event(EVT_SYMPLECTIC_RESUME)
-            end if
-        end if
-        if (integmode <= 0 .or. state%active) hold_streak = 0
-    end subroutine advance_rk_recovery
 
     subroutine record_rk_boundary_event(si, z, fraction, reference_radius)
         type(symplectic_integrator_t), intent(inout) :: si
@@ -3749,48 +3383,6 @@ contains
                                  x_end_m, u_end, field_period, start_step, &
                                  segment_steps, hit, hit_step)
     end subroutine query_wall_segment
-
-    subroutine symplectic_recovery_coordinates(si, f, z)
-        use field_can_mod, only: get_val
-        type(symplectic_integrator_t), intent(in) :: si
-        type(field_can_t), intent(in) :: f
-        real(dp), intent(out) :: z(5)
-        type(field_can_t) :: physical_field
-
-        physical_field = f
-        z(1:3) = si%z(1:3)
-        call evaluate_field(physical_field, z(1), z(2), z(3), 0)
-        call get_val(physical_field, si%z(4))
-        z(4) = sqrt(physical_field%mu*physical_field%Bmod + &
-                    0.5_dp*physical_field%vpar**2)
-        z(5) = physical_field%vpar/(sqrt2*z(4))
-        ! The decoded Euler energy carries the map's bounded per-step error;
-        ! seeding RK with it lets repeated recoveries random-walk the energy.
-        call project_momentum_keep_mu(physical_field%mu, physical_field%Bmod, &
-                                      si%pabs, z)
-    end subroutine symplectic_recovery_coordinates
-
-    pure subroutine project_momentum_keep_mu(mu, bmod, momentum, z)
-        real(dp), intent(in) :: mu, bmod, momentum
-        real(dp), intent(inout) :: z(5)
-
-        ! With mu*B above the reference energy no pitch on that shell keeps
-        ! mu; keep the carried state, whose momentum the caller validates.
-        if (mu*bmod > momentum**2) return
-        z(4) = momentum
-        z(5) = sign(sqrt(1.0_dp - mu*bmod/momentum**2), z(5))
-    end subroutine project_momentum_keep_mu
-
-    subroutine reseed_recovery_sympl(si, f, z, momentum_reference)
-        type(symplectic_integrator_t), intent(inout) :: si
-        type(field_can_t), intent(inout) :: f
-        real(dp), intent(inout) :: z(5)
-        real(dp), intent(in) :: momentum_reference
-
-        call reseed_sympl(si, f, z)
-        call project_momentum_keep_mu(f%mu, f%Bmod, momentum_reference, z)
-        call reseed_sympl(si, f, z)
-    end subroutine reseed_recovery_sympl
 
     subroutine to_standard_z_coordinates(anorb, z)
         type(tracer_t), intent(in) :: anorb

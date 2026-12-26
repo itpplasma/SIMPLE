@@ -84,10 +84,7 @@ corrections below ``relerr`` times a reference scale (Euler 1: 1 for
 :math:`r`, :math:`10\,\psi_\text{tor}^\text{edge}/\bar\rho_0` for
 :math:`p_\varphi`), after at most 32 iterations. An outward correction past
 the loss boundary :math:`r_\text{max}` is cut to 0.8 of the remaining
-distance; a step ending at :math:`r < 0` is mapped through the axis,
-:math:`(r,\vartheta)\to(-r,\vartheta+\pi)`; Euler and midpoint then
-re-evaluate the field at the new endpoint, because the old-chart increments
-are not a first-order extrapolation across the flip. The schemes conserve the
+distance. The schemes conserve the
 canonical two-form to the Newton tolerance, so backward-error analysis
 bounds the long-time energy error for small steps in smooth regions (Hairer,
 Lubich and Wanner 2006); with early classification, loss computations cost
@@ -126,8 +123,8 @@ with :math:`\mathbf h^* = \mathbf h + w\lambda(\rho_0/B)\nabla\times\mathbf h`
 and :math:`h^*_\parallel = 1 + w\lambda(\rho_0/B)\,\mathbf h\cdot\nabla\times
 \mathbf h`. It is not symplectic. Below :math:`s = 0.01` the step switches to
 :math:`(\sqrt s\cos\vartheta, \sqrt s\sin\vartheta, \varphi)`, which is regular
-at the axis (``orbit_timestep_axis``). The same equations serve as the first
-recovery method below.
+at the axis (``orbit_timestep_axis``). The same equations replace the
+symplectic steps next to the axis and those that fail, see below.
 
 Loss crossing inside a step
 ---------------------------
@@ -145,32 +142,40 @@ bracket width is at most ``boundary_event_fraction_tolerance`` and
 time is :math:`(n+f)\Delta\tau`; residual and bracket width go to
 ``orbit_exit_code.dat``.
 
+Steps next to the axis
+----------------------
+
+In polar coordinates the implicit equations have further solutions next to the
+axis, which turn the marker by about half a circle in every step. A step is
+accepted only if it is short against the distance from the axis,
+
+.. math::
+
+   |\Delta\vartheta| \le \tfrac12, \qquad
+   |\Delta r| \le \tfrac12\,\frac{r_\text{start}+r_\text{end}}{2}.
+
+A longer step is taken with the RK equations above in
+:math:`(\sqrt s\cos\vartheta, \sqrt s\sin\vartheta, \varphi)` instead
+(``polar_step_status``, counter ``axis_step``).
+
 Failure recovery
 ----------------
 
-With ``symplectic_newton_warning_mode = .true.`` (default) a failed
-microstep, typically near the axis, goes through these stages
+With ``symplectic_newton_warning_mode = .true.`` (default) a microstep whose
+equations are not solved goes through these stages
 (``src/orbit_symplectic.f90``, ``src/simple_main.f90``):
 
 1. At the iteration limit, accept a final correction of at most 100
    (SPECTRE: 10) times the convergence threshold.
 2. Retry as two half steps, recursively to depth 8.
-3. RK equations above from the last accepted state, at most 10,000 steps;
-   then, at reference radius :math:`< 0.1` with :math:`|B^*_\parallel/B| \ge
-   0.2`, with axis floor :math:`10^{-3}`; then a toroidally regularised RK
-   step (at most 100,000 steps); then, below reference radius 0.02 with a
-   chartmap field, a Boris full-orbit bridge. Each must keep :math:`v/v_0`
-   within 0.5 %.
-4. Resume the symplectic scheme (``reseed_sympl``) after 256 consecutive RK
-   steps with :math:`|B^*_\parallel/B| \ge 0.3` and reference radius
-   :math:`\ge 0.12` (recovery started below 0.1) or :math:`\le 0.98`
-   (started above 0.98), otherwise after :math:`2^{7+k}` such steps for the
-   :math:`k`-th recovery (:math:`k\le9`).
-5. Otherwise roll back and skip the microstep; a second consecutive failure
-   ends the marker with exit code 101–105, or 4 if collisionless at
-   :math:`s < 0.01` (:doc:`/user-guide/outputs`).
+3. Take this one microstep with the RK equations above, at most 10,000 steps,
+   and continue with the symplectic scheme from its end. Magnetic moment and
+   :math:`v/v_0` keep their values, and an end that needs a change of
+   :math:`v/v_0` by more than 0.5 % is refused.
+4. Otherwise roll back and skip the microstep. A second consecutive failure
+   ends the marker with exit code 101–105 (:doc:`/user-guide/outputs`).
 
-With the warning mode off, the first failure ends the marker. Stages 2–5
+With the warning mode off, the first failure ends the marker. Stages 2–4
 are not a fixed symplectic map.
 
 References

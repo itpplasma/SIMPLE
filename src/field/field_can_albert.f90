@@ -2,23 +2,25 @@ module field_can_albert
     !> Albert canonical coordinates extending Meiss coordinates.
     !>
     !> This module builds on field_can_meiss to provide Albert-type canonical
-    !> coordinates (psi, theta_c, phi_c) where psi is proportional to the
-    !> poloidal magnetic flux A_theta, giving the simple form A = (0, psi, Aphi).
+    !> coordinates (rho, theta_c, phi_c) where rho**2 is proportional to the
+    !> toroidal flux, giving the simple form A = (0, Ath_norm*rho**2, Aphi).
+    !> The components of the field are smooth in rho next to the axis. They vary like
+    !> sqrt(psi) there, so splines over the flux psi do not resolve it.
     !>
     !> The Albert coordinates differ from Meiss in the radial coordinate:
     !>   - Meiss: r = sqrt(s), fixed radial coordinate
-    !>   - Albert: psi ~ A_theta, flux-based radial coordinate
+    !>   - Albert: rho ~ sqrt(A_theta), flux-based radial coordinate
     !>
     !> The transformation is built by:
     !>   1. Computing Meiss coordinates via field_can_meiss
-    !>   2. Regridding onto a uniform psi grid via psi_transform
+    !>   2. Regridding onto a uniform rho grid via psi_transform
     !>
     !> Key subroutines:
     !>   - get_albert_coordinates: Build full transformation (calls Meiss first)
     !>   - evaluate_albert: Fast splined field evaluation in Albert coords
     !>   - integ_to_ref_albert: Convert integrator coords to reference (s,th,ph)
     !>
-    !> The Albert form simplifies the symplectic integrator since dA_theta/dr = 0.
+    !> The Albert form simplifies the symplectic integrator since A_theta depends on rho only.
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use interpolate, only: &
@@ -34,13 +36,11 @@ module field_can_albert
 
     implicit none
 
-! For splining psi
-    real(dp) :: psi_inner, psi_outer
-    real(dp), dimension(:, :, :), allocatable :: psi_of_x
-    real(dp), dimension(:), allocatable :: psi_grid
-    logical :: dpsi_dr_positive
-    ! Every point with psi on the inner side of this value lies inside s = 1.
-    real(dp) :: psi_inside_bound
+! For splining over rho
+    real(dp) :: rho_inner, rho_outer
+    real(dp), dimension(:, :, :), allocatable :: rho_of_x
+    ! Every point with rho below this value lies inside s = 1.
+    real(dp) :: rho_inside_bound
 
 ! For splining field components over canonical coordinates
     real(dp), dimension(:, :, :), allocatable :: r_of_xc, &
@@ -52,7 +52,8 @@ module field_can_albert
 ! Batch spline for optimized field evaluation (4 components: Aphi, hth, hph, Bmod)
     type(BatchSplineData3D), target :: spl_albert_batch
 
-    real(dp) :: Ath_norm
+    ! A_theta = Ath_axis + Ath_norm*rho**2 with the A_theta of the Meiss coordinates.
+    real(dp) :: Ath_norm, Ath_axis
 
 contains
 
@@ -67,11 +68,12 @@ contains
 
         x = [r, th_c, ph_c]
 
-        f%Ath = Ath_norm*x(1)
-        f%dAth = [Ath_norm, 0d0, 0d0]
+        f%Ath = Ath_norm*r**2
+        f%dAth = [2.0_dp*Ath_norm*r, 0d0, 0d0]
 
         if (mode_secders > 0) then
             f%d2Ath = 0d0
+            f%d2Ath(1) = 2.0_dp*Ath_norm
             call evaluate_albert_batch_der2(f, x)
             return
         end if
@@ -128,7 +130,7 @@ contains
         call ref_to_integ_meiss(xref, xmeiss)
         call evaluate_batch_splines_3d(spl_field_batch, xmeiss, y_batch_local)
         Ath = y_batch_local(1)  ! Extract Ath component
-        xinteg(1) = Ath/Ath_norm
+        xinteg(1) = sqrt(max((Ath - Ath_axis)/Ath_norm, 0.0_dp))
         xinteg(2:3) = xmeiss(2:3)
     end subroutine ref_to_integ_albert
 
@@ -150,9 +152,9 @@ contains
         call init_canonical_field_components
 
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
-        print *, 'field_can_albert.init_splines_with_psi'
+        print *, 'field_can_albert.init_splines_with_rho'
 #endif
-        call init_splines_with_psi
+        call init_splines_with_rho
     end subroutine get_albert_coordinates
 
     subroutine cleanup_albert
@@ -160,8 +162,7 @@ contains
 
         call destroy_batch_splines_3d(spl_r_batch)
         call destroy_batch_splines_3d(spl_albert_batch)
-        if (allocated(psi_of_x)) deallocate(psi_of_x)
-        if (allocated(psi_grid)) deallocate(psi_grid)
+        if (allocated(rho_of_x)) deallocate (rho_of_x)
         if (allocated(r_of_xc)) deallocate(r_of_xc)
         if (allocated(Aph_of_xc)) deallocate(Aph_of_xc)
         if (allocated(hth_of_xc)) deallocate(hth_of_xc)
@@ -169,23 +170,22 @@ contains
         if (allocated(Bmod_of_xc)) deallocate(Bmod_of_xc)
     end subroutine cleanup_albert
 
-    subroutine init_splines_with_psi
+    subroutine init_splines_with_rho
         use psi_transform, only: grid_r_to_psi
         use field_can_meiss, only: spl_field_batch
         real(dp), dimension(:, :, :, :), allocatable :: y_batch
    real(dp), dimension(:, :, :), allocatable :: Aphi_grid, hth_grid, hph_grid, Bmod_grid
         real(dp) :: x_grid(3), y_batch_temp(5)
-        integer :: i_r, i_th, i_phi, dims(3), n_psi
+        integer :: i_r, i_th, i_phi, dims(3), n_rho
 
-        call init_psi_grid
-        n_psi = size(psi_grid)
+        call init_rho_grid(n_rho)
 
         allocate ( &
-            r_of_xc(n_psi, n_th, n_phi), &
-            Aph_of_xc(n_psi, n_th, n_phi), &
-            hth_of_xc(n_psi, n_th, n_phi), &
-            hph_of_xc(n_psi, n_th, n_phi), &
-            Bmod_of_xc(n_psi, n_th, n_phi) &
+            r_of_xc(n_rho, n_th, n_phi), &
+            Aph_of_xc(n_rho, n_th, n_phi), &
+            hth_of_xc(n_rho, n_th, n_phi), &
+            hph_of_xc(n_rho, n_th, n_phi), &
+            Bmod_of_xc(n_rho, n_th, n_phi) &
             )
 
         ! For Albert coordinates, we need to reconstruct the field components from Meiss
@@ -211,7 +211,7 @@ contains
         ! Center Aphi around zero
         Aphi_grid = Aphi_grid - 0.5d0*sum(Aphi_grid)/real(n_r*n_th*n_phi, dp)
 
-        call grid_r_to_psi(xmin(1), xmax(1), psi_inner, psi_outer, psi_of_x, &
+        call grid_r_to_psi(xmin(1), xmax(1), rho_inner, rho_outer, rho_of_x, &
                          Aphi_grid, hth_grid, hph_grid, Bmod_grid, r_of_xc, Aph_of_xc, &
                            hth_of_xc, hph_of_xc, Bmod_of_xc)
 
@@ -221,8 +221,8 @@ contains
             dims = shape(r_of_xc)
             allocate (y_r_batch(dims(1), dims(2), dims(3), 1))
             y_r_batch(:, :, :, 1) = r_of_xc
-            call construct_batch_splines_3d([psi_inner, xmin(2), xmin(3)], &
-                 [psi_outer, xmax(2), xmax(3)], y_r_batch, order, periodic, spl_r_batch)
+            call construct_batch_splines_3d([rho_inner, xmin(2), xmin(3)], &
+                 [rho_outer, xmax(2), xmax(3)], y_r_batch, order, periodic, spl_r_batch)
         end block
 
         ! Construct batch spline for 4 Albert field components: [Aphi, hth, hph, Bmod]
@@ -234,16 +234,17 @@ contains
         y_batch(:, :, :, 3) = hph_of_xc
         y_batch(:, :, :, 4) = Bmod_of_xc
 
-        call construct_batch_splines_3d([psi_inner, xmin(2), xmin(3)], &
-              [psi_outer, xmax(2), xmax(3)], y_batch, order, periodic, spl_albert_batch)
-    end subroutine init_splines_with_psi
+        call construct_batch_splines_3d([rho_inner, xmin(2), xmin(3)], &
+              [rho_outer, xmax(2), xmax(3)], y_batch, order, periodic, spl_albert_batch)
+    end subroutine init_splines_with_rho
 
-    subroutine init_psi_grid
+    subroutine init_rho_grid(n_rho)
         use field_can_meiss, only: spl_field_batch
-        real(dp) :: x(3), y_batch_local(5), psi_axis, psi_edge_all, psi_edge_any
-        integer :: i_r, i_th, i_phi, n_psi
+        integer, intent(out) :: n_rho
+        real(dp) :: x(3), y_batch_local(5), r_1, r_2, rho_edge_all
+        integer :: i_r, i_th, i_phi
 
-        allocate (psi_of_x(n_r, n_th, n_phi))
+        allocate (rho_of_x(n_r, n_th, n_phi))
 
         ! Evaluate Meiss batch spline to get Ath (component 1) on grid
         do i_phi = 1, n_phi
@@ -253,49 +254,37 @@ contains
                          xmin(2) + (i_th - 1)*(xmax(2) - xmin(2))/(n_th - 1), &
                          xmin(3) + (i_phi - 1)*(xmax(3) - xmin(3))/(n_phi - 1)]
                     call evaluate_batch_splines_3d(spl_field_batch, x, y_batch_local)
-                    psi_of_x(i_r, i_th, i_phi) = y_batch_local(1)  ! Ath component
+                    rho_of_x(i_r, i_th, i_phi) = y_batch_local(1)  ! Ath component
                 end do
             end do
         end do
 
-        Ath_norm = sign(maxval(abs(psi_of_x)), psi_of_x(n_r, n_th/2, n_phi/2))
-        psi_of_x = psi_of_x/Ath_norm
+        ! A constant in A_theta is a gauge. Without its value on the axis, where
+        ! A_theta grows with r**2, rho**2 is proportional to the flux from there.
+        r_1 = xmin(1)
+        r_2 = xmin(1) + (xmax(1) - xmin(1))/(n_r - 1)
+        Ath_axis = sum(rho_of_x(1, :, :)*r_2**2 - rho_of_x(2, :, :)*r_1**2)/ &
+                   ((r_2**2 - r_1**2)*n_th*n_phi)
+        rho_of_x = rho_of_x - Ath_axis
+        Ath_norm = sign(maxval(abs(rho_of_x)), rho_of_x(n_r, n_th/2, n_phi/2))
+        rho_of_x = sqrt(max(rho_of_x/Ath_norm, 0.0_dp))
 
-        ! A_theta varies over the outer Meiss surface. The psi grid must reach
-        ! its extreme value there to contain the whole plasma, with the spacing
-        ! of the range that every angle covers; psi_transform extrapolates
-        ! beyond the outer surface, where markers are already lost.
-        dpsi_dr_positive = psi_of_x(n_r, n_th/2, n_phi/2) > psi_of_x(1, n_th/2, n_phi/2)
-        if (dpsi_dr_positive) then
-            psi_axis = maxval(psi_of_x(1, :, :))
-            psi_edge_all = minval(psi_of_x(n_r, :, :))
-            psi_edge_any = maxval(psi_of_x(n_r, :, :))
-        else
-            psi_axis = minval(psi_of_x(1, :, :))
-            psi_edge_all = maxval(psi_of_x(n_r, :, :))
-            psi_edge_any = minval(psi_of_x(n_r, :, :))
-        end if
-        n_psi = ceiling((n_r - 1)*(psi_edge_any - psi_axis)/ &
-                        (psi_edge_all - psi_axis) - 1.0e-8_dp) + 1
-        n_psi = min(max(n_psi, n_r), 4*n_r)
-        if (dpsi_dr_positive) then
-            psi_inner = psi_axis
-            psi_outer = psi_edge_any
-        else
-            psi_inner = psi_edge_any
-            psi_outer = psi_axis
-        end if
+        ! A_theta varies over the outer Meiss surface. The grid must reach its
+        ! extreme value there to contain the whole plasma, with the spacing of the
+        ! range that every angle covers. Beyond the outer surface, where markers are
+        ! already lost, psi_transform extrapolates.
+        rho_inner = maxval(rho_of_x(1, :, :))
+        rho_outer = maxval(rho_of_x(n_r, :, :))
+        rho_edge_all = minval(rho_of_x(n_r, :, :))
+        n_rho = ceiling((n_r - 1)*(rho_outer - rho_inner)/ &
+                        (rho_edge_all - rho_inner) - 1.0e-8_dp) + 1
+        n_rho = min(max(n_rho, n_r), 4*n_r)
 
-        call set_psi_inside_bound
+        call set_rho_inside_bound
+    end subroutine init_rho_grid
 
-        allocate (psi_grid(n_psi))
-        do i_r = 1, n_psi
-            psi_grid(i_r) = psi_inner + (psi_outer - psi_inner)*(i_r - 1)/(n_psi - 1)
-        end do
-    end subroutine init_psi_grid
-
-    subroutine set_psi_inside_bound
-        ! psi is monotonic along each radial grid line, so the extreme psi of the
+    subroutine set_rho_inside_bound
+        ! rho grows along each radial grid line, so the smallest rho of the
         ! outermost grid surface that lies entirely within s <= 1 bounds the
         ! plasma from inside at every angle.
         use field_can_meiss, only: integ_to_ref_radius_meiss
@@ -318,22 +307,14 @@ contains
         ! Between grid nodes that surface may reach slightly beyond s = 1; one
         ! surface further in keeps the bound inside.
         i_r = max(i_r - 1, 1)
-        if (dpsi_dr_positive) then
-            psi_inside_bound = minval(psi_of_x(i_r, :, :))
-        else
-            psi_inside_bound = maxval(psi_of_x(i_r, :, :))
-        end if
-    end subroutine set_psi_inside_bound
+        rho_inside_bound = minval(rho_of_x(i_r, :, :))
+    end subroutine set_rho_inside_bound
 
-    pure logical function albert_psi_inside(psi)
-        real(dp), intent(in) :: psi
+    pure logical function albert_rho_inside(rho)
+        real(dp), intent(in) :: rho
 
-        if (dpsi_dr_positive) then
-            albert_psi_inside = psi < psi_inside_bound
-        else
-            albert_psi_inside = psi > psi_inside_bound
-        end if
-    end function albert_psi_inside
+        albert_rho_inside = rho < rho_inside_bound
+    end function albert_rho_inside
 
     subroutine magfie_albert(x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
 !  Computes magnetic field and derivatives with bmod in units of the magnetic code
@@ -358,7 +339,7 @@ contains
 
         bmod = f%Bmod
 
-        sqrtg_bmod = f%hph*Ath_norm - f%hth*f%dAph(1)
+        sqrtg_bmod = f%hph*f%dAth(1) - f%hth*f%dAph(1)
         sqrtg = sqrtg_bmod/bmod
         bder = f%dBmod/bmod
 
@@ -368,7 +349,7 @@ contains
 
         hctrvr(1) = f%dAph(2)/sqrtg_bmod
         hctrvr(2) = -f%dAph(1)/sqrtg_bmod
-        hctrvr(3) = Ath_norm/sqrtg_bmod
+        hctrvr(3) = f%dAth(1)/sqrtg_bmod
 
         hcurl(1) = (f%dhph(2) - f%dhth(3))/sqrtg
         hcurl(2) = -f%dhph(1)/sqrtg

@@ -221,10 +221,8 @@ def main():
     n_theta_geom = args.ntheta
     n_phi_geom = args.nzeta
 
-    # Uniform from rho_min: the chartmap reader assumes a strictly uniform rho
-    # grid, so clipping the first point of a [0,1] grid
-    # to rho_min would misplace every interior sample by up to half a cell.
-    rho_grid = np.linspace(1.0e-3, 1.0, n_rho)
+    # The chartmap reader assumes a strictly uniform rho grid.
+    rho_grid = np.linspace(0.0, 1.0, n_rho)
     s_grid = rho_grid**2
     s = np.linspace(rho_grid[0] ** 2, 1.0, n_rho)
     theta_geom = np.linspace(0.0, TWOPI, n_theta_geom, endpoint=False)
@@ -235,6 +233,7 @@ def main():
     # a boundary-condition zero and must not be included in the spline.
     iota_spline = CubicSpline(s_half, iota_h)
     B_theta = CubicSpline(s_half, buco_h)(s_grid)
+    B_theta[0] = 0.0  # The axis encloses no toroidal current.
     B_phi = CubicSpline(s_half, bvco_h)(s_grid)
     # A_phi(s) = -torflux * integral_0^s iota(s') ds'; sign follows SIMPLE's
     # chi = -A_phi convention (libneo spline_vmec_data, compute_boozer_data).

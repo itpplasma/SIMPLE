@@ -200,6 +200,72 @@ contains
     si%last_event_fraction_width = 0.d0
   end subroutine reseed_sympl
 
+    subroutine symplectic_recovery_coordinates(si, f, z)
+        type(symplectic_integrator_t), intent(in) :: si
+        type(field_can_t), intent(in) :: f
+        real(dp), intent(out) :: z(5)
+        type(field_can_t) :: physical_field
+
+        physical_field = f
+        z(1:3) = si%z(1:3)
+        call eval_field(physical_field, z(1), z(2), z(3), 0)
+        call get_val(physical_field, si%z(4))
+        z(4) = sqrt(physical_field%mu*physical_field%Bmod + &
+                    0.5_dp*physical_field%vpar**2)
+        z(5) = physical_field%vpar/(sqrt(2.0_dp)*z(4))
+        ! The decoded Euler energy carries the map's bounded per-step error;
+        ! seeding RK with it lets repeated recoveries random-walk the energy.
+        call project_momentum_keep_mu(physical_field%mu, physical_field%Bmod, &
+                                      si%pabs, z)
+    end subroutine symplectic_recovery_coordinates
+
+    pure subroutine project_momentum_keep_mu(mu, bmod, momentum, z)
+        real(dp), intent(in) :: mu, bmod, momentum
+        real(dp), intent(inout) :: z(5)
+
+        ! With mu*B above the reference energy no pitch on that shell keeps
+        ! mu; keep the carried state, whose momentum the caller validates.
+        if (mu*bmod > momentum**2) return
+        z(4) = momentum
+        z(5) = sign(sqrt(1.0_dp - mu*bmod/momentum**2), z(5))
+    end subroutine project_momentum_keep_mu
+
+    subroutine reseed_recovery_sympl(si, f, z, momentum_reference)
+        type(symplectic_integrator_t), intent(inout) :: si
+        type(field_can_t), intent(inout) :: f
+        real(dp), intent(inout) :: z(5)
+        real(dp), intent(in) :: momentum_reference
+
+        call reseed_sympl(si, f, z)
+        call project_momentum_keep_mu(f%mu, f%Bmod, momentum_reference, z)
+        call reseed_sympl(si, f, z)
+    end subroutine reseed_recovery_sympl
+
+    !> orbit_timestep_sympl, but with steps that are long against the distance from the axis
+    !> taken in Cartesian coordinates with the adaptive Runge-Kutta method. They keep the
+    !> magnetic moment and the momentum. A failed step leaves si and f unchanged.
+    recursive subroutine orbit_timestep_gc_sympl(si, f, ierr)
+        use alpha_lifetime_sub, only: orbit_timestep_axis
+        use diag_counters, only: count_event, EVT_AXIS_STEP
+        use orbit_symplectic_base, only: SYMPLECTIC_STEP_AXIS
+        type(symplectic_integrator_t), intent(inout) :: si
+        type(field_can_t), intent(inout) :: f
+        integer, intent(out) :: ierr
+        real(dp) :: z(5), dtau, momentum
+        integer :: status
+
+        call orbit_timestep_sympl(si, f, ierr)
+        if (ierr /= SYMPLECTIC_STEP_AXIS) return
+        call symplectic_recovery_coordinates(si, f, z)
+        momentum = si%pabs
+        dtau = si%dt*si%ntau*sqrt(2.0_dp)
+        call orbit_timestep_axis(z, dtau, dtau, si%rtol, status)
+        if (status /= 0) return
+        call reseed_recovery_sympl(si, f, z, momentum)
+        call count_event(EVT_AXIS_STEP)
+        ierr = 0
+    end subroutine orbit_timestep_gc_sympl
+
   ! Seed the full-orbit Boris pusher from a GC start record, same normalization and
   ! gyrophase reference as the symplectic GC seed so the two integrators start from
   ! the identical particle. fo_init places the Larmor offset itself.
@@ -467,88 +533,6 @@ contains
         z(5) = vpar/(z(4)*sqrt(2.0_dp))
     end subroutine full_orbit_position
 
-  subroutine orbit_timestep_fo_bridge(fo, z, interval, ierr, continue_state)
-    !> Advance one failed guiding-centre interval with the physical Cartesian
-    !> Lorentz pusher. This is a narrow warning-mode bridge for reference fields
-    !> that are already splined on the chartmap; normal GC trajectories never
-    !> enter it. The Boris substeps resolve at most 0.1 rad of gyro-rotation.
-    use orbit_fo_boris, only: fo_init_reference, fo_step, &
-      fo_to_reference_gc, FO_OK, FO_LOSS
-    use orbit_fo_field, only: fo_eval_reference_field, &
-      fo_reference_field_available
-    use field_can_mod, only: integ_to_ref, ref_to_integ
-    type(fo_state_t), intent(inout) :: fo
-    real(dp), intent(inout) :: z(5)
-    real(dp), intent(in) :: interval
-    integer, intent(out) :: ierr
-    logical, intent(in), optional :: continue_state
-    real(dp), parameter :: max_rotation_parameter = 0.05_dp
-    integer, parameter :: max_substeps = 100000
-    real(dp) :: z_start(5), u_gc(3), hcov(3), Bmod, mu
-    real(dp) :: ro0_bar, vpar_bar, vperp, remaining, h, vpar_out
-    integer :: status, nstep
-    logical :: continuing
-
-    z_start = z
-    ierr = 2
-    continuing = .false.
-    if (present(continue_state)) continuing = continue_state
-    if (.not. fo_reference_field_available()) return
-    if (z(4) <= 0.0_dp .or. abs(z(5)) > 1.0_dp) return
-
-    ro0_bar = ro0/sqrt(2.0_dp)
-    if (.not. continuing) then
-      call integ_to_ref(z(1:3), u_gc)
-      if (u_gc(1) <= 0.0_dp .or. u_gc(1) >= 1.0_dp) return
-      call fo_eval_reference_field(u_gc, hcov, Bmod, status)
-      if (status /= 0 .or. Bmod <= 0.0_dp) return
-
-      mu = z(4)**2*(1.0_dp - z(5)**2)/Bmod
-      vpar_bar = sqrt(2.0_dp)*z(4)*z(5)
-      vperp = sqrt(max(2.0_dp*mu*Bmod, 0.0_dp))
-      call fo_init_reference(fo, u_gc, vpar_bar, vperp, mu, 1.0_dp, &
-        1.0_dp, 0.0_dp, ro0_bar, z(4))
-    else if (.not. fo%reference_field) then
-      return
-    end if
-
-    remaining = abs(interval)/sqrt(2.0_dp)
-    do nstep = 1, max_substeps
-      if (remaining <= epsilon(1.0_dp)*max(abs(interval), 1.0_dp)) exit
-      call fo_eval_reference_field(fo%u, hcov, Bmod, status)
-      if (status /= 0 .or. Bmod <= 0.0_dp) then
-        z = z_start
-        return
-      end if
-      h = min(remaining, 2.0_dp*max_rotation_parameter*ro0_bar/Bmod)
-      fo%dt = sign(h, interval)
-      call fo_step(fo, status)
-      if (status /= FO_OK) then
-        z = z_start
-        return
-      end if
-      remaining = remaining - h
-    end do
-    if (remaining > epsilon(1.0_dp)*max(abs(interval), 1.0_dp)) then
-      z = z_start
-      return
-    end if
-
-    call fo_to_reference_gc(fo, u_gc, vpar_out, status)
-    if (status /= FO_OK .and. status /= FO_LOSS) then
-      z = z_start
-      return
-    end if
-    call ref_to_integ(u_gc, z(1:3))
-    z(4) = fo%pabs
-    z(5) = vpar_out/(sqrt(2.0_dp)*z(4))
-    if (status == FO_LOSS) then
-      ierr = 1
-    else
-      ierr = 0
-    end if
-  end subroutine orbit_timestep_fo_bridge
-
   subroutine timestep(self, s, th, ph, lam, ierr)
     type(tracer_t), intent(inout) :: self
     real(dp), intent(inout) :: s, th, ph, lam
@@ -591,7 +575,7 @@ contains
       return
     end if
 
-    call orbit_timestep_sympl(si, f, ierr)
+        call orbit_timestep_gc_sympl(si, f, ierr)
 
     z(1:3) = si%z(1:3)
     z(5) = f%vpar/(si%pabs*dsqrt(2d0))  ! alambda

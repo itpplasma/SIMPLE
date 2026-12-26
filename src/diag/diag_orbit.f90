@@ -9,7 +9,7 @@ use params, only: dtaumin, ntestpart, ntimstep, ntau, zstart, &
     use field_can_mod, only: field_can_t, get_val, eval_field => evaluate, ref_to_integ
     use field_can_base, only: n_field_evaluations, n_field_evaluations_d2
     use orbit_symplectic_base, only: symplectic_integrator_t, SYMPLECTIC_STEP_OK
-    use orbit_symplectic, only: attempt_midpoint_step
+    use orbit_symplectic, only: orbit_timestep_sympl_midpoint
     use simple, only: init_sympl
 
     implicit none
@@ -86,7 +86,7 @@ contains
             do ktau = 1, ntau
                 ! Each Newton iteration evaluates second derivatives once.
                 iterations_start = n_field_evaluations_d2
-                call attempt_midpoint_step(si, f, status)
+                call orbit_timestep_sympl_midpoint(si, f, status)
                 if (status /= SYMPLECTIC_STEP_OK) exit
                 current_time = current_time + dtaumin
 
