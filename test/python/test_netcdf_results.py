@@ -31,7 +31,7 @@ class TestNetCDFResultsOutput:
     """Test NetCDF results output functionality."""
 
     def test_results_netcdf_created(self, vmec_file: str, tmp_path: Path):
-        """Test that results.nc is created when output_results_netcdf=True."""
+        """Test that results.nc is created by default."""
         original_dir = os.getcwd()
         os.chdir(tmp_path)
 
@@ -41,7 +41,6 @@ class TestNetCDFResultsOutput:
                 deterministic=True,
                 trace_time=1e-5,
                 ntestpart=8,
-                output_results_netcdf=True,
                 isw_field_type=3,
                 contr_pp=-1e10,
                 notrace_passing=0,
@@ -49,6 +48,7 @@ class TestNetCDFResultsOutput:
             particles = pysimple.sample_surface(8, s=0.5)
             pysimple.trace_parallel(particles)
             pysimple.write_output()
+            pysimple.write_output()  # replaces the file
 
             results_path = tmp_path / "results.nc"
             assert results_path.exists(), "results.nc was not created"
@@ -91,7 +91,7 @@ class TestNetCDFResultsOutput:
                 np.testing.assert_array_equal(weights[:], np.ones(8))
                 assert weights.units == '1'
                 assert weights.source.startswith('equal_marker_default;')
-                assert ds.results_schema_version == '1.1'
+                assert ds.results_schema_version == '1.2'
                 assert 'gyrophase' in ds.velocity_representation
                 assert '&PROFILES' in ds.profile_configuration.upper()
                 assert 'TE_SCALE' in ds.profile_configuration.upper()

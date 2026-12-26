@@ -15,20 +15,6 @@ if(SIMPLE_ENABLE_CGAL)
     enable_language(CXX)
 endif()
 
-# Get version from git describe (format: v1.5.2-42-g62fed6e[-dirty])
-execute_process(
-    COMMAND git describe --tags --dirty --always
-    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-    OUTPUT_VARIABLE SIMPLE_VERSION
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET
-)
-if(NOT SIMPLE_VERSION)
-    set(SIMPLE_VERSION "unknown")
-endif()
-message(STATUS "SIMPLE version: ${SIMPLE_VERSION}")
-
-
 add_compile_options(-g)
 
 # Compiler-specific flags

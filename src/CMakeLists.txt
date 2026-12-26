@@ -76,6 +76,8 @@
     profile_label.f90
     profile_radius.f90
     netcdf_orbit_output.f90
+    sha256.f90
+    run_record.f90
     netcdf_results_output.f90
     callback.f90
     params.f90
@@ -99,7 +101,8 @@
     )
 
     set_source_files_properties(version.F90 PROPERTIES
-        COMPILE_DEFINITIONS "SIMPLE_VERSION_STRING=\"${SIMPLE_VERSION}\"")
+        COMPILE_DEFINITIONS SIMPLE_HAS_VERSIONS
+        INCLUDE_DIRECTORIES ${CMAKE_CURRENT_BINARY_DIR}/versions)
     set_source_files_properties(magfie.f90 simple_main.f90
         orbit_kernels.f90 orbit_tracer.f90
         PROPERTIES Fortran_PREPROCESS ON)
@@ -222,6 +225,16 @@ list(APPEND SOURCES
     if(SIMPLE_ENABLE_CGAL)
         target_link_libraries(simple PUBLIC stl_wall_cgal)
     endif()
+
+set(SIMPLE_VERSIONS_COMMAND ${CMAKE_COMMAND}
+    -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/versions/simple_versions.h
+    -DSIMPLE_DIR=${CMAKE_SOURCE_DIR}
+    -DLIBRARIES=libneo=${libneo_SOURCE_DIR},fortnum=${fortnum_SOURCE_DIR},fortio=${fortio_SOURCE_DIR}
+    -P ${CMAKE_SOURCE_DIR}/cmake/write_versions.cmake)
+add_custom_target(simple_versions COMMAND ${SIMPLE_VERSIONS_COMMAND}
+    BYPRODUCTS ${CMAKE_CURRENT_BINARY_DIR}/versions/simple_versions.h
+    COMMENT "Revisions of SIMPLE and its libraries" VERBATIM)
+add_dependencies(simple simple_versions)
 
 # Apply SIMPLE-specific compile options
 target_compile_options(simple PRIVATE ${SIMPLE_COMPILE_OPTIONS})
