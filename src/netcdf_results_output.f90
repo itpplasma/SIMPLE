@@ -18,7 +18,14 @@ module netcdf_results_output
     implicit none
 
     private
-    public :: write_results_netcdf
+    public :: write_results_netcdf, keep_loss_error
+
+    type :: loss_error_t
+        character(:), allocatable :: name, cause
+        real(dp), allocatable :: time(:), change(:), spread(:)
+    end type loss_error_t
+
+    type(loss_error_t), allocatable :: loss_errors(:)
 
 contains
 
@@ -49,7 +56,7 @@ contains
             collision_model, nu_star_standard, &
             lorentz_major_radius_cm, lorentz_iota, lorentz_nu, &
             radial_electric_potential_slope, &
-                          integmode, gc_rk4_general, relerr, npoiper, npoiper2, &
+                          integmode, gc_rk4_general, relerr, npoiper, steps_per_turn, &
             boundary_event_fraction_tolerance, &
             boundary_event_radial_tolerance, &
             canonical_grid_nr, canonical_grid_ntheta, &
@@ -510,7 +517,7 @@ contains
         call check_nc(status, 'put_att multharm')
         status = nf90_put_att(ncid, nf90_global, 'npoiper', npoiper)
         call check_nc(status, 'put_att npoiper')
-        status = nf90_put_att(ncid, nf90_global, 'npoiper2', npoiper2)
+        status = nf90_put_att(ncid, nf90_global, 'npoiper2', steps_per_turn)
         call check_nc(status, 'put_att npoiper2')
         status = nf90_put_att(ncid, nf90_global, 'ntimstep', ntimstep)
         call check_nc(status, 'put_att ntimstep')
@@ -651,6 +658,8 @@ contains
         status = nf90_put_var(ncid, var_wall_hit_angle_rad, wall_hit_angle_rad)
         call check_nc(status, 'put_var wall_hit_angle_rad')
 
+        if (allocated(loss_errors)) call write_loss_errors(ncid)
+
         ! Close file
         status = nf90_close(ncid)
         call check_nc(status, 'close')
@@ -658,6 +667,55 @@ contains
         print *, 'INFO: Results written to ', trim(filename)
 
     end subroutine write_results_netcdf
+
+    !> Keeps the change of the lost fraction by the given cause for the results file. A
+    !> later call with the same name replaces it.
+    subroutine keep_loss_error(name, cause, time, change, spread)
+        character(*), intent(in) :: name, cause
+        real(dp), intent(in) :: time(:), change(:), spread(:)
+        integer :: i
+
+        if (.not. allocated(loss_errors)) allocate (loss_errors(0))
+        do i = 1, size(loss_errors)
+            if (loss_errors(i)%name == name) exit
+        end do
+        if (i > size(loss_errors)) then
+            loss_errors = [loss_errors, loss_error_t(name, cause, time, change, spread)]
+        else
+            loss_errors(i) = loss_error_t(name, cause, time, change, spread)
+        end if
+    end subroutine keep_loss_error
+
+    subroutine write_loss_errors(ncid)
+        integer, intent(in) :: ncid
+        integer :: i, dim, var_time, var(2, size(loss_errors))
+
+        call check_nc(nf90_redef(ncid), 'redef for the loss errors')
+        call check_nc(nf90_def_dim(ncid, 'loss_time', size(loss_errors(1)%time), dim), &
+                      'def_dim loss_time')
+        call check_nc(nf90_def_var(ncid, 'loss_time', nf90_double, [dim], var_time), &
+                      'def_var loss_time')
+        call check_nc(nf90_put_att(ncid, var_time, 'units', 's'), 'units of loss_time')
+        do i = 1, size(loss_errors)
+            associate (e => loss_errors(i))
+              call check_nc(nf90_def_var(ncid, e%name, nf90_double, [dim], var(1, i)), &
+                              'def_var '//e%name)
+                call check_nc(nf90_put_att(ncid, var(1, i), 'description', &
+                                    'change of the lost fraction by '//e%cause), e%name)
+                call check_nc(nf90_def_var(ncid, e%name//'_standard_error', &
+                                           nf90_double, [dim], var(2, i)), &
+                              'def_var '//e%name//'_standard_error')
+            end associate
+        end do
+        call check_nc(nf90_enddef(ncid), 'enddef for the loss errors')
+        call check_nc(nf90_put_var(ncid, var_time, loss_errors(1)%time), 'loss_time')
+        do i = 1, size(loss_errors)
+            call check_nc(nf90_put_var(ncid, var(1, i), loss_errors(i)%change), &
+                          loss_errors(i)%name)
+            call check_nc(nf90_put_var(ncid, var(2, i), loss_errors(i)%spread), &
+                          loss_errors(i)%name//'_standard_error')
+        end do
+    end subroutine write_loss_errors
 
     subroutine compute_cartesian_positions(xstart_cart, xend_cart)
         !> Convert reference coordinates to Cartesian for all particles.

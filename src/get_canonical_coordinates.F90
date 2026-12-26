@@ -18,6 +18,7 @@ end module exchange_get_cancoord_mod
 module get_can_sub
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use spl_three_to_five_sub
+    use periodic_grid, only: periodic_lines_t, resolve_angles
     use field, only: vmec_field_t, create_vmec_field
     use interpolate, only: BatchSplineData1D, BatchSplineData3D, &
                            construct_batch_splines_1d, construct_batch_splines_3d, &
@@ -51,6 +52,17 @@ module get_can_sub
     type(BatchSplineData3D), save, target :: sqg_B_batch_spline
     logical, save :: sqg_B_batch_spline_ready = .false.
 
+    !> |B| along one straight-field-line angle on several surfaces, for the choice of
+    !> the grid. The step G along the field to the flux angles is too smooth to matter.
+    type, extends(periodic_lines_t) :: flux_lines_t
+        type(vmec_field_t) :: source
+    contains
+        procedure :: sample => sample_flux_lines
+    end type flux_lines_t
+
+    !> Surfaces and values of the other angle of flux_lines_t.
+    integer, parameter :: LINE_SURFACES = 8, LINE_ANGLES = 8
+
 contains
 
     subroutine get_canonical_coordinates
@@ -78,15 +90,21 @@ contains
         real(dp), allocatable :: gradient(:, :, :, :)
 
         type(vmec_field_t) :: source
+        type(flux_lines_t) :: lines
         real(dp) :: r, r1, r2, dG_c_dt, dG_c_dp, Acov(3), hcov(3), Bmod
         integer :: is
         integer :: i_ctr
 
+        call create_vmec_field(source)
+        lines%source = source
         ns_c = ns
-        n_theta_c = n_theta
-        n_phi_c = n_phi
-        h_theta_c = h_theta
-        h_phi_c = h_phi
+        n_theta_c = n_theta - 1
+        n_phi_c = n_phi - 1
+        call resolve_angles(lines, LINE_SURFACES*LINE_ANGLES, ns_tp, n_theta_c, n_phi_c)
+        h_theta_c = h_theta*real(n_theta - 1, dp)/real(n_theta_c, dp)
+        h_phi_c = h_phi*real(n_phi - 1, dp)/real(n_phi_c, dp)
+        n_theta_c = n_theta_c + 1
+        n_phi_c = n_phi_c + 1
         hs_c = hs
 
         allocate (G_c(ns_c, n_theta_c, n_phi_c), gradient(2, ns_c, n_theta_c, n_phi_c))
@@ -95,7 +113,6 @@ contains
         allocate (B_varphi_c(ns_c, n_theta_c, n_phi_c))
 
         onlytheta = .false.
-        call create_vmec_field(source)
 
         i_ctr = 0
 !$omp parallel private(y, dy, i_theta, i_phi, is, r1, r2, r, dG_c_dt, dG_c_dp, Acov, hcov, Bmod)
@@ -188,6 +205,32 @@ contains
         deallocate (sqg_c, B_vartheta_c, B_varphi_c, G_c)
 
     end subroutine get_canonical_coordinates
+
+    subroutine sample_flux_lines(self, values)
+        use new_vmec_stuff_mod, only: nper
+        class(flux_lines_t), intent(inout) :: self
+        real(dp), intent(out) :: values(:, :)
+        real(dp) :: s, vartheta, varphi, other, along, Acov(3), hcov(3)
+        integer :: i, j, k
+
+        !$omp parallel do collapse(2) &
+        !$omp& private(s, vartheta, varphi, other, along, Acov, hcov, i)
+        do k = 1, LINE_SURFACES
+            do j = 1, LINE_ANGLES
+                s = (k - 0.5_dp)/LINE_SURFACES
+                other = TWOPI*(j - 1)/LINE_ANGLES
+                do i = 1, size(values, 1)
+                    along = TWOPI*(i - 1)/size(values, 1)
+                    vartheta = merge(along, other, self%poloidal)
+                    varphi = merge(other, along, self%poloidal)/nper
+                    call self%source%evaluate_rho( &
+                   [sqrt(s), vmec_theta(s, vartheta, varphi, start=vartheta), varphi], &
+                        Acov, hcov, values(i, j + (k - 1)*LINE_ANGLES))
+                end do
+            end do
+        end do
+        !$omp end parallel do
+    end subroutine sample_flux_lines
 
     !> Copies the first points in both angles to the last. Computed on their own they differ
     !> by rounding, and the periodic spline would have a jump there.

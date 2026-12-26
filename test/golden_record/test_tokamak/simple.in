@@ -1,4 +1,5 @@
 &config
+npoiper2 = 256
 multharm = 3             ! Not used for TEST field but set for consistency
 contr_pp = -1e10         ! Trace all passing particles
 trace_time = 1d-4        ! slowing down time, s
