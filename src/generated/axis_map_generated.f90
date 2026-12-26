@@ -5,16 +5,16 @@ contains
 ! Generator: gen/generate_axis_maps.f90
 ! Regenerate with: fo exec gen/generate_axis_maps.f90
 
-    subroutine axis_flux_forward(q, theta, x, y)
+    pure subroutine axis_flux_forward(q, theta, x, y)
         use, intrinsic :: iso_fortran_env, only: dp => real64
         implicit none
         real(dp), intent(in) :: q, theta
         real(dp), intent(out) :: x, y
-        real(dp) :: t1
+        real(dp) :: sqrt_q
 
-        t1 = sqrt(q)
-        x = cos(theta)*t1
-        y = sin(theta)*t1
+        sqrt_q = sqrt(q)
+        x = sqrt_q*cos(theta)
+        y = sqrt_q*sin(theta)
 
     end subroutine axis_flux_forward
 
@@ -22,7 +22,7 @@ contains
 ! Generator: gen/generate_axis_maps.f90
 ! Regenerate with: fo exec gen/generate_axis_maps.f90
 
-    subroutine axis_flux_inverse(x, y, q)
+    pure subroutine axis_flux_inverse(x, y, q)
         use, intrinsic :: iso_fortran_env, only: dp => real64
         implicit none
         real(dp), intent(in) :: x, y
@@ -36,14 +36,16 @@ contains
 ! Generator: gen/generate_axis_maps.f90
 ! Regenerate with: fo exec gen/generate_axis_maps.f90
 
-    subroutine axis_flux_velocity(x, y, dq, dtheta, dx, dy)
+    pure subroutine axis_flux_velocity(x, y, dq, dtheta, dx, dy)
         use, intrinsic :: iso_fortran_env, only: dp => real64
         implicit none
         real(dp), intent(in) :: x, y, dq, dtheta
         real(dp), intent(out) :: dx, dy
+        real(dp) :: half_dq_inv_norm_x_y_sq
 
-        dx = dq*x/(x**2*2 + y**2*2) - dtheta*y
-        dy = dq*y/(x**2*2 + y**2*2) + dtheta*x
+        half_dq_inv_norm_x_y_sq = dq*0.5_dp/(x**2 + y**2)
+        dx = half_dq_inv_norm_x_y_sq*x - dtheta*y
+        dy = half_dq_inv_norm_x_y_sq*y + dtheta*x
 
     end subroutine axis_flux_velocity
 
@@ -51,7 +53,7 @@ contains
 ! Generator: gen/generate_axis_maps.f90
 ! Regenerate with: fo exec gen/generate_axis_maps.f90
 
-    subroutine axis_rho_forward(q, theta, x, y)
+    pure subroutine axis_rho_forward(q, theta, x, y)
         use, intrinsic :: iso_fortran_env, only: dp => real64
         implicit none
         real(dp), intent(in) :: q, theta
@@ -66,7 +68,7 @@ contains
 ! Generator: gen/generate_axis_maps.f90
 ! Regenerate with: fo exec gen/generate_axis_maps.f90
 
-    subroutine axis_rho_inverse(x, y, q)
+    pure subroutine axis_rho_inverse(x, y, q)
         use, intrinsic :: iso_fortran_env, only: dp => real64
         implicit none
         real(dp), intent(in) :: x, y
@@ -80,16 +82,18 @@ contains
 ! Generator: gen/generate_axis_maps.f90
 ! Regenerate with: fo exec gen/generate_axis_maps.f90
 
-    subroutine axis_rho_velocity(x, y, dq, dtheta, dx, dy)
+    pure subroutine axis_rho_velocity(x, y, dq, dtheta, dx, dy)
         use, intrinsic :: iso_fortran_env, only: dp => real64
         implicit none
         real(dp), intent(in) :: x, y, dq, dtheta
         real(dp), intent(out) :: dx, dy
-        real(dp) :: t1
+        real(dp) :: norm_x_y, norm_x_y_dtheta, inv_norm_x_y
 
-        t1 = sqrt(x**2 + y**2)
-        dx = (dq*x - dtheta*y*t1)/t1
-        dy = (dq*y + dtheta*x*t1)/t1
+        norm_x_y = sqrt(x**2 + y**2)
+        norm_x_y_dtheta = norm_x_y*dtheta
+        inv_norm_x_y = 1.0_dp/norm_x_y
+        dx = inv_norm_x_y*(dq*x - norm_x_y_dtheta*y)
+        dy = inv_norm_x_y*(norm_x_y_dtheta*x + dq*y)
 
     end subroutine axis_rho_velocity
 

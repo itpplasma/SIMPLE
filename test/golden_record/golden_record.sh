@@ -115,11 +115,12 @@ main() {
     "$SCRIPT_DIR/run_golden_tests.sh" "$PROJECT_ROOT_CUR" "$RUN_DIR_CUR" "$TEST_DATA_DIR" "$SINGLE_CASE" \
         "$CURRENT_BUILD_DIR" || handle_failure $?
 
-    # The radial grids start on the axis (#903), which moves the orbits. Against a reference
-    # without that change only the lost markers and their loss times are compared.
-    local moved=0 marker=src/simple.f90
-    if grep -q orbit_timestep_gc_sympl "$PROJECT_ROOT_CUR/$marker" && \
-       ! grep -q orbit_timestep_gc_sympl "$PROJECT_ROOT_REF/$marker" 2>/dev/null; then
+    # Kernels from another FortSym revision round differently, which moves the orbits.
+    # Against such a reference only the lost markers and their loss times are compared.
+    local moved=0 revision='1,/Generator revision/ s/.*Generator revision: //p'
+    local kernels=src/generated/orbit_systems_kernels.inc
+    if [ "$(sed -n "$revision" "$PROJECT_ROOT_CUR/$kernels")" != \
+         "$(sed -n "$revision" "$PROJECT_ROOT_REF/$kernels")" ]; then
         moved=1
     fi
 
