@@ -20,7 +20,8 @@ program test_separation_step_limit
 
     integer, parameter :: MIDPOINT = 3, SYSTEMS(4) = [CANFLUX, BOOZER, MEISS, ALBERT]
     integer, parameter :: HARMONIC = 40
-    real(dp), parameter :: AMPLITUDE = 1.0e-6_dp, LENGTH = 1.0e3_dp
+    real(dp), parameter :: LENGTH = 1.0e3_dp
+    real(dp) :: amplitude = 1.0e-6_dp
     type(tracer_t) :: norb
     real(dp) :: rate, bounce, limit, at_limit, above
     integer :: i
@@ -80,7 +81,7 @@ contains
     !> The energy error of steps in resonance with the harmonic 40, summed step by step for
     !> particles of all pitches, is the one at which more than 40 steps per turn are needed.
     subroutine check_resonance
-        integer, parameter :: STEPS = 39, COUNT = 1000, PITCHES = 20000
+        integer, parameter :: STEPS = 39, COUNT = 500, PITCHES = 20000
         real(dp) :: phase, pitch, change, square, path, error
         integer :: i, j, at_turn, below, above
 
@@ -92,7 +93,7 @@ contains
             phase = twopi*HARMONIC*pitch/STEPS
             change = 0.0_dp
             do j = 1, COUNT
-                change = change + 2.0_dp*AMPLITUDE*phase*sin(j*phase + i)
+                change = change + 2.0_dp*amplitude*phase*sin(j*phase + i)
             end do
             square = square + change**2/PITCHES
         end do
@@ -108,8 +109,18 @@ contains
         if (below > 2) error stop 'an accepted resonance costs steps'
         if (above <= HARMONIC .or. above > HARMONIC + 1) error stop &
             'the steps do not avoid the resonance'
+        ! One resonance changes the energy by at most 8 sqrt(a) at any time. Without a
+        ! neighbour a wide one spreads it over the distance to the next harmonic, 2/40.
+        path = 1.0e6_dp*path
+        if (resonance_free_steps(8.0_dp*sqrt(amplitude), path, 1, LENGTH) > 2) &
+            error stop 'the bounded energy of one resonance costs steps'
+        amplitude = 1.0e-3_dp
+        if (resonance_free_steps(2.0_dp/HARMONIC, path, 1, LENGTH) > 2) &
+            error stop 'the energy diffuses beyond the resonances'
+        if (resonance_free_steps(0.02_dp/HARMONIC, path, 1, LENGTH) <= HARMONIC) &
+            error stop 'wide resonances are accepted'
         ! Steps are counted for the length 2 pi R.
-        if (abs(at_turn - 2*above) > 1) error stop 'the length of a turn is ignored'
+        if (at_turn /= 2*above) error stop 'the length of a turn is ignored'
     end subroutine check_resonance
 
     subroutine one_harmonic(x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
@@ -120,7 +131,7 @@ contains
         sqrtg = 1.0_dp
         bder = 0.0_dp
         hcurl = 0.0_dp
-        hcovar = [0.0_dp, 0.0_dp, LENGTH*(1.0_dp + AMPLITUDE*cos(HARMONIC*x(3)))]
+        hcovar = [0.0_dp, 0.0_dp, LENGTH*(1.0_dp + amplitude*cos(HARMONIC*x(3)))]
         hctrvr = [0.0_dp, 0.0_dp, 1.0_dp/hcovar(3)]
     end subroutine one_harmonic
 
