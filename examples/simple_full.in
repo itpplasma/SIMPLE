@@ -163,11 +163,11 @@ am1 = 2d0                        ! mass number of background ion species 1
 am2 = 3d0                        ! mass number of background ion species 2
 Z1 = 1d0                         ! charge number of background ion species 1
 Z2 = 1d0                         ! charge number of background ion species 2
-densi1 = 5d13                    ! not used: densities come from &profiles (ni1_scale)
-densi2 = 5d13                    ! not used: densities come from &profiles (ni2_scale)
-tempi1 = 1d4                     ! not used: temperatures come from &profiles (Ti1_scale)
-tempi2 = 1d4                     ! not used: temperatures come from &profiles (Ti2_scale)
-tempe = 1d4                      ! not used: temperatures come from &profiles (Te_scale)
+densi1 = 5d13                    ! rejected if changed: densities come from &profiles (ni1_scale)
+densi2 = 5d13                    ! rejected if changed: densities come from &profiles (ni2_scale)
+tempi1 = 1d4                     ! rejected if changed: temperatures come from &profiles (Ti1_scale)
+tempi2 = 1d4                     ! rejected if changed: temperatures come from &profiles (Ti2_scale)
+tempe = 1d4                      ! rejected if changed: temperatures come from &profiles (Te_scale)
 deterministic = .false.          ! .true.: seed the random generator with ran_seed
 
 ! Output
