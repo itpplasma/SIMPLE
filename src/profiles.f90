@@ -44,21 +44,15 @@ module simple_profiles
 contains
 
     subroutine export_profile_configuration(configuration, table)
+        use util, only: text_of_unit, without_fill
         character(:), allocatable, intent(out) :: configuration
         real(dp), allocatable, intent(out) :: table(:, :)
-        character(4096) :: record
-        integer :: unit, status
+        integer :: unit
 
-        open (newunit=unit, status='scratch', form='formatted')
+        open (newunit=unit, status='scratch', form='formatted', delim='apostrophe')
         write (unit, nml=profiles)
         rewind (unit)
-        configuration = ''
-        do
-            read (unit, '(a)', iostat=status) record
-            if (status < 0) exit
-            if (status /= 0) error stop 'Cannot export profile configuration'
-            configuration = configuration//trim(record)//new_line('a')
-        end do
+        configuration = without_fill(text_of_unit(unit))
         close (unit)
         allocate (table(6, 0))
         if (allocated(table_radius)) then

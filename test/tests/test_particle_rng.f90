@@ -1,7 +1,7 @@
 program test_particle_rng
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use neo_random, only: random_number, random_seed
-    use params, only: deterministic, ran_seed, reset_seed_if_deterministic, &
+    use params, only: deterministic, ran_seed, reset_seed, &
                       particle_stream_id, particle_index_offset, startmode, idx, &
                       ntestpart, batch_size, reuse_batch, init_batch
     use samplers, only: sample
@@ -16,13 +16,13 @@ program test_particle_rng
 
     deterministic = .true.
     ran_seed = 314159
-    call reset_seed_if_deterministic
+    call reset_seed
     call random_seed(size=seedsize)
     allocate (seed(seedsize))
     call random_seed(get=seed)
     if (any(seed /= ran_seed)) error stop 'Legacy untagged seed changed'
     call random_number(legacy)
-    call reset_seed_if_deterministic
+    call reset_seed
     call random_number(replay)
     if (any(legacy /= replay)) error stop 'Legacy untagged replay changed'
 
@@ -30,7 +30,7 @@ program test_particle_rng
     particle_index_offset = 100
     !$omp parallel do num_threads(1) private(i)
     do i = 1, population
-        call reset_seed_if_deterministic(particle_stream_id(i))
+        call reset_seed(particle_stream_id(i))
         call random_number(serial(:, i))
     end do
     !$omp end parallel do
@@ -43,7 +43,7 @@ program test_particle_rng
     !$omp end single
     !$omp do schedule(dynamic, 1)
     do i = 1, population
-        call reset_seed_if_deterministic(particle_stream_id(i))
+        call reset_seed(particle_stream_id(i))
         call random_number(parallel(:, i))
     end do
     !$omp end do
@@ -60,7 +60,7 @@ program test_particle_rng
     ! A contiguous external shard retains the same original source-row IDs.
     particle_index_offset = 108
     do i = 1, population/2
-        call reset_seed_if_deterministic(particle_stream_id(i))
+        call reset_seed(particle_stream_id(i))
         call random_number(replay)
         if (any(replay /= serial(:, i + 8))) &
             error stop 'External shard changed a global marker stream'
@@ -89,7 +89,7 @@ program test_particle_rng
     do i = 1, subset
         if (any(selected(:, i) /= real(idx(i), dp))) &
             error stop 'Native batch loaded the wrong source row'
-        call reset_seed_if_deterministic(particle_stream_id(i))
+        call reset_seed(particle_stream_id(i))
         call random_number(replay)
         if (any(replay /= serial(:, idx(i)))) &
             error stop 'Native selection changed a global marker stream'
@@ -117,7 +117,7 @@ program test_particle_rng
     do i = 1, subset
         if (any(selected(:, i) /= real(saved_idx(i), dp))) &
             error stop 'Explicit one-based batch endpoints loaded incorrectly'
-        call reset_seed_if_deterministic(particle_stream_id(i))
+        call reset_seed(particle_stream_id(i))
         call random_number(replay)
         if (any(replay /= serial(:, saved_idx(i)))) &
             error stop 'Explicit batch changed original marker identity'

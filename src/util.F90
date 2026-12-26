@@ -22,6 +22,39 @@
 
   contains
 
+      !> The lines from here to the end of a formatted file.
+      function text_of_unit(unit) result(text)
+          integer, intent(in) :: unit
+          character(:), allocatable :: text
+          character(4096) :: part
+          integer :: length, status
+
+          text = ''
+          do
+              read (unit, '(a)', advance='no', size=length, iostat=status) part
+              if (is_iostat_end(status)) exit
+              if (status > 0) error stop 'text_of_unit: cannot read the file'
+              text = text//part(:length)
+              if (is_iostat_eor(status)) text = text//new_line('a')
+          end do
+      end function text_of_unit
+
+      !> A namelist without the blanks that fill its character values.
+      pure function without_fill(text) result(short)
+          character(*), intent(in) :: text
+          character(:), allocatable :: short
+          character(len(text)) :: kept
+          integer :: i, n
+
+          n = 0
+          do i = 1, len(text)
+              if (text(i:i) == "'") n = len_trim(kept(:n))
+              n = n + 1
+              kept(n:n) = text(i:i)
+          end do
+          short = kept(:n)
+      end function without_fill
+
       pure function ion_mass(mass_number, charge_number) result(mass)
           !> Mass of an ion in proton masses. Whole mass numbers 1 to 4 are the
           !> nuclei p, d, t, 3He and 4He (CODATA 2018), 4 m_p being 0.69 % above

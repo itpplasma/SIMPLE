@@ -16,6 +16,7 @@ module simple_api
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
     use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
+    use run_record, only: record_config_file
     use simple_main, only: validate_gpu_production_config
     use simple_main, only: validate_orbit_model_config, init_run, &
         init_sampling_field, sample_start, init_tracing_field, init_counters, &
@@ -175,6 +176,7 @@ contains
         close (unit)
         if (status /= 0) return
         call read_profiles(config_file)
+        call record_config_file(config_file)
     end subroutine simple_read_config
 
     !> Set &config values from namelist text such as "&config ntestpart=8 /".

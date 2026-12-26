@@ -171,7 +171,7 @@ tempe = 1d4                      ! rejected if changed: temperatures come from &
 deterministic = .false.          ! .true.: seed the random generator with ran_seed
 
 ! Output
-output_results_netcdf = .false.  ! .true.: also write results.nc
+output_results_netcdf = .true.   ! results.nc with all results and settings
 output_orbits_macrostep = .false. ! .true.: write each orbit at every macrostep to orbits.nc
 output_error = .false.           ! read but not used
 debug = .false.                  ! per-particle diagnostic output; only in builds with

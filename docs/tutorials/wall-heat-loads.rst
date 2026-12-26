@@ -152,7 +152,6 @@ gives its length unit, because STL carries none. Write ``simple.in``:
    ntestpart = 64
    trace_time = 1d-3
    deterministic = .true.
-   output_results_netcdf = .true.
    /
 
 .. code-block:: bash

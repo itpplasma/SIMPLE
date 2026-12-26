@@ -89,7 +89,8 @@ near the axis; it is not a physical loss.
 NetCDF results
 --------------
 
-``output_results_netcdf = .true.`` writes ``results.nc`` with dimension
+Every run writes ``results.nc`` (off with ``output_results_netcdf = .false.``)
+with dimension
 ``particle`` (``ntestpart``) and global attributes holding the run settings
 (``trace_time``, ``ntestpart``, ``integmode``, ``cart_units``, input files,
 ...).
@@ -99,13 +100,16 @@ Variable                                Meaning
 ======================================  ===============================================
 ``zstart``, ``zend``                    start and end state (``particle``, ``phase``);
                                         shape (n, 5) in Python
-``xstart_cart``, ``xend_cart``          Cartesian start and end position (``units``)
+``xstart_cart``, ``xend_cart``          Cartesian start and end position (``units``);
+                                        NaN for the analytic test field and SPECTRE
 ``times_lost``, ``orbit_exit_code``     as in the text files
 ``boundary_event_radial_residual``      column 4 of ``orbit_exit_code.dat``
 ``boundary_event_time_width``           column 5 of ``orbit_exit_code.dat``
 ``trap_par``, ``perp_inv``              :math:`\kappa`, :math:`J_\perp`
 ``iclass``                              three class codes; zero without classification
 ``class_lost``                          loss flag of the classification run
+``particle_stream_id``                  number that selects the random numbers of a
+                                        marker
 ``wall_hit``, ``wall_hit_cart``         STL wall hit flag and intersection point
 ``wall_hit_triangle``                   hit STL facet, 0-based; only with ``wall_input``
 ``wall_hit_normal_cart``                facet normal at the hit
@@ -118,6 +122,43 @@ cutoff in chart radius. A positive value skips chords whose accepted endpoint
 is at or below that radius. Zero means every accepted chord is queried. The
 value is ``-1`` when no wall is configured or the default cutoff has no
 ``rho_lcfs`` attribute to use.
+
+Repeating a run
+~~~~~~~~~~~~~~~
+
+``results.nc`` holds all a run depends on except the input files themselves:
+
+==========================  ====================================================
+Global attribute            Content
+==========================  ====================================================
+``resolved_config``         ``&config`` with all keys and the values in use.
+                            ``ran_seed`` is the seed of this run, also if it was
+                            drawn because ``deterministic`` is off
+``config_file_text``        the input file as it was read
+``profile_configuration``   ``&profiles`` with all keys
+``input_files_sha256``      SHA-256 checksum and name of every input file, in the
+                            format of ``sha256sum``
+``simple_version``,         git revisions, with ``-dirty`` for uncommitted changes
+``dependency_versions``
+``compiler_version``,       compiler of SIMPLE
+``compiler_options``
+``tracing_path``            ``vector``, ``scalar``, ``cuda-native`` or ``metal``
+``cpu_instruction_set``     ``baseline``, ``avx2`` or ``avx512``
+``openmp_threads``,         processors in use
+``mpi_ranks``,
+``gpu_devices``
+==========================  ====================================================
+
+.. code-block:: bash
+
+   python tools/repeat_run.py results.nc repeat --run build/simple.x
+
+writes ``simple.in`` and ``start.dat`` into the directory ``repeat``, checks the
+input files, traces the markers again and compares all results. With the same
+program and processor type they are identical for any number of threads, with
+and without collisions. Exceptions are runs that ``max_weighted_loss`` ended,
+because the threads decide which markers were finished by then, and runs that
+were continued with ``restart`` without ``deterministic = .true.``.
 
 ``output_orbits_macrostep = .true.`` writes ``orbits.nc`` with every
 marker's state at every macrostep: ``time``, ``s``, ``theta``, ``phi``,
