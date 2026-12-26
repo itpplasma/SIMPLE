@@ -403,7 +403,6 @@ contains
         if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
             ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
         call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
-        weighted_loss = 0.0_dp
         call trace_parallel(norb)
         call progress_finalize
         if (max_weighted_loss < 1.0_dp) print '(a,f0.4,a,es11.4,a,i0,a)', &
@@ -2200,6 +2199,7 @@ contains
         confpart_trap = 0.d0
         confpart_pass = 0.d0
         unresolved_orbits = 0
+        weighted_loss = 0.0_dp
 
         ! initialize lost times when particles get lost
         times_lost = -1.d0
