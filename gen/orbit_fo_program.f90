@@ -14,13 +14,13 @@ module orbit_fo_program
     ! The scalar step takes over next to the axis and where the guiding centre may be lost.
     real(dp), parameter :: INNER = 0.03_dp, OUTER = 0.999_dp
 
-    !> Cubic splines over (rho, theta, phi): nodes are the B-spline coefficients of the
+    !> Cubic splines over (rho, theta, phi): nodes are the B-spline coefficients over 6**3 of the
     !> position, rotated by phi and relative to `origin`, and of |B| relative to its mean.
     !> pitch is dtheta/dphi of the field lines, direction the sign of B along them.
     type :: fo_field_t
         real(sp), pointer :: nodes(:)
         real(dp), pointer :: pitch(:)
-        real(dp) :: x_min(3), inv_h_step(3), pitch_grid(3), origin(3)
+        real(dp) :: x_min(3), inv_h_step(3), pitch_grid(2), origin(3)
         real(dp) :: phi_period, inv_phi_period, direction
         integer :: num_points(3), node_count(2), pitch_points
         real(sp) :: mean

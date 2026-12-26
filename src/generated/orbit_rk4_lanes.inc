@@ -71,35 +71,32 @@ contains
                 real(sp) :: t1, tt_sq, t2, tt_pow4, t3, t4
 
                 w(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666668_sp - 0.008333334_sp * t(lane)) - &
-                    0.083333336_sp) + 0.083333336_sp) - 0.041666668_sp) + 0.008333334_sp
-                t1 = 0.041666668_sp * t(lane)
+                    (t(lane) * (5.0_sp - t(lane)) - 10.0_sp) + 10.0_sp) - 5.0_sp) + &
+                    1.0_sp
+                t1 = 5.0_sp * t(lane)
                 w(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t1 - 0.16666667_sp) + 0.16666667_sp) + 0.16666667_sp) &
-                    - 0.41666666_sp) + 0.21666667_sp
+                    (t(lane) * (t1 - 20.0_sp) + 20.0_sp) + 20.0_sp) - 50.0_sp) + 26.0_sp
                 tt_sq = t(lane) * t(lane)
-                t2 = 0.083333336_sp * t(lane)
-                w(lane, 3) = tt_sq * (tt_sq * (0.25_sp - t2) - 0.5_sp) + 0.55_sp
+                t2 = 10.0_sp * t(lane)
+                w(lane, 3) = tt_sq * (tt_sq * (30.0_sp - t2) - 60.0_sp) + 66.0_sp
                 w(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t2 - 0.16666667_sp) - 0.16666667_sp) + 0.16666667_sp) &
-                    + 0.41666666_sp) + 0.21666667_sp
+                    (t(lane) * (t2 - 20.0_sp) - 20.0_sp) + 20.0_sp) + 50.0_sp) + 26.0_sp
                 w(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666668_sp - t1) + 0.083333336_sp) + &
-                    0.083333336_sp) + 0.041666668_sp) + 0.008333334_sp
+                    (t(lane) * (5.0_sp - t1) + 10.0_sp) + 10.0_sp) + 5.0_sp) + 1.0_sp
                 tt_pow4 = t(lane) * (t(lane) * tt_sq)
-                w(lane, 6) = 0.008333334_sp * (t(lane) * tt_pow4)
-                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (0.16666667_sp - t1) - &
-                    0.25_sp) + 0.16666667_sp) - 0.041666668_sp
-                t3 = 0.20833333_sp * t(lane)
-                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 0.6666667_sp) + &
-                    0.5_sp) + 0.33333334_sp) - 0.41666666_sp
-                t4 = 0.41666666_sp * t(lane)
-                d(lane, 3) = t(lane) * (tt_sq * (1.0_sp - t4) - 1.0_sp)
-                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 0.6666667_sp) - &
-                    0.5_sp) + 0.33333334_sp) + 0.41666666_sp
-                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (0.16666667_sp - t3) + &
-                    0.25_sp) + 0.16666667_sp) + 0.041666668_sp
-                d(lane, 6) = 0.041666668_sp * tt_pow4
+                w(lane, 6) = t(lane) * tt_pow4
+                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (20.0_sp - t1) - &
+                    30.0_sp) + 20.0_sp) - 5.0_sp
+                t3 = 25.0_sp * t(lane)
+                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 80.0_sp) + &
+                    60.0_sp) + 40.0_sp) - 50.0_sp
+                t4 = 50.0_sp * t(lane)
+                d(lane, 3) = t(lane) * (tt_sq * (120.0_sp - t4) - 120.0_sp)
+                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 80.0_sp) - &
+                    60.0_sp) + 40.0_sp) + 50.0_sp
+                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (20.0_sp - t3) + &
+                    30.0_sp) + 20.0_sp) + 5.0_sp
+                d(lane, 6) = 5.0_sp * tt_pow4
             end block
         end do
     end subroutine bspline5_weights_sp
@@ -129,10 +126,10 @@ contains
         real(dp), intent(in) :: f_bcov(*)
         real(sp), dimension(lanes) :: sums_1_1, sums_1_2, sums_1_3, sums_1_4, p_r, root
         real(sp), dimension(lanes) :: t_2, t_3, t_4
-        real(sp) :: t8, t12, h_1, torflux_2, h_2, h_3
+        real(sp) :: torflux_2, slope_2, h_1, slope, h_2, h_3
         real(dp), dimension(lanes) :: x_1_2b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, corner_3, t6, t10
+        integer(int32) :: t1, t3, t5, corner_3, t6, t9
         integer(int32), dimension(lanes) :: on
         real(sp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_1_2_3, w_1_2_2_3
         real(sp), dimension(lanes, 6) :: w_1_1_3_3, w_1_2_3_3
@@ -282,114 +279,107 @@ contains
                     w_1_1_1_3(lane, 5)*across1(lane, 5, 3) + &
                     w_1_1_1_3(lane, 6)*across1(lane, 6, 3)
             end do
-            t6 = f%aphi_points - 2
-            t8 = real(f%aphi_grid(2), sp)
-            t10 = f%bcov_points - 2
-            t12 = real(f%bcov_grid(2), sp)
-            h_1 = real(f%inv_h_step(1), sp)
             torflux_2 = real(f%torflux, sp)
+            t6 = f%aphi_points - 2
+            t9 = f%bcov_points - 2
+            slope_2 = real(f%bcov_grid(2), sp)
+            h_1 = real(f%inv_h_step(1), sp)
+            slope = real(f%aphi_grid(2), sp)
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, at_4, c_1_2, c_2_2
-                    real(sp) :: c_3_2, c_4_2, tc5_x_3, p_b_2, bmod, tinv_bmod, hph, t13
-                    real(sp) :: vpar, t14, t15, c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_2
-                    real(sp) :: p_dy_1_1, p_b_1, tbth_inv_bmod, t16, s_ro0_sp
-                    real(sp) :: tinv_ro0_2, t17, t18, t19, t20, s_mu_sp, p_dy_2_1
-                    real(sp) :: square, p_dy_3_1, t21, t22, tbmod_p_mu, t23, t24
-                    real(sp) :: s_rates_2
-                    real(dp) :: s_inv_ro0, t_5, t9, t_6
-                    integer(int32) :: cell_3, t7, at, cell_4, t11, atc
+                    real(sp) :: x, c_1, c_2, c_3, c_4, tc5_x, x_4, c_1_2, c_2_2, c_3_2
+                    real(sp) :: c_4_2, tc5_x_3, p_b_2, bmod, tinv_bmod, hph, t11, vpar
+                    real(sp) :: t12, t13, c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_2
+                    real(sp) :: p_dy_1_1, p_b_1, tbth_inv_bmod, t14, t15, t16, t17, t18
+                    real(sp) :: s_mu_sp, p_dy_2_1, square, p_dy_3_1, t19, t20
+                    real(sp) :: tbmod_p_mu, t21, t22, s_rates_2
+                    real(dp) :: t_5, t8, t_6
+                    integer(int32) :: cell_3, t7, at, cell_4, t10, atb
 
                     s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), on(lane))
                     s%z(lane, 2) = pick(m%z(lane, 2), s%z(lane, 2), on(lane))
                     s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), on(lane))
                     s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), on(lane))
                     s%mu(lane) = pick(m%mu(lane), s%mu(lane), on(lane))
-                    s_inv_ro0 = 1.0_dp / m%ro0(lane)
-                    s%inv_ro0(lane) = pick(s_inv_ro0, s%inv_ro0(lane), on(lane))
-                    t_5 = f%aphi_grid(3) * (m%z(lane, 1) - f%aphi_grid(1))
+                    t_5 = f%aphi_grid(2) * (m%z(lane, 1) - f%aphi_grid(1))
                     cell_3 = max(0, min(t6, int(t_5, int32)))
                     ! evaluate_profiles
                     t7 = cell_3 * 6
                     at = pick(t7, 0, on(lane))
-                    atb = real(t_5 - real(cell_3, dp), sp) * t8
+                    x = real(t_5 - real(cell_3, dp), sp)
                     c_1 = real(f_aphi(at + 2), sp)
                     c_2 = real(f_aphi(at + 3), sp)
                     c_3 = real(f_aphi(at + 4), sp)
                     c_4 = real(f_aphi(at + 5), sp)
-                    tc5_x = atb * real(f_aphi(at + 6), sp)
-                    t9 = s_inv_ro0 * (f_aphi(at + 1) + &
-                        real(atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))), dp))
-                    t_6 = f%bcov_grid(3) * (x_1_2b(lane) - f%bcov_grid(1))
-                    cell_4 = max(0, min(t10, int(t_6, int32)))
+                    tc5_x = real(f_aphi(at + 6), sp) * x
+                    t8 = m%z(lane, 4) - (f_aphi(at + 1) + &
+                        real(x * (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
+                    t_6 = f%bcov_grid(2) * (x_1_2b(lane) - f%bcov_grid(1))
+                    cell_4 = max(0, min(t9, int(t_6, int32)))
                     ! evaluate_profiles
-                    t11 = cell_4 * 12
-                    atc = pick(t11, 0, on(lane))
-                    at_4 = real(t_6 - real(cell_4, dp), sp) * t12
-                    c_1_2 = real(f_bcov(atc + 4), sp)
-                    c_2_2 = real(f_bcov(atc + 6), sp)
-                    c_3_2 = real(f_bcov(atc + 8), sp)
-                    c_4_2 = real(f_bcov(atc + 10), sp)
-                    tc5_x_3 = at_4 * real(f_bcov(atc + 12), sp)
-                    p_b_2 = real(f_bcov(atc + 2) + real(at_4 * &
-                        (c_1_2 + at_4 * (c_2_2 + at_4 * (c_3_2 + at_4 * &
+                    t10 = cell_4 * 12
+                    atb = pick(t10, 0, on(lane))
+                    x_4 = real(t_6 - real(cell_4, dp), sp)
+                    c_1_2 = real(f_bcov(atb + 4), sp)
+                    c_2_2 = real(f_bcov(atb + 6), sp)
+                    c_3_2 = real(f_bcov(atb + 8), sp)
+                    c_4_2 = real(f_bcov(atb + 10), sp)
+                    tc5_x_3 = x_4 * real(f_bcov(atb + 12), sp)
+                    p_b_2 = real(f_bcov(atb + 2) + real(x_4 * &
+                        (c_1_2 + x_4 * (c_2_2 + x_4 * (c_3_2 + x_4 * &
                         (c_4_2 + tc5_x_3)))), dp), sp)
                     bmod = f%mean(1) + sums_1_1(lane)
                     ! explicit_boozer_velocity
                     tinv_bmod = 1.0_sp / bmod
                     hph = p_b_2 * tinv_bmod
-                    t13 = 1.0_sp / hph
-                    vpar = real(m%z(lane, 4) - t9, sp) * t13
-                    t14 = 1.0_sp / (2.0_sp * root(lane))
-                    t15 = tinv_bmod * t14
-                    ! evaluate_profiles
-                    c_1_2b = real(f_bcov(atc + 3), sp)
-                    c_2_2b = real(f_bcov(atc + 5), sp)
-                    c_3_2b = real(f_bcov(atc + 7), sp)
-                    c_4_2b = real(f_bcov(atc + 9), sp)
-                    tc5_x_2 = at_4 * real(f_bcov(atc + 11), sp)
+                    t11 = 1.0_sp / hph
+                    vpar = real(t8, sp) * t11
+                    t12 = 1.0_sp / (2.0_sp * root(lane))
+                    t13 = tinv_bmod * t12
+                    c_1_2b = real(f_bcov(atb + 3), sp)
+                    c_2_2b = real(f_bcov(atb + 5), sp)
+                    c_3_2b = real(f_bcov(atb + 7), sp)
+                    c_4_2b = real(f_bcov(atb + 9), sp)
+                    tc5_x_2 = real(f_bcov(atb + 11), sp) * x_4
                     p_dy_1_1 = sums_1_2(lane) * h_1
-                    p_b_1 = real(f_bcov(atc + 1) + real(at_4 * &
-                        (c_1_2b + at_4 * (c_2_2b + at_4 * &
-                        (c_3_2b + at_4 * (c_4_2b + tc5_x_2)))), dp), sp)
+                    p_b_1 = real(f_bcov(atb + 1) + real(x_4 * &
+                        (c_1_2b + x_4 * (c_2_2b + x_4 * (c_3_2b + x_4 * &
+                        (c_4_2b + tc5_x_2)))), dp), sp)
                     tbth_inv_bmod = p_b_1 * tinv_bmod
-                    t16 = c_1_2b + at_4 * (2.0_sp * c_2_2b + at_4 * &
-                        (3.0_sp * c_3_2b + at_4 * (4.0_sp * c_4_2b + 5.0_sp * &
-                        tc5_x_2))) - p_dy_1_1 * tbth_inv_bmod
-                    s_ro0_sp = real(m%ro0(lane), sp)
+                    t14 = slope_2 * (c_1_2b + x_4 * (2.0_sp * c_2_2b + x_4 * &
+                        (3.0_sp * c_3_2b + x_4 * (4.0_sp * c_4_2b + 5.0_sp * &
+                        tc5_x_2)))) - p_dy_1_1 * tbth_inv_bmod
                     ! explicit_boozer_rates
-                    tinv_ro0_2 = 1.0_sp / s_ro0_sp
-                    t17 = c_1_2 + at_4 * (2.0_sp * c_2_2 + at_4 * &
-                        (3.0_sp * c_3_2 + at_4 * (4.0_sp * c_4_2 + 5.0_sp * &
-                        tc5_x_3))) - p_dy_1_1 * hph
-                    t18 = (c_1 + atb * (2.0_sp * c_2 + atb * &
-                        (3.0_sp * c_3 + atb * (4.0_sp * c_4 + 5.0_sp * tc5_x)))) * &
-                        tinv_ro0_2 + vpar * (t17 * t15)
-                    t19 = t13 * t18
-                    t20 = 1.0_sp / (vpar * (t15 * t16) - tbth_inv_bmod * t19 + &
-                        torflux_2 * tinv_ro0_2)
+                    t15 = slope_2 * (c_1_2 + x_4 * (2.0_sp * c_2_2 + x_4 * &
+                        (3.0_sp * c_3_2 + x_4 * (4.0_sp * c_4_2 + 5.0_sp * &
+                        tc5_x_3)))) - p_dy_1_1 * hph
+                    t16 = slope * (c_1 + x * (2.0_sp * c_2 + x * &
+                        (3.0_sp * c_3 + x * (4.0_sp * c_4 + 5.0_sp * tc5_x)))) + vpar &
+                        * (t15 * t13)
+                    t17 = t11 * t16
+                    t18 = 1.0_sp / (torflux_2 + (vpar * (t13 * t14) - tbth_inv_bmod * &
+                        t17))
                     s_mu_sp = real(m%mu(lane), sp)
                     p_dy_2_1 = sums_1_3(lane) * h_2
                     square = vpar * vpar
                     p_dy_3_1 = sums_1_4(lane) * h_3
-                    t21 = tinv_bmod * (p_dy_3_1 * hph)
-                    t22 = t13 * (tbth_inv_bmod * t21) - tinv_bmod * &
+                    t19 = tinv_bmod * (p_dy_3_1 * hph)
+                    t20 = t11 * (tbth_inv_bmod * t19) - tinv_bmod * &
                         (p_dy_3_1 * tbth_inv_bmod)
                     tbmod_p_mu = s_mu_sp * p_dy_3_1
-                    t23 = square * (t13 * t21)
-                    t24 = t20 * (s_mu_sp * p_dy_2_1 + square * &
-                        (t13 * (tinv_bmod * (p_dy_2_1 * hph))) + t13 * &
-                        (square * t22 - tbth_inv_bmod * (tbmod_p_mu + t23)))
-                    s%rates(lane, 1) = pick(-t24, s%rates(lane, 1), on(lane))
-                    s_rates_2 = t20 * (t14 * (s_mu_sp * p_dy_1_1) - vpar * t19)
+                    t21 = square * (t11 * t19)
+                    t22 = t18 * (s_mu_sp * p_dy_2_1 + square * &
+                        (t11 * (tinv_bmod * (p_dy_2_1 * hph))) + t11 * &
+                        (square * t20 - tbth_inv_bmod * (tbmod_p_mu + t21)))
+                    s%rates(lane, 1) = pick(-t22, s%rates(lane, 1), on(lane))
+                    s_rates_2 = t18 * (t12 * (s_mu_sp * p_dy_1_1) - vpar * t17)
                     s%rates(lane, 2) = pick(s_rates_2, s%rates(lane, 2), on(lane))
-                    s%rates(lane, 3) = pick(t13 * (vpar - tbth_inv_bmod * s_rates_2), &
+                    s%rates(lane, 3) = pick(t11 * (vpar - tbth_inv_bmod * s_rates_2), &
                         s%rates(lane, 3), on(lane))
-                    s%rates(lane, 4) = pick(t22 * (vpar * s_rates_2) - t23 - &
+                    s%rates(lane, 4) = pick(t20 * (vpar * s_rates_2) - t21 - &
                         tbmod_p_mu, s%rates(lane, 4), on(lane))
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on(lane))
                     s%hph(lane) = pick(hph, s%hph(lane), on(lane))
@@ -399,10 +389,10 @@ contains
                         s%energy(lane), on(lane))
                     ! rk4_start
                     s%mu_sp(lane) = pick(s_mu_sp, s%mu_sp(lane), on(lane))
-                    s%ro0_sp(lane) = pick(s_ro0_sp, s%ro0_sp(lane), on(lane))
-                    s%inv_ro0_sp(lane) = pick(real(s_inv_ro0, sp), s%inv_ro0_sp(lane), &
-                        on(lane))
                     s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), on(lane))
+                    s%ro0(lane) = pick(real(m%ro0(lane), sp), s%ro0(lane), on(lane))
+                    s%inv_ro0(lane) = pick(real(1.0_dp / m%ro0(lane), sp), &
+                        s%inv_ro0(lane), on(lane))
                     s%id(lane) = pick(m%id(lane), s%id(lane), on(lane))
                 end block
             end do
@@ -437,11 +427,11 @@ contains
         real(sp), dimension(lanes) :: p_label, rates_1, rates_2, rates_3, rates_4
         real(sp), dimension(lanes) :: total_1, total_2, total_3, total_4, sums_1_1
         real(sp), dimension(lanes) :: sums_1_2, sums_1_3, sums_1_4, step, t5, root_3
-        real(sp), dimension(lanes) :: t_3, t_4, t_5, tinv_ro0, t26
-        real(sp) :: t3, t4, t16, t20, h_1, torflux, h_2, h_3, torfluxb
+        real(sp), dimension(lanes) :: t_3, t_4, t_5
+        real(sp) :: t3, t4, torflux, slope_2, h_1, slope, h_2, h_3, torfluxb
         real(dp), dimension(lanes) :: z_1, z_2, z_3, z_4, w_1, w_2, w_1b, w_2b, x_1_2b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: stage_2, t7, t11, t13, corner_3, t14, t18
+        integer(int32) :: stage_2, t7, t11, t13, corner_3, t14, t17
         integer(int32), dimension(lanes) :: axis, on, active, on_3
         integer(int32) :: t1
         real(sp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_1_2_3, w_1_2_2_3
@@ -462,12 +452,12 @@ contains
             t11 = f%num_points(2) - 2
             t13 = f%num_points(3) - 2
             corner_3 = f%node_count(1) * f%node_count(2)
-            t14 = f%aphi_points - 2
-            t16 = real(f%aphi_grid(2), sp)
-            t18 = f%bcov_points - 2
-            t20 = real(f%bcov_grid(2), sp)
-            h_1 = real(f%inv_h_step(1), sp)
             torflux = real(f%torflux, sp)
+            t14 = f%aphi_points - 2
+            t17 = f%bcov_points - 2
+            slope_2 = real(f%bcov_grid(2), sp)
+            h_1 = real(f%inv_h_step(1), sp)
+            slope = real(f%aphi_grid(2), sp)
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             !$omp simd simdlen(lanes)
@@ -495,8 +485,6 @@ contains
                     total_3(lane) = 0.0_sp
                     total_4(lane) = 0.0_sp
                     step(lane) = 0.16666667_sp * s%dt_sp(lane)
-                    tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
-                    t26(lane) = torflux * tinv_ro0(lane)
                     active(lane) = on(lane)
                 end block
             end do
@@ -690,13 +678,13 @@ contains
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
-                        real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, at_4, c_1_2, c_2_2
+                        real(sp) :: x_4, c_1, c_2, c_3, c_4, tc5_x, x_5, c_1_2, c_2_2
                         real(sp) :: c_3_2, c_4_2, tc5_x_3, tinv_bmod, tbph_inv_bmod
-                        real(sp) :: t21, t22, t23, t24, c_1_2b, c_2_2b, c_3_2b, c_4_2b
-                        real(sp) :: tc5_x_2, tbth_inv_bmod, t25, t27, t28, t29, t30
-                        real(sp) :: tbmod_p_mu, t31, t32
-                        real(dp) :: t_6, t17, t_7
-                        integer(int32) :: cell_3, t15, at, cell_4, t19, atc
+                        real(sp) :: t19, t20, t21, t22, c_1_2b, c_2_2b, c_3_2b, c_4_2b
+                        real(sp) :: tc5_x_2, tbth_inv_bmod, t23, t24, t25, t26, t27
+                        real(sp) :: tbmod_p_mu, t28, t29
+                        real(dp) :: t_6, t16, t_7
+                        integer(int32) :: cell_3, t15, at, cell_4, t18, atb
                         integer(int32) :: on_2
 
                         total_4(lane) = pick(total_4(lane) + rates_4(lane) * t3, &
@@ -704,60 +692,59 @@ contains
                         rates_4(lane) = pick(total_4(lane), rates_4(lane), t1)
                         z_4(lane) = pick(s%z(lane, 4) + real(rates_4(lane) * t5(lane), &
                             dp), z_4(lane), active(lane))
-                        t_6 = f%aphi_grid(3) * (z_1(lane) - f%aphi_grid(1))
+                        t_6 = f%aphi_grid(2) * (z_1(lane) - f%aphi_grid(1))
                         cell_3 = max(0, min(t14, int(t_6, int32)))
                         ! evaluate_profiles
                         t15 = cell_3 * 6
                         at = pick(t15, 0, active(lane))
-                        atb = real(t_6 - real(cell_3, dp), sp) * t16
+                        x_4 = real(t_6 - real(cell_3, dp), sp)
                         c_1 = real(f_aphi(at + 2), sp)
                         c_2 = real(f_aphi(at + 3), sp)
                         c_3 = real(f_aphi(at + 4), sp)
                         c_4 = real(f_aphi(at + 5), sp)
-                        tc5_x = atb * real(f_aphi(at + 6), sp)
-                        t17 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                            real(atb * (c_1 + atb * (c_2 + atb * &
-                            (c_3 + atb * (c_4 + tc5_x)))), dp))
-                        p_pph(lane) = pick(real(z_4(lane) - t17, sp), p_pph(lane), &
-                            active(lane))
-                        t_7 = f%bcov_grid(3) * (x_1_2b(lane) - f%bcov_grid(1))
-                        cell_4 = max(0, min(t18, int(t_7, int32)))
-                        t19 = cell_4 * 12
-                        atc = pick(t19, 0, active(lane))
-                        at_4 = real(t_7 - real(cell_4, dp), sp) * t20
-                        c_1_2 = real(f_bcov(atc + 4), sp)
-                        c_2_2 = real(f_bcov(atc + 6), sp)
-                        c_3_2 = real(f_bcov(atc + 8), sp)
-                        c_4_2 = real(f_bcov(atc + 10), sp)
-                        tc5_x_3 = at_4 * real(f_bcov(atc + 12), sp)
-                        p_b_2(lane) = pick(real(f_bcov(atc + 2) + &
-                            real(at_4 * (c_1_2 + at_4 * (c_2_2 + at_4 * &
-                            (c_3_2 + at_4 * (c_4_2 + tc5_x_3)))), dp), sp), &
+                        tc5_x = real(f_aphi(at + 6), sp) * x_4
+                        t16 = z_4(lane) - (f_aphi(at + 1) + &
+                            real(x_4 * (c_1 + x_4 * (c_2 + x_4 * &
+                            (c_3 + x_4 * (c_4 + tc5_x)))), dp))
+                        p_pph(lane) = pick(real(t16, sp), p_pph(lane), active(lane))
+                        t_7 = f%bcov_grid(2) * (x_1_2b(lane) - f%bcov_grid(1))
+                        cell_4 = max(0, min(t17, int(t_7, int32)))
+                        t18 = cell_4 * 12
+                        atb = pick(t18, 0, active(lane))
+                        x_5 = real(t_7 - real(cell_4, dp), sp)
+                        c_1_2 = real(f_bcov(atb + 4), sp)
+                        c_2_2 = real(f_bcov(atb + 6), sp)
+                        c_3_2 = real(f_bcov(atb + 8), sp)
+                        c_4_2 = real(f_bcov(atb + 10), sp)
+                        tc5_x_3 = x_5 * real(f_bcov(atb + 12), sp)
+                        p_b_2(lane) = pick(real(f_bcov(atb + 2) + &
+                            real(x_5 * (c_1_2 + x_5 * (c_2_2 + x_5 * &
+                            (c_3_2 + x_5 * (c_4_2 + tc5_x_3)))), dp), sp), &
                             p_b_2(lane), active(lane))
                         p_y_1(lane) = pick(f%mean(1) + sums_1_1(lane), p_y_1(lane), &
                             active(lane))
-                        c_1_2b = real(f_bcov(atc + 3), sp)
-                        c_2_2b = real(f_bcov(atc + 5), sp)
-                        c_3_2b = real(f_bcov(atc + 7), sp)
-                        c_4_2b = real(f_bcov(atc + 9), sp)
-                        tc5_x_2 = at_4 * real(f_bcov(atc + 11), sp)
-                        p_db_1_1(lane) = pick(c_1_2b + at_4 * &
-                            (2.0_sp * c_2_2b + at_4 * (3.0_sp * c_3_2b + at_4 * &
-                            (4.0_sp * c_4_2b + 5.0_sp * tc5_x_2))), p_db_1_1(lane), &
+                        c_1_2b = real(f_bcov(atb + 3), sp)
+                        c_2_2b = real(f_bcov(atb + 5), sp)
+                        c_3_2b = real(f_bcov(atb + 7), sp)
+                        c_4_2b = real(f_bcov(atb + 9), sp)
+                        tc5_x_2 = real(f_bcov(atb + 11), sp) * x_5
+                        p_db_1_1(lane) = pick(slope_2 * (c_1_2b + x_5 * &
+                            (2.0_sp * c_2_2b + x_5 * (3.0_sp * c_3_2b + x_5 * &
+                            (4.0_sp * c_4_2b + 5.0_sp * tc5_x_2)))), p_db_1_1(lane), &
                             active(lane))
                         p_dy_1_1(lane) = pick(sums_1_2(lane) * h_1, p_dy_1_1(lane), &
                             active(lane))
-                        p_b_1(lane) = pick(real(f_bcov(atc + 1) + &
-                            real(at_4 * (c_1_2b + at_4 * (c_2_2b + at_4 * &
-                            (c_3_2b + at_4 * (c_4_2b + tc5_x_2)))), dp), sp), &
+                        p_b_1(lane) = pick(real(f_bcov(atb + 1) + &
+                            real(x_5 * (c_1_2b + x_5 * (c_2_2b + x_5 * &
+                            (c_3_2b + x_5 * (c_4_2b + tc5_x_2)))), dp), sp), &
                             p_b_1(lane), active(lane))
-                        p_da_1_1(lane) = pick(c_1 + atb * &
-                            (2.0_sp * c_2 + atb * (3.0_sp * c_3 + atb * &
-                            (4.0_sp * c_4 + 5.0_sp * tc5_x))), p_da_1_1(lane), &
+                        p_da_1_1(lane) = pick(slope * (c_1 + x_4 * &
+                            (2.0_sp * c_2 + x_4 * (3.0_sp * c_3 + x_4 * &
+                            (4.0_sp * c_4 + 5.0_sp * tc5_x)))), p_da_1_1(lane), &
                             active(lane))
-                        p_db_1_2(lane) = pick(c_1_2 + at_4 * &
-                            (2.0_sp * c_2_2 + at_4 * (3.0_sp * c_3_2 + at_4 * &
-                            (4.0_sp * c_4_2 + 5.0_sp * tc5_x_3))), p_db_1_2(lane), &
+                        p_db_1_2(lane) = pick(slope_2 * (c_1_2 + x_5 * &
+                            (2.0_sp * c_2_2 + x_5 * (3.0_sp * c_3_2 + x_5 * &
+                            (4.0_sp * c_4_2 + 5.0_sp * tc5_x_3)))), p_db_1_2(lane), &
                             active(lane))
                         p_dy_2_1(lane) = pick(sums_1_3(lane) * h_2, p_dy_2_1(lane), &
                             active(lane))
@@ -767,31 +754,32 @@ contains
                         ! explicit_boozer_rates
                         tinv_bmod = 1.0_sp / p_y_1(lane)
                         tbph_inv_bmod = p_b_2(lane) * tinv_bmod
-                        t21 = 1.0_sp / tbph_inv_bmod
-                        t22 = p_pph(lane) * t21
-                        t23 = 1.0_sp / (2.0_sp * root_3(lane))
-                        t24 = tinv_bmod * t23
+                        t19 = 1.0_sp / tbph_inv_bmod
+                        t20 = p_pph(lane) * t19
+                        t21 = 1.0_sp / (2.0_sp * root_3(lane))
+                        t22 = tinv_bmod * t21
                         tbth_inv_bmod = p_b_1(lane) * tinv_bmod
-                        t25 = t21 * (p_da_1_1(lane) * tinv_ro0(lane) + t22 * &
-                            ((p_db_1_2(lane) - p_dy_1_1(lane) * tbph_inv_bmod) * t24))
-                        t27 = 1.0_sp / (t22 * (t24 * (p_db_1_1(lane) - p_dy_1_1(lane) &
-                            * tbth_inv_bmod)) - tbth_inv_bmod * t25 + t26(lane))
-                        t28 = t22 * t22
-                        t29 = tinv_bmod * (p_dy_3_1(lane) * tbph_inv_bmod)
-                        t30 = t21 * (tbth_inv_bmod * t29) - tinv_bmod * &
+                        t23 = t19 * (p_da_1_1(lane) + t20 * &
+                            ((p_db_1_2(lane) - p_dy_1_1(lane) * tbph_inv_bmod) * t22))
+                        t24 = 1.0_sp / (torflux + (t20 * &
+                            (t22 * (p_db_1_1(lane) - p_dy_1_1(lane) * tbth_inv_bmod)) &
+                            - tbth_inv_bmod * t23))
+                        t25 = t20 * t20
+                        t26 = tinv_bmod * (p_dy_3_1(lane) * tbph_inv_bmod)
+                        t27 = t19 * (tbth_inv_bmod * t26) - tinv_bmod * &
                             (p_dy_3_1(lane) * tbth_inv_bmod)
                         tbmod_p_mu = s%mu_sp(lane) * p_dy_3_1(lane)
-                        t31 = t28 * (t21 * t29)
-                        t32 = t27 * (s%mu_sp(lane) * p_dy_2_1(lane) + t28 * &
-                            (t21 * (tinv_bmod * (p_dy_2_1(lane) * tbph_inv_bmod))) + &
-                            t21 * (t28 * t30 - tbth_inv_bmod * (tbmod_p_mu + t31)))
-                        rates_1(lane) = pick(-t32, rates_1(lane), on_2)
-                        rates_2(lane) = pick(t27 * (t23 * &
-                            (s%mu_sp(lane) * p_dy_1_1(lane)) - t22 * t25), &
+                        t28 = t25 * (t19 * t26)
+                        t29 = t24 * (s%mu_sp(lane) * p_dy_2_1(lane) + t25 * &
+                            (t19 * (tinv_bmod * (p_dy_2_1(lane) * tbph_inv_bmod))) + &
+                            t19 * (t25 * t27 - tbth_inv_bmod * (tbmod_p_mu + t28)))
+                        rates_1(lane) = pick(-t29, rates_1(lane), on_2)
+                        rates_2(lane) = pick(t24 * (t21 * &
+                            (s%mu_sp(lane) * p_dy_1_1(lane)) - t20 * t23), &
                             rates_2(lane), on_2)
-                        rates_3(lane) = pick(t21 * (t22 - tbth_inv_bmod * &
+                        rates_3(lane) = pick(t19 * (t20 - tbth_inv_bmod * &
                             rates_2(lane)), rates_3(lane), on_2)
-                        rates_4(lane) = pick(t30 * (t22 * rates_2(lane)) - t31 - &
+                        rates_4(lane) = pick(t27 * (t20 * rates_2(lane)) - t28 - &
                             tbmod_p_mu, rates_4(lane), on_2)
                         p_label(lane) = pick(p_r(lane), p_label(lane), active(lane))
                     end block
@@ -814,10 +802,9 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: tinv_bmod_2, hph, restored, t33, vpar, t34, t35
-                    real(sp) :: change_3, t36, tinv_ro0b, t37, t38, t39, t40
-                    real(sp) :: tbth_inv_bmod_2, t41, t42, t43, t44, t45, tbmod_p_mu_2
-                    real(sp) :: t46, t47, s_rates_2
+                    real(sp) :: tinv_bmod_2, hph, restored, t30, vpar, t31, t32
+                    real(sp) :: change_3, t33, t34, t35, t36, tbth_inv_bmod_2, t37, t38
+                    real(sp) :: t39, t40, t41, tbmod_p_mu_2, t42, t43, s_rates_2
 
                     ! rk4_step
                     s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_3(lane))
@@ -826,45 +813,43 @@ contains
                     tinv_bmod_2 = 1.0_sp / p_y_1(lane)
                     hph = p_b_2(lane) * tinv_bmod_2
                     restored = 2.0_sp * (s%energy(lane) - s%mu_sp(lane) * p_y_1(lane))
-                    t33 = 1.0_sp / hph
-                    vpar = p_pph(lane) * t33
+                    t30 = 1.0_sp / hph
+                    vpar = p_pph(lane) * t30
                     ! settle
-                    t34 = abs(vpar)
-                    t35 = sqrt(max(restored, 0.0_sp))
-                    change_3 = pick(0.0_sp, pick(t34 - t35, t35 - t34, &
+                    t31 = abs(vpar)
+                    t32 = sqrt(max(restored, 0.0_sp))
+                    change_3 = pick(0.0_sp, pick(t31 - t32, t32 - t31, &
                         merge(-1, 0, vpar < 0.0_sp)), ior(merge(-1, 0, restored < &
                         0.0_sp), merge(-1, 0, vpar * vpar < 0.01_sp * s%energy(lane))))
-                    t36 = hph * change_3
-                    s%z(lane, 4) = pick(z_4(lane) + real(t36, dp), s%z(lane, 4), &
+                    t33 = hph * change_3
+                    s%z(lane, 4) = pick(z_4(lane) + real(t33, dp), s%z(lane, 4), &
                         on_3(lane))
                     ! explicit_boozer_rates
-                    tinv_ro0b = 1.0_sp / s%ro0_sp(lane)
-                    t37 = torfluxb * tinv_ro0b
-                    t38 = t33 * (p_pph(lane) + t36)
-                    t39 = 1.0_sp / (2.0_sp * sqrt(p_r(lane)))
-                    t40 = tinv_bmod_2 * t39
+                    t34 = t30 * (p_pph(lane) + t33)
+                    t35 = 1.0_sp / (2.0_sp * sqrt(p_r(lane)))
+                    t36 = tinv_bmod_2 * t35
                     tbth_inv_bmod_2 = p_b_1(lane) * tinv_bmod_2
-                    t41 = t33 * (tinv_ro0b * p_da_1_1(lane) + t38 * &
-                        ((p_db_1_2(lane) - p_dy_1_1(lane) * hph) * t40))
-                    t42 = 1.0_sp / (t37 + (t38 * (t40 * &
+                    t37 = t30 * (p_da_1_1(lane) + t34 * &
+                        ((p_db_1_2(lane) - p_dy_1_1(lane) * hph) * t36))
+                    t38 = 1.0_sp / (torfluxb + (t34 * (t36 * &
                         (p_db_1_1(lane) - p_dy_1_1(lane) * tbth_inv_bmod_2)) - &
-                        tbth_inv_bmod_2 * t41))
-                    t43 = t38 * t38
-                    t44 = tinv_bmod_2 * (p_dy_3_1(lane) * hph)
-                    t45 = t33 * (tbth_inv_bmod_2 * t44) - tinv_bmod_2 * &
+                        tbth_inv_bmod_2 * t37))
+                    t39 = t34 * t34
+                    t40 = tinv_bmod_2 * (p_dy_3_1(lane) * hph)
+                    t41 = t30 * (tbth_inv_bmod_2 * t40) - tinv_bmod_2 * &
                         (p_dy_3_1(lane) * tbth_inv_bmod_2)
                     tbmod_p_mu_2 = s%mu_sp(lane) * p_dy_3_1(lane)
-                    t46 = t43 * (t33 * t44)
-                    t47 = t42 * (s%mu_sp(lane) * p_dy_2_1(lane) + t43 * &
-                        (t33 * (tinv_bmod_2 * (p_dy_2_1(lane) * hph))) + t33 * &
-                        (t43 * t45 - tbth_inv_bmod_2 * (tbmod_p_mu_2 + t46)))
-                    s%rates(lane, 1) = pick(-t47, s%rates(lane, 1), on_3(lane))
-                    s_rates_2 = t42 * (t39 * (s%mu_sp(lane) * p_dy_1_1(lane)) - t38 * &
-                        t41)
+                    t42 = t39 * (t30 * t40)
+                    t43 = t38 * (s%mu_sp(lane) * p_dy_2_1(lane) + t39 * &
+                        (t30 * (tinv_bmod_2 * (p_dy_2_1(lane) * hph))) + t30 * &
+                        (t39 * t41 - tbth_inv_bmod_2 * (tbmod_p_mu_2 + t42)))
+                    s%rates(lane, 1) = pick(-t43, s%rates(lane, 1), on_3(lane))
+                    s_rates_2 = t38 * (t35 * (s%mu_sp(lane) * p_dy_1_1(lane)) - t34 * &
+                        t37)
                     s%rates(lane, 2) = pick(s_rates_2, s%rates(lane, 2), on_3(lane))
-                    s%rates(lane, 3) = pick(t33 * (t38 - tbth_inv_bmod_2 * s_rates_2), &
+                    s%rates(lane, 3) = pick(t30 * (t34 - tbth_inv_bmod_2 * s_rates_2), &
                         s%rates(lane, 3), on_3(lane))
-                    s%rates(lane, 4) = pick(t45 * (t38 * s_rates_2) - t46 - &
+                    s%rates(lane, 4) = pick(t41 * (t34 * s_rates_2) - t42 - &
                         tbmod_p_mu_2, s%rates(lane, 4), on_3(lane))
                     s%vpar(lane) = pick(vpar + change_3, s%vpar(lane), on_3(lane))
                     s%hph(lane) = pick(hph, s%hph(lane), on_3(lane))
@@ -909,12 +894,12 @@ contains
         real(dp), intent(in) :: f_aphi(*)
         real(dp), intent(in) :: f_bcov(*)
         real(sp), dimension(lanes) :: change, change_par, sums_1_1, sums_1_2, sums_1_3
-        real(sp), dimension(lanes) :: sums_1_4, tau, par, speed, p_r, root, t_2, t_3
-        real(sp), dimension(lanes) :: t_4
-        real(sp) :: t8, t12, h_1, torflux_2, h_2, h_3
+        real(sp), dimension(lanes) :: sums_1_4, tau, t1, par, speed, p_r, root, t_2
+        real(sp), dimension(lanes) :: t_3, t_4
+        real(sp) :: torflux_2, slope_2, h_1, slope, h_2, h_3
         real(dp), dimension(lanes) :: x_1_2b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, corner_3, t6, t10
+        integer(int32) :: t2, t4, t6, corner_3, t7, t10
         integer(int32), dimension(lanes) :: fast, on
         real(sp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_1_2_3, w_1_2_2_3
         real(sp), dimension(lanes, 6) :: w_1_1_3_3, w_1_2_3_3
@@ -933,13 +918,16 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                par(lane) = 0.70710677_sp * s%vpar(lane)
-                speed(lane) = sqrt(s%bmod(lane) * s%mu_sp(lane) + par(lane) * par(lane))
+                tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                    (s%dt_sp(lane) * s%ro0(lane)))
+                t1(lane) = s%vpar(lane) * s%inv_ro0(lane)
+                par(lane) = 0.70710677_sp * t1(lane)
+                speed(lane) = sqrt(s%bmod(lane) * (s%inv_ro0(lane) * &
+                    (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
             end do
             call collide(c, s%radius, tau, s%id, index, take, speed, par, change, &
                 change_par, fast, status)
-            t1 = f%num_points(1) - 2
+            t2 = f%num_points(1) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -953,35 +941,35 @@ contains
                         sp) * (0.5_sp / root(lane)), dp)
                     ! locate
                     t = f%inv_h_step(1) * (x_1_2b(lane) - f%x_min(1))
-                    at_1(lane) = max(0, min(t1, int(t, int32)))
+                    at_1(lane) = max(0, min(t2, int(t, int32)))
                     t_2(lane) = real(t - real(at_1(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_2, w_1_1_1_3, w_1_2_1_3)
-            t3 = f%num_points(2) - 2
+            t4 = f%num_points(2) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t2, tb
+                    real(dp) :: t3, tb
 
-                    t2 = 0.1591549430918955_dp * s%z(lane, 2)
+                    t3 = 0.1591549430918955_dp * s%z(lane, 2)
                     tb = f%inv_h_step(2) * (s%z(lane, 2) - 6.28318530717958_dp * &
-                        (aint(t2) - merge(1.0_dp, 0.0_dp, t2 < aint(t2))) - f%x_min(2))
-                    at_2(lane) = max(0, min(t3, int(tb, int32)))
+                        (aint(t3) - merge(1.0_dp, 0.0_dp, t3 < aint(t3))) - f%x_min(2))
+                    at_2(lane) = max(0, min(t4, int(tb, int32)))
                     t_3(lane) = real(tb - real(at_2(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_3, w_1_1_2_3, w_1_2_2_3)
-            t5 = f%num_points(3) - 2
+            t6 = f%num_points(3) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t4, tc
+                    real(dp) :: t5, tc
 
-                    t4 = f%inv_phi_period * s%z(lane, 3)
+                    t5 = f%inv_phi_period * s%z(lane, 3)
                     tc = f%inv_h_step(3) * (s%z(lane, 3) - f%phi_period * &
-                        (aint(t4) - merge(1.0_dp, 0.0_dp, t4 < aint(t4))) - f%x_min(3))
-                    at_3(lane) = max(0, min(t5, int(tc, int32)))
+                        (aint(t5) - merge(1.0_dp, 0.0_dp, t5 < aint(t5))) - f%x_min(3))
+                    at_3(lane) = max(0, min(t6, int(tc, int32)))
                     t_4(lane) = real(tc - real(at_3(lane), dp), sp)
                 end block
             end do
@@ -1074,114 +1062,111 @@ contains
                     w_1_1_1_3(lane, 5)*across1(lane, 5, 3) + &
                     w_1_1_1_3(lane, 6)*across1(lane, 6, 3)
             end do
-            t6 = f%aphi_points - 2
-            t8 = real(f%aphi_grid(2), sp)
-            t10 = f%bcov_points - 2
-            t12 = real(f%bcov_grid(2), sp)
-            h_1 = real(f%inv_h_step(1), sp)
             torflux_2 = real(f%torflux, sp)
+            t7 = f%aphi_points - 2
+            t10 = f%bcov_points - 2
+            slope_2 = real(f%bcov_grid(2), sp)
+            h_1 = real(f%inv_h_step(1), sp)
+            slope = real(f%aphi_grid(2), sp)
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, at_4, c_1_2, c_2_2
-                    real(sp) :: c_3_2, c_4_2, tc5_x_3, p_b_2, bmod, tinv_bmod, hph, t13
-                    real(sp) :: vpar, t14, t15, c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_2
-                    real(sp) :: p_dy_1_1, p_b_1, tbth_inv_bmod, t16, tinv_ro0_2, t17
-                    real(sp) :: t18, t19, t20, s_mu_sp, p_dy_2_1, square, p_dy_3_1, t21
-                    real(sp) :: t22, tbmod_p_mu, t23, t24, s_rates_2
+                    real(sp) :: x, c_1, c_2, c_3, c_4, tc5_x, x_4, c_1_2, c_2_2, c_3_2
+                    real(sp) :: c_4_2, tc5_x_3, p_b_2, bmod, tinv_bmod, hph, t12, vpar
+                    real(sp) :: t13, t14, c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_2
+                    real(sp) :: p_dy_1_1, p_b_1, tbth_inv_bmod, t15, t16, t17, t18, t19
+                    real(sp) :: s_mu_sp, p_dy_2_1, square, p_dy_3_1, t20, t21
+                    real(sp) :: tbmod_p_mu, t22, t23, s_rates_2
                     real(dp) :: s_z_4, s_mu, t_5, t9, t_6
-                    integer(int32) :: cell_3, t7, at, cell_4, t11, atc
+                    integer(int32) :: cell_3, t8, at, cell_4, t11, atb
 
                     ! rk4_kick
                     s_z_4 = s%z(lane, 4) + real(s%hph(lane) * &
-                        (1.4142135_sp * change_par(lane)), dp)
+                        (change_par(lane) * (1.4142135_sp * s%ro0(lane))), dp)
                     s%z(lane, 4) = pick(s_z_4, s%z(lane, 4), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * s%vpar(lane))) / &
-                        s%bmod(lane), dp), 0.0_dp)
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t1(lane))) / s%bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
-                    t_5 = f%aphi_grid(3) * (s%z(lane, 1) - f%aphi_grid(1))
-                    cell_3 = max(0, min(t6, int(t_5, int32)))
+                    t_5 = f%aphi_grid(2) * (s%z(lane, 1) - f%aphi_grid(1))
+                    cell_3 = max(0, min(t7, int(t_5, int32)))
                     ! evaluate_profiles
-                    t7 = cell_3 * 6
-                    at = pick(t7, 0, on(lane))
-                    atb = real(t_5 - real(cell_3, dp), sp) * t8
+                    t8 = cell_3 * 6
+                    at = pick(t8, 0, on(lane))
+                    x = real(t_5 - real(cell_3, dp), sp)
                     c_1 = real(f_aphi(at + 2), sp)
                     c_2 = real(f_aphi(at + 3), sp)
                     c_3 = real(f_aphi(at + 4), sp)
                     c_4 = real(f_aphi(at + 5), sp)
-                    tc5_x = atb * real(f_aphi(at + 6), sp)
-                    t9 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                        real(atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))), dp))
-                    t_6 = f%bcov_grid(3) * (x_1_2b(lane) - f%bcov_grid(1))
+                    tc5_x = real(f_aphi(at + 6), sp) * x
+                    t9 = s_z_4 - (f_aphi(at + 1) + real(x * &
+                        (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
+                    t_6 = f%bcov_grid(2) * (x_1_2b(lane) - f%bcov_grid(1))
                     cell_4 = max(0, min(t10, int(t_6, int32)))
                     ! evaluate_profiles
                     t11 = cell_4 * 12
-                    atc = pick(t11, 0, on(lane))
-                    at_4 = real(t_6 - real(cell_4, dp), sp) * t12
-                    c_1_2 = real(f_bcov(atc + 4), sp)
-                    c_2_2 = real(f_bcov(atc + 6), sp)
-                    c_3_2 = real(f_bcov(atc + 8), sp)
-                    c_4_2 = real(f_bcov(atc + 10), sp)
-                    tc5_x_3 = at_4 * real(f_bcov(atc + 12), sp)
-                    p_b_2 = real(f_bcov(atc + 2) + real(at_4 * &
-                        (c_1_2 + at_4 * (c_2_2 + at_4 * (c_3_2 + at_4 * &
+                    atb = pick(t11, 0, on(lane))
+                    x_4 = real(t_6 - real(cell_4, dp), sp)
+                    c_1_2 = real(f_bcov(atb + 4), sp)
+                    c_2_2 = real(f_bcov(atb + 6), sp)
+                    c_3_2 = real(f_bcov(atb + 8), sp)
+                    c_4_2 = real(f_bcov(atb + 10), sp)
+                    tc5_x_3 = x_4 * real(f_bcov(atb + 12), sp)
+                    p_b_2 = real(f_bcov(atb + 2) + real(x_4 * &
+                        (c_1_2 + x_4 * (c_2_2 + x_4 * (c_3_2 + x_4 * &
                         (c_4_2 + tc5_x_3)))), dp), sp)
                     bmod = f%mean(1) + sums_1_1(lane)
                     ! explicit_boozer_velocity
                     tinv_bmod = 1.0_sp / bmod
                     hph = p_b_2 * tinv_bmod
-                    t13 = 1.0_sp / hph
-                    vpar = real(s_z_4 - t9, sp) * t13
-                    t14 = 1.0_sp / (2.0_sp * root(lane))
-                    t15 = tinv_bmod * t14
-                    ! evaluate_profiles
-                    c_1_2b = real(f_bcov(atc + 3), sp)
-                    c_2_2b = real(f_bcov(atc + 5), sp)
-                    c_3_2b = real(f_bcov(atc + 7), sp)
-                    c_4_2b = real(f_bcov(atc + 9), sp)
-                    tc5_x_2 = at_4 * real(f_bcov(atc + 11), sp)
+                    t12 = 1.0_sp / hph
+                    vpar = real(t9, sp) * t12
+                    t13 = 1.0_sp / (2.0_sp * root(lane))
+                    t14 = tinv_bmod * t13
+                    c_1_2b = real(f_bcov(atb + 3), sp)
+                    c_2_2b = real(f_bcov(atb + 5), sp)
+                    c_3_2b = real(f_bcov(atb + 7), sp)
+                    c_4_2b = real(f_bcov(atb + 9), sp)
+                    tc5_x_2 = real(f_bcov(atb + 11), sp) * x_4
                     p_dy_1_1 = sums_1_2(lane) * h_1
-                    p_b_1 = real(f_bcov(atc + 1) + real(at_4 * &
-                        (c_1_2b + at_4 * (c_2_2b + at_4 * &
-                        (c_3_2b + at_4 * (c_4_2b + tc5_x_2)))), dp), sp)
-                    ! explicit_boozer_rates
+                    p_b_1 = real(f_bcov(atb + 1) + real(x_4 * &
+                        (c_1_2b + x_4 * (c_2_2b + x_4 * (c_3_2b + x_4 * &
+                        (c_4_2b + tc5_x_2)))), dp), sp)
                     tbth_inv_bmod = p_b_1 * tinv_bmod
-                    t16 = c_1_2b + at_4 * (2.0_sp * c_2_2b + at_4 * &
-                        (3.0_sp * c_3_2b + at_4 * (4.0_sp * c_4_2b + 5.0_sp * &
-                        tc5_x_2))) - p_dy_1_1 * tbth_inv_bmod
-                    tinv_ro0_2 = 1.0_sp / s%ro0_sp(lane)
-                    t17 = c_1_2 + at_4 * (2.0_sp * c_2_2 + at_4 * &
-                        (3.0_sp * c_3_2 + at_4 * (4.0_sp * c_4_2 + 5.0_sp * &
-                        tc5_x_3))) - p_dy_1_1 * hph
-                    t18 = (c_1 + atb * (2.0_sp * c_2 + atb * &
-                        (3.0_sp * c_3 + atb * (4.0_sp * c_4 + 5.0_sp * tc5_x)))) * &
-                        tinv_ro0_2 + vpar * (t17 * t15)
-                    t19 = t13 * t18
-                    t20 = 1.0_sp / (vpar * (t15 * t16) - tbth_inv_bmod * t19 + &
-                        torflux_2 * tinv_ro0_2)
+                    t15 = slope_2 * (c_1_2b + x_4 * (2.0_sp * c_2_2b + x_4 * &
+                        (3.0_sp * c_3_2b + x_4 * (4.0_sp * c_4_2b + 5.0_sp * &
+                        tc5_x_2)))) - p_dy_1_1 * tbth_inv_bmod
+                    ! explicit_boozer_rates
+                    t16 = slope_2 * (c_1_2 + x_4 * (2.0_sp * c_2_2 + x_4 * &
+                        (3.0_sp * c_3_2 + x_4 * (4.0_sp * c_4_2 + 5.0_sp * &
+                        tc5_x_3)))) - p_dy_1_1 * hph
+                    t17 = slope * (c_1 + x * (2.0_sp * c_2 + x * &
+                        (3.0_sp * c_3 + x * (4.0_sp * c_4 + 5.0_sp * tc5_x)))) + vpar &
+                        * (t16 * t14)
+                    t18 = t12 * t17
+                    t19 = 1.0_sp / (torflux_2 + (vpar * (t14 * t15) - tbth_inv_bmod * &
+                        t18))
                     s_mu_sp = real(s_mu, sp)
                     p_dy_2_1 = sums_1_3(lane) * h_2
                     square = vpar * vpar
                     p_dy_3_1 = sums_1_4(lane) * h_3
-                    t21 = tinv_bmod * (p_dy_3_1 * hph)
-                    t22 = t13 * (tbth_inv_bmod * t21) - tinv_bmod * &
+                    t20 = tinv_bmod * (p_dy_3_1 * hph)
+                    t21 = t12 * (tbth_inv_bmod * t20) - tinv_bmod * &
                         (p_dy_3_1 * tbth_inv_bmod)
                     tbmod_p_mu = s_mu_sp * p_dy_3_1
-                    t23 = square * (t13 * t21)
-                    t24 = t20 * (s_mu_sp * p_dy_2_1 + square * &
-                        (t13 * (tinv_bmod * (p_dy_2_1 * hph))) + t13 * &
-                        (square * t22 - tbth_inv_bmod * (tbmod_p_mu + t23)))
-                    s%rates(lane, 1) = pick(-t24, s%rates(lane, 1), on(lane))
-                    s_rates_2 = t20 * (t14 * (s_mu_sp * p_dy_1_1) - vpar * t19)
+                    t22 = square * (t12 * t20)
+                    t23 = t19 * (s_mu_sp * p_dy_2_1 + square * &
+                        (t12 * (tinv_bmod * (p_dy_2_1 * hph))) + t12 * &
+                        (square * t21 - tbth_inv_bmod * (tbmod_p_mu + t22)))
+                    s%rates(lane, 1) = pick(-t23, s%rates(lane, 1), on(lane))
+                    s_rates_2 = t19 * (t13 * (s_mu_sp * p_dy_1_1) - vpar * t18)
                     s%rates(lane, 2) = pick(s_rates_2, s%rates(lane, 2), on(lane))
-                    s%rates(lane, 3) = pick(t13 * (vpar - tbth_inv_bmod * s_rates_2), &
+                    s%rates(lane, 3) = pick(t12 * (vpar - tbth_inv_bmod * s_rates_2), &
                         s%rates(lane, 3), on(lane))
-                    s%rates(lane, 4) = pick(t22 * (vpar * s_rates_2) - t23 - &
+                    s%rates(lane, 4) = pick(t21 * (vpar * s_rates_2) - t22 - &
                         tbmod_p_mu, s%rates(lane, 4), on(lane))
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on(lane))
                     s%hph(lane) = pick(hph, s%hph(lane), on(lane))
@@ -1220,7 +1205,7 @@ contains
         real(sp), dimension(lanes) :: sums_1_1, sums_2_1, sums_3_1, sums_1_2, sums_2_2
         real(sp), dimension(lanes) :: sums_3_2, sums_1_3, sums_2_3, sums_3_3, sums_1_4
         real(sp), dimension(lanes) :: sums_2_4, sums_3_4, p_r, root, t_2, t_3, t_4
-        real(sp) :: t8, torflux, h_1, h_2, h_3
+        real(sp) :: torflux, slope, h_1, t14, h_2, h_3
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: t1, t3, t5, row, corner_3, t6
         integer(int32), dimension(lanes) :: on
@@ -1426,22 +1411,22 @@ contains
                     w_1_1_1_3(lane, 5)*across1(lane, 15, 3) + &
                     w_1_1_1_3(lane, 6)*across1(lane, 18, 3)
             end do
-            t6 = f%aphi_points - 2
-            t8 = real(f%aphi_grid(2), sp)
             torflux = real(f%torflux, sp)
+            t6 = f%aphi_points - 2
+            slope = real(f%aphi_grid(2), sp)
             h_1 = real(f%inv_h_step(1), sp)
+            t14 = slope * slope
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, p_y_3, tinv_sqg, p_y_2
-                    real(sp) :: tc2_two, p_da_1_1, t10, bmod, t11, hph, t12, vpar
-                    real(sp) :: p_dy_1_2, t13, t14, p_dy_1_3, t15, t16, t17, s_ro0_sp
-                    real(sp) :: tinv_ro0_2, t18, t19, s_mu_sp, p_dy_2_3, t20, square
-                    real(sp) :: p_dy_3_2, p_dy_3_3, t21, t22, t23, t24, t25, t26
-                    real(sp) :: s_rates_2
-                    real(dp) :: s_inv_ro0, t_5, t9
+                    real(sp) :: x, c_1, c_2, c_3, c_4, tc5_x, p_y_3, tinv_sqg, p_y_2
+                    real(sp) :: tc2_two, p_da_1_1, t9, bmod, t10, hph, t11, vpar
+                    real(sp) :: p_dy_1_2, t12, t13, p_dy_1_3, t15, t16, t17, t18, t19
+                    real(sp) :: s_mu_sp, p_dy_2_3, t20, square, p_dy_3_2, p_dy_3_3, t21
+                    real(sp) :: t22, t23, t24, t25, t26, s_rates_2
+                    real(dp) :: t_5, t8
                     integer(int32) :: cell_3, t7, at
 
                     s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), on(lane))
@@ -1449,73 +1434,67 @@ contains
                     s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), on(lane))
                     s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), on(lane))
                     s%mu(lane) = pick(m%mu(lane), s%mu(lane), on(lane))
-                    s_inv_ro0 = 1.0_dp / m%ro0(lane)
-                    s%inv_ro0(lane) = pick(s_inv_ro0, s%inv_ro0(lane), on(lane))
-                    t_5 = f%aphi_grid(3) * (m%z(lane, 1) - f%aphi_grid(1))
+                    t_5 = f%aphi_grid(2) * (m%z(lane, 1) - f%aphi_grid(1))
                     cell_3 = max(0, min(t6, int(t_5, int32)))
                     ! evaluate_profiles
                     t7 = cell_3 * 6
                     at = pick(t7, 0, on(lane))
-                    atb = real(t_5 - real(cell_3, dp), sp) * t8
+                    x = real(t_5 - real(cell_3, dp), sp)
                     c_1 = real(f_aphi(at + 2), sp)
                     c_2 = real(f_aphi(at + 3), sp)
                     c_3 = real(f_aphi(at + 4), sp)
                     c_4 = real(f_aphi(at + 5), sp)
-                    tc5_x = atb * real(f_aphi(at + 6), sp)
-                    t9 = s_inv_ro0 * (f_aphi(at + 1) + &
-                        real(atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))), dp))
+                    tc5_x = real(f_aphi(at + 6), sp) * x
+                    t8 = m%z(lane, 4) - (f_aphi(at + 1) + &
+                        real(x * (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
                     p_y_3 = f%mean(3) + sums_3_1(lane)
                     tinv_sqg = 1.0_sp / (f%mean(1) + sums_1_1(lane))
                     p_y_2 = f%mean(2) + sums_2_1(lane)
                     tc2_two = 2.0_sp * c_2
-                    p_da_1_1 = c_1 + atb * (tc2_two + atb * &
-                        (3.0_sp * c_3 + atb * (4.0_sp * c_4 + 5.0_sp * tc5_x)))
+                    p_da_1_1 = slope * (c_1 + x * (tc2_two + x * &
+                        (3.0_sp * c_3 + x * (4.0_sp * c_4 + 5.0_sp * tc5_x))))
                     ! explicit_flux_velocity
-                    t10 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1)
-                    bmod = sqrt(t10)
-                    t11 = 1.0_sp / bmod
-                    hph = p_y_3 * t11
-                    t12 = 1.0_sp / hph
-                    vpar = real(m%z(lane, 4) - t9, sp) * t12
+                    t9 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1)
+                    bmod = sqrt(t9)
+                    t10 = 1.0_sp / bmod
+                    hph = p_y_3 * t10
+                    t11 = 1.0_sp / hph
+                    vpar = real(t8, sp) * t11
                     p_dy_1_2 = sums_2_2(lane) * h_1
-                    t13 = 1.0_sp / (2.0_sp * root(lane))
-                    t14 = p_y_2 * t11
+                    t12 = 1.0_sp / (2.0_sp * root(lane))
+                    t13 = p_y_2 * t10
                     p_dy_1_3 = sums_3_2(lane) * h_1
                     ! explicit_flux_rates
-                    t15 = t13 * (p_dy_1_3 * torflux - (p_dy_1_2 * p_da_1_1 + &
-                        sums_1_2(lane) * h_1 * t10)) - p_y_2 * &
-                        (tc2_two + atb * (6.0_sp * c_3 + atb * &
-                        (12.0_sp * c_4 + 20.0_sp * tc5_x)))
+                    t15 = t12 * (p_dy_1_3 * torflux - (p_dy_1_2 * p_da_1_1 + &
+                        sums_1_2(lane) * h_1 * t9)) - p_y_2 * &
+                        ((tc2_two + x * (6.0_sp * c_3 + x * &
+                        (12.0_sp * c_4 + 20.0_sp * tc5_x))) * t14)
                     t16 = tinv_sqg * (1.0_sp / (2.0_sp * bmod))
                     t17 = t15 * t16
-                    s_ro0_sp = real(m%ro0(lane), sp)
-                    tinv_ro0_2 = 1.0_sp / s_ro0_sp
-                    t18 = t12 * (p_da_1_1 * tinv_ro0_2 + vpar * &
-                        (t11 * (p_dy_1_3 * t13 - hph * t17)))
-                    t19 = 1.0_sp / (vpar * (t11 * (p_dy_1_2 * t13 - t14 * t17)) - t14 &
-                        * t18 + torflux * tinv_ro0_2)
+                    t18 = t11 * (p_da_1_1 + vpar * (t10 * (p_dy_1_3 * t12 - hph * t17)))
+                    t19 = 1.0_sp / (torflux + (vpar * (t10 * &
+                        (p_dy_1_2 * t12 - t13 * t17)) - t13 * t18))
                     s_mu_sp = real(m%mu(lane), sp)
                     p_dy_2_3 = sums_3_3(lane) * h_2
                     t20 = t16 * (p_dy_2_3 * torflux - (sums_2_3(lane) * h_2 * &
-                        p_da_1_1 + sums_1_3(lane) * h_2 * t10))
+                        p_da_1_1 + sums_1_3(lane) * h_2 * t9))
                     square = vpar * vpar
                     p_dy_3_2 = sums_2_4(lane) * h_3
                     p_dy_3_3 = sums_3_4(lane) * h_3
                     ! explicit_flux_rates
                     t21 = t16 * (p_dy_3_3 * torflux - (p_dy_3_2 * p_da_1_1 + &
-                        sums_1_4(lane) * h_3 * t10))
-                    t22 = t11 * (p_dy_3_3 - hph * t21)
-                    t23 = t11 * (p_dy_3_2 - t14 * t21) - t12 * (t14 * t22)
+                        sums_1_4(lane) * h_3 * t9))
+                    t22 = t10 * (p_dy_3_3 - hph * t21)
+                    t23 = t10 * (p_dy_3_2 - t13 * t21) - t11 * (t13 * t22)
                     t24 = s_mu_sp * t21
-                    t25 = square * (t12 * t22)
-                    t26 = s_mu_sp * t20 - square * (t12 * &
-                        (t11 * (p_dy_2_3 - hph * t20))) + t12 * &
-                        (square * t23 - t14 * (t24 - t25))
+                    t25 = square * (t11 * t22)
+                    t26 = s_mu_sp * t20 - square * (t11 * &
+                        (t10 * (p_dy_2_3 - hph * t20))) + t11 * &
+                        (square * t23 - t13 * (t24 - t25))
                     s%rates(lane, 1) = pick(-t19 * t26, s%rates(lane, 1), on(lane))
                     s_rates_2 = t19 * (s_mu_sp * t17 - vpar * t18)
                     s%rates(lane, 2) = pick(s_rates_2, s%rates(lane, 2), on(lane))
-                    s%rates(lane, 3) = pick(t12 * (vpar - t14 * s_rates_2), &
+                    s%rates(lane, 3) = pick(t11 * (vpar - t13 * s_rates_2), &
                         s%rates(lane, 3), on(lane))
                     s%rates(lane, 4) = pick(t25 + t23 * (vpar * s_rates_2) - t24, &
                         s%rates(lane, 4), on(lane))
@@ -1528,10 +1507,10 @@ contains
                         s%energy(lane), on(lane))
                     ! rk4_start
                     s%mu_sp(lane) = pick(s_mu_sp, s%mu_sp(lane), on(lane))
-                    s%ro0_sp(lane) = pick(s_ro0_sp, s%ro0_sp(lane), on(lane))
-                    s%inv_ro0_sp(lane) = pick(real(s_inv_ro0, sp), s%inv_ro0_sp(lane), &
-                        on(lane))
                     s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), on(lane))
+                    s%ro0(lane) = pick(real(m%ro0(lane), sp), s%ro0(lane), on(lane))
+                    s%inv_ro0(lane) = pick(real(1.0_dp / m%ro0(lane), sp), &
+                        s%inv_ro0(lane), on(lane))
                     s%id(lane) = pick(m%id(lane), s%id(lane), on(lane))
                 end block
             end do
@@ -1565,8 +1544,8 @@ contains
         real(sp), dimension(lanes) :: total_2, total_3, total_4, sums_1_1, sums_2_1
         real(sp), dimension(lanes) :: sums_3_1, sums_1_2, sums_2_2, sums_3_2, sums_1_3
         real(sp), dimension(lanes) :: sums_2_3, sums_3_3, sums_1_4, sums_2_4, sums_3_4
-        real(sp), dimension(lanes) :: step, t5, root_3, t_3, t_4, t_5, tinv_ro0, t29
-        real(sp) :: t3, t4, t16, torflux, h_1, h_2, h_3, torfluxb
+        real(sp), dimension(lanes) :: step, t5, root_3, t_3, t_4, t_5
+        real(sp) :: t3, t4, torflux, slope, h_1, t25, h_2, h_3, torfluxb
         real(dp), dimension(lanes) :: z_1, z_2, z_3, z_4, w_1, w_2, w_1b, w_2b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: stage_2, t7, t11, t13, row, corner_3, t14
@@ -1591,10 +1570,11 @@ contains
             t13 = f%num_points(3) - 2
             row = 3 * f%node_count(1)
             corner_3 = f%node_count(2) * row
-            t14 = f%aphi_points - 2
-            t16 = real(f%aphi_grid(2), sp)
             torflux = real(f%torflux, sp)
+            t14 = f%aphi_points - 2
+            slope = real(f%aphi_grid(2), sp)
             h_1 = real(f%inv_h_step(1), sp)
+            t25 = slope * slope
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             !$omp simd simdlen(lanes)
@@ -1622,8 +1602,6 @@ contains
                     total_3(lane) = 0.0_sp
                     total_4(lane) = 0.0_sp
                     step(lane) = 0.16666667_sp * s%dt_sp(lane)
-                    tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
-                    t29(lane) = torflux * tinv_ro0(lane)
                     active(lane) = on(lane)
                 end block
             end do
@@ -1871,8 +1849,8 @@ contains
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
-                        real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, tc2_two
-                        real(dp) :: t_6, t17
+                        real(sp) :: x_4, c_1, c_2, c_3, c_4, tc5_x, tc2_two
+                        real(dp) :: t_6, t16
                         integer(int32) :: cell_3, t15, at
 
                         total_4(lane) = pick(total_4(lane) + rates_4(lane) * t3, &
@@ -1880,22 +1858,21 @@ contains
                         rates_4(lane) = pick(total_4(lane), rates_4(lane), t1)
                         z_4(lane) = pick(s%z(lane, 4) + real(rates_4(lane) * t5(lane), &
                             dp), z_4(lane), active(lane))
-                        t_6 = f%aphi_grid(3) * (z_1(lane) - f%aphi_grid(1))
+                        t_6 = f%aphi_grid(2) * (z_1(lane) - f%aphi_grid(1))
                         cell_3 = max(0, min(t14, int(t_6, int32)))
                         ! evaluate_profiles
                         t15 = cell_3 * 6
                         at = pick(t15, 0, active(lane))
-                        atb = real(t_6 - real(cell_3, dp), sp) * t16
+                        x_4 = real(t_6 - real(cell_3, dp), sp)
                         c_1 = real(f_aphi(at + 2), sp)
                         c_2 = real(f_aphi(at + 3), sp)
                         c_3 = real(f_aphi(at + 4), sp)
                         c_4 = real(f_aphi(at + 5), sp)
-                        tc5_x = atb * real(f_aphi(at + 6), sp)
-                        t17 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                            real(atb * (c_1 + atb * (c_2 + atb * &
-                            (c_3 + atb * (c_4 + tc5_x)))), dp))
-                        p_pph(lane) = pick(real(z_4(lane) - t17, sp), p_pph(lane), &
-                            active(lane))
+                        tc5_x = real(f_aphi(at + 6), sp) * x_4
+                        t16 = z_4(lane) - (f_aphi(at + 1) + &
+                            real(x_4 * (c_1 + x_4 * (c_2 + x_4 * &
+                            (c_3 + x_4 * (c_4 + tc5_x)))), dp))
+                        p_pph(lane) = pick(real(t16, sp), p_pph(lane), active(lane))
                         ! evaluate_field
                         p_y_3(lane) = pick(f%mean(3) + sums_3_1(lane), p_y_3(lane), &
                             active(lane))
@@ -1904,9 +1881,9 @@ contains
                         p_y_2(lane) = pick(f%mean(2) + sums_2_1(lane), p_y_2(lane), &
                             active(lane))
                         tc2_two = 2.0_sp * c_2
-                        p_da_1_1(lane) = pick(c_1 + atb * &
-                            (tc2_two + atb * (3.0_sp * c_3 + atb * &
-                            (4.0_sp * c_4 + 5.0_sp * tc5_x))), p_da_1_1(lane), &
+                        p_da_1_1(lane) = pick(slope * (c_1 + x_4 * &
+                            (tc2_two + x_4 * (3.0_sp * c_3 + x_4 * &
+                            (4.0_sp * c_4 + 5.0_sp * tc5_x)))), p_da_1_1(lane), &
                             active(lane))
                         p_dy_1_2(lane) = pick(sums_2_2(lane) * h_1, p_dy_1_2(lane), &
                             active(lane))
@@ -1914,9 +1891,9 @@ contains
                             active(lane))
                         p_dy_1_1(lane) = pick(sums_1_2(lane) * h_1, p_dy_1_1(lane), &
                             active(lane))
-                        p_da_2_1(lane) = pick(tc2_two + atb * &
-                            (6.0_sp * c_3 + atb * (12.0_sp * c_4 + 20.0_sp * tc5_x)), &
-                            p_da_2_1(lane), active(lane))
+                        p_da_2_1(lane) = pick((tc2_two + x_4 * &
+                            (6.0_sp * c_3 + x_4 * (12.0_sp * c_4 + 20.0_sp * tc5_x))) &
+                            * t25, p_da_2_1(lane), active(lane))
                         p_dy_2_3(lane) = pick(sums_3_3(lane) * h_2, p_dy_2_3(lane), &
                             active(lane))
                         p_dy_2_2(lane) = pick(sums_2_3(lane) * h_2, p_dy_2_2(lane), &
@@ -1935,51 +1912,51 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
-                            real(sp) :: tinv_sqg, t18, t19, t20, t21, t22, t23, t24
-                            real(sp) :: t25, t26, t27, t28, t30, t31, t32, t33, t34
-                            real(sp) :: t35, t36, t37, t38
+                            real(sp) :: tinv_sqg, t17, t18, t19, t20, t21, t22, t23
+                            real(sp) :: t24, t26, t27, t28, t29, t30, t31, t32, t33
+                            real(sp) :: t34, t35, t36, t37
 
                             ! explicit_flux_rates
                             tinv_sqg = 1.0_sp / p_y_1(lane)
-                            t18 = tinv_sqg * (p_y_3(lane) * torflux - p_y_2(lane) * &
+                            t17 = tinv_sqg * (p_y_3(lane) * torflux - p_y_2(lane) * &
                                 p_da_1_1(lane))
-                            t19 = sqrt(t18)
-                            t20 = 1.0_sp / t19
-                            t21 = p_y_3(lane) * t20
-                            t22 = 1.0_sp / t21
-                            t23 = p_pph(lane) * t22
-                            t24 = 1.0_sp / (2.0_sp * root_3(lane))
-                            t25 = p_y_2(lane) * t20
-                            t26 = tinv_sqg * (1.0_sp / (2.0_sp * t19))
-                            t27 = (t24 * (p_dy_1_3(lane) * torflux - &
+                            t18 = sqrt(t17)
+                            t19 = 1.0_sp / t18
+                            t20 = p_y_3(lane) * t19
+                            t21 = 1.0_sp / t20
+                            t22 = p_pph(lane) * t21
+                            t23 = 1.0_sp / (2.0_sp * root_3(lane))
+                            t24 = p_y_2(lane) * t19
+                            t26 = tinv_sqg * (1.0_sp / (2.0_sp * t18))
+                            t27 = (t23 * (p_dy_1_3(lane) * torflux - &
                                 (p_dy_1_2(lane) * p_da_1_1(lane) + p_dy_1_1(lane) * &
-                                t18)) - p_y_2(lane) * p_da_2_1(lane)) * t26
-                            t28 = t22 * (p_da_1_1(lane) * tinv_ro0(lane) + t23 * &
-                                (t20 * (p_dy_1_3(lane) * t24 - t21 * t27)))
-                            t30 = 1.0_sp / (t23 * (t20 * (p_dy_1_2(lane) * t24 - t25 &
-                                * t27)) - t25 * t28 + t29(lane))
-                            t31 = t26 * (p_dy_2_3(lane) * torflux - &
+                                t17)) - p_y_2(lane) * p_da_2_1(lane)) * t26
+                            t28 = t21 * (p_da_1_1(lane) + t22 * &
+                                (t19 * (p_dy_1_3(lane) * t23 - t20 * t27)))
+                            t29 = 1.0_sp / (torflux + (t22 * &
+                                (t19 * (p_dy_1_2(lane) * t23 - t24 * t27)) - t24 * t28))
+                            t30 = t26 * (p_dy_2_3(lane) * torflux - &
                                 (p_dy_2_2(lane) * p_da_1_1(lane) + p_dy_2_1(lane) * &
-                                t18))
-                            t32 = t23 * t23
-                            t33 = t26 * (p_dy_3_3(lane) * torflux - &
+                                t17))
+                            t31 = t22 * t22
+                            t32 = t26 * (p_dy_3_3(lane) * torflux - &
                                 (p_dy_3_2(lane) * p_da_1_1(lane) + p_dy_3_1(lane) * &
-                                t18))
-                            t34 = t20 * (p_dy_3_3(lane) - t21 * t33)
-                            t35 = t20 * (p_dy_3_2(lane) - t25 * t33) - t22 * (t25 * t34)
-                            t36 = s%mu_sp(lane) * t33
-                            t37 = t32 * (t22 * t34)
-                            t38 = s%mu_sp(lane) * t31 - t32 * &
-                                (t22 * (t20 * (p_dy_2_3(lane) - t21 * t31))) + t22 * &
-                                (t32 * t35 - t25 * (t36 - t37))
-                            rates_1(lane) = pick(-t30 * t38, rates_1(lane), &
+                                t17))
+                            t33 = t19 * (p_dy_3_3(lane) - t20 * t32)
+                            t34 = t19 * (p_dy_3_2(lane) - t24 * t32) - t21 * (t24 * t33)
+                            t35 = s%mu_sp(lane) * t32
+                            t36 = t31 * (t21 * t33)
+                            t37 = s%mu_sp(lane) * t30 - t31 * &
+                                (t21 * (t19 * (p_dy_2_3(lane) - t20 * t30))) + t21 * &
+                                (t31 * t34 - t24 * (t35 - t36))
+                            rates_1(lane) = pick(-t29 * t37, rates_1(lane), &
                                 active(lane))
-                            rates_2(lane) = pick(t30 * (s%mu_sp(lane) * t27 - t23 * &
+                            rates_2(lane) = pick(t29 * (s%mu_sp(lane) * t27 - t22 * &
                                 t28), rates_2(lane), active(lane))
-                            rates_3(lane) = pick(t22 * (t23 - t25 * rates_2(lane)), &
+                            rates_3(lane) = pick(t21 * (t22 - t24 * rates_2(lane)), &
                                 rates_3(lane), active(lane))
-                            rates_4(lane) = pick(t37 + t35 * (t23 * rates_2(lane)) - &
-                                t36, rates_4(lane), active(lane))
+                            rates_4(lane) = pick(t36 + t34 * (t22 * rates_2(lane)) - &
+                                t35, rates_4(lane), active(lane))
                         end block
                     end do
                 end if
@@ -2005,10 +1982,9 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: tinv_sqg_2, t39, bmod, t40, hph, restored, t41, vpar
-                    real(sp) :: t42, t43, change_2, t44, tinv_ro0b, t45, t46, t47, t48
-                    real(sp) :: t49, t50, t51, t52, t53, t54, t55, t56, t57, t58, t59
-                    real(sp) :: t60, s_rates_2
+                    real(sp) :: tinv_sqg_2, t38, bmod, t39, hph, restored, t40, vpar
+                    real(sp) :: t41, t42, change_2, t43, t44, t45, t46, t47, t48, t49
+                    real(sp) :: t50, t51, t52, t53, t54, t55, t56, t57, t58, s_rates_2
 
                     ! rk4_step
                     s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_2(lane))
@@ -2016,55 +1992,53 @@ contains
                     s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_2(lane))
                     tinv_sqg_2 = 1.0_sp / p_y_1(lane)
                     ! explicit_flux_velocity
-                    t39 = tinv_sqg_2 * (torfluxb * p_y_3(lane) - p_y_2(lane) * &
+                    t38 = tinv_sqg_2 * (torfluxb * p_y_3(lane) - p_y_2(lane) * &
                         p_da_1_1(lane))
-                    bmod = sqrt(t39)
-                    t40 = 1.0_sp / bmod
-                    hph = p_y_3(lane) * t40
+                    bmod = sqrt(t38)
+                    t39 = 1.0_sp / bmod
+                    hph = p_y_3(lane) * t39
                     restored = 2.0_sp * (s%energy(lane) - s%mu_sp(lane) * bmod)
-                    t41 = 1.0_sp / hph
-                    vpar = p_pph(lane) * t41
+                    t40 = 1.0_sp / hph
+                    vpar = p_pph(lane) * t40
                     ! settle
-                    t42 = abs(vpar)
-                    t43 = sqrt(max(restored, 0.0_sp))
-                    change_2 = pick(0.0_sp, pick(t42 - t43, t43 - t42, &
+                    t41 = abs(vpar)
+                    t42 = sqrt(max(restored, 0.0_sp))
+                    change_2 = pick(0.0_sp, pick(t41 - t42, t42 - t41, &
                         merge(-1, 0, vpar < 0.0_sp)), ior(merge(-1, 0, restored < &
                         0.0_sp), merge(-1, 0, vpar * vpar < 0.01_sp * s%energy(lane))))
-                    t44 = hph * change_2
-                    s%z(lane, 4) = pick(z_4(lane) + real(t44, dp), s%z(lane, 4), &
+                    t43 = hph * change_2
+                    s%z(lane, 4) = pick(z_4(lane) + real(t43, dp), s%z(lane, 4), &
                         on_2(lane))
                     ! explicit_flux_rates
-                    tinv_ro0b = 1.0_sp / s%ro0_sp(lane)
-                    t45 = torfluxb * tinv_ro0b
-                    t46 = t41 * (p_pph(lane) + t44)
-                    t47 = 1.0_sp / (2.0_sp * sqrt(p_r(lane)))
-                    t48 = p_y_2(lane) * t40
-                    t49 = tinv_sqg_2 * (1.0_sp / (2.0_sp * bmod))
-                    t50 = (t47 * (torfluxb * p_dy_1_3(lane) - &
-                        (p_dy_1_2(lane) * p_da_1_1(lane) + p_dy_1_1(lane) * t39)) - &
-                        p_y_2(lane) * p_da_2_1(lane)) * t49
-                    t51 = t41 * (tinv_ro0b * p_da_1_1(lane) + t46 * &
-                        (t40 * (p_dy_1_3(lane) * t47 - hph * t50)))
-                    t52 = 1.0_sp / (t45 + (t46 * (t40 * &
-                        (p_dy_1_2(lane) * t47 - t48 * t50)) - t48 * t51))
-                    t53 = t49 * (torfluxb * p_dy_2_3(lane) - &
-                        (p_dy_2_2(lane) * p_da_1_1(lane) + p_dy_2_1(lane) * t39))
-                    t54 = t46 * t46
-                    t55 = t49 * (torfluxb * p_dy_3_3(lane) - &
-                        (p_dy_3_2(lane) * p_da_1_1(lane) + p_dy_3_1(lane) * t39))
-                    t56 = t40 * (p_dy_3_3(lane) - hph * t55)
-                    t57 = t40 * (p_dy_3_2(lane) - t48 * t55) - t41 * (t48 * t56)
-                    t58 = s%mu_sp(lane) * t55
-                    t59 = t54 * (t41 * t56)
-                    t60 = s%mu_sp(lane) * t53 - t54 * (t41 * &
-                        (t40 * (p_dy_2_3(lane) - hph * t53))) + t41 * &
-                        (t54 * t57 - t48 * (t58 - t59))
-                    s%rates(lane, 1) = pick(-t52 * t60, s%rates(lane, 1), on_2(lane))
-                    s_rates_2 = t52 * (s%mu_sp(lane) * t50 - t46 * t51)
+                    t44 = t40 * (p_pph(lane) + t43)
+                    t45 = 1.0_sp / (2.0_sp * sqrt(p_r(lane)))
+                    t46 = p_y_2(lane) * t39
+                    t47 = tinv_sqg_2 * (1.0_sp / (2.0_sp * bmod))
+                    t48 = (t45 * (torfluxb * p_dy_1_3(lane) - &
+                        (p_dy_1_2(lane) * p_da_1_1(lane) + p_dy_1_1(lane) * t38)) - &
+                        p_y_2(lane) * p_da_2_1(lane)) * t47
+                    t49 = t40 * (p_da_1_1(lane) + t44 * &
+                        (t39 * (p_dy_1_3(lane) * t45 - hph * t48)))
+                    t50 = 1.0_sp / (torfluxb + (t44 * (t39 * &
+                        (p_dy_1_2(lane) * t45 - t46 * t48)) - t46 * t49))
+                    t51 = t47 * (torfluxb * p_dy_2_3(lane) - &
+                        (p_dy_2_2(lane) * p_da_1_1(lane) + p_dy_2_1(lane) * t38))
+                    t52 = t44 * t44
+                    t53 = t47 * (torfluxb * p_dy_3_3(lane) - &
+                        (p_dy_3_2(lane) * p_da_1_1(lane) + p_dy_3_1(lane) * t38))
+                    t54 = t39 * (p_dy_3_3(lane) - hph * t53)
+                    t55 = t39 * (p_dy_3_2(lane) - t46 * t53) - t40 * (t46 * t54)
+                    t56 = s%mu_sp(lane) * t53
+                    t57 = t52 * (t40 * t54)
+                    t58 = s%mu_sp(lane) * t51 - t52 * (t40 * &
+                        (t39 * (p_dy_2_3(lane) - hph * t51))) + t40 * &
+                        (t52 * t55 - t46 * (t56 - t57))
+                    s%rates(lane, 1) = pick(-t50 * t58, s%rates(lane, 1), on_2(lane))
+                    s_rates_2 = t50 * (s%mu_sp(lane) * t48 - t44 * t49)
                     s%rates(lane, 2) = pick(s_rates_2, s%rates(lane, 2), on_2(lane))
-                    s%rates(lane, 3) = pick(t41 * (t46 - t48 * s_rates_2), &
+                    s%rates(lane, 3) = pick(t40 * (t44 - t46 * s_rates_2), &
                         s%rates(lane, 3), on_2(lane))
-                    s%rates(lane, 4) = pick(t59 + t57 * (t46 * s_rates_2) - t58, &
+                    s%rates(lane, 4) = pick(t57 + t55 * (t44 * s_rates_2) - t56, &
                         s%rates(lane, 4), on_2(lane))
                     s%vpar(lane) = pick(vpar + change_2, s%vpar(lane), on_2(lane))
                     s%hph(lane) = pick(hph, s%hph(lane), on_2(lane))
@@ -2107,11 +2081,11 @@ contains
         real(dp), intent(in) :: f_aphi(*)
         real(sp), dimension(lanes) :: change, change_par, sums_1_1, sums_2_1, sums_3_1
         real(sp), dimension(lanes) :: sums_1_2, sums_2_2, sums_3_2, sums_1_3, sums_2_3
-        real(sp), dimension(lanes) :: sums_3_3, sums_1_4, sums_2_4, sums_3_4, tau, par
-        real(sp), dimension(lanes) :: speed, p_r, root, t_2, t_3, t_4
-        real(sp) :: t8, torflux, h_1, h_2, h_3
+        real(sp), dimension(lanes) :: sums_3_3, sums_1_4, sums_2_4, sums_3_4, tau, t1
+        real(sp), dimension(lanes) :: par, speed, p_r, root, t_2, t_3, t_4
+        real(sp) :: torflux, slope, h_1, t15, h_2, h_3
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, row, corner_3, t6
+        integer(int32) :: t2, t4, t6, row, corner_3, t7
         integer(int32), dimension(lanes) :: fast, on
         real(sp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_1_2_3, w_1_2_2_3
         real(sp), dimension(lanes, 6) :: w_1_1_3_3, w_1_2_3_3
@@ -2130,13 +2104,16 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                par(lane) = 0.70710677_sp * s%vpar(lane)
-                speed(lane) = sqrt(s%bmod(lane) * s%mu_sp(lane) + par(lane) * par(lane))
+                tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                    (s%dt_sp(lane) * s%ro0(lane)))
+                t1(lane) = s%vpar(lane) * s%inv_ro0(lane)
+                par(lane) = 0.70710677_sp * t1(lane)
+                speed(lane) = sqrt(s%bmod(lane) * (s%inv_ro0(lane) * &
+                    (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
             end do
             call collide(c, s%radius, tau, s%id, index, take, speed, par, change, &
                 change_par, fast, status)
-            t1 = f%num_points(1) - 2
+            t2 = f%num_points(1) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -2149,35 +2126,35 @@ contains
                     ! locate
                     t = f%inv_h_step(1) * (x_1_2 + real(real(s%z(lane, 1) - x_1_2 * &
                         x_1_2, sp) * (0.5_sp / root(lane)), dp) - f%x_min(1))
-                    at_1(lane) = max(0, min(t1, int(t, int32)))
+                    at_1(lane) = max(0, min(t2, int(t, int32)))
                     t_2(lane) = real(t - real(at_1(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_2, w_1_1_1_3, w_1_2_1_3)
-            t3 = f%num_points(2) - 2
+            t4 = f%num_points(2) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t2, tb
+                    real(dp) :: t3, tb
 
-                    t2 = 0.1591549430918955_dp * s%z(lane, 2)
+                    t3 = 0.1591549430918955_dp * s%z(lane, 2)
                     tb = f%inv_h_step(2) * (s%z(lane, 2) - 6.28318530717958_dp * &
-                        (aint(t2) - merge(1.0_dp, 0.0_dp, t2 < aint(t2))) - f%x_min(2))
-                    at_2(lane) = max(0, min(t3, int(tb, int32)))
+                        (aint(t3) - merge(1.0_dp, 0.0_dp, t3 < aint(t3))) - f%x_min(2))
+                    at_2(lane) = max(0, min(t4, int(tb, int32)))
                     t_3(lane) = real(tb - real(at_2(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_3, w_1_1_2_3, w_1_2_2_3)
-            t5 = f%num_points(3) - 2
+            t6 = f%num_points(3) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t4, tc
+                    real(dp) :: t5, tc
 
-                    t4 = f%inv_phi_period * s%z(lane, 3)
+                    t5 = f%inv_phi_period * s%z(lane, 3)
                     tc = f%inv_h_step(3) * (s%z(lane, 3) - f%phi_period * &
-                        (aint(t4) - merge(1.0_dp, 0.0_dp, t4 < aint(t4))) - f%x_min(3))
-                    at_3(lane) = max(0, min(t5, int(tc, int32)))
+                        (aint(t5) - merge(1.0_dp, 0.0_dp, t5 < aint(t5))) - f%x_min(3))
+                    at_3(lane) = max(0, min(t6, int(tc, int32)))
                     t_4(lane) = real(tc - real(at_3(lane), dp), sp)
                 end block
             end do
@@ -2325,98 +2302,96 @@ contains
                     w_1_1_1_3(lane, 5)*across1(lane, 15, 3) + &
                     w_1_1_1_3(lane, 6)*across1(lane, 18, 3)
             end do
-            t6 = f%aphi_points - 2
-            t8 = real(f%aphi_grid(2), sp)
             torflux = real(f%torflux, sp)
+            t7 = f%aphi_points - 2
+            slope = real(f%aphi_grid(2), sp)
             h_1 = real(f%inv_h_step(1), sp)
+            t15 = slope * slope
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, p_y_3, tinv_sqg, p_y_2
+                    real(sp) :: x, c_1, c_2, c_3, c_4, tc5_x, p_y_3, tinv_sqg, p_y_2
                     real(sp) :: tc2_two, p_da_1_1, t10, bmod, t11, hph, t12, vpar
-                    real(sp) :: p_dy_1_2, t13, t14, p_dy_1_3, t15, t16, t17, tinv_ro0_2
-                    real(sp) :: t18, t19, s_mu_sp, p_dy_2_3, t20, square, p_dy_3_2
-                    real(sp) :: p_dy_3_3, t21, t22, t23, t24, t25, t26, s_rates_2
+                    real(sp) :: p_dy_1_2, t13, t14, p_dy_1_3, t16, t17, t18, t19, t20
+                    real(sp) :: s_mu_sp, p_dy_2_3, t21, square, p_dy_3_2, p_dy_3_3, t22
+                    real(sp) :: t23, t24, t25, t26, t27, s_rates_2
                     real(dp) :: s_z_4, s_mu, t_5, t9
-                    integer(int32) :: cell_3, t7, at
+                    integer(int32) :: cell_3, t8, at
 
                     ! rk4_kick
                     s_z_4 = s%z(lane, 4) + real(s%hph(lane) * &
-                        (1.4142135_sp * change_par(lane)), dp)
+                        (change_par(lane) * (1.4142135_sp * s%ro0(lane))), dp)
                     s%z(lane, 4) = pick(s_z_4, s%z(lane, 4), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * s%vpar(lane))) / &
-                        s%bmod(lane), dp), 0.0_dp)
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t1(lane))) / s%bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
-                    t_5 = f%aphi_grid(3) * (s%z(lane, 1) - f%aphi_grid(1))
-                    cell_3 = max(0, min(t6, int(t_5, int32)))
+                    t_5 = f%aphi_grid(2) * (s%z(lane, 1) - f%aphi_grid(1))
+                    cell_3 = max(0, min(t7, int(t_5, int32)))
                     ! evaluate_profiles
-                    t7 = cell_3 * 6
-                    at = pick(t7, 0, on(lane))
-                    atb = real(t_5 - real(cell_3, dp), sp) * t8
+                    t8 = cell_3 * 6
+                    at = pick(t8, 0, on(lane))
+                    x = real(t_5 - real(cell_3, dp), sp)
                     c_1 = real(f_aphi(at + 2), sp)
                     c_2 = real(f_aphi(at + 3), sp)
                     c_3 = real(f_aphi(at + 4), sp)
                     c_4 = real(f_aphi(at + 5), sp)
-                    tc5_x = atb * real(f_aphi(at + 6), sp)
-                    t9 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                        real(atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))), dp))
+                    tc5_x = real(f_aphi(at + 6), sp) * x
+                    t9 = s_z_4 - (f_aphi(at + 1) + real(x * &
+                        (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
                     p_y_3 = f%mean(3) + sums_3_1(lane)
                     tinv_sqg = 1.0_sp / (f%mean(1) + sums_1_1(lane))
                     p_y_2 = f%mean(2) + sums_2_1(lane)
                     tc2_two = 2.0_sp * c_2
-                    p_da_1_1 = c_1 + atb * (tc2_two + atb * &
-                        (3.0_sp * c_3 + atb * (4.0_sp * c_4 + 5.0_sp * tc5_x)))
+                    p_da_1_1 = slope * (c_1 + x * (tc2_two + x * &
+                        (3.0_sp * c_3 + x * (4.0_sp * c_4 + 5.0_sp * tc5_x))))
                     ! explicit_flux_velocity
                     t10 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1)
                     bmod = sqrt(t10)
                     t11 = 1.0_sp / bmod
                     hph = p_y_3 * t11
                     t12 = 1.0_sp / hph
-                    vpar = real(s_z_4 - t9, sp) * t12
+                    vpar = real(t9, sp) * t12
                     p_dy_1_2 = sums_2_2(lane) * h_1
                     t13 = 1.0_sp / (2.0_sp * root(lane))
                     t14 = p_y_2 * t11
                     p_dy_1_3 = sums_3_2(lane) * h_1
                     ! explicit_flux_rates
-                    t15 = t13 * (p_dy_1_3 * torflux - (p_dy_1_2 * p_da_1_1 + &
+                    t16 = t13 * (p_dy_1_3 * torflux - (p_dy_1_2 * p_da_1_1 + &
                         sums_1_2(lane) * h_1 * t10)) - p_y_2 * &
-                        (tc2_two + atb * (6.0_sp * c_3 + atb * &
-                        (12.0_sp * c_4 + 20.0_sp * tc5_x)))
-                    t16 = tinv_sqg * (1.0_sp / (2.0_sp * bmod))
-                    t17 = t15 * t16
-                    tinv_ro0_2 = 1.0_sp / s%ro0_sp(lane)
-                    t18 = t12 * (p_da_1_1 * tinv_ro0_2 + vpar * &
-                        (t11 * (p_dy_1_3 * t13 - hph * t17)))
-                    t19 = 1.0_sp / (vpar * (t11 * (p_dy_1_2 * t13 - t14 * t17)) - t14 &
-                        * t18 + torflux * tinv_ro0_2)
+                        ((tc2_two + x * (6.0_sp * c_3 + x * &
+                        (12.0_sp * c_4 + 20.0_sp * tc5_x))) * t15)
+                    t17 = tinv_sqg * (1.0_sp / (2.0_sp * bmod))
+                    t18 = t16 * t17
+                    t19 = t12 * (p_da_1_1 + vpar * (t11 * (p_dy_1_3 * t13 - hph * t18)))
+                    t20 = 1.0_sp / (torflux + (vpar * (t11 * &
+                        (p_dy_1_2 * t13 - t14 * t18)) - t14 * t19))
                     s_mu_sp = real(s_mu, sp)
                     p_dy_2_3 = sums_3_3(lane) * h_2
-                    t20 = t16 * (p_dy_2_3 * torflux - (sums_2_3(lane) * h_2 * &
+                    t21 = t17 * (p_dy_2_3 * torflux - (sums_2_3(lane) * h_2 * &
                         p_da_1_1 + sums_1_3(lane) * h_2 * t10))
                     square = vpar * vpar
                     p_dy_3_2 = sums_2_4(lane) * h_3
                     p_dy_3_3 = sums_3_4(lane) * h_3
                     ! explicit_flux_rates
-                    t21 = t16 * (p_dy_3_3 * torflux - (p_dy_3_2 * p_da_1_1 + &
+                    t22 = t17 * (p_dy_3_3 * torflux - (p_dy_3_2 * p_da_1_1 + &
                         sums_1_4(lane) * h_3 * t10))
-                    t22 = t11 * (p_dy_3_3 - hph * t21)
-                    t23 = t11 * (p_dy_3_2 - t14 * t21) - t12 * (t14 * t22)
-                    t24 = s_mu_sp * t21
-                    t25 = square * (t12 * t22)
-                    t26 = s_mu_sp * t20 - square * (t12 * &
-                        (t11 * (p_dy_2_3 - hph * t20))) + t12 * &
-                        (square * t23 - t14 * (t24 - t25))
-                    s%rates(lane, 1) = pick(-t19 * t26, s%rates(lane, 1), on(lane))
-                    s_rates_2 = t19 * (s_mu_sp * t17 - vpar * t18)
+                    t23 = t11 * (p_dy_3_3 - hph * t22)
+                    t24 = t11 * (p_dy_3_2 - t14 * t22) - t12 * (t14 * t23)
+                    t25 = s_mu_sp * t22
+                    t26 = square * (t12 * t23)
+                    t27 = s_mu_sp * t21 - square * (t12 * &
+                        (t11 * (p_dy_2_3 - hph * t21))) + t12 * &
+                        (square * t24 - t14 * (t25 - t26))
+                    s%rates(lane, 1) = pick(-t20 * t27, s%rates(lane, 1), on(lane))
+                    s_rates_2 = t20 * (s_mu_sp * t18 - vpar * t19)
                     s%rates(lane, 2) = pick(s_rates_2, s%rates(lane, 2), on(lane))
                     s%rates(lane, 3) = pick(t12 * (vpar - t14 * s_rates_2), &
                         s%rates(lane, 3), on(lane))
-                    s%rates(lane, 4) = pick(t25 + t23 * (vpar * s_rates_2) - t24, &
+                    s%rates(lane, 4) = pick(t26 + t24 * (vpar * s_rates_2) - t25, &
                         s%rates(lane, 4), on(lane))
                     ! explicit_flux_velocity
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on(lane))
@@ -2678,9 +2653,9 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: v_4, vpar, t6, t7, s_ro0_sp, tinv_ro0, t8, v_3, t10
-                    real(sp) :: t11, t12, t13, s_mu_sp, dv_3_5, dv_2_5, t14, dv_1_5, v_5
-                    real(dp) :: s_inv_ro0, first, firstb
+                    real(sp) :: v_4, t6, t7, vpar, t8, v_3, t10, t11, t12, t13, s_mu_sp
+                    real(sp) :: dv_3_5, dv_2_5, t14, dv_1_5, v_5
+                    real(dp) :: first, firstb
                     integer(int32) :: at, t9, atb
 
                     s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), on(lane))
@@ -2688,10 +2663,8 @@ contains
                     s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), on(lane))
                     s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), on(lane))
                     s%mu(lane) = pick(m%mu(lane), s%mu(lane), on(lane))
-                    s_inv_ro0 = 1.0_dp / m%ro0(lane)
-                    s%inv_ro0(lane) = pick(s_inv_ro0, s%inv_ro0(lane), on(lane))
+                    ! evaluate_field
                     v_4 = f%mean(4) + sums_4_1(lane)
-                    vpar = real(m%z(lane, 4), sp)
                     at = pick(at_1(lane), 0, on(lane))
                     ! add_profiles
                     first = f_profiles(at + 1)
@@ -2700,10 +2673,8 @@ contains
                         w_2_1(lane, 4) * real(f_profiles(at + 4) - first, sp)
                     t7 = h_1 * (t6 + w_2_1(lane, 5) * real(f_profiles(at + 5) - first, &
                         sp) + w_2_1(lane, 6) * real(f_profiles(at + 6) - first, sp))
-                    s_ro0_sp = real(m%ro0(lane), sp)
-                    tinv_ro0 = 1.0_sp / s_ro0_sp
-                    t8 = sums_3_2(lane) * h_1 * vpar + (sums_1_2(lane) * h_1 + t7) * &
-                        tinv_ro0
+                    vpar = real(m%z(lane, 4), sp)
+                    t8 = sums_1_2(lane) * h_1 + t7 + sums_3_2(lane) * h_1 * vpar
                     v_3 = f%mean(3) + sums_3_1(lane)
                     t9 = f%node_count(1) + at_1(lane)
                     atb = pick(t9, 0, on(lane))
@@ -2714,14 +2685,13 @@ contains
                     t11 = h_1 * (t10 + w_2_1(lane, 5) * &
                         real(f_profiles(atb + 5) - firstb, sp) + w_2_1(lane, 6) * &
                         real(f_profiles(atb + 6) - firstb, sp))
-                    t12 = sums_4_2(lane) * h_1 * vpar + (sums_2_2(lane) * h_1 + t11) &
-                        * tinv_ro0
+                    t12 = sums_2_2(lane) * h_1 + t11 + sums_4_2(lane) * h_1 * vpar
                     t13 = 1.0_sp / (v_4 * t8 - v_3 * t12)
                     s_mu_sp = real(m%mu(lane), sp)
                     dv_3_5 = sums_5_4(lane) * h_3
                     dv_2_5 = sums_5_3(lane) * h_2
-                    t14 = vpar * (sums_4_3(lane) * h_2 - sums_3_4(lane) * h_3) + &
-                        tinv_ro0 * (sums_2_3(lane) * h_2 - sums_1_4(lane) * h_3)
+                    t14 = sums_2_3(lane) * h_2 - sums_1_4(lane) * h_3 + vpar * &
+                        (sums_4_3(lane) * h_2 - sums_3_4(lane) * h_3)
                     s%rates(lane, 1) = pick(t13 * (s_mu_sp * &
                         (v_3 * dv_3_5 - v_4 * dv_2_5) + vpar * t14), s%rates(lane, 1), &
                         on(lane))
@@ -2743,10 +2713,10 @@ contains
                         s%energy(lane), on(lane))
                     ! rk4_start
                     s%mu_sp(lane) = pick(s_mu_sp, s%mu_sp(lane), on(lane))
-                    s%ro0_sp(lane) = pick(s_ro0_sp, s%ro0_sp(lane), on(lane))
-                    s%inv_ro0_sp(lane) = pick(real(s_inv_ro0, sp), s%inv_ro0_sp(lane), &
-                        on(lane))
                     s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), on(lane))
+                    s%ro0(lane) = pick(real(m%ro0(lane), sp), s%ro0(lane), on(lane))
+                    s%inv_ro0(lane) = pick(real(1.0_dp / m%ro0(lane), sp), &
+                        s%inv_ro0(lane), on(lane))
                     s%id(lane) = pick(m%id(lane), s%id(lane), on(lane))
                 end block
             end do
@@ -2782,7 +2752,6 @@ contains
         real(sp), dimension(lanes) :: sums_5_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2
         real(sp), dimension(lanes) :: sums_5_2, sums_2_3, sums_4_3, sums_5_3, sums_1_4
         real(sp), dimension(lanes) :: sums_3_4, sums_5_4, step, t5, t_3, t_4, t_5
-        real(sp), dimension(lanes) :: tinv_ro0
         real(sp) :: t3, t4, h_1, h_3, h_2
         real(dp), dimension(lanes) :: z_1, z_2, z_3, z_4, w_1, w_2, w_2b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
@@ -2826,7 +2795,6 @@ contains
                 total_3(lane) = 0.0_sp
                 total_4(lane) = 0.0_sp
                 step(lane) = 0.16666667_sp * s%dt_sp(lane)
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
                 active(lane) = on(lane)
             end do
             do stage_2 = 1, 4
@@ -3099,12 +3067,6 @@ contains
                         rates_4(lane) = pick(total_4(lane), rates_4(lane), t1)
                         p_y_6(lane) = pick(f%mean(4) + sums_4_1(lane), p_y_6(lane), &
                             active(lane))
-                        p_dy_1_5(lane) = pick(sums_3_2(lane) * h_1, p_dy_1_5(lane), &
-                            active(lane))
-                        z_4(lane) = pick(s%z(lane, 4) + real(rates_4(lane) * t5(lane), &
-                            dp), z_4(lane), active(lane))
-                        p_pph(lane) = pick(real(z_4(lane), sp), p_pph(lane), &
-                            active(lane))
                         at = pick(at_1(lane), 0, active(lane))
                         ! add_profiles
                         first = f_profiles(at + 1)
@@ -3116,9 +3078,13 @@ contains
                             real(f_profiles(at + 6) - first, sp))
                         p_dy_1_2(lane) = pick(sums_1_2(lane) * h_1 + t15, &
                             p_dy_1_2(lane), active(lane))
-                        p_y_5(lane) = pick(f%mean(3) + sums_3_1(lane), p_y_5(lane), &
+                        p_dy_1_5(lane) = pick(sums_3_2(lane) * h_1, p_dy_1_5(lane), &
                             active(lane))
-                        p_dy_1_6(lane) = pick(sums_4_2(lane) * h_1, p_dy_1_6(lane), &
+                        z_4(lane) = pick(s%z(lane, 4) + real(rates_4(lane) * t5(lane), &
+                            dp), z_4(lane), active(lane))
+                        p_pph(lane) = pick(real(z_4(lane), sp), p_pph(lane), &
+                            active(lane))
+                        p_y_5(lane) = pick(f%mean(3) + sums_3_1(lane), p_y_5(lane), &
                             active(lane))
                         t17 = f%node_count(1) + at_1(lane)
                         atb = pick(t17, 0, active(lane))
@@ -3132,29 +3098,29 @@ contains
                         p_dy_1_3(lane) = pick(sums_2_2(lane) * h_1 + t19, &
                             p_dy_1_3(lane), active(lane))
                         ! evaluate_field
+                        p_dy_1_6(lane) = pick(sums_4_2(lane) * h_1, p_dy_1_6(lane), &
+                            active(lane))
                         p_dy_3_7(lane) = pick(sums_5_4(lane) * h_3, p_dy_3_7(lane), &
                             active(lane))
                         p_dy_2_7(lane) = pick(sums_5_3(lane) * h_2, p_dy_2_7(lane), &
-                            active(lane))
-                        p_dy_2_6(lane) = pick(sums_4_3(lane) * h_2, p_dy_2_6(lane), &
-                            active(lane))
-                        p_dy_3_5(lane) = pick(sums_3_4(lane) * h_3, p_dy_3_5(lane), &
                             active(lane))
                         p_dy_2_3(lane) = pick(sums_2_3(lane) * h_2, p_dy_2_3(lane), &
                             active(lane))
                         p_dy_3_2(lane) = pick(sums_1_4(lane) * h_3, p_dy_3_2(lane), &
                             active(lane))
+                        p_dy_2_6(lane) = pick(sums_4_3(lane) * h_2, p_dy_2_6(lane), &
+                            active(lane))
+                        p_dy_3_5(lane) = pick(sums_3_4(lane) * h_3, p_dy_3_5(lane), &
+                            active(lane))
                         p_dy_1_7(lane) = pick(sums_5_2(lane) * h_1, p_dy_1_7(lane), &
                             active(lane))
                         on_2 = iand(active(lane), merge(-1, 0, stage_2 < 4))
                         ! explicit_covariant_rates
-                        t16 = p_dy_1_5(lane) * p_pph(lane) + p_dy_1_2(lane) * &
-                            tinv_ro0(lane)
-                        t20 = p_dy_1_6(lane) * p_pph(lane) + p_dy_1_3(lane) * &
-                            tinv_ro0(lane)
+                        t16 = p_dy_1_2(lane) + p_dy_1_5(lane) * p_pph(lane)
+                        t20 = p_dy_1_3(lane) + p_dy_1_6(lane) * p_pph(lane)
                         t21 = 1.0_sp / (p_y_6(lane) * t16 - p_y_5(lane) * t20)
-                        t22 = p_pph(lane) * (p_dy_2_6(lane) - p_dy_3_5(lane)) + &
-                            tinv_ro0(lane) * (p_dy_2_3(lane) - p_dy_3_2(lane))
+                        t22 = p_dy_2_3(lane) - p_dy_3_2(lane) + p_pph(lane) * &
+                            (p_dy_2_6(lane) - p_dy_3_5(lane))
                         rates_1(lane) = pick(t21 * (s%mu_sp(lane) * &
                             (p_y_5(lane) * p_dy_3_7(lane) - p_y_6(lane) * &
                             p_dy_2_7(lane)) + p_pph(lane) * t22), rates_1(lane), on_2)
@@ -3195,8 +3161,7 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: restored, t23, t24, change, vpar, tinv_ro0b, t25, t26
-                    real(sp) :: t27, t28
+                    real(sp) :: restored, t23, t24, change, vpar, t25, t26, t27, t28
 
                     s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_3(lane))
                     s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_3(lane))
@@ -3214,13 +3179,12 @@ contains
                         on_3(lane))
                     vpar = p_pph(lane) + change
                     ! explicit_covariant_rates
-                    tinv_ro0b = 1.0_sp / s%ro0_sp(lane)
-                    t25 = vpar * (p_dy_2_6(lane) - p_dy_3_5(lane)) + tinv_ro0b * &
-                        (p_dy_2_3(lane) - p_dy_3_2(lane))
-                    t26 = vpar * (p_dy_3_4(lane) - p_dy_1_6(lane)) + tinv_ro0b * &
-                        (p_dy_3_1(lane) - p_dy_1_3(lane))
-                    t27 = vpar * (p_dy_1_5(lane) - p_dy_2_4(lane)) + tinv_ro0b * &
-                        (p_dy_1_2(lane) - p_dy_2_1(lane))
+                    t25 = p_dy_2_3(lane) - p_dy_3_2(lane) + vpar * &
+                        (p_dy_2_6(lane) - p_dy_3_5(lane))
+                    t26 = p_dy_3_1(lane) - p_dy_1_3(lane) + vpar * &
+                        (p_dy_3_4(lane) - p_dy_1_6(lane))
+                    t27 = p_dy_1_2(lane) - p_dy_2_1(lane) + vpar * &
+                        (p_dy_1_5(lane) - p_dy_2_4(lane))
                     t28 = 1.0_sp / (p_y_4(lane) * t25 + p_y_5(lane) * t26 + &
                         p_y_6(lane) * t27)
                     s%rates(lane, 1) = pick(t28 * (s%mu_sp(lane) * &
@@ -3278,10 +3242,10 @@ contains
         real(sp), dimension(lanes) :: change, change_par, sums_3_1, sums_4_1, sums_5_1
         real(sp), dimension(lanes) :: sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_5_2
         real(sp), dimension(lanes) :: sums_2_3, sums_4_3, sums_5_3, sums_1_4, sums_3_4
-        real(sp), dimension(lanes) :: sums_5_4, tau, par, speed, t_2, t_3, t_4
+        real(sp), dimension(lanes) :: sums_5_4, tau, t1, par, speed, t_2, t_3, t_4
         real(sp) :: h_1, h_3, h_2
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, row, corner_3
+        integer(int32) :: t2, t4, t6, row, corner_3
         integer(int32), dimension(lanes) :: fast, on
         real(sp), dimension(lanes, 6) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((30 + lanes - 1)/lanes)*lanes
@@ -3299,13 +3263,16 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                par(lane) = 0.70710677_sp * s%vpar(lane)
-                speed(lane) = sqrt(s%bmod(lane) * s%mu_sp(lane) + par(lane) * par(lane))
+                tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                    (s%dt_sp(lane) * s%ro0(lane)))
+                t1(lane) = s%vpar(lane) * s%inv_ro0(lane)
+                par(lane) = 0.70710677_sp * t1(lane)
+                speed(lane) = sqrt(s%bmod(lane) * (s%inv_ro0(lane) * &
+                    (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
             end do
             call collide(c, s%radius, tau, s%id, index, take, speed, par, change, &
                 change_par, fast, status)
-            t1 = f%num_points(1) - 2
+            t2 = f%num_points(1) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -3313,35 +3280,35 @@ contains
 
                     ! locate
                     t = f%inv_h_step(1) * (s%z(lane, 1) - f%x_min(1))
-                    at_1(lane) = max(0, min(t1, int(t, int32)))
+                    at_1(lane) = max(0, min(t2, int(t, int32)))
                     t_2(lane) = real(t - real(at_1(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_2, w_1_1, w_2_1)
-            t3 = f%num_points(2) - 2
+            t4 = f%num_points(2) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t2, tb
+                    real(dp) :: t3, tb
 
-                    t2 = 0.1591549430918955_dp * s%z(lane, 2)
+                    t3 = 0.1591549430918955_dp * s%z(lane, 2)
                     tb = f%inv_h_step(2) * (s%z(lane, 2) - 6.28318530717958_dp * &
-                        (aint(t2) - merge(1.0_dp, 0.0_dp, t2 < aint(t2))) - f%x_min(2))
-                    at_2(lane) = max(0, min(t3, int(tb, int32)))
+                        (aint(t3) - merge(1.0_dp, 0.0_dp, t3 < aint(t3))) - f%x_min(2))
+                    at_2(lane) = max(0, min(t4, int(tb, int32)))
                     t_3(lane) = real(tb - real(at_2(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_3, w_1_2, w_2_2)
-            t5 = f%num_points(3) - 2
+            t6 = f%num_points(3) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t4, tc
+                    real(dp) :: t5, tc
 
-                    t4 = f%inv_phi_period * s%z(lane, 3)
+                    t5 = f%inv_phi_period * s%z(lane, 3)
                     tc = f%inv_h_step(3) * (s%z(lane, 3) - f%phi_period * &
-                        (aint(t4) - merge(1.0_dp, 0.0_dp, t4 < aint(t4))) - f%x_min(3))
-                    at_3(lane) = max(0, min(t5, int(tc, int32)))
+                        (aint(t5) - merge(1.0_dp, 0.0_dp, t5 < aint(t5))) - f%x_min(3))
+                    at_3(lane) = max(0, min(t6, int(tc, int32)))
                     t_4(lane) = real(tc - real(at_3(lane), dp), sp)
                 end block
             end do
@@ -3510,62 +3477,60 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: v_4, vpar, t6, t7, tinv_ro0, t8, v_3, t10, t11, t12
-                    real(sp) :: t13, s_mu_sp, dv_3_5, dv_2_5, t14, dv_1_5, v_5
+                    real(sp) :: v_4, t7, t8, vpar, t9, v_3, t11, t12, t13, t14, s_mu_sp
+                    real(sp) :: dv_3_5, dv_2_5, t15, dv_1_5, v_5
                     real(dp) :: s_z_4, s_mu, first, firstb
-                    integer(int32) :: at, t9, atb
+                    integer(int32) :: at, t10, atb
 
                     ! rk4_kick
                     s_z_4 = s%z(lane, 4) + real(s%hph(lane) * &
-                        (1.4142135_sp * change_par(lane)), dp)
+                        (change_par(lane) * (1.4142135_sp * s%ro0(lane))), dp)
                     s%z(lane, 4) = pick(s_z_4, s%z(lane, 4), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * s%vpar(lane))) / &
-                        s%bmod(lane), dp), 0.0_dp)
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t1(lane))) / s%bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
+                    ! evaluate_field
                     v_4 = f%mean(4) + sums_4_1(lane)
-                    vpar = real(s_z_4, sp)
                     at = pick(at_1(lane), 0, on(lane))
                     ! add_profiles
                     first = f_profiles(at + 1)
-                    t6 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
+                    t7 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
                         w_2_1(lane, 3) * real(f_profiles(at + 3) - first, sp) + &
                         w_2_1(lane, 4) * real(f_profiles(at + 4) - first, sp)
-                    t7 = h_1 * (t6 + w_2_1(lane, 5) * real(f_profiles(at + 5) - first, &
+                    t8 = h_1 * (t7 + w_2_1(lane, 5) * real(f_profiles(at + 5) - first, &
                         sp) + w_2_1(lane, 6) * real(f_profiles(at + 6) - first, sp))
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
-                    t8 = sums_3_2(lane) * h_1 * vpar + (sums_1_2(lane) * h_1 + t7) * &
-                        tinv_ro0
+                    vpar = real(s_z_4, sp)
+                    t9 = sums_1_2(lane) * h_1 + t8 + sums_3_2(lane) * h_1 * vpar
                     v_3 = f%mean(3) + sums_3_1(lane)
-                    t9 = f%node_count(1) + at_1(lane)
-                    atb = pick(t9, 0, on(lane))
+                    t10 = f%node_count(1) + at_1(lane)
+                    atb = pick(t10, 0, on(lane))
                     firstb = f_profiles(atb + 1)
-                    t10 = w_2_1(lane, 2) * real(f_profiles(atb + 2) - firstb, sp) + &
+                    t11 = w_2_1(lane, 2) * real(f_profiles(atb + 2) - firstb, sp) + &
                         w_2_1(lane, 3) * real(f_profiles(atb + 3) - firstb, sp) + &
                         w_2_1(lane, 4) * real(f_profiles(atb + 4) - firstb, sp)
-                    t11 = h_1 * (t10 + w_2_1(lane, 5) * &
+                    t12 = h_1 * (t11 + w_2_1(lane, 5) * &
                         real(f_profiles(atb + 5) - firstb, sp) + w_2_1(lane, 6) * &
                         real(f_profiles(atb + 6) - firstb, sp))
-                    t12 = sums_4_2(lane) * h_1 * vpar + (sums_2_2(lane) * h_1 + t11) &
-                        * tinv_ro0
-                    t13 = 1.0_sp / (v_4 * t8 - v_3 * t12)
+                    t13 = sums_2_2(lane) * h_1 + t12 + sums_4_2(lane) * h_1 * vpar
+                    t14 = 1.0_sp / (v_4 * t9 - v_3 * t13)
                     s_mu_sp = real(s_mu, sp)
                     dv_3_5 = sums_5_4(lane) * h_3
                     dv_2_5 = sums_5_3(lane) * h_2
-                    t14 = vpar * (sums_4_3(lane) * h_2 - sums_3_4(lane) * h_3) + &
-                        tinv_ro0 * (sums_2_3(lane) * h_2 - sums_1_4(lane) * h_3)
-                    s%rates(lane, 1) = pick(t13 * (s_mu_sp * &
-                        (v_3 * dv_3_5 - v_4 * dv_2_5) + vpar * t14), s%rates(lane, 1), &
+                    t15 = sums_2_3(lane) * h_2 - sums_1_4(lane) * h_3 + vpar * &
+                        (sums_4_3(lane) * h_2 - sums_3_4(lane) * h_3)
+                    s%rates(lane, 1) = pick(t14 * (s_mu_sp * &
+                        (v_3 * dv_3_5 - v_4 * dv_2_5) + vpar * t15), s%rates(lane, 1), &
                         on(lane))
                     dv_1_5 = sums_5_2(lane) * h_1
                     ! explicit_covariant_rates
-                    s%rates(lane, 2) = pick(t13 * (s_mu_sp * (v_4 * dv_1_5) - vpar * &
-                        t12), s%rates(lane, 2), on(lane))
-                    s%rates(lane, 3) = pick(t13 * (vpar * t8 - s_mu_sp * &
+                    s%rates(lane, 2) = pick(t14 * (s_mu_sp * (v_4 * dv_1_5) - vpar * &
+                        t13), s%rates(lane, 2), on(lane))
+                    s%rates(lane, 3) = pick(t14 * (vpar * t9 - s_mu_sp * &
                         (v_3 * dv_1_5)), s%rates(lane, 3), on(lane))
-                    s%rates(lane, 4) = pick(-(dv_1_5 * t14 - dv_2_5 * t12 + dv_3_5 * &
-                        t8) * (s_mu_sp * t13), s%rates(lane, 4), on(lane))
+                    s%rates(lane, 4) = pick(-(dv_1_5 * t15 - dv_2_5 * t13 + dv_3_5 * &
+                        t9) * (s_mu_sp * t14), s%rates(lane, 4), on(lane))
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on(lane))
                     s%hph(lane) = pick(1.0_sp, s%hph(lane), on(lane))
                     v_5 = f%mean(5) + sums_5_1(lane)
@@ -3605,7 +3570,7 @@ contains
         real(sp), dimension(lanes) :: sums_2_1, sums_3_1, sums_4_1, sums_5_1, sums_1_2
         real(sp), dimension(lanes) :: sums_2_2, sums_3_2, sums_4_2, sums_1_3, sums_3_3
         real(sp), dimension(lanes) :: sums_4_3, sums_2_4, sums_4_4, t_2, t_3, t_4
-        real(sp) :: h_1, p_dy_1_2, h_3, h_2
+        real(sp) :: p_dy_1_2, h_1, h_3, h_2
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: t1, t3, t5, row, corner_3
         integer(int32), dimension(lanes) :: on
@@ -3814,16 +3779,16 @@ contains
                     w_1_1(lane, 5)*across1(lane, 25, 1) + &
                     w_1_1(lane, 6)*across1(lane, 30, 1)
             end do
-            h_1 = real(f%inv_h_step(1), sp)
             p_dy_1_2 = real(f%potential_slope, sp)
+            h_1 = real(f%inv_h_step(1), sp)
             h_3 = real(f%inv_h_step(3), sp)
             h_2 = real(f%inv_h_step(2), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: v_3, vpar, s_ro0_sp, tinv_ro0, t6, v_2, t7, t8, t9, t10
-                    real(sp) :: s_mu_sp, dv_3_4, dv_2_4, t11, dv_1_4, v_4
-                    real(dp) :: s_inv_ro0, first
+                    real(sp) :: v_3, vpar, t6, v_2, t7, t8, t9, t10, s_mu_sp, dv_3_4
+                    real(sp) :: dv_2_4, t11, dv_1_4, v_4
+                    real(dp) :: first
                     integer(int32) :: at
 
                     s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), on(lane))
@@ -3831,13 +3796,9 @@ contains
                     s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), on(lane))
                     s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), on(lane))
                     s%mu(lane) = pick(m%mu(lane), s%mu(lane), on(lane))
-                    s_inv_ro0 = 1.0_dp / m%ro0(lane)
-                    s%inv_ro0(lane) = pick(s_inv_ro0, s%inv_ro0(lane), on(lane))
                     v_3 = f%mean(3) + sums_3_1(lane)
                     vpar = real(m%z(lane, 4), sp)
-                    s_ro0_sp = real(m%ro0(lane), sp)
-                    tinv_ro0 = 1.0_sp / s_ro0_sp
-                    t6 = sums_2_2(lane) * h_1 * vpar + p_dy_1_2 * tinv_ro0
+                    t6 = p_dy_1_2 + sums_2_2(lane) * h_1 * vpar
                     v_2 = f%mean(2) + sums_2_1(lane)
                     at = pick(at_1(lane), 0, on(lane))
                     ! add_profiles
@@ -3847,14 +3808,13 @@ contains
                         w_2_1(lane, 4) * real(f_profiles(at + 4) - first, sp)
                     t8 = h_1 * (t7 + w_2_1(lane, 5) * real(f_profiles(at + 5) - first, &
                         sp) + w_2_1(lane, 6) * real(f_profiles(at + 6) - first, sp))
-                    t9 = sums_3_2(lane) * h_1 * vpar + (sums_1_2(lane) * h_1 + t8) * &
-                        tinv_ro0
+                    t9 = sums_1_2(lane) * h_1 + t8 + sums_3_2(lane) * h_1 * vpar
                     t10 = 1.0_sp / (v_3 * t6 - v_2 * t9)
                     s_mu_sp = real(m%mu(lane), sp)
                     dv_3_4 = sums_4_4(lane) * h_3
                     dv_2_4 = sums_4_3(lane) * h_2
-                    t11 = vpar * (sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3) + &
-                        sums_1_3(lane) * h_2 * tinv_ro0
+                    t11 = sums_1_3(lane) * h_2 + vpar * &
+                        (sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3)
                     s%rates(lane, 1) = pick(t10 * (s_mu_sp * &
                         (v_2 * dv_3_4 - v_3 * dv_2_4) + vpar * t11), s%rates(lane, 1), &
                         on(lane))
@@ -3877,10 +3837,10 @@ contains
                         s%energy(lane), on(lane))
                     ! rk4_start
                     s%mu_sp(lane) = pick(s_mu_sp, s%mu_sp(lane), on(lane))
-                    s%ro0_sp(lane) = pick(s_ro0_sp, s%ro0_sp(lane), on(lane))
-                    s%inv_ro0_sp(lane) = pick(real(s_inv_ro0, sp), s%inv_ro0_sp(lane), &
-                        on(lane))
                     s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), on(lane))
+                    s%ro0(lane) = pick(real(m%ro0(lane), sp), s%ro0(lane), on(lane))
+                    s%inv_ro0(lane) = pick(real(1.0_dp / m%ro0(lane), sp), &
+                        s%inv_ro0(lane), on(lane))
                     s%id(lane) = pick(m%id(lane), s%id(lane), on(lane))
                 end block
             end do
@@ -3915,8 +3875,8 @@ contains
         real(sp), dimension(lanes) :: total_2, total_3, total_4, sums_2_1, sums_3_1
         real(sp), dimension(lanes) :: sums_4_1, sums_5_1, sums_1_2, sums_2_2, sums_3_2
         real(sp), dimension(lanes) :: sums_4_2, sums_1_3, sums_3_3, sums_4_3, sums_2_4
-        real(sp), dimension(lanes) :: sums_4_4, step, t4, t_3, t_4, t_5, tinv_ro0, t10
-        real(sp) :: t2, t3, h_1, p_dy_1_2b, h_3, h_2
+        real(sp), dimension(lanes) :: sums_4_4, step, t4, t_3, t_4, t_5
+        real(sp) :: t2, t3, p_dy_1_2b, h_1, h_3, h_2
         real(dp), dimension(lanes) :: z_1, z_2, z_3, z_4
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: stage_2, t5, t7, t9, row, corner_3
@@ -3940,8 +3900,8 @@ contains
             t9 = f%num_points(3) - 2
             row = 5 * f%node_count(1)
             corner_3 = f%node_count(2) * row
-            h_1 = real(f%inv_h_step(1), sp)
             p_dy_1_2b = real(f%potential_slope, sp)
+            h_1 = real(f%inv_h_step(1), sp)
             h_3 = real(f%inv_h_step(3), sp)
             h_2 = real(f%inv_h_step(2), sp)
             !$omp simd simdlen(lanes)
@@ -3956,8 +3916,6 @@ contains
                 total_3(lane) = 0.0_sp
                 total_4(lane) = 0.0_sp
                 step(lane) = 0.16666667_sp * s%dt_sp(lane)
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
-                t10(lane) = p_dy_1_2b * tinv_ro0(lane)
                 active(lane) = on(lane)
             end do
             do stage_2 = 1, 4
@@ -4175,7 +4133,7 @@ contains
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
-                        real(sp) :: t11, t12, t13, t14, t15, t16
+                        real(sp) :: t10, t11, t12, t13, t14, t15
                         real(dp) :: first
                         integer(int32) :: at
                         integer(int32) :: on_2
@@ -4191,53 +4149,51 @@ contains
                             dp), z_4(lane), active(lane))
                         p_pph(lane) = pick(real(z_4(lane), sp), p_pph(lane), &
                             active(lane))
-                        ! evaluate_field
                         p_y_5(lane) = pick(f%mean(2) + sums_2_1(lane), p_y_5(lane), &
-                            active(lane))
-                        p_dy_1_6(lane) = pick(sums_3_2(lane) * h_1, p_dy_1_6(lane), &
                             active(lane))
                         at = pick(at_1(lane), 0, active(lane))
                         ! add_profiles
                         first = f_profiles(at + 1)
-                        t12 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
+                        t11 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
                             w_2_1(lane, 3) * real(f_profiles(at + 3) - first, sp) + &
                             w_2_1(lane, 4) * real(f_profiles(at + 4) - first, sp)
-                        t13 = h_1 * (t12 + w_2_1(lane, 5) * &
+                        t12 = h_1 * (t11 + w_2_1(lane, 5) * &
                             real(f_profiles(at + 5) - first, sp) + w_2_1(lane, 6) * &
                             real(f_profiles(at + 6) - first, sp))
-                        p_dy_1_3(lane) = pick(sums_1_2(lane) * h_1 + t13, &
+                        p_dy_1_3(lane) = pick(sums_1_2(lane) * h_1 + t12, &
                             p_dy_1_3(lane), active(lane))
                         ! evaluate_field
+                        p_dy_1_6(lane) = pick(sums_3_2(lane) * h_1, p_dy_1_6(lane), &
+                            active(lane))
                         p_dy_3_7(lane) = pick(sums_4_4(lane) * h_3, p_dy_3_7(lane), &
                             active(lane))
                         p_dy_2_7(lane) = pick(sums_4_3(lane) * h_2, p_dy_2_7(lane), &
+                            active(lane))
+                        p_dy_2_3(lane) = pick(sums_1_3(lane) * h_2, p_dy_2_3(lane), &
                             active(lane))
                         p_dy_2_6(lane) = pick(sums_3_3(lane) * h_2, p_dy_2_6(lane), &
                             active(lane))
                         p_dy_3_5(lane) = pick(sums_2_4(lane) * h_3, p_dy_3_5(lane), &
                             active(lane))
-                        p_dy_2_3(lane) = pick(sums_1_3(lane) * h_2, p_dy_2_3(lane), &
-                            active(lane))
                         p_dy_1_7(lane) = pick(sums_4_2(lane) * h_1, p_dy_1_7(lane), &
                             active(lane))
                         on_2 = iand(active(lane), merge(-1, 0, stage_2 < 4))
                         ! explicit_covariant_rates
-                        t11 = p_dy_1_5(lane) * p_pph(lane) + t10(lane)
-                        t14 = p_dy_1_6(lane) * p_pph(lane) + p_dy_1_3(lane) * &
-                            tinv_ro0(lane)
-                        t15 = 1.0_sp / (p_y_6(lane) * t11 - p_y_5(lane) * t14)
-                        t16 = p_pph(lane) * (p_dy_2_6(lane) - p_dy_3_5(lane)) + &
-                            p_dy_2_3(lane) * tinv_ro0(lane)
-                        rates_1(lane) = pick(t15 * (s%mu_sp(lane) * &
+                        t10 = p_dy_1_2b + p_dy_1_5(lane) * p_pph(lane)
+                        t13 = p_dy_1_3(lane) + p_dy_1_6(lane) * p_pph(lane)
+                        t14 = 1.0_sp / (p_y_6(lane) * t10 - p_y_5(lane) * t13)
+                        t15 = p_dy_2_3(lane) + p_pph(lane) * &
+                            (p_dy_2_6(lane) - p_dy_3_5(lane))
+                        rates_1(lane) = pick(t14 * (s%mu_sp(lane) * &
                             (p_y_5(lane) * p_dy_3_7(lane) - p_y_6(lane) * &
-                            p_dy_2_7(lane)) + p_pph(lane) * t16), rates_1(lane), on_2)
-                        rates_2(lane) = pick(t15 * (s%mu_sp(lane) * &
-                            (p_y_6(lane) * p_dy_1_7(lane)) - p_pph(lane) * t14), &
+                            p_dy_2_7(lane)) + p_pph(lane) * t15), rates_1(lane), on_2)
+                        rates_2(lane) = pick(t14 * (s%mu_sp(lane) * &
+                            (p_y_6(lane) * p_dy_1_7(lane)) - p_pph(lane) * t13), &
                             rates_2(lane), on_2)
-                        rates_3(lane) = pick(t15 * (p_pph(lane) * t11 - s%mu_sp(lane) &
+                        rates_3(lane) = pick(t14 * (p_pph(lane) * t10 - s%mu_sp(lane) &
                             * (p_y_5(lane) * p_dy_1_7(lane))), rates_3(lane), on_2)
-                        rates_4(lane) = pick(-(p_dy_1_7(lane) * t16 - p_dy_2_7(lane) &
-                            * t14 + p_dy_3_7(lane) * t11) * (s%mu_sp(lane) * t15), &
+                        rates_4(lane) = pick(-(p_dy_1_7(lane) * t15 - p_dy_2_7(lane) &
+                            * t13 + p_dy_3_7(lane) * t10) * (s%mu_sp(lane) * t14), &
                             rates_4(lane), on_2)
                         p_y_4(lane) = pick(0.0_sp, p_y_4(lane), active(lane))
                         p_y_7(lane) = pick(f%mean(4) + sums_4_1(lane), p_y_7(lane), &
@@ -4271,17 +4227,16 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: restored, t17, t18, change, vpar, tinv_ro0b, t19, t20
-                    real(sp) :: t21, t22
+                    real(sp) :: restored, t16, t17, change, vpar, t18, t19, t20, t21
 
                     s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_3(lane))
                     s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_3(lane))
                     s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_3(lane))
                     ! settle
                     restored = 2.0_sp * (s%energy(lane) - s%mu_sp(lane) * p_y_7(lane))
-                    t17 = abs(p_pph(lane))
-                    t18 = sqrt(max(restored, 0.0_sp))
-                    change = pick(0.0_sp, pick(t17 - t18, t18 - t17, &
+                    t16 = abs(p_pph(lane))
+                    t17 = sqrt(max(restored, 0.0_sp))
+                    change = pick(0.0_sp, pick(t16 - t17, t17 - t16, &
                         merge(-1, 0, p_pph(lane) < 0.0_sp)), &
                         ior(merge(-1, 0, restored < 0.0_sp), &
                         merge(-1, 0, p_pph(lane) * p_pph(lane) < 0.01_sp * &
@@ -4290,26 +4245,25 @@ contains
                         on_3(lane))
                     vpar = p_pph(lane) + change
                     ! explicit_covariant_rates
-                    tinv_ro0b = 1.0_sp / s%ro0_sp(lane)
-                    t19 = vpar * (p_dy_2_6(lane) - p_dy_3_5(lane)) + tinv_ro0b * &
-                        (p_dy_2_3(lane) - p_dy_3_2(lane))
-                    t20 = vpar * (p_dy_3_4(lane) - p_dy_1_6(lane)) + tinv_ro0b * &
-                        (p_dy_3_1(lane) - p_dy_1_3(lane))
-                    t21 = vpar * (p_dy_1_5(lane) - p_dy_2_4(lane)) + tinv_ro0b * &
-                        (p_dy_1_2(lane) - p_dy_2_1(lane))
-                    t22 = 1.0_sp / (p_y_4(lane) * t19 + p_y_5(lane) * t20 + &
-                        p_y_6(lane) * t21)
-                    s%rates(lane, 1) = pick(t22 * (s%mu_sp(lane) * &
+                    t18 = p_dy_2_3(lane) - p_dy_3_2(lane) + vpar * &
+                        (p_dy_2_6(lane) - p_dy_3_5(lane))
+                    t19 = p_dy_3_1(lane) - p_dy_1_3(lane) + vpar * &
+                        (p_dy_3_4(lane) - p_dy_1_6(lane))
+                    t20 = p_dy_1_2(lane) - p_dy_2_1(lane) + vpar * &
+                        (p_dy_1_5(lane) - p_dy_2_4(lane))
+                    t21 = 1.0_sp / (p_y_4(lane) * t18 + p_y_5(lane) * t19 + &
+                        p_y_6(lane) * t20)
+                    s%rates(lane, 1) = pick(t21 * (s%mu_sp(lane) * &
                         (p_y_5(lane) * p_dy_3_7(lane) - p_y_6(lane) * p_dy_2_7(lane)) &
-                        + vpar * t19), s%rates(lane, 1), on_3(lane))
-                    s%rates(lane, 2) = pick(t22 * (s%mu_sp(lane) * &
+                        + vpar * t18), s%rates(lane, 1), on_3(lane))
+                    s%rates(lane, 2) = pick(t21 * (s%mu_sp(lane) * &
                         (p_y_6(lane) * p_dy_1_7(lane) - p_y_4(lane) * p_dy_3_7(lane)) &
-                        + vpar * t20), s%rates(lane, 2), on_3(lane))
-                    s%rates(lane, 3) = pick(t22 * (s%mu_sp(lane) * &
+                        + vpar * t19), s%rates(lane, 2), on_3(lane))
+                    s%rates(lane, 3) = pick(t21 * (s%mu_sp(lane) * &
                         (p_y_4(lane) * p_dy_2_7(lane) - p_y_5(lane) * p_dy_1_7(lane)) &
-                        + vpar * t21), s%rates(lane, 3), on_3(lane))
-                    s%rates(lane, 4) = pick(-(p_dy_1_7(lane) * t19 + p_dy_2_7(lane) * &
-                        t20 + p_dy_3_7(lane) * t21) * (s%mu_sp(lane) * t22), &
+                        + vpar * t20), s%rates(lane, 3), on_3(lane))
+                    s%rates(lane, 4) = pick(-(p_dy_1_7(lane) * t18 + p_dy_2_7(lane) * &
+                        t19 + p_dy_3_7(lane) * t20) * (s%mu_sp(lane) * t21), &
                         s%rates(lane, 4), on_3(lane))
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on_3(lane))
                     ! rk4_step
@@ -4354,10 +4308,10 @@ contains
         real(sp), dimension(lanes) :: change, change_par, sums_2_1, sums_3_1, sums_4_1
         real(sp), dimension(lanes) :: sums_5_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2
         real(sp), dimension(lanes) :: sums_1_3, sums_3_3, sums_4_3, sums_2_4, sums_4_4
-        real(sp), dimension(lanes) :: tau, par, speed, t_2, t_3, t_4
-        real(sp) :: h_1, p_dy_1_2, h_3, h_2
+        real(sp), dimension(lanes) :: tau, t1, par, speed, t_2, t_3, t_4
+        real(sp) :: p_dy_1_2, h_1, h_3, h_2
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, row, corner_3
+        integer(int32) :: t2, t4, t6, row, corner_3
         integer(int32), dimension(lanes) :: fast, on
         real(sp), dimension(lanes, 6) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((30 + lanes - 1)/lanes)*lanes
@@ -4375,13 +4329,16 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                par(lane) = 0.70710677_sp * s%vpar(lane)
-                speed(lane) = sqrt(s%bmod(lane) * s%mu_sp(lane) + par(lane) * par(lane))
+                tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                    (s%dt_sp(lane) * s%ro0(lane)))
+                t1(lane) = s%vpar(lane) * s%inv_ro0(lane)
+                par(lane) = 0.70710677_sp * t1(lane)
+                speed(lane) = sqrt(s%bmod(lane) * (s%inv_ro0(lane) * &
+                    (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
             end do
             call collide(c, s%radius, tau, s%id, index, take, speed, par, change, &
                 change_par, fast, status)
-            t1 = f%num_points(1) - 2
+            t2 = f%num_points(1) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -4389,35 +4346,35 @@ contains
 
                     ! locate
                     t = f%inv_h_step(1) * (s%z(lane, 1) - f%x_min(1))
-                    at_1(lane) = max(0, min(t1, int(t, int32)))
+                    at_1(lane) = max(0, min(t2, int(t, int32)))
                     t_2(lane) = real(t - real(at_1(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_2, w_1_1, w_2_1)
-            t3 = f%num_points(2) - 2
+            t4 = f%num_points(2) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t2, tb
+                    real(dp) :: t3, tb
 
-                    t2 = 0.1591549430918955_dp * s%z(lane, 2)
+                    t3 = 0.1591549430918955_dp * s%z(lane, 2)
                     tb = f%inv_h_step(2) * (s%z(lane, 2) - 6.28318530717958_dp * &
-                        (aint(t2) - merge(1.0_dp, 0.0_dp, t2 < aint(t2))) - f%x_min(2))
-                    at_2(lane) = max(0, min(t3, int(tb, int32)))
+                        (aint(t3) - merge(1.0_dp, 0.0_dp, t3 < aint(t3))) - f%x_min(2))
+                    at_2(lane) = max(0, min(t4, int(tb, int32)))
                     t_3(lane) = real(tb - real(at_2(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_3, w_1_2, w_2_2)
-            t5 = f%num_points(3) - 2
+            t6 = f%num_points(3) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t4, tc
+                    real(dp) :: t5, tc
 
-                    t4 = f%inv_phi_period * s%z(lane, 3)
+                    t5 = f%inv_phi_period * s%z(lane, 3)
                     tc = f%inv_h_step(3) * (s%z(lane, 3) - f%phi_period * &
-                        (aint(t4) - merge(1.0_dp, 0.0_dp, t4 < aint(t4))) - f%x_min(3))
-                    at_3(lane) = max(0, min(t5, int(tc, int32)))
+                        (aint(t5) - merge(1.0_dp, 0.0_dp, t5 < aint(t5))) - f%x_min(3))
+                    at_3(lane) = max(0, min(t6, int(tc, int32)))
                     t_4(lane) = real(tc - real(at_3(lane), dp), sp)
                 end block
             end do
@@ -4574,59 +4531,57 @@ contains
                     w_1_1(lane, 5)*across1(lane, 25, 1) + &
                     w_1_1(lane, 6)*across1(lane, 30, 1)
             end do
-            h_1 = real(f%inv_h_step(1), sp)
             p_dy_1_2 = real(f%potential_slope, sp)
+            h_1 = real(f%inv_h_step(1), sp)
             h_3 = real(f%inv_h_step(3), sp)
             h_2 = real(f%inv_h_step(2), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: v_3, vpar, tinv_ro0, t6, v_2, t7, t8, t9, t10, s_mu_sp
-                    real(sp) :: dv_3_4, dv_2_4, t11, dv_1_4, v_4
+                    real(sp) :: v_3, vpar, t7, v_2, t8, t9, t10, t11, s_mu_sp, dv_3_4
+                    real(sp) :: dv_2_4, t12, dv_1_4, v_4
                     real(dp) :: s_z_4, s_mu, first
                     integer(int32) :: at
 
                     ! rk4_kick
                     s_z_4 = s%z(lane, 4) + real(s%hph(lane) * &
-                        (1.4142135_sp * change_par(lane)), dp)
+                        (change_par(lane) * (1.4142135_sp * s%ro0(lane))), dp)
                     s%z(lane, 4) = pick(s_z_4, s%z(lane, 4), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * s%vpar(lane))) / &
-                        s%bmod(lane), dp), 0.0_dp)
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t1(lane))) / s%bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
                     v_3 = f%mean(3) + sums_3_1(lane)
                     vpar = real(s_z_4, sp)
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
-                    t6 = sums_2_2(lane) * h_1 * vpar + p_dy_1_2 * tinv_ro0
+                    t7 = p_dy_1_2 + sums_2_2(lane) * h_1 * vpar
                     v_2 = f%mean(2) + sums_2_1(lane)
                     at = pick(at_1(lane), 0, on(lane))
                     ! add_profiles
                     first = f_profiles(at + 1)
-                    t7 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
+                    t8 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
                         w_2_1(lane, 3) * real(f_profiles(at + 3) - first, sp) + &
                         w_2_1(lane, 4) * real(f_profiles(at + 4) - first, sp)
-                    t8 = h_1 * (t7 + w_2_1(lane, 5) * real(f_profiles(at + 5) - first, &
+                    t9 = h_1 * (t8 + w_2_1(lane, 5) * real(f_profiles(at + 5) - first, &
                         sp) + w_2_1(lane, 6) * real(f_profiles(at + 6) - first, sp))
-                    t9 = sums_3_2(lane) * h_1 * vpar + (sums_1_2(lane) * h_1 + t8) * &
-                        tinv_ro0
-                    t10 = 1.0_sp / (v_3 * t6 - v_2 * t9)
+                    t10 = sums_1_2(lane) * h_1 + t9 + sums_3_2(lane) * h_1 * vpar
+                    t11 = 1.0_sp / (v_3 * t7 - v_2 * t10)
                     s_mu_sp = real(s_mu, sp)
                     dv_3_4 = sums_4_4(lane) * h_3
                     dv_2_4 = sums_4_3(lane) * h_2
-                    t11 = vpar * (sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3) + &
-                        sums_1_3(lane) * h_2 * tinv_ro0
-                    s%rates(lane, 1) = pick(t10 * (s_mu_sp * &
-                        (v_2 * dv_3_4 - v_3 * dv_2_4) + vpar * t11), s%rates(lane, 1), &
+                    t12 = sums_1_3(lane) * h_2 + vpar * &
+                        (sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3)
+                    s%rates(lane, 1) = pick(t11 * (s_mu_sp * &
+                        (v_2 * dv_3_4 - v_3 * dv_2_4) + vpar * t12), s%rates(lane, 1), &
                         on(lane))
                     dv_1_4 = sums_4_2(lane) * h_1
                     ! explicit_covariant_rates
-                    s%rates(lane, 2) = pick(t10 * (s_mu_sp * (v_3 * dv_1_4) - vpar * &
-                        t9), s%rates(lane, 2), on(lane))
-                    s%rates(lane, 3) = pick(t10 * (vpar * t6 - s_mu_sp * &
+                    s%rates(lane, 2) = pick(t11 * (s_mu_sp * (v_3 * dv_1_4) - vpar * &
+                        t10), s%rates(lane, 2), on(lane))
+                    s%rates(lane, 3) = pick(t11 * (vpar * t7 - s_mu_sp * &
                         (v_2 * dv_1_4)), s%rates(lane, 3), on(lane))
-                    s%rates(lane, 4) = pick(-(dv_1_4 * t11 - dv_2_4 * t9 + dv_3_4 * &
-                        t6) * (s_mu_sp * t10), s%rates(lane, 4), on(lane))
+                    s%rates(lane, 4) = pick(-(dv_1_4 * t12 - dv_2_4 * t10 + dv_3_4 * &
+                        t7) * (s_mu_sp * t11), s%rates(lane, 4), on(lane))
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on(lane))
                     s%hph(lane) = pick(1.0_sp, s%hph(lane), on(lane))
                     ! evaluate_field
@@ -4927,10 +4882,9 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: v_4, vpar, s_ro0_sp, tinv_ro0, t6, v_5, t9, t10, t11
-                    real(sp) :: v_6, t13, t14, t15, t16, s_mu_sp, dv_3_7, dv_2_7
-                    real(sp) :: dv_1_7, v_7
-                    real(dp) :: s_inv_ro0, first, firstb
+                    real(sp) :: v_4, vpar, t6, v_5, t9, t10, t11, v_6, t13, t14, t15
+                    real(sp) :: t16, s_mu_sp, dv_3_7, dv_2_7, dv_1_7, v_7
+                    real(dp) :: first, firstb
                     integer(int32) :: t8, at, t12, atb
 
                     s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), on(lane))
@@ -4938,14 +4892,11 @@ contains
                     s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), on(lane))
                     s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), on(lane))
                     s%mu(lane) = pick(m%mu(lane), s%mu(lane), on(lane))
-                    s_inv_ro0 = 1.0_dp / m%ro0(lane)
-                    s%inv_ro0(lane) = pick(s_inv_ro0, s%inv_ro0(lane), on(lane))
+                    ! evaluate_field
                     v_4 = f%mean(4) + sums_4_1(lane)
                     vpar = real(m%z(lane, 4), sp)
-                    s_ro0_sp = real(m%ro0(lane), sp)
-                    tinv_ro0 = 1.0_sp / s_ro0_sp
-                    t6 = vpar * (sums_6_3(lane) * h_2 - sums_5_4(lane) * h_3) + &
-                        tinv_ro0 * (sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3)
+                    t6 = sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3 + vpar * &
+                        (sums_6_3(lane) * h_2 - sums_5_4(lane) * h_3)
                     v_5 = f%mean(5) + sums_5_1(lane)
                     t8 = at_1(lane) + t7
                     at = pick(t8, 0, on(lane))
@@ -4956,8 +4907,8 @@ contains
                     t10 = h_1 * (t9 + w_2_1(lane, 5) * &
                         real(f_profiles(at + 5) - first, sp) + w_2_1(lane, 6) * &
                         real(f_profiles(at + 6) - first, sp))
-                    t11 = vpar * (sums_4_4(lane) * h_3 - sums_6_2(lane) * h_1) + &
-                        tinv_ro0 * (sums_1_4(lane) * h_3 - (sums_3_2(lane) * h_1 + t10))
+                    t11 = sums_1_4(lane) * h_3 - (sums_3_2(lane) * h_1 + t10) + vpar &
+                        * (sums_4_4(lane) * h_3 - sums_6_2(lane) * h_1)
                     v_6 = f%mean(6) + sums_6_1(lane)
                     t12 = f%node_count(1) + at_1(lane)
                     atb = pick(t12, 0, on(lane))
@@ -4968,8 +4919,8 @@ contains
                     t14 = h_1 * (t13 + w_2_1(lane, 5) * &
                         real(f_profiles(atb + 5) - firstb, sp) + w_2_1(lane, 6) * &
                         real(f_profiles(atb + 6) - firstb, sp))
-                    t15 = vpar * (sums_5_2(lane) * h_1 - sums_4_3(lane) * h_2) + &
-                        tinv_ro0 * (sums_2_2(lane) * h_1 + t14 - sums_1_3(lane) * h_2)
+                    t15 = sums_2_2(lane) * h_1 + t14 - sums_1_3(lane) * h_2 + vpar * &
+                        (sums_5_2(lane) * h_1 - sums_4_3(lane) * h_2)
                     t16 = 1.0_sp / (v_4 * t6 + v_5 * t11 + v_6 * t15)
                     s_mu_sp = real(m%mu(lane), sp)
                     dv_3_7 = sums_7_4(lane) * h_3
@@ -4997,10 +4948,10 @@ contains
                         s%energy(lane), on(lane))
                     ! rk4_start
                     s%mu_sp(lane) = pick(s_mu_sp, s%mu_sp(lane), on(lane))
-                    s%ro0_sp(lane) = pick(s_ro0_sp, s%ro0_sp(lane), on(lane))
-                    s%inv_ro0_sp(lane) = pick(real(s_inv_ro0, sp), s%inv_ro0_sp(lane), &
-                        on(lane))
                     s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), on(lane))
+                    s%ro0(lane) = pick(real(m%ro0(lane), sp), s%ro0(lane), on(lane))
+                    s%inv_ro0(lane) = pick(real(1.0_dp / m%ro0(lane), sp), &
+                        s%inv_ro0(lane), on(lane))
                     s%id(lane) = pick(m%id(lane), s%id(lane), on(lane))
                 end block
             end do
@@ -5037,7 +4988,6 @@ contains
         real(sp), dimension(lanes) :: sums_6_2, sums_7_2, sums_1_3, sums_3_3, sums_4_3
         real(sp), dimension(lanes) :: sums_6_3, sums_7_3, sums_1_4, sums_2_4, sums_4_4
         real(sp), dimension(lanes) :: sums_5_4, sums_7_4, step, t5, t_3, t_4, t_5
-        real(sp), dimension(lanes) :: tinv_ro0
         real(sp) :: t3, t4, h_2, h_3, h_1
         real(dp), dimension(lanes) :: z_1, z_2, z_3, z_4, w_1, w_2, w_2b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
@@ -5082,7 +5032,6 @@ contains
                 total_3(lane) = 0.0_sp
                 total_4(lane) = 0.0_sp
                 step(lane) = 0.16666667_sp * s%dt_sp(lane)
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
                 active(lane) = on(lane)
             end do
             do stage_2 = 1, 4
@@ -5389,26 +5338,22 @@ contains
                         total_4(lane) = pick(total_4(lane) + rates_4(lane) * t3, &
                             total_4(lane), active(lane))
                         rates_4(lane) = pick(total_4(lane), rates_4(lane), t1)
-                        p_y_4(lane) = pick(f%mean(4) + sums_4_1(lane), p_y_4(lane), &
-                            active(lane))
-                        z_4(lane) = pick(s%z(lane, 4) + real(rates_4(lane) * t5(lane), &
-                            dp), z_4(lane), active(lane))
-                        p_pph(lane) = pick(real(z_4(lane), sp), p_pph(lane), &
-                            active(lane))
                         ! evaluate_field
-                        p_dy_2_6(lane) = pick(sums_6_3(lane) * h_2, p_dy_2_6(lane), &
-                            active(lane))
-                        p_dy_3_5(lane) = pick(sums_5_4(lane) * h_3, p_dy_3_5(lane), &
+                        p_y_4(lane) = pick(f%mean(4) + sums_4_1(lane), p_y_4(lane), &
                             active(lane))
                         p_dy_2_3(lane) = pick(sums_3_3(lane) * h_2, p_dy_2_3(lane), &
                             active(lane))
                         p_dy_3_2(lane) = pick(sums_2_4(lane) * h_3, p_dy_3_2(lane), &
                             active(lane))
+                        z_4(lane) = pick(s%z(lane, 4) + real(rates_4(lane) * t5(lane), &
+                            dp), z_4(lane), active(lane))
+                        p_pph(lane) = pick(real(z_4(lane), sp), p_pph(lane), &
+                            active(lane))
+                        p_dy_2_6(lane) = pick(sums_6_3(lane) * h_2, p_dy_2_6(lane), &
+                            active(lane))
+                        p_dy_3_5(lane) = pick(sums_5_4(lane) * h_3, p_dy_3_5(lane), &
+                            active(lane))
                         p_y_5(lane) = pick(f%mean(5) + sums_5_1(lane), p_y_5(lane), &
-                            active(lane))
-                        p_dy_3_4(lane) = pick(sums_4_4(lane) * h_3, p_dy_3_4(lane), &
-                            active(lane))
-                        p_dy_1_6(lane) = pick(sums_6_2(lane) * h_1, p_dy_1_6(lane), &
                             active(lane))
                         p_dy_3_1(lane) = pick(sums_1_4(lane) * h_3, p_dy_3_1(lane), &
                             active(lane))
@@ -5425,11 +5370,11 @@ contains
                         p_dy_1_3(lane) = pick(sums_3_2(lane) * h_1 + t18, &
                             p_dy_1_3(lane), active(lane))
                         ! evaluate_field
+                        p_dy_3_4(lane) = pick(sums_4_4(lane) * h_3, p_dy_3_4(lane), &
+                            active(lane))
+                        p_dy_1_6(lane) = pick(sums_6_2(lane) * h_1, p_dy_1_6(lane), &
+                            active(lane))
                         p_y_6(lane) = pick(f%mean(6) + sums_6_1(lane), p_y_6(lane), &
-                            active(lane))
-                        p_dy_1_5(lane) = pick(sums_5_2(lane) * h_1, p_dy_1_5(lane), &
-                            active(lane))
-                        p_dy_2_4(lane) = pick(sums_4_3(lane) * h_2, p_dy_2_4(lane), &
                             active(lane))
                         ! add_profiles
                         t20 = f%node_count(1) + at_1(lane)
@@ -5446,6 +5391,10 @@ contains
                         ! evaluate_field
                         p_dy_2_1(lane) = pick(sums_1_3(lane) * h_2, p_dy_2_1(lane), &
                             active(lane))
+                        p_dy_1_5(lane) = pick(sums_5_2(lane) * h_1, p_dy_1_5(lane), &
+                            active(lane))
+                        p_dy_2_4(lane) = pick(sums_4_3(lane) * h_2, p_dy_2_4(lane), &
+                            active(lane))
                         p_dy_3_7(lane) = pick(sums_7_4(lane) * h_3, p_dy_3_7(lane), &
                             active(lane))
                         p_dy_2_7(lane) = pick(sums_7_3(lane) * h_2, p_dy_2_7(lane), &
@@ -5454,12 +5403,12 @@ contains
                             active(lane))
                         on_2 = iand(active(lane), merge(-1, 0, stage_2 < 4))
                         ! explicit_covariant_rates
-                        t14 = p_pph(lane) * (p_dy_2_6(lane) - p_dy_3_5(lane)) + &
-                            tinv_ro0(lane) * (p_dy_2_3(lane) - p_dy_3_2(lane))
-                        t19 = p_pph(lane) * (p_dy_3_4(lane) - p_dy_1_6(lane)) + &
-                            tinv_ro0(lane) * (p_dy_3_1(lane) - p_dy_1_3(lane))
-                        t23 = p_pph(lane) * (p_dy_1_5(lane) - p_dy_2_4(lane)) + &
-                            tinv_ro0(lane) * (p_dy_1_2(lane) - p_dy_2_1(lane))
+                        t14 = p_dy_2_3(lane) - p_dy_3_2(lane) + p_pph(lane) * &
+                            (p_dy_2_6(lane) - p_dy_3_5(lane))
+                        t19 = p_dy_3_1(lane) - p_dy_1_3(lane) + p_pph(lane) * &
+                            (p_dy_3_4(lane) - p_dy_1_6(lane))
+                        t23 = p_dy_1_2(lane) - p_dy_2_1(lane) + p_pph(lane) * &
+                            (p_dy_1_5(lane) - p_dy_2_4(lane))
                         t24 = 1.0_sp / (p_y_4(lane) * t14 + p_y_5(lane) * t19 + &
                             p_y_6(lane) * t23)
                         rates_1(lane) = pick(t24 * (s%mu_sp(lane) * &
@@ -5497,8 +5446,7 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: restored, t25, t26, change, vpar, tinv_ro0b, t27, t28
-                    real(sp) :: t29, t30
+                    real(sp) :: restored, t25, t26, change, vpar, t27, t28, t29, t30
 
                     ! rk4_step
                     s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_3(lane))
@@ -5517,13 +5465,12 @@ contains
                         on_3(lane))
                     vpar = p_pph(lane) + change
                     ! explicit_covariant_rates
-                    tinv_ro0b = 1.0_sp / s%ro0_sp(lane)
-                    t27 = vpar * (p_dy_2_6(lane) - p_dy_3_5(lane)) + tinv_ro0b * &
-                        (p_dy_2_3(lane) - p_dy_3_2(lane))
-                    t28 = vpar * (p_dy_3_4(lane) - p_dy_1_6(lane)) + tinv_ro0b * &
-                        (p_dy_3_1(lane) - p_dy_1_3(lane))
-                    t29 = vpar * (p_dy_1_5(lane) - p_dy_2_4(lane)) + tinv_ro0b * &
-                        (p_dy_1_2(lane) - p_dy_2_1(lane))
+                    t27 = p_dy_2_3(lane) - p_dy_3_2(lane) + vpar * &
+                        (p_dy_2_6(lane) - p_dy_3_5(lane))
+                    t28 = p_dy_3_1(lane) - p_dy_1_3(lane) + vpar * &
+                        (p_dy_3_4(lane) - p_dy_1_6(lane))
+                    t29 = p_dy_1_2(lane) - p_dy_2_1(lane) + vpar * &
+                        (p_dy_1_5(lane) - p_dy_2_4(lane))
                     t30 = 1.0_sp / (p_y_4(lane) * t27 + p_y_5(lane) * t28 + &
                         p_y_6(lane) * t29)
                     s%rates(lane, 1) = pick(t30 * (s%mu_sp(lane) * &
@@ -5582,10 +5529,10 @@ contains
         real(sp), dimension(lanes) :: sums_7_1, sums_2_2, sums_3_2, sums_5_2, sums_6_2
         real(sp), dimension(lanes) :: sums_7_2, sums_1_3, sums_3_3, sums_4_3, sums_6_3
         real(sp), dimension(lanes) :: sums_7_3, sums_1_4, sums_2_4, sums_4_4, sums_5_4
-        real(sp), dimension(lanes) :: sums_7_4, tau, par, speed, t_2, t_3, t_4
+        real(sp), dimension(lanes) :: sums_7_4, tau, t1, par, speed, t_2, t_3, t_4
         real(sp) :: h_2, h_3, h_1
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, row, corner_3, t7
+        integer(int32) :: t2, t4, t6, row, corner_3, t8
         integer(int32), dimension(lanes) :: fast, on
         real(sp), dimension(lanes, 6) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((42 + lanes - 1)/lanes)*lanes
@@ -5603,13 +5550,16 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                par(lane) = 0.70710677_sp * s%vpar(lane)
-                speed(lane) = sqrt(s%bmod(lane) * s%mu_sp(lane) + par(lane) * par(lane))
+                tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                    (s%dt_sp(lane) * s%ro0(lane)))
+                t1(lane) = s%vpar(lane) * s%inv_ro0(lane)
+                par(lane) = 0.70710677_sp * t1(lane)
+                speed(lane) = sqrt(s%bmod(lane) * (s%inv_ro0(lane) * &
+                    (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
             end do
             call collide(c, s%radius, tau, s%id, index, take, speed, par, change, &
                 change_par, fast, status)
-            t1 = f%num_points(1) - 2
+            t2 = f%num_points(1) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -5617,35 +5567,35 @@ contains
 
                     ! locate
                     t = f%inv_h_step(1) * (s%z(lane, 1) - f%x_min(1))
-                    at_1(lane) = max(0, min(t1, int(t, int32)))
+                    at_1(lane) = max(0, min(t2, int(t, int32)))
                     t_2(lane) = real(t - real(at_1(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_2, w_1_1, w_2_1)
-            t3 = f%num_points(2) - 2
+            t4 = f%num_points(2) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t2, tb
+                    real(dp) :: t3, tb
 
-                    t2 = 0.1591549430918955_dp * s%z(lane, 2)
+                    t3 = 0.1591549430918955_dp * s%z(lane, 2)
                     tb = f%inv_h_step(2) * (s%z(lane, 2) - 6.28318530717958_dp * &
-                        (aint(t2) - merge(1.0_dp, 0.0_dp, t2 < aint(t2))) - f%x_min(2))
-                    at_2(lane) = max(0, min(t3, int(tb, int32)))
+                        (aint(t3) - merge(1.0_dp, 0.0_dp, t3 < aint(t3))) - f%x_min(2))
+                    at_2(lane) = max(0, min(t4, int(tb, int32)))
                     t_3(lane) = real(tb - real(at_2(lane), dp), sp)
                 end block
             end do
             call bspline5_weights_sp(t_3, w_1_2, w_2_2)
-            t5 = f%num_points(3) - 2
+            t6 = f%num_points(3) - 2
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t4, tc
+                    real(dp) :: t5, tc
 
-                    t4 = f%inv_phi_period * s%z(lane, 3)
+                    t5 = f%inv_phi_period * s%z(lane, 3)
                     tc = f%inv_h_step(3) * (s%z(lane, 3) - f%phi_period * &
-                        (aint(t4) - merge(1.0_dp, 0.0_dp, t4 < aint(t4))) - f%x_min(3))
-                    at_3(lane) = max(0, min(t5, int(tc, int32)))
+                        (aint(t5) - merge(1.0_dp, 0.0_dp, t5 < aint(t5))) - f%x_min(3))
+                    at_3(lane) = max(0, min(t6, int(tc, int32)))
                     t_4(lane) = real(tc - real(at_3(lane), dp), sp)
                 end block
             end do
@@ -5847,70 +5797,70 @@ contains
             h_2 = real(f%inv_h_step(2), sp)
             h_3 = real(f%inv_h_step(3), sp)
             h_1 = real(f%inv_h_step(1), sp)
-            t7 = 2 * f%node_count(1)
+            t8 = 2 * f%node_count(1)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: v_4, vpar, tinv_ro0, t6, v_5, t9, t10, t11, v_6, t13
-                    real(sp) :: t14, t15, t16, s_mu_sp, dv_3_7, dv_2_7, dv_1_7, v_7
+                    real(sp) :: v_4, vpar, t7, v_5, t10, t11, t12, v_6, t14, t15, t16
+                    real(sp) :: t17, s_mu_sp, dv_3_7, dv_2_7, dv_1_7, v_7
                     real(dp) :: s_z_4, s_mu, first, firstb
-                    integer(int32) :: t8, at, t12, atb
+                    integer(int32) :: t9, at, t13, atb
 
                     ! rk4_kick
                     s_z_4 = s%z(lane, 4) + real(s%hph(lane) * &
-                        (1.4142135_sp * change_par(lane)), dp)
+                        (change_par(lane) * (1.4142135_sp * s%ro0(lane))), dp)
                     s%z(lane, 4) = pick(s_z_4, s%z(lane, 4), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * s%vpar(lane))) / &
-                        s%bmod(lane), dp), 0.0_dp)
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t1(lane))) / s%bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
+                    ! evaluate_field
                     v_4 = f%mean(4) + sums_4_1(lane)
                     vpar = real(s_z_4, sp)
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
-                    t6 = vpar * (sums_6_3(lane) * h_2 - sums_5_4(lane) * h_3) + &
-                        tinv_ro0 * (sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3)
+                    t7 = sums_3_3(lane) * h_2 - sums_2_4(lane) * h_3 + vpar * &
+                        (sums_6_3(lane) * h_2 - sums_5_4(lane) * h_3)
                     v_5 = f%mean(5) + sums_5_1(lane)
-                    t8 = at_1(lane) + t7
-                    at = pick(t8, 0, on(lane))
+                    t9 = at_1(lane) + t8
+                    at = pick(t9, 0, on(lane))
                     first = f_profiles(at + 1)
-                    t9 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
+                    t10 = w_2_1(lane, 2) * real(f_profiles(at + 2) - first, sp) + &
                         w_2_1(lane, 3) * real(f_profiles(at + 3) - first, sp) + &
                         w_2_1(lane, 4) * real(f_profiles(at + 4) - first, sp)
-                    t10 = h_1 * (t9 + w_2_1(lane, 5) * &
+                    t11 = h_1 * (t10 + w_2_1(lane, 5) * &
                         real(f_profiles(at + 5) - first, sp) + w_2_1(lane, 6) * &
                         real(f_profiles(at + 6) - first, sp))
-                    t11 = vpar * (sums_4_4(lane) * h_3 - sums_6_2(lane) * h_1) + &
-                        tinv_ro0 * (sums_1_4(lane) * h_3 - (sums_3_2(lane) * h_1 + t10))
+                    t12 = sums_1_4(lane) * h_3 - (sums_3_2(lane) * h_1 + t11) + vpar &
+                        * (sums_4_4(lane) * h_3 - sums_6_2(lane) * h_1)
                     v_6 = f%mean(6) + sums_6_1(lane)
-                    t12 = f%node_count(1) + at_1(lane)
-                    atb = pick(t12, 0, on(lane))
+                    t13 = f%node_count(1) + at_1(lane)
+                    atb = pick(t13, 0, on(lane))
                     firstb = f_profiles(atb + 1)
-                    t13 = w_2_1(lane, 2) * real(f_profiles(atb + 2) - firstb, sp) + &
+                    t14 = w_2_1(lane, 2) * real(f_profiles(atb + 2) - firstb, sp) + &
                         w_2_1(lane, 3) * real(f_profiles(atb + 3) - firstb, sp) + &
                         w_2_1(lane, 4) * real(f_profiles(atb + 4) - firstb, sp)
-                    t14 = h_1 * (t13 + w_2_1(lane, 5) * &
+                    t15 = h_1 * (t14 + w_2_1(lane, 5) * &
                         real(f_profiles(atb + 5) - firstb, sp) + w_2_1(lane, 6) * &
                         real(f_profiles(atb + 6) - firstb, sp))
-                    t15 = vpar * (sums_5_2(lane) * h_1 - sums_4_3(lane) * h_2) + &
-                        tinv_ro0 * (sums_2_2(lane) * h_1 + t14 - sums_1_3(lane) * h_2)
-                    t16 = 1.0_sp / (v_4 * t6 + v_5 * t11 + v_6 * t15)
+                    t16 = sums_2_2(lane) * h_1 + t15 - sums_1_3(lane) * h_2 + vpar * &
+                        (sums_5_2(lane) * h_1 - sums_4_3(lane) * h_2)
+                    t17 = 1.0_sp / (v_4 * t7 + v_5 * t12 + v_6 * t16)
                     s_mu_sp = real(s_mu, sp)
                     dv_3_7 = sums_7_4(lane) * h_3
                     dv_2_7 = sums_7_3(lane) * h_2
-                    s%rates(lane, 1) = pick(t16 * (s_mu_sp * &
-                        (v_5 * dv_3_7 - v_6 * dv_2_7) + vpar * t6), s%rates(lane, 1), &
+                    s%rates(lane, 1) = pick(t17 * (s_mu_sp * &
+                        (v_5 * dv_3_7 - v_6 * dv_2_7) + vpar * t7), s%rates(lane, 1), &
                         on(lane))
                     dv_1_7 = sums_7_2(lane) * h_1
                     ! explicit_covariant_rates
-                    s%rates(lane, 2) = pick(t16 * (s_mu_sp * &
-                        (v_6 * dv_1_7 - v_4 * dv_3_7) + vpar * t11), s%rates(lane, 2), &
+                    s%rates(lane, 2) = pick(t17 * (s_mu_sp * &
+                        (v_6 * dv_1_7 - v_4 * dv_3_7) + vpar * t12), s%rates(lane, 2), &
                         on(lane))
-                    s%rates(lane, 3) = pick(t16 * (s_mu_sp * &
-                        (v_4 * dv_2_7 - v_5 * dv_1_7) + vpar * t15), s%rates(lane, 3), &
+                    s%rates(lane, 3) = pick(t17 * (s_mu_sp * &
+                        (v_4 * dv_2_7 - v_5 * dv_1_7) + vpar * t16), s%rates(lane, 3), &
                         on(lane))
-                    s%rates(lane, 4) = pick(-(dv_1_7 * t6 + dv_2_7 * t11 + dv_3_7 * &
-                        t15) * (s_mu_sp * t16), s%rates(lane, 4), on(lane))
+                    s%rates(lane, 4) = pick(-(dv_1_7 * t7 + dv_2_7 * t12 + dv_3_7 * &
+                        t16) * (s_mu_sp * t17), s%rates(lane, 4), on(lane))
                     s%vpar(lane) = pick(vpar, s%vpar(lane), on(lane))
                     s%hph(lane) = pick(1.0_sp, s%hph(lane), on(lane))
                     v_7 = f%mean(7) + sums_7_1(lane)

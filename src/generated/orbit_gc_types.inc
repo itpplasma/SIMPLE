@@ -7,8 +7,8 @@
         type(c_ptr) :: bcov
         real(dp) :: x_min(3)
         real(dp) :: inv_h_step(3)
-        real(dp) :: aphi_grid(3)
-        real(dp) :: bcov_grid(3)
+        real(dp) :: aphi_grid(2)
+        real(dp) :: bcov_grid(2)
         real(dp) :: torflux
         real(dp) :: potential_slope
         real(dp) :: phi_period
@@ -46,16 +46,15 @@
         real(dp) :: z(4)
         real(dp) :: pth
         real(dp) :: mu
-        real(dp) :: inv_ro0
         real(dp) :: dt
         real(dp) :: r_mid
         real(sp) :: r_change(2)
         real(sp) :: increments(3, 3)
         real(sp) :: scale
         real(sp) :: mu_sp
-        real(sp) :: ro0_sp
-        real(sp) :: inv_ro0_sp
         real(sp) :: dt_sp
+        real(sp) :: ro0
+        real(sp) :: inv_ro0
         integer(int32) :: history
         integer(i8) :: id
     end type gc_state_t
@@ -64,16 +63,15 @@
         real(dp) :: z(lanes, 4)
         real(dp) :: pth(lanes)
         real(dp) :: mu(lanes)
-        real(dp) :: inv_ro0(lanes)
         real(dp) :: dt(lanes)
         real(dp) :: r_mid(lanes)
         real(sp) :: r_change(lanes, 2)
         real(sp) :: increments(lanes, 3, 3)
         real(sp) :: scale(lanes)
         real(sp) :: mu_sp(lanes)
-        real(sp) :: ro0_sp(lanes)
-        real(sp) :: inv_ro0_sp(lanes)
         real(sp) :: dt_sp(lanes)
+        real(sp) :: ro0(lanes)
+        real(sp) :: inv_ro0(lanes)
         integer(int32) :: history(lanes)
         integer(i8) :: id(lanes)
     end type gc_state_t_lanes
