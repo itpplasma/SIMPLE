@@ -482,6 +482,7 @@ contains
         integer(int64) :: kt
         integer :: collisions, endpoint, wall_path, step_error, excessive
         integer :: candidate_error
+        logical :: rejected
 
         call move_alloc(ref_coords, saved_ref_coords)
         allocate (cartesian_coordinate_system_t :: ref_coords)
@@ -494,7 +495,10 @@ contains
         symplectic_newton_warning_mode = .false.
         orbit_model = ORBIT_GC
         integmode = 3
-        do excessive = 0, 3
+        do excessive = 0, 4
+            ! The equations of a midpoint step have several solutions next to the axis,
+            ! so the smaller jump is one to reject there.
+            rejected = excessive == 1 .or. excessive == 4
             injected_stale_cache = excessive == 3
             radial_electric_potential_slope = 0.0_dp
             if (excessive == 2) radial_electric_potential_slope = -1.0_dp
@@ -507,9 +511,10 @@ contains
                 swcoll = collisions == 1
                 ! A collision can change both momentum and pitch before this push.
                 initial = [0.2_dp, 1.0_dp, 0.2_dp, 1.0_dp, 0.25_dp]
+                if (excessive == 4) initial(1) = 0.05_dp
                 do endpoint = 0, 1
                     ! Bounded boundary states return before another collision kick.
-                    if (excessive /= 1 .and. excessive /= 3 .and. endpoint == 0) cycle
+                    if (.not. rejected .and. excessive /= 3 .and. endpoint == 0) cycle
                     if (swcoll .and. endpoint == 0 .and. excessive == 3) cycle
                     do wall_path = 0, 1
                         initial(4:5) = [1.0_dp, 0.25_dp]
@@ -536,7 +541,7 @@ contains
                             call macrostep(local_orbit, z, kt, &
                        step_error, 1, ipart=1, x_prev_m=x_previous, exit_step=exit_step)
                         end if
-                        if (excessive /= 1) then
+                        if (.not. rejected) then
                             cached_ratio = injected_momentum_ratio
                             ! Collisions read the momentum at the carried position.
                             if (injected_stale_cache .and. .not. swcoll) &
