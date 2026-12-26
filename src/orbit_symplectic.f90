@@ -1194,30 +1194,40 @@ end subroutine locate_symplectic_boundary
 !> Resume from a state whose p_theta = pth is accurate and whose radius si%z(1) is not:
 !> solve p_theta(r) = pth and drop the history of the steps before.
     subroutine settle_symplectic_radius(si, f, pth)
-        use field_can_mod, only: get_derivatives
         type(symplectic_integrator_t), intent(inout) :: si
         type(field_can_t), intent(inout) :: f
         real(dp), intent(in) :: pth
+
+        si%z(1) = min(si%z(1), sympl_rmax)
+        call solve_radius(si%z, f, pth, sympl_rmax)
+        si%pthold = pth
+        si%nhist = 0
+    end subroutine settle_symplectic_radius
+
+    !> The radius z(1) <= r_max with p_theta = pth at the other coordinates, by Newton's
+    !> method from z(1), and the field there.
+    subroutine solve_radius(z, f, pth, r_max)
+        use field_can_mod, only: get_derivatives
+        real(dp), intent(inout) :: z(4)
+        type(field_can_t), intent(inout) :: f
+        real(dp), intent(in) :: pth, r_max
         integer, parameter :: MAX_ITERATIONS = 32
         real(dp), parameter :: TOLERANCE = 1d-13
         real(dp) :: dr
         integer :: kit
 
-        si%z(1) = min(si%z(1), sympl_rmax)
         do kit = 1, MAX_ITERATIONS
-            call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-            call get_derivatives(f, si%z(4))
+            call eval_field(f, z(1), z(2), z(3), 0)
+            call get_derivatives(f, z(4))
             dr = (pth - f%pth)/f%dpth(1)
             if (.not. abs(dr) <= huge(dr)) exit
-            si%z(1) = min(max(si%z(1) + dr, 0.5d0*si%z(1)), sympl_rmax)
+            z(1) = min(max(z(1) + dr, 0.5d0*z(1)), r_max)
             if (abs(dr) < TOLERANCE) exit
         end do
-        call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-        call get_val(f, si%z(4))
+        call eval_field(f, z(1), z(2), z(3), 0)
+        call get_val(f, z(4))
         f%pth = pth
-        si%pthold = pth
-        si%nhist = 0
-    end subroutine settle_symplectic_radius
+    end subroutine solve_radius
 
     recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
         type(symplectic_integrator_t), intent(inout) :: si
@@ -1680,7 +1690,7 @@ recursive subroutine orbit_timestep_sympl_rk_lobatto(si, f, s, ierr)
   type(field_can_t) :: accepted_field
   type(symplectic_integrator_t) :: accepted_integrator
   real(dp) :: a(s,s), ahat(s,s), b(s), c(s), Hprime(s)
-        real(dp) :: z_start(4)
+        real(dp) :: z_start(4), pth_end
 
   do k = 1,s
     fs(k) = f
@@ -1730,7 +1740,11 @@ recursive subroutine orbit_timestep_sympl_rk_lobatto(si, f, s, ierr)
       si%z(3) = si%z(3) + si%dt*b(l)*(fs(l)%vpar-Hprime(l)*fs(l)%hth)/fs(l)%hph
       si%z(4) = si%z(4) - si%dt*b(l)*(fs(l)%dH(3) - Hprime(l)*fs(l)%dpth(3))
     end do
+            ! The radius of the last stage has the order of the stage only.
+            pth_end = f%pth
+            call solve_radius(si%z, f, pth_end, huge(1.0_dp))
             ierr = polar_step_status(z_start, si%z(1), si%z(2))
+            if (si%z(1) > sympl_rmax) ierr = SYMPLECTIC_STEP_OUTSIDE_DOMAIN
             if (ierr /= SYMPLECTIC_STEP_OK) then
                 si = accepted_integrator
                 f = accepted_field

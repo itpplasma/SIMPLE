@@ -38,6 +38,7 @@ program test_newton_iterations
     call check_scheme('midpoint', MIDPOINT, 1, nfail)
     call check_scheme('gauss4', GAUSS2, 2, nfail)
     call check_scheme('lobatto4', LOBATTO3, 3, nfail)
+    call check_lobatto_radius(nfail)
     call check_history_reset(nfail)
     call check_iteration_counts(nfail)
 
@@ -114,6 +115,30 @@ contains
             nfail = nfail + 1
         end if
     end subroutine check_scheme
+
+    subroutine check_lobatto_radius(nfail)
+        ! The end radius of a Lobatto step belongs to its other coordinates and p_theta,
+        ! which a Gauss step of order eight finds too. Its last stage has order two only.
+        integer, intent(inout) :: nfail
+        type(symplectic_integrator_t) :: si
+        type(field_can_t) :: f
+        real(dp) :: z(4, 2)
+        integer :: k, ierr
+        integer, parameter :: MODES(2) = [LOBATTO3, GAUSS4]
+
+        do k = 1, 2
+            f = f0
+            call orbit_sympl_init(si, f, z0, dt, 1, rtol, MODES(k))
+            call orbit_timestep_sympl(si, f, ierr)
+            z(:, k) = si%z
+        end do
+        write (*, '(a,4es10.2)') 'Lobatto minus Gauss after one step:', &
+            z(:, 1) - z(:, 2)
+        if (abs(z(1, 1) - z(1, 2)) > 1d-7) then
+            write (error_unit, '(a)') '  the radius of the Lobatto scheme is inaccurate'
+            nfail = nfail + 1
+        end if
+    end subroutine check_lobatto_radius
 
     subroutine check_history_reset(nfail)
         ! A state changed from outside (interface map, chart switch) must not

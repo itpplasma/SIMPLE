@@ -1,5 +1,6 @@
 &config
 npoiper2 = 256
+check_losses = .false.   ! only the trace itself is timed
 multharm = 3
 contr_pp = -1e10
 trace_time = 1d-3
