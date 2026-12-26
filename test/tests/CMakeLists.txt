@@ -482,13 +482,25 @@ if (ENABLE_OPENMP)
     file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
     file(CREATE_LINK ${WOUT_FILE}
         ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd/wout.nc SYMBOLIC)
-    foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert)
-        add_test(NAME test_orbit_simd_${COORDINATES}
-            COMMAND test_orbit_simd.x ${COORDINATES}
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
-        set_tests_properties(test_orbit_simd_${COORDINATES} PROPERTIES
-            LABELS "integration" TIMEOUT 120 PROCESSORS 3
-            ENVIRONMENT "OMP_DYNAMIC=FALSE")
+    foreach(METHOD IN ITEMS midpoint rk4)
+        foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert reference)
+            if(METHOD STREQUAL midpoint AND COORDINATES STREQUAL reference)
+                continue()
+            endif()
+            add_test(NAME test_orbit_simd_${METHOD}_${COORDINATES}
+                COMMAND test_orbit_simd.x ${COORDINATES} ${METHOD}
+                WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
+            set_tests_properties(test_orbit_simd_${METHOD}_${COORDINATES} PROPERTIES
+                LABELS "integration" TIMEOUT 120 PROCESSORS 3
+                ENVIRONMENT "OMP_DYNAMIC=FALSE")
+            if(SIMPLE_ENABLE_CUDA OR SIMPLE_ENABLE_METAL)
+                add_test(NAME test_gpu_${METHOD}_${COORDINATES}
+                    COMMAND test_orbit_simd.x ${COORDINATES} ${METHOD} gpu
+                    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/orbit_simd)
+                set_tests_properties(test_gpu_${METHOD}_${COORDINATES} PROPERTIES
+                    LABELS "unit;gpu" TIMEOUT 120)
+            endif()
+        endforeach()
     endforeach()
     add_executable (test_separation_step_limit.x test_separation_step_limit.f90)
     target_link_libraries(test_separation_step_limit.x simple)
@@ -1573,18 +1585,6 @@ set_tests_properties(test_batch_splines PROPERTIES
     TIMEOUT 60
 )
 
-# GPU device-evaluation test: batch spline eval inside an OpenACC kernel must
-# match the host result. Only meaningful when OpenACC offload is enabled.
-if(SIMPLE_ENABLE_OPENACC)
-    add_executable(test_batch_splines_device.x test_batch_splines_device.f90)
-    target_link_libraries(test_batch_splines_device.x simple testing_utils)
-    add_test(NAME test_batch_splines_device COMMAND test_batch_splines_device.x)
-    set_tests_properties(test_batch_splines_device PROPERTIES
-        LABELS "unit;gpu"
-        TIMEOUT 120
-    )
-endif()
-
 if(SIMPLE_ENABLE_CUDA)
     add_executable(test_cuda_firm_rk54.x test_cuda_firm_rk54.cu)
     # Replace directory-wide Fortran I/O links: this C++/CUDA oracle only
@@ -1610,23 +1610,6 @@ if(SIMPLE_ENABLE_CUDA)
     target_link_libraries(test_cuda_native_bridge.x simple)
     add_test(NAME test_cuda_native_bridge COMMAND test_cuda_native_bridge.x)
     set_tests_properties(test_cuda_native_bridge PROPERTIES
-        LABELS "unit;gpu;cuda"
-        TIMEOUT 120)
-
-    add_executable(test_cuda_fixed_step.x test_cuda_fixed_step.f90)
-    target_link_libraries(test_cuda_fixed_step.x simple)
-    foreach(field boozer flux meiss albert)
-        add_test(NAME test_cuda_rk4_${field}
-            COMMAND test_cuda_fixed_step.x ${field}
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-        set_tests_properties(test_cuda_rk4_${field} PROPERTIES
-            LABELS "unit;gpu;cuda"
-            TIMEOUT 120)
-    endforeach()
-    add_test(NAME test_cuda_rk4_reference
-        COMMAND test_cuda_fixed_step.x reference
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(test_cuda_rk4_reference PROPERTIES
         LABELS "unit;gpu;cuda"
         TIMEOUT 120)
 
@@ -1664,108 +1647,6 @@ if(SIMPLE_ENABLE_CUDA)
         TIMEOUT 120)
 endif()
 
-if(SIMPLE_ENABLE_CUDA OR SIMPLE_ENABLE_METAL)
-    foreach(COORDINATES IN ITEMS flux Boozer Meiss Albert)
-        add_test(NAME test_gpu_midpoint_${COORDINATES}
-            COMMAND test_orbit_simd.x ${COORDINATES} gpu
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-        set_tests_properties(test_gpu_midpoint_${COORDINATES} PROPERTIES
-            LABELS "unit;gpu"
-            TIMEOUT 120)
-    endforeach()
-endif()
-
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench)
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_bench)
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_midpoint_axis.in
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis/test_gpu_midpoint_axis.in
-    COPYONLY)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_midpoint_axis.start.txt
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis/start.dat
-    COPYONLY)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_orbit_bench.in
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench/test_gpu_orbit_bench.in
-    COPYONLY)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_midpoint_bench.in
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_bench/test_gpu_midpoint_bench.in
-    COPYONLY)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_orbit_bench.start.txt
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_bench/start.dat
-    COPYONLY)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_orbit_bench.start.txt
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench/start.dat
-    COPYONLY)
-
-add_test(NAME test_gpu_orbit_bench
-    COMMAND $<TARGET_FILE:simple.x>
-        test_gpu_orbit_bench.in
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-# Start 9 crosses the magnetic axis inside the Newton iteration.
-set_tests_properties(test_gpu_orbit_bench PROPERTIES
-    LABELS "unit"
-    PASS_REGULAR_EXPRESSION "loss-step mismatches = *0"
-    FAIL_REGULAR_EXPRESSION "final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench
-    TIMEOUT 120)
-
-if(SIMPLE_ENABLE_CUDA)
-    # The same run checks the generated direct-CUDA Euler path: its Newton
-    # system against the host field and Euler kernels (start states and their
-    # images across the axis), and its traces against the CPU and OpenACC ones.
-    add_test(NAME test_cuda_euler_bench
-        COMMAND $<TARGET_FILE:simple.x> test_gpu_orbit_bench.in
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_orbit_bench)
-    set_tests_properties(test_cuda_euler_bench PROPERTIES
-        LABELS "unit;gpu;cuda"
-        PASS_REGULAR_EXPRESSION "CUDA loss-step mismatches = *0"
-        FAIL_REGULAR_EXPRESSION "Euler system relative error = +[1-9][0-9.]*E([+]|-0[0-9]|-1[01]);z_cuda\\| \\(final state\\) = +[1-9][0-9.]*E([+]|-0[0-9]|-10)"
-        TIMEOUT 120)
-endif()
-
-# Two devices must trace their shares against the same CPU reference; a host
-# with one visible device skips the test.
-file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_two_devices)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_two_devices.in
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_two_devices/test_gpu_two_devices.in
-    COPYONLY)
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_gpu_orbit_bench.start.txt
-    ${CMAKE_CURRENT_BINARY_DIR}/gpu_two_devices/start.dat
-    COPYONLY)
-add_test(NAME test_gpu_two_devices
-    COMMAND $<TARGET_FILE:simple.x> test_gpu_two_devices.in
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_two_devices)
-set_tests_properties(test_gpu_two_devices PROPERTIES
-    LABELS "unit;gpu"
-    RESOURCE_LOCK gpu_two_devices
-    PASS_REGULAR_EXPRESSION "GPU devices = 2"
-    SKIP_REGULAR_EXPRESSION "GPU devices = 1"
-    FAIL_REGULAR_EXPRESSION "loss-step mismatches = *[1-9];final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
-    TIMEOUT 120)
-# The same with one OpenMP thread for both devices. Only OpenACC builds use
-# several devices; elsewhere the single-threaded CPU reference only costs time.
-if(SIMPLE_ENABLE_OPENACC)
-    add_test(NAME test_gpu_two_devices_thread_limit
-        COMMAND $<TARGET_FILE:simple.x> test_gpu_two_devices.in
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_two_devices)
-    set_tests_properties(test_gpu_two_devices_thread_limit PROPERTIES
-        LABELS "unit;gpu"
-        ENVIRONMENT "OMP_THREAD_LIMIT=1"
-        RESOURCE_LOCK gpu_two_devices
-        PASS_REGULAR_EXPRESSION "GPU devices = 2"
-        SKIP_REGULAR_EXPRESSION "GPU devices = 1"
-        FAIL_REGULAR_EXPRESSION "loss-step mismatches = *[1-9];final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
-        TIMEOUT 120)
-endif()
-
 if(SIMPLE_ENABLE_MPI)
     add_test(NAME test_mpi_two_ranks
         COMMAND ${CMAKE_COMMAND}
@@ -1788,38 +1669,6 @@ if(SIMPLE_ENABLE_MPI)
         LABELS "integration;mpi"
         TIMEOUT 300)
 endif()
-
-add_test(NAME test_gpu_midpoint_bench
-    COMMAND $<TARGET_FILE:simple.x>
-        test_gpu_midpoint_bench.in
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-# Start 9 passes the magnetic axis within one step; the full-step Newton
-# solve fails there and only the step-halving retry gets through.
-set_tests_properties(test_gpu_midpoint_bench PROPERTIES
-    LABELS "unit;gpu"
-    PASS_REGULAR_EXPRESSION "loss-step mismatches = *0"
-    FAIL_REGULAR_EXPRESSION "final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_bench
-    TIMEOUT 120)
-
-# A marker circling the axis over 1 ms: the OpenACC midpoint step must carry
-# p_theta like the CPU step, or the orbits separate by O(1) (#741).
-add_test(NAME test_gpu_midpoint_axis
-    COMMAND $<TARGET_FILE:simple.x>
-        test_gpu_midpoint_axis.in
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-set_tests_properties(test_gpu_midpoint_axis PROPERTIES
-    LABELS "unit;gpu"
-    PASS_REGULAR_EXPRESSION "loss-step mismatches = *0"
-    FAIL_REGULAR_EXPRESSION "final state\\) = +[1-9][0-9.]*E([+]|-0[0-8])"
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/gpu_midpoint_axis
-    TIMEOUT 120)
-
-# The former segmented Landreman test exercised the loss-threshold protocol
-# described at https://arxiv.org/abs/2606.19523 and the legacy OpenACC production
-# path with an ordinary VMEC file. Native CUDA production requires a compact
-# Boozer RK chartmap, so segmented CUDA accounting is covered by
-# test_cuda_native_bridge instead.
 
 # gpu_mode='production' without a CUDA build must stop at input validation,
 # before the field setup.

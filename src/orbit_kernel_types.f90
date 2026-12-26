@@ -13,6 +13,7 @@ module orbit_kernel_types
 
     include 'generated/orbit_shared_types.inc'
     include 'generated/orbit_gc_types.inc'
+    include 'generated/orbit_rk4_types.inc'
     include 'generated/orbit_fo_types.inc'
 
     type(collisions_t), parameter :: NO_COLLISIONS = collisions_t( &
@@ -72,6 +73,33 @@ module orbit_kernel_types
             integer(int32), intent(inout) :: good(lanes), status(lanes)
         end subroutine gc_kick_i
 
+        subroutine rk4_start_i(f, m, take, s)
+            import :: gc_field_t, gc_marker_t_lanes, rk4_state_t_lanes, int32, lanes
+            type(gc_field_t), intent(in) :: f
+            type(gc_marker_t_lanes), intent(in) :: m
+            integer(int32), intent(in) :: take(lanes)
+            type(rk4_state_t_lanes), intent(inout) :: s
+        end subroutine rk4_start_i
+
+        subroutine rk4_step_i(f, s, take, good)
+            import :: gc_field_t, rk4_state_t_lanes, int32, lanes
+            type(gc_field_t), intent(in) :: f
+            type(rk4_state_t_lanes), intent(inout) :: s
+            integer(int32), intent(in) :: take(lanes)
+            integer(int32), intent(inout) :: good(lanes)
+        end subroutine rk4_step_i
+
+        subroutine rk4_kick_i(f, c, s, steps, index, take, good, status)
+            import :: gc_field_t, collisions_t, rk4_state_t_lanes, i8, int32, lanes
+            type(gc_field_t), intent(in) :: f
+            type(collisions_t), intent(in) :: c
+            type(rk4_state_t_lanes), intent(inout) :: s
+            integer(int32), intent(in) :: steps(lanes)
+            integer(i8), intent(in) :: index(lanes)
+            integer(int32), intent(in) :: take(lanes)
+            integer(int32), intent(inout) :: good(lanes), status(lanes)
+        end subroutine rk4_kick_i
+
         subroutine fo_start_i(m, take, s)
             import :: fo_marker_t_lanes, fo_state_t_lanes, int32, lanes
             type(fo_marker_t_lanes), intent(in) :: m
@@ -99,15 +127,18 @@ module orbit_kernel_types
         end subroutine fo_kick_i
     end interface
 
-    !> The steps for one instruction set. The guiding centre has one for each kind of field
-    !> (Boozer, canonical flux, Meiss, Albert), the full orbit one for a full orbit and one
-    !> for a Pauli particle.
+    !> The steps for one instruction set. The guiding centre has the midpoint step (gc) and
+    !> the explicit step (rk4) for each kind of field, without the midpoint step in reference
+    !> coordinates, the full orbit one for a full orbit and one for a Pauli particle.
     type :: kernels_t
         procedure(collide_i), pointer, nopass :: collide => null()
         procedure(collide_velocity_i), pointer, nopass :: collide_velocity => null()
         procedure(gc_start_i), pointer, nopass :: gc_start => null()
         procedure(gc_step_i), pointer, nopass :: gc_step => null()
         procedure(gc_kick_i), pointer, nopass :: gc_kick => null()
+        procedure(rk4_start_i), pointer, nopass :: rk4_start => null()
+        procedure(rk4_step_i), pointer, nopass :: rk4_step => null()
+        procedure(rk4_kick_i), pointer, nopass :: rk4_kick => null()
         procedure(fo_start_i), pointer, nopass :: fo_start => null()
         procedure(fo_step_i), pointer, nopass :: fo_step => null()
         procedure(fo_kick_i), pointer, nopass :: fo_kick => null()

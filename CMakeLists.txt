@@ -43,8 +43,7 @@ elseif(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
     # Dependencies built without -mp would keep local arrays in static memory,
     # which OpenMP threads share.
     add_compile_options($<$<COMPILE_LANGUAGE:Fortran>:-Mrecursive>)
-    # Automatic arrays otherwise come from the heap, in OpenACC builds from the
-    # locked managed-memory pool of the GPU runtime, at every field evaluation.
+    # Automatic arrays otherwise come from the heap at every field evaluation.
     add_compile_options($<$<COMPILE_LANGUAGE:Fortran>:-Mstack_arrays>)
 endif()
 
@@ -96,7 +95,6 @@ option(SIMPLE_TESTING "Enable testing." ON)
 option(ENABLE_OPENMP "Enable OpenMP compiler flags." ON)
 option(ENABLE_COVERAGE "Enable GNU code coverage analysis" OFF)
 option(SIMPLE_ENABLE_PYTHON_TOOLS "Enable Python helpers (tests/data generation)" ON)
-option(SIMPLE_ENABLE_OPENACC "Enable OpenACC offload (NVHPC only)" OFF)
 option(SIMPLE_ENABLE_CUDA
     "Build direct-CUDA guiding-center kernels" OFF)
 option(SIMPLE_ENABLE_METAL "Trace on the GPU of a Mac (macOS 26 or newer)" OFF)
@@ -169,11 +167,29 @@ if(SIMPLE_ENABLE_VMECPP)
 endif()
 
 if(SIMPLE_ENABLE_CUDA)
-    # CUDA 12 no longer provides a useful default for the Turing-and-newer
-    # devices used by the native path. Keep the public build to one switch,
-    # while allowing a site to override this cache value for another GPU.
-    set(CMAKE_CUDA_ARCHITECTURES 75 CACHE STRING
-        "CUDA architectures for native SIMPLE kernels")
+    # Machine code for the oldest GPU of this machine, and code that the driver compiles at
+    # the first run on another one, which takes up to a minute. Both start from the
+    # instructions of compute_75: with those of compute_120 the kernels are up to 1.6 times
+    # slower on an RTX 5060 Ti (nvcc 13.5).
+    if(NOT CMAKE_CUDA_ARCHITECTURES)
+        set(_cuda_device 75)
+        find_program(NVIDIA_SMI nvidia-smi)
+        if(NVIDIA_SMI)
+            execute_process(
+                COMMAND ${NVIDIA_SMI} --query-gpu=compute_cap --format=csv,noheader
+                OUTPUT_VARIABLE _cuda_devices ERROR_QUIET)
+            string(REGEX MATCHALL "[0-9]+\\.[0-9]" _cuda_devices "${_cuda_devices}")
+            if(_cuda_devices)
+                list(SORT _cuda_devices COMPARE NATURAL)
+                list(GET _cuda_devices 0 _cuda_device)
+                string(REPLACE "." "" _cuda_device "${_cuda_device}")
+            endif()
+        endif()
+        set(SIMPLE_CUDA_DEVICE ${_cuda_device} CACHE STRING
+            "GPU architecture that the CUDA kernels are compiled for, such as 120")
+        set(CMAKE_CUDA_ARCHITECTURES OFF)
+        add_compile_options("$<$<COMPILE_LANGUAGE:CUDA>:--generate-code=arch=compute_75,code=[compute_75,sm_${SIMPLE_CUDA_DEVICE}]>")
+    endif()
     enable_language(CXX)
     include(CheckLanguage)
     check_language(CUDA)
@@ -204,32 +220,12 @@ if(SIMPLE_ENABLE_CUDA)
         CUDA_SEPARABLE_COMPILATION OFF
         LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
-    add_library(simple_cuda_euler STATIC
-        src/simple_cuda_euler.cu
-        src/simple_cuda_euler.h
-        src/bspline_form.h
-        src/spline_field.h
-        src/generated/cuda_euler1_boozer.cuh
-        src/generated/cuda_rates_boozer.cuh
-        src/generated/cuda_rates_flux.cuh
-        src/generated/quintic.h
-        src/device_vector.h)
-    target_include_directories(simple_cuda_euler PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(simple_cuda_euler PUBLIC CUDA::cudart)
-    target_compile_options(simple_cuda_euler PRIVATE
-        $<$<COMPILE_LANGUAGE:CUDA>:-O3;--generate-line-info;-Xptxas=-v;-Xcompiler=-fopenmp>)
-    set_target_properties(simple_cuda_euler PROPERTIES
-        CUDA_STANDARD 17
-        CUDA_STANDARD_REQUIRED ON
-        CUDA_SEPARABLE_COMPILATION OFF
-        POSITION_INDEPENDENT_CODE ON)
-
     add_library(orbit_cuda STATIC
         src/orbit_cuda.cu
         src/orbit_device.h
         src/generated/orbit_shared_steps.h
         src/generated/orbit_gc_steps.h
+        src/generated/orbit_rk4_steps.h
         src/generated/orbit_fo_steps.h)
     target_link_libraries(orbit_cuda PUBLIC CUDA::cudart)
     target_compile_options(orbit_cuda PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-O3>)
@@ -274,43 +270,6 @@ if(CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
     set(SIMPLE_ENABLE_PYTHON_TOOLS OFF CACHE BOOL
         "Enable Python helpers (tests/data generation)" FORCE)
     add_compile_definitions(SIMPLE_NVHPC)
-
-    if(SIMPLE_ENABLE_OPENACC)
-        # Memory model for OpenACC. "managed" is supported by the standard
-        # cluster GPUs. "unified" additionally covers module/static data but
-        # needs an HMM-capable driver and is an explicit override.
-        set(SIMPLE_OPENACC_MEM "managed" CACHE STRING
-            "OpenACC memory model: managed|unified|separate")
-        set(SIMPLE_OPENACC_GPU_ARCH "ccnative" CACHE STRING
-            "NVHPC OpenACC GPU architecture (for example ccnative or cc75)")
-        # Use libneo's spelling of the memory model: legacy -gpu=managed before
-        # NVHPC 24, mem:managed after. Mixing the spellings across linked
-        # targets causes illegal-address failures at runtime.
-        if(SIMPLE_OPENACC_MEM STREQUAL "managed" AND
-           CMAKE_Fortran_COMPILER_VERSION VERSION_LESS "24.0")
-            set(_simple_openacc_mem_option "managed")
-        else()
-            set(_simple_openacc_mem_option "mem:${SIMPLE_OPENACC_MEM}")
-        endif()
-        message(STATUS "OpenACC enabled for NVHPC compiler (arch:${SIMPLE_OPENACC_GPU_ARCH}, mem:${SIMPLE_OPENACC_MEM})")
-        set(SIMPLE_OPENACC_GPU_FLAG
-            "-gpu=${SIMPLE_OPENACC_GPU_ARCH},${_simple_openacc_mem_option}")
-        set(ENABLE_OPENACC ON CACHE BOOL "Enable OpenACC compiler flags." FORCE)
-        set(LIBNEO_OPENACC_MEM "${SIMPLE_OPENACC_MEM}" CACHE STRING
-            "OpenACC memory model for libneo" FORCE)
-        set(FORTNUM_GPU_BACKEND OPENACC CACHE STRING
-            "GPU backend for Fortnum" FORCE)
-        # Every target, libneo's included, must share one memory model: a
-        # module compiled without it maps its data differently on the device.
-        add_compile_options(
-            $<$<COMPILE_LANGUAGE:Fortran>:-acc>
-            $<$<COMPILE_LANGUAGE:Fortran>:${SIMPLE_OPENACC_GPU_FLAG}>
-            $<$<COMPILE_LANGUAGE:C>:-acc>
-        )
-        add_link_options(
-            -acc ${SIMPLE_OPENACC_GPU_FLAG}
-        )
-    endif()
 endif()
 
 set(CMAKE_MACOSX_RPATH 1)
@@ -367,14 +326,8 @@ if(SIMPLE_DETERMINISTIC_FP)
         "Use deterministic floating-point options in libneo" FORCE)
 endif()
 
-# SIMPLE_ENABLE_OPENACC is the authoritative switch.  Otherwise libneo
-# enables OpenACC automatically for nvfortran, even for CPU builds and for
-# SIMPLE's native CUDA path.  That legacy interpolation path is not used by
-# SIMPLE's CUDA kernels and fails with some current NVHPC releases.
-if(NOT SIMPLE_ENABLE_OPENACC)
-    set(ENABLE_OPENACC OFF CACHE BOOL
-        "Disable libneo OpenACC when SIMPLE does not enable OpenACC" FORCE)
-endif()
+# libneo would enable OpenACC by itself for nvfortran.
+set(ENABLE_OPENACC OFF CACHE BOOL "OpenACC of libneo, unused here" FORCE)
 
 set(_dependency_versions_file "${CMAKE_CURRENT_SOURCE_DIR}/cmake/dependency_versions.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

@@ -167,13 +167,14 @@ contains
         end do
     end subroutine bspline5_weights_dp
 
-    subroutine double_step_boozer_look_up_1(on, f, s, pth_, z__1, z__2, z__3, z__4, &
-        p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, p_da__3_1, &
-        p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, p_db__2_2, &
-        p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_)
+    subroutine double_step_boozer_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+        z__3, z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, &
+        p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, &
+        p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
+        p_label_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -208,21 +209,21 @@ contains
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%aphi, f_aphi, [1])
         call c_f_pointer(f%bcov, f_bcov, [1])
-        call double_step_boozer_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, &
-            z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, &
+        call double_step_boozer_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+            z__3, z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, &
             p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, &
             p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
             p_label_, f_nodes, f_aphi, f_bcov)
     end subroutine double_step_boozer_look_up_1
 
-    subroutine double_step_boozer_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, &
-        p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, &
-        p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
-        p_label_, f_nodes, f_aphi, f_bcov)
+    subroutine double_step_boozer_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, &
+        z__2, z__3, z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, &
+        p_da__2_1, p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, &
+        p_db__1_2, p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, &
+        p_sigma_, p_label_, f_nodes, f_aphi, f_bcov)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -497,12 +498,12 @@ contains
                         (24.0_dp * c_4_2b + 60.0_dp * tc5_x_3), p_db__3_2(lane), &
                         on_2(lane))
                     ! look_up
-                    t12 = f%torflux * s%inv_ro0(lane)
+                    t12 = f%torflux * inv_ro0_dp_(lane)
                     p_gap_(lane) = pick(radius(lane) * t12 - pth_(lane), p_gap_(lane), &
                         on_2(lane))
                     t13 = pick(-1.0_dp, 1.0_dp, t2(lane))
                     p_dgap__1(lane) = pick(t13 * t12, p_dgap__1(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - s%inv_ro0(lane) * &
+                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
                         (atb * (c_1 + atb * (c_2 + atb * &
                         (c_3 + atb * (c_4 + tc5_x)))) + f_aphi(at + 1))
                     p_pph_(lane) = pick(p_pph_b, p_pph_(lane), on_2(lane))
@@ -531,7 +532,7 @@ contains
         real(dp), dimension(lanes) :: p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2
         real(dp), dimension(lanes) :: p_gap, p_dgap_1, p_pph, p_r, p_rho, p_sigma
         real(dp), dimension(lanes) :: p_label, tinv_ro0
-        integer(int32) :: turn
+        integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
 
@@ -546,10 +547,10 @@ contains
                 tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
-            do turn = 1, 32
+            do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_boozer_look_up_1(active, f, s, pth_, z__1, z__2, &
-                    z__3, z__4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, &
+                call double_step_boozer_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
+                    z__2, z__3, z__4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, &
                     p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, &
                     p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, p_rho, &
                     p_sigma, p_label)
@@ -691,7 +692,7 @@ contains
         real(dp), dimension(lanes) :: x_1b, tb, td, tf, tinv_ro0, t70, t83, t116
         real(dp) :: t11, t17, t28, t75, t101, t104, t113
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t1, t4, t6, corner_3, t13, t15
+        integer(int32) :: kit_2, t1, t4, t6, corner_3, t13, t15
         integer(int32), dimension(lanes) :: t2, on, on_2, on_3, active, on_7, on_8
         integer(int32), dimension(lanes) :: on_9, on_10
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
@@ -750,7 +751,7 @@ contains
                     t116(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
-                do turn = 1, 16
+                do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
@@ -1326,7 +1327,7 @@ contains
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t116(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, turn > 1))
+                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
                             rate = pick(norm / last(lane), rate, on_5)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
@@ -1395,11 +1396,11 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_boozer_look_up_1(on_10, f, s, pth, z_1, z_2, z_3, &
-                        z_4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, &
-                        p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, &
-                        p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, &
-                        p_rho, p_sigma, p_label)
+                    call double_step_boozer_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
+                        z_2, z_3, z_4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, &
+                        p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, &
+                        p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, &
+                        p_pph, p_r, p_rho, p_sigma, p_label)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
@@ -1530,7 +1531,7 @@ contains
         real(sp) :: torflux, t127
         real(dp), dimension(lanes) :: r, x_1b, t20
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t3, t5, t7, corner_3, t14, t17
+        integer(int32) :: kit_2, t3, t5, t7, corner_3, t14, t17
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
@@ -1620,7 +1621,7 @@ contains
                 t79(lane) = s%mu_sp(lane) * s%dt_sp(lane)
                 active(lane) = on(lane)
             end do
-            do turn = 1, 8
+            do kit_2 = 1, 8
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -2349,7 +2350,7 @@ contains
                         end block
                     end do
                 end if
-                t125 = merge(-1, 0, turn > 1)
+                t125 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -2824,13 +2825,13 @@ contains
         end if
     end subroutine gc_kick_boozer_lanes
 
-    subroutine double_step_flux_look_up_1(on, f, s, pth_, z__1, z__2, z__3, z__4, &
-        p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, &
-        p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, p_da__2_1, p_da__3_1, &
-        p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_)
+    subroutine double_step_flux_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, z__3, &
+        z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, &
+        p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, p_da__2_1, &
+        p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -2863,21 +2864,21 @@ contains
 
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%aphi, f_aphi, [1])
-        call double_step_flux_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, z__4, &
-            p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, &
-            p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, &
-            p_da__2_1, p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
-            p_label_, f_nodes, f_aphi)
+        call double_step_flux_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+            z__3, z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
+            p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
+            p_da__1_1, p_da__2_1, p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, &
+            p_sigma_, p_label_, f_nodes, f_aphi)
     end subroutine double_step_flux_look_up_1
 
-    subroutine double_step_flux_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, &
-        p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, p_da__2_1, &
-        p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_, &
-        f_nodes, f_aphi)
+    subroutine double_step_flux_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+        z__3, z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
+        p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, &
+        p_da__2_1, p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
+        p_label_, f_nodes, f_aphi)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -3172,12 +3173,12 @@ contains
                     p_da__3_1(lane) = pick(tc3_six + atb * &
                         (24.0_dp * c_4 + 60.0_dp * tc5_x), p_da__3_1(lane), on_2(lane))
                     ! look_up
-                    t12 = f%torflux * s%inv_ro0(lane)
+                    t12 = f%torflux * inv_ro0_dp_(lane)
                     p_gap_(lane) = pick(radius(lane) * t12 - pth_(lane), p_gap_(lane), &
                         on_2(lane))
                     t13 = pick(-1.0_dp, 1.0_dp, t2(lane))
                     p_dgap__1(lane) = pick(t13 * t12, p_dgap__1(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - s%inv_ro0(lane) * &
+                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
                         (atb * (c_1 + atb * (c_2 + atb * &
                         (c_3 + atb * (c_4 + tc5_x)))) + f_aphi(at + 1))
                     p_pph_(lane) = pick(p_pph_b, p_pph_(lane), on_2(lane))
@@ -3206,7 +3207,7 @@ contains
         real(dp), dimension(lanes) :: p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap
         real(dp), dimension(lanes) :: p_dgap_1, p_pph, p_r, p_rho, p_sigma, p_label
         real(dp), dimension(lanes) :: tinv_ro0
-        integer(int32) :: turn
+        integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
 
@@ -3221,13 +3222,13 @@ contains
                 tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
-            do turn = 1, 32
+            do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_flux_look_up_1(active, f, s, pth_, z__1, z__2, z__3, &
-                    z__4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, &
-                    p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, &
-                    p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r, p_rho, p_sigma, &
-                    p_label)
+                call double_step_flux_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
+                    z__2, z__3, z__4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, &
+                    p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
+                    p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, &
+                    p_r, p_rho, p_sigma, p_label)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -3306,7 +3307,7 @@ contains
         real(dp), dimension(lanes) :: tf, tinv_ro0, t108, t151
         real(dp) :: t9, t10, t11, t46, t61, t98, t124, t133, t144
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t1, t4, t6, row, corner_3, t7
+        integer(int32) :: kit_2, t1, t4, t6, row, corner_3, t7
         integer(int32), dimension(lanes) :: t2, on, on_2, on_3, active, on_7, on_8
         integer(int32), dimension(lanes) :: on_9, on_10
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
@@ -3366,7 +3367,7 @@ contains
                     t151(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
-                do turn = 1, 16
+                do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
@@ -4115,7 +4116,7 @@ contains
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t151(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, turn > 1))
+                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
                             rate = pick(norm / last(lane), rate, on_5)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
@@ -4184,11 +4185,11 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_flux_look_up_1(on_10, f, s, pth, z_1, z_2, z_3, &
-                        z_4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, &
-                        p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, &
-                        p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r, &
-                        p_rho, p_sigma, p_label)
+                    call double_step_flux_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
+                        z_2, z_3, z_4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, &
+                        p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
+                        p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, &
+                        p_pph, p_r, p_rho, p_sigma, p_label)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
@@ -4265,7 +4266,7 @@ contains
         real(sp) :: t167
         real(dp), dimension(lanes) :: r, t17
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t3, t5, t7, row, corner_3, t14
+        integer(int32) :: kit_2, t3, t5, t7, row, corner_3, t14
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
@@ -4352,7 +4353,7 @@ contains
                 t34(lane) = torflux * tinv_ro0(lane)
                 active(lane) = on(lane)
             end do
-            do turn = 1, 8
+            do kit_2 = 1, 8
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -5284,7 +5285,7 @@ contains
                         end block
                     end do
                 end if
-                t165 = merge(-1, 0, turn > 1)
+                t165 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -5753,19 +5754,20 @@ contains
         end do
     end subroutine bspline5_values_dp
 
-    subroutine double_step_meiss_look_up_1(on, f, s, pth_, z__1, z__2, z__3, z__4, &
-        p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-        p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, &
-        p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_d2y__1_1, p_d2y__2_1, &
-        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
-        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
-        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
-        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
-        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
-        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_)
+    subroutine double_step_meiss_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, z__3, &
+        z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
+        p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
+        p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
+        p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, &
+        p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, &
+        p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, &
+        p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, &
+        p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, &
+        p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, &
+        p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -5776,6 +5778,8 @@ contains
         real(dp), intent(inout) :: p_y__3(lanes)
         real(dp), intent(inout) :: p_y__4(lanes)
         real(dp), intent(inout) :: p_y__5(lanes)
+        real(dp), intent(inout) :: p_y__6(lanes)
+        real(dp), intent(inout) :: p_y__7(lanes)
         real(dp), intent(inout) :: p_dy__1_1(lanes)
         real(dp), intent(inout) :: p_dy__2_1(lanes)
         real(dp), intent(inout) :: p_dy__3_1(lanes)
@@ -5791,6 +5795,12 @@ contains
         real(dp), intent(inout) :: p_dy__1_5(lanes)
         real(dp), intent(inout) :: p_dy__2_5(lanes)
         real(dp), intent(inout) :: p_dy__3_5(lanes)
+        real(dp), intent(inout) :: p_dy__1_6(lanes)
+        real(dp), intent(inout) :: p_dy__2_6(lanes)
+        real(dp), intent(inout) :: p_dy__3_6(lanes)
+        real(dp), intent(inout) :: p_dy__1_7(lanes)
+        real(dp), intent(inout) :: p_dy__2_7(lanes)
+        real(dp), intent(inout) :: p_dy__3_7(lanes)
         real(dp), intent(inout) :: p_d2y__1_1(lanes)
         real(dp), intent(inout) :: p_d2y__2_1(lanes)
         real(dp), intent(inout) :: p_d2y__3_1(lanes)
@@ -5834,32 +5844,34 @@ contains
 
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%profiles, f_profiles, [1])
-        call double_step_meiss_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, z__4, &
-            p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-            p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
-            p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
-            p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, &
-            p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, &
-            p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, &
-            p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, &
-            p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, &
-            p_gap_, p_dgap__1, p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, &
-            f_nodes, f_profiles)
+        call double_step_meiss_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+            z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, &
+            p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, &
+            p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, &
+            p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, &
+            p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, &
+            p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, &
+            p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, &
+            p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, &
+            p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, &
+            p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
+            p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
     end subroutine double_step_meiss_look_up_1
 
-    subroutine double_step_meiss_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-        p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, &
-        p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_d2y__1_1, p_d2y__2_1, &
-        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
-        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
-        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
-        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
-        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
-        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
+    subroutine double_step_meiss_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+        z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
+        p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
+        p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
+        p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, &
+        p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, &
+        p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, &
+        p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, &
+        p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, &
+        p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, &
+        p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -5870,6 +5882,8 @@ contains
         real(dp), intent(inout) :: p_y__3(lanes)
         real(dp), intent(inout) :: p_y__4(lanes)
         real(dp), intent(inout) :: p_y__5(lanes)
+        real(dp), intent(inout) :: p_y__6(lanes)
+        real(dp), intent(inout) :: p_y__7(lanes)
         real(dp), intent(inout) :: p_dy__1_1(lanes)
         real(dp), intent(inout) :: p_dy__2_1(lanes)
         real(dp), intent(inout) :: p_dy__3_1(lanes)
@@ -5885,6 +5899,12 @@ contains
         real(dp), intent(inout) :: p_dy__1_5(lanes)
         real(dp), intent(inout) :: p_dy__2_5(lanes)
         real(dp), intent(inout) :: p_dy__3_5(lanes)
+        real(dp), intent(inout) :: p_dy__1_6(lanes)
+        real(dp), intent(inout) :: p_dy__2_6(lanes)
+        real(dp), intent(inout) :: p_dy__3_6(lanes)
+        real(dp), intent(inout) :: p_dy__1_7(lanes)
+        real(dp), intent(inout) :: p_dy__2_7(lanes)
+        real(dp), intent(inout) :: p_dy__3_7(lanes)
         real(dp), intent(inout) :: p_d2y__1_1(lanes)
         real(dp), intent(inout) :: p_d2y__2_1(lanes)
         real(dp), intent(inout) :: p_d2y__3_1(lanes)
@@ -6199,6 +6219,9 @@ contains
                     p_y__3(lane) = pick(sums_3_1(lane) + t6, p_y__3(lane), on_2(lane))
                     p_y__4(lane) = pick(sums_4_1(lane) + t7, p_y__4(lane), on_2(lane))
                     p_y__5(lane) = pick(sums_5_1(lane) + t8, p_y__5(lane), on_2(lane))
+                    ! look_up
+                    p_y__6(lane) = pick(0.0_dp, p_y__6(lane), on_2(lane))
+                    p_y__7(lane) = pick(0.0_dp, p_y__7(lane), on_2(lane))
                     at = pick(at_1(lane), 0, on_2(lane))
                     ! add_profiles
                     first = f_profiles(at + 1)
@@ -6255,6 +6278,12 @@ contains
                     p_dy__3_5(lane) = pick(f%inv_h_step(3) * sums_5_4(lane), &
                         p_dy__3_5(lane), on_2(lane))
                     ! look_up
+                    p_dy__1_6(lane) = pick(0.0_dp, p_dy__1_6(lane), on_2(lane))
+                    p_dy__2_6(lane) = pick(0.0_dp, p_dy__2_6(lane), on_2(lane))
+                    p_dy__3_6(lane) = pick(0.0_dp, p_dy__3_6(lane), on_2(lane))
+                    p_dy__1_7(lane) = pick(0.0_dp, p_dy__1_7(lane), on_2(lane))
+                    p_dy__2_7(lane) = pick(0.0_dp, p_dy__2_7(lane), on_2(lane))
+                    p_dy__3_7(lane) = pick(0.0_dp, p_dy__3_7(lane), on_2(lane))
                     p_d2y__1_1(lane) = pick(0.0_dp, p_d2y__1_1(lane), on_2(lane))
                     p_d2y__2_1(lane) = pick(0.0_dp, p_d2y__2_1(lane), on_2(lane))
                     p_d2y__3_1(lane) = pick(0.0_dp, p_d2y__3_1(lane), on_2(lane))
@@ -6285,18 +6314,18 @@ contains
                     p_d2y__4_5(lane) = pick(0.0_dp, p_d2y__4_5(lane), on_2(lane))
                     p_d2y__5_5(lane) = pick(0.0_dp, p_d2y__5_5(lane), on_2(lane))
                     p_d2y__6_5(lane) = pick(0.0_dp, p_d2y__6_5(lane), on_2(lane))
-                    p_gap_b = s%inv_ro0(lane) * (sums_1_1(lane) + &
+                    p_gap_b = inv_ro0_dp_(lane) * (sums_1_1(lane) + &
                         (first + (weight(lane, 2) * rest_2 + weight(lane, 3) * rest_3 &
                         + weight(lane, 4) * rest_4 + weight(lane, 5) * rest_5 + &
                         weight(lane, 6) * rest_6))) - pth_(lane)
                     p_gap_(lane) = pick(p_gap_b, p_gap_(lane), on_2(lane))
-                    p_dgap__1(lane) = pick(s%inv_ro0(lane) * p_dy__1_1b, &
+                    p_dgap__1(lane) = pick(inv_ro0_dp_(lane) * p_dy__1_1b, &
                         p_dgap__1(lane), on_2(lane))
-                    p_dgap__2(lane) = pick(s%inv_ro0(lane) * p_dy__2_1b, &
+                    p_dgap__2(lane) = pick(inv_ro0_dp_(lane) * p_dy__2_1b, &
                         p_dgap__2(lane), on_2(lane))
-                    p_dgap__3(lane) = pick(s%inv_ro0(lane) * p_dy__3_1b, &
+                    p_dgap__3(lane) = pick(inv_ro0_dp_(lane) * p_dy__3_1b, &
                         p_dgap__3(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - s%inv_ro0(lane) * &
+                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
                         (sums_2_1(lane) + (firstb + (weight(lane, 2) * rest_2b + &
                         weight(lane, 3) * rest_3b + weight(lane, 4) * rest_4b + &
                         weight(lane, 5) * rest_5b + weight(lane, 6) * rest_6b)))
@@ -6320,20 +6349,22 @@ contains
         real(dp), intent(in) :: z__3(lanes)
         real(dp), intent(in) :: z__4(lanes)
         integer(int32), intent(inout) :: found_(lanes)
-        real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1
-        real(dp), dimension(lanes) :: p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2
-        real(dp), dimension(lanes) :: p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4
-        real(dp), dimension(lanes) :: p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_d2y_1_1
-        real(dp), dimension(lanes) :: p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1
-        real(dp), dimension(lanes) :: p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2
-        real(dp), dimension(lanes) :: p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3
-        real(dp), dimension(lanes) :: p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3
-        real(dp), dimension(lanes) :: p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4
-        real(dp), dimension(lanes) :: p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5
-        real(dp), dimension(lanes) :: p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5
-        real(dp), dimension(lanes) :: p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3
-        real(dp), dimension(lanes) :: p_pph, p_r, p_sigma, p_label, tinv_ro0
-        integer(int32) :: turn
+        real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7
+        real(dp), dimension(lanes) :: p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2
+        real(dp), dimension(lanes) :: p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4
+        real(dp), dimension(lanes) :: p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5
+        real(dp), dimension(lanes) :: p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7
+        real(dp), dimension(lanes) :: p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1
+        real(dp), dimension(lanes) :: p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2
+        real(dp), dimension(lanes) :: p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2
+        real(dp), dimension(lanes) :: p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3
+        real(dp), dimension(lanes) :: p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4
+        real(dp), dimension(lanes) :: p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4
+        real(dp), dimension(lanes) :: p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5
+        real(dp), dimension(lanes) :: p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1
+        real(dp), dimension(lanes) :: p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label
+        real(dp), dimension(lanes) :: tinv_ro0
+        integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
 
@@ -6348,19 +6379,20 @@ contains
                 tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
-            do turn = 1, 32
+            do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_meiss_look_up_1(active, f, s, pth_, z__1, z__2, z__3, &
-                    z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, &
-                    p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
-                    p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, &
-                    p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, &
-                    p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, &
-                    p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, &
-                    p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, &
-                    p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, &
-                    p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, &
-                    p_sigma, p_label)
+                call double_step_meiss_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
+                    z__2, z__3, z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
+                    p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
+                    p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
+                    p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
+                    p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
+                    p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, &
+                    p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, &
+                    p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, &
+                    p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
+                    p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
+                    p_dgap_3, p_pph, p_r, p_sigma, p_label)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -6408,34 +6440,36 @@ contains
         real(sp), intent(in) :: f_nodes(*)
         real(dp), intent(in) :: f_profiles(*)
         real(dp), dimension(lanes) :: start_1, z_1, z_2, z_3, z_4, r, pth, p_y_1, p_y_2
-        real(dp), dimension(lanes) :: p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1
-        real(dp), dimension(lanes) :: p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3
-        real(dp), dimension(lanes) :: p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5
-        real(dp), dimension(lanes) :: p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1
-        real(dp), dimension(lanes) :: p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1
-        real(dp), dimension(lanes) :: p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2
-        real(dp), dimension(lanes) :: p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3
-        real(dp), dimension(lanes) :: p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3
-        real(dp), dimension(lanes) :: p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4
-        real(dp), dimension(lanes) :: p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5
-        real(dp), dimension(lanes) :: p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap
-        real(dp), dimension(lanes) :: p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma
-        real(dp), dimension(lanes) :: p_label, d_1, d_2, d_3, fv_1, fv_2, fv_3, fv_4
-        real(dp), dimension(lanes) :: dpth, grad_1, grad_2, grad_3, grad_4, last
-        real(dp), dimension(lanes) :: sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_1_2
-        real(dp), dimension(lanes) :: sums_2_2, sums_3_2, sums_4_2, sums_5_2, sums_1_3
-        real(dp), dimension(lanes) :: sums_2_3, sums_3_3, sums_4_3, sums_5_3, sums_1_4
-        real(dp), dimension(lanes) :: sums_2_4, sums_3_4, sums_4_4, sums_5_4, sums_1_5
-        real(dp), dimension(lanes) :: sums_2_5, sums_3_5, sums_4_5, sums_5_5, sums_1_6
-        real(dp), dimension(lanes) :: sums_2_6, sums_3_6, sums_4_6, sums_5_6, sums_1_7
-        real(dp), dimension(lanes) :: sums_2_7, sums_3_7, sums_4_7, sums_5_7, sums_1_8
-        real(dp), dimension(lanes) :: sums_2_8, sums_3_8, sums_4_8, sums_5_8, sums_1_9
-        real(dp), dimension(lanes) :: sums_2_9, sums_3_9, sums_4_9, sums_5_9, sums_1_10
-        real(dp), dimension(lanes) :: sums_2_10, sums_3_10, sums_4_10, sums_5_10, tb
-        real(dp), dimension(lanes) :: td, tf, tinv_ro0, t65
+        real(dp), dimension(lanes) :: p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1
+        real(dp), dimension(lanes) :: p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2
+        real(dp), dimension(lanes) :: p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4
+        real(dp), dimension(lanes) :: p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6
+        real(dp), dimension(lanes) :: p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7
+        real(dp), dimension(lanes) :: p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1
+        real(dp), dimension(lanes) :: p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2
+        real(dp), dimension(lanes) :: p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2
+        real(dp), dimension(lanes) :: p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3
+        real(dp), dimension(lanes) :: p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4
+        real(dp), dimension(lanes) :: p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4
+        real(dp), dimension(lanes) :: p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5
+        real(dp), dimension(lanes) :: p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2
+        real(dp), dimension(lanes) :: p_dgap_3, p_pph, p_r, p_sigma, p_label, d_1, d_2
+        real(dp), dimension(lanes) :: d_3, fv_1, fv_2, fv_3, fv_4, dpth, grad_1, grad_2
+        real(dp), dimension(lanes) :: grad_3, grad_4, last, sums_1_1, sums_2_1
+        real(dp), dimension(lanes) :: sums_3_1, sums_4_1, sums_1_2, sums_2_2, sums_3_2
+        real(dp), dimension(lanes) :: sums_4_2, sums_5_2, sums_1_3, sums_2_3, sums_3_3
+        real(dp), dimension(lanes) :: sums_4_3, sums_5_3, sums_1_4, sums_2_4, sums_3_4
+        real(dp), dimension(lanes) :: sums_4_4, sums_5_4, sums_1_5, sums_2_5, sums_3_5
+        real(dp), dimension(lanes) :: sums_4_5, sums_5_5, sums_1_6, sums_2_6, sums_3_6
+        real(dp), dimension(lanes) :: sums_4_6, sums_5_6, sums_1_7, sums_2_7, sums_3_7
+        real(dp), dimension(lanes) :: sums_4_7, sums_5_7, sums_1_8, sums_2_8, sums_3_8
+        real(dp), dimension(lanes) :: sums_4_8, sums_5_8, sums_1_9, sums_2_9, sums_3_9
+        real(dp), dimension(lanes) :: sums_4_9, sums_5_9, sums_1_10, sums_2_10
+        real(dp), dimension(lanes) :: sums_3_10, sums_4_10, sums_5_10, tb, td, tf
+        real(dp), dimension(lanes) :: tinv_ro0, t65
         real(dp) :: t6, t8, t15, t17, t36, t50, t53, t62
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t1, t3, t5, row, corner_3
+        integer(int32) :: kit_2, t1, t3, t5, row, corner_3
         integer(int32), dimension(lanes) :: on, on_2, on_3, active, on_7, on_8, on_9
         integer(int32), dimension(lanes) :: on_10
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
@@ -6492,7 +6526,7 @@ contains
                     t65(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
-                do turn = 1, 16
+                do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
@@ -7266,7 +7300,7 @@ contains
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t65(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, turn > 1))
+                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
                             rate = pick(norm / last(lane), rate, on_5)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
@@ -7335,18 +7369,19 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_meiss_look_up_1(on_10, f, s, pth, z_1, z_2, z_3, &
-                        z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, &
-                        p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
-                        p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, &
-                        p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, &
-                        p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, &
-                        p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, &
-                        p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, &
-                        p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, &
-                        p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, &
-                        p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, &
-                        p_sigma, p_label)
+                    call double_step_meiss_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
+                        z_2, z_3, z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, &
+                        p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, &
+                        p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, &
+                        p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, &
+                        p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, &
+                        p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, &
+                        p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, &
+                        p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, &
+                        p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, &
+                        p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
+                        p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
+                        p_dgap_3, p_pph, p_r, p_sigma, p_label)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
@@ -7421,7 +7456,7 @@ contains
         real(sp) :: rmin, rmax, h_1, h_2, h_3, t9, t10, t11, t12, t13, t14, t15, t78
         real(dp), dimension(lanes) :: r, tb
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t3, t5, t7, row, corner_3
+        integer(int32) :: kit_2, t3, t5, t7, row, corner_3
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
@@ -7502,7 +7537,7 @@ contains
                 tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
                 active(lane) = on(lane)
             end do
-            do turn = 1, 8
+            do kit_2 = 1, 8
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -8529,7 +8564,7 @@ contains
                         end block
                     end do
                 end if
-                t76 = merge(-1, 0, turn > 1)
+                t76 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -9005,20 +9040,21 @@ contains
         end if
     end subroutine gc_kick_meiss_lanes
 
-    subroutine double_step_albert_look_up_1(on, f, s, pth_, z__1, z__2, z__3, z__4, &
-        p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-        p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, &
-        p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_d2y__1_1, p_d2y__2_1, &
-        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
-        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
-        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
-        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
-        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
-        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, &
-        p_dlabel__3)
+    subroutine double_step_albert_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+        z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
+        p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
+        p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
+        p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, &
+        p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, &
+        p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, &
+        p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, &
+        p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, &
+        p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, &
+        p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, &
+        p_dlabel__2, p_dlabel__3)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -9029,6 +9065,8 @@ contains
         real(dp), intent(inout) :: p_y__3(lanes)
         real(dp), intent(inout) :: p_y__4(lanes)
         real(dp), intent(inout) :: p_y__5(lanes)
+        real(dp), intent(inout) :: p_y__6(lanes)
+        real(dp), intent(inout) :: p_y__7(lanes)
         real(dp), intent(inout) :: p_dy__1_1(lanes)
         real(dp), intent(inout) :: p_dy__2_1(lanes)
         real(dp), intent(inout) :: p_dy__3_1(lanes)
@@ -9044,6 +9082,12 @@ contains
         real(dp), intent(inout) :: p_dy__1_5(lanes)
         real(dp), intent(inout) :: p_dy__2_5(lanes)
         real(dp), intent(inout) :: p_dy__3_5(lanes)
+        real(dp), intent(inout) :: p_dy__1_6(lanes)
+        real(dp), intent(inout) :: p_dy__2_6(lanes)
+        real(dp), intent(inout) :: p_dy__3_6(lanes)
+        real(dp), intent(inout) :: p_dy__1_7(lanes)
+        real(dp), intent(inout) :: p_dy__2_7(lanes)
+        real(dp), intent(inout) :: p_dy__3_7(lanes)
         real(dp), intent(inout) :: p_d2y__1_1(lanes)
         real(dp), intent(inout) :: p_d2y__2_1(lanes)
         real(dp), intent(inout) :: p_d2y__3_1(lanes)
@@ -9090,34 +9134,36 @@ contains
 
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%profiles, f_profiles, [1])
-        call double_step_albert_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, &
-            z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_dy__1_1, p_dy__2_1, &
-            p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
-            p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, &
-            p_dy__3_5, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, &
-            p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, &
-            p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, &
-            p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, &
-            p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, &
-            p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, p_dgap__3, p_pph_, p_r_, &
-            p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, p_dlabel__3, f_nodes, &
-            f_profiles)
+        call double_step_albert_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
+            z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, &
+            p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, &
+            p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, &
+            p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, &
+            p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, &
+            p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, &
+            p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, &
+            p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, &
+            p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, &
+            p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
+            p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, &
+            p_dlabel__3, f_nodes, f_profiles)
     end subroutine double_step_albert_look_up_1
 
-    subroutine double_step_albert_look_up_1_lanes(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-        p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, &
-        p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_d2y__1_1, p_d2y__2_1, &
-        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
-        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
-        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
-        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
-        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
-        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, &
-        p_dlabel__3, f_nodes, f_profiles)
+    subroutine double_step_albert_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, &
+        z__2, z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, &
+        p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, &
+        p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, &
+        p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, &
+        p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, &
+        p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, &
+        p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, &
+        p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, &
+        p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, &
+        p_gap_, p_dgap__1, p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, &
+        p_dlabel__1, p_dlabel__2, p_dlabel__3, f_nodes, f_profiles)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
+        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -9128,6 +9174,8 @@ contains
         real(dp), intent(inout) :: p_y__3(lanes)
         real(dp), intent(inout) :: p_y__4(lanes)
         real(dp), intent(inout) :: p_y__5(lanes)
+        real(dp), intent(inout) :: p_y__6(lanes)
+        real(dp), intent(inout) :: p_y__7(lanes)
         real(dp), intent(inout) :: p_dy__1_1(lanes)
         real(dp), intent(inout) :: p_dy__2_1(lanes)
         real(dp), intent(inout) :: p_dy__3_1(lanes)
@@ -9143,6 +9191,12 @@ contains
         real(dp), intent(inout) :: p_dy__1_5(lanes)
         real(dp), intent(inout) :: p_dy__2_5(lanes)
         real(dp), intent(inout) :: p_dy__3_5(lanes)
+        real(dp), intent(inout) :: p_dy__1_6(lanes)
+        real(dp), intent(inout) :: p_dy__2_6(lanes)
+        real(dp), intent(inout) :: p_dy__3_6(lanes)
+        real(dp), intent(inout) :: p_dy__1_7(lanes)
+        real(dp), intent(inout) :: p_dy__2_7(lanes)
+        real(dp), intent(inout) :: p_dy__3_7(lanes)
         real(dp), intent(inout) :: p_d2y__1_1(lanes)
         real(dp), intent(inout) :: p_d2y__2_1(lanes)
         real(dp), intent(inout) :: p_d2y__3_1(lanes)
@@ -9463,6 +9517,8 @@ contains
                     p_y__3(lane) = pick(sums_2_1(lane) + t6, p_y__3(lane), on_2(lane))
                     p_y__4(lane) = pick(sums_3_1(lane) + t7, p_y__4(lane), on_2(lane))
                     p_y__5(lane) = pick(sums_4_1(lane) + t8, p_y__5(lane), on_2(lane))
+                    p_y__6(lane) = pick(0.0_dp, p_y__6(lane), on_2(lane))
+                    p_y__7(lane) = pick(0.0_dp, p_y__7(lane), on_2(lane))
                     p_dy__1_1(lane) = pick(f%potential_slope, p_dy__1_1(lane), &
                         on_2(lane))
                     ! look_up
@@ -9505,6 +9561,12 @@ contains
                     p_dy__3_5(lane) = pick(f%inv_h_step(3) * sums_4_4(lane), &
                         p_dy__3_5(lane), on_2(lane))
                     ! look_up
+                    p_dy__1_6(lane) = pick(0.0_dp, p_dy__1_6(lane), on_2(lane))
+                    p_dy__2_6(lane) = pick(0.0_dp, p_dy__2_6(lane), on_2(lane))
+                    p_dy__3_6(lane) = pick(0.0_dp, p_dy__3_6(lane), on_2(lane))
+                    p_dy__1_7(lane) = pick(0.0_dp, p_dy__1_7(lane), on_2(lane))
+                    p_dy__2_7(lane) = pick(0.0_dp, p_dy__2_7(lane), on_2(lane))
+                    p_dy__3_7(lane) = pick(0.0_dp, p_dy__3_7(lane), on_2(lane))
                     p_d2y__1_1(lane) = pick(0.0_dp, p_d2y__1_1(lane), on_2(lane))
                     p_d2y__2_1(lane) = pick(0.0_dp, p_d2y__2_1(lane), on_2(lane))
                     p_d2y__3_1(lane) = pick(0.0_dp, p_d2y__3_1(lane), on_2(lane))
@@ -9535,13 +9597,13 @@ contains
                     p_d2y__4_5(lane) = pick(0.0_dp, p_d2y__4_5(lane), on_2(lane))
                     p_d2y__5_5(lane) = pick(0.0_dp, p_d2y__5_5(lane), on_2(lane))
                     p_d2y__6_5(lane) = pick(0.0_dp, p_d2y__6_5(lane), on_2(lane))
-                    p_dgap__1b = f%potential_slope * s%inv_ro0(lane)
+                    p_dgap__1b = f%potential_slope * inv_ro0_dp_(lane)
                     p_gap_(lane) = pick(z__1(lane) * p_dgap__1b - pth_(lane), &
                         p_gap_(lane), on_2(lane))
                     p_dgap__1(lane) = pick(p_dgap__1b, p_dgap__1(lane), on_2(lane))
                     p_dgap__2(lane) = pick(0.0_dp, p_dgap__2(lane), on_2(lane))
                     p_dgap__3(lane) = pick(0.0_dp, p_dgap__3(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - s%inv_ro0(lane) * &
+                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
                         (sums_1_1(lane) + (first + (weight(lane, 2) * rest_2 + &
                         weight(lane, 3) * rest_3 + weight(lane, 4) * rest_4 + &
                         weight(lane, 5) * rest_5 + weight(lane, 6) * rest_6)))
@@ -9572,21 +9634,22 @@ contains
         real(dp), intent(in) :: z__3(lanes)
         real(dp), intent(in) :: z__4(lanes)
         integer(int32), intent(inout) :: found_(lanes)
-        real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1
-        real(dp), dimension(lanes) :: p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2
-        real(dp), dimension(lanes) :: p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4
-        real(dp), dimension(lanes) :: p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_d2y_1_1
-        real(dp), dimension(lanes) :: p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1
-        real(dp), dimension(lanes) :: p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2
-        real(dp), dimension(lanes) :: p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3
-        real(dp), dimension(lanes) :: p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3
-        real(dp), dimension(lanes) :: p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4
-        real(dp), dimension(lanes) :: p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5
-        real(dp), dimension(lanes) :: p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5
-        real(dp), dimension(lanes) :: p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3
-        real(dp), dimension(lanes) :: p_pph, p_r, p_sigma, p_label, p_dlabel_1
-        real(dp), dimension(lanes) :: p_dlabel_2, p_dlabel_3, tinv_ro0
-        integer(int32) :: turn
+        real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7
+        real(dp), dimension(lanes) :: p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2
+        real(dp), dimension(lanes) :: p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4
+        real(dp), dimension(lanes) :: p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5
+        real(dp), dimension(lanes) :: p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7
+        real(dp), dimension(lanes) :: p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1
+        real(dp), dimension(lanes) :: p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2
+        real(dp), dimension(lanes) :: p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2
+        real(dp), dimension(lanes) :: p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3
+        real(dp), dimension(lanes) :: p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4
+        real(dp), dimension(lanes) :: p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4
+        real(dp), dimension(lanes) :: p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5
+        real(dp), dimension(lanes) :: p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1
+        real(dp), dimension(lanes) :: p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label
+        real(dp), dimension(lanes) :: p_dlabel_1, p_dlabel_2, p_dlabel_3, tinv_ro0
+        integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
 
@@ -9601,19 +9664,21 @@ contains
                 tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
-            do turn = 1, 32
+            do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_albert_look_up_1(active, f, s, pth_, z__1, z__2, &
-                    z__3, z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, &
-                    p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
-                    p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, &
-                    p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, &
-                    p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, &
-                    p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, &
-                    p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, &
-                    p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, &
-                    p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, &
-                    p_sigma, p_label, p_dlabel_1, p_dlabel_2, p_dlabel_3)
+                call double_step_albert_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
+                    z__2, z__3, z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
+                    p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
+                    p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
+                    p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
+                    p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
+                    p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, &
+                    p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, &
+                    p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, &
+                    p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
+                    p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
+                    p_dgap_3, p_pph, p_r, p_sigma, p_label, p_dlabel_1, p_dlabel_2, &
+                    p_dlabel_3)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -9662,21 +9727,23 @@ contains
         real(sp), intent(in) :: f_nodes(*)
         real(dp), intent(in) :: f_profiles(*)
         real(dp), dimension(lanes) :: start_1, z_1, z_2, z_3, z_4, r, pth, p_y_1, p_y_2
-        real(dp), dimension(lanes) :: p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1
-        real(dp), dimension(lanes) :: p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3
-        real(dp), dimension(lanes) :: p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5
-        real(dp), dimension(lanes) :: p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1
-        real(dp), dimension(lanes) :: p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1
-        real(dp), dimension(lanes) :: p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2
-        real(dp), dimension(lanes) :: p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3
-        real(dp), dimension(lanes) :: p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3
-        real(dp), dimension(lanes) :: p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4
-        real(dp), dimension(lanes) :: p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5
-        real(dp), dimension(lanes) :: p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap
-        real(dp), dimension(lanes) :: p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma
-        real(dp), dimension(lanes) :: p_label, p_dlabel_1, p_dlabel_2, p_dlabel_3, d_1
-        real(dp), dimension(lanes) :: d_2, d_3, fv_1, fv_2, fv_3, fv_4, dpth, grad_1
-        real(dp), dimension(lanes) :: grad_2, grad_3, grad_4, last, sums_1_1, sums_2_1
+        real(dp), dimension(lanes) :: p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1
+        real(dp), dimension(lanes) :: p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2
+        real(dp), dimension(lanes) :: p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4
+        real(dp), dimension(lanes) :: p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6
+        real(dp), dimension(lanes) :: p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7
+        real(dp), dimension(lanes) :: p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1
+        real(dp), dimension(lanes) :: p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2
+        real(dp), dimension(lanes) :: p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2
+        real(dp), dimension(lanes) :: p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3
+        real(dp), dimension(lanes) :: p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4
+        real(dp), dimension(lanes) :: p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4
+        real(dp), dimension(lanes) :: p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5
+        real(dp), dimension(lanes) :: p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2
+        real(dp), dimension(lanes) :: p_dgap_3, p_pph, p_r, p_sigma, p_label
+        real(dp), dimension(lanes) :: p_dlabel_1, p_dlabel_2, p_dlabel_3, d_1, d_2, d_3
+        real(dp), dimension(lanes) :: fv_1, fv_2, fv_3, fv_4, dpth, grad_1, grad_2
+        real(dp), dimension(lanes) :: grad_3, grad_4, last, sums_1_1, sums_2_1
         real(dp), dimension(lanes) :: sums_3_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2
         real(dp), dimension(lanes) :: sums_1_3, sums_2_3, sums_3_3, sums_4_3, sums_1_4
         real(dp), dimension(lanes) :: sums_2_4, sums_3_4, sums_4_4, sums_1_5, sums_2_5
@@ -9688,7 +9755,7 @@ contains
         real(dp), dimension(lanes) :: tinv_ro0, tath_r_inv_ro0, p_dgap_1b, t64
         real(dp) :: t6, t7, t14, t16, t35, t49, t52, t61
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t1, t3, t5, row, corner_3
+        integer(int32) :: kit_2, t1, t3, t5, row, corner_3
         integer(int32), dimension(lanes) :: on, on_2, on_3, active, on_7, on_8, on_9
         integer(int32), dimension(lanes) :: on_10
         real(dp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_3_1_3, w_1_1_2_3
@@ -9748,7 +9815,7 @@ contains
                     t64(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
-                do turn = 1, 16
+                do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
@@ -10415,7 +10482,7 @@ contains
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t64(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, turn > 1))
+                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
                             rate = pick(norm / last(lane), rate, on_5)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
@@ -10484,18 +10551,20 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_albert_look_up_1(on_10, f, s, pth, z_1, z_2, z_3, &
-                        z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, &
-                        p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
-                        p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, &
-                        p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, &
-                        p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, &
-                        p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, &
-                        p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, &
-                        p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, &
-                        p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, &
-                        p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, &
-                        p_sigma, p_label, p_dlabel_1, p_dlabel_2, p_dlabel_3)
+                    call double_step_albert_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
+                        z_2, z_3, z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, &
+                        p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, &
+                        p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, &
+                        p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, &
+                        p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, &
+                        p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, &
+                        p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, &
+                        p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, &
+                        p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, &
+                        p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
+                        p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
+                        p_dgap_3, p_pph, p_r, p_sigma, p_label, p_dlabel_1, &
+                        p_dlabel_2, p_dlabel_3)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
@@ -10573,7 +10642,7 @@ contains
         real(sp) :: t14, t80
         real(dp), dimension(lanes) :: r, tb, t15
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: turn, t3, t5, t7, row, corner_3
+        integer(int32) :: kit_2, t3, t5, t7, row, corner_3
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
@@ -10660,7 +10729,7 @@ contains
                 tath_r_inv_ro0(lane) = p_dy_1_1b * tinv_ro0(lane)
                 active(lane) = on(lane)
             end do
-            do turn = 1, 8
+            do kit_2 = 1, 8
                 if (.not. any_lane(active)) exit
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
@@ -11650,7 +11719,7 @@ contains
                         end block
                     end do
                 end if
-                t78 = merge(-1, 0, turn > 1)
+                t78 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block

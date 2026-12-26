@@ -4,7 +4,6 @@
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine euler2_residual(dt, pthold, z, x, f, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -29,7 +28,6 @@ end subroutine euler2_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine euler2_jacobian(dt, z, x, f, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -71,7 +69,6 @@ end subroutine euler2_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss1_residual(dt, pthold, z, a, x, fs, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -98,7 +95,6 @@ end subroutine gauss1_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss1_jacobian(dt, a, fs, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -153,7 +149,6 @@ end subroutine gauss1_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss2_residual(dt, pthold, z, a, x, fs, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -198,7 +193,6 @@ end subroutine gauss2_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss2_jacobian(dt, a, fs, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -347,7 +341,6 @@ end subroutine gauss2_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss3_residual(dt, pthold, z, a, x, fs, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -403,7 +396,6 @@ end subroutine gauss3_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss3_jacobian(dt, a, fs, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -665,7 +657,6 @@ end subroutine gauss3_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss4_residual(dt, pthold, z, a, x, fs, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -739,7 +730,6 @@ end subroutine gauss4_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gauss4_jacobian(dt, a, fs, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -1147,7 +1137,6 @@ end subroutine gauss4_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine lobatto3_residual(dt, pthold, z, a, ahat, x, fs, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -1202,7 +1191,6 @@ end subroutine lobatto3_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine lobatto3_jacobian(dt, a, ahat, fs, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -1407,7 +1395,6 @@ end subroutine lobatto3_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gc_rates_canonical(f, zdot)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     type(field_can_t), intent(in) :: f
@@ -1434,7 +1421,6 @@ end subroutine gc_rates_canonical
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gc_rates_canonical_jacobian(f, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     type(field_can_t), intent(in) :: f
@@ -1502,7 +1488,6 @@ end subroutine gc_rates_canonical_jacobian
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine gc_geometry_gradient_transport(dz, f, gradients)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dz(3)

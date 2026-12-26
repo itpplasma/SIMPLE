@@ -186,65 +186,6 @@ contains
         end if
     end subroutine eval_field_booz
 
-    subroutine eval_field_booz_device(f, r, th_c, ph_c, mode_secders)
-        ! Device-only counterpart of eval_field_booz. Initialization checks and
-        ! host diagnostic counters stay in splint_boozer_coord's host wrapper.
-        ! The radial-mixed Newton evaluation is gpu_eval_field_rmix in simple_gpu.
-        use boozer_sub, only: splint_boozer_coord_device
-
-        type(field_can_t), intent(inout) :: f
-        real(dp), intent(in) :: r, th_c, ph_c
-        integer, intent(in) :: mode_secders
-        !$acc routine seq
-
-        real(dp) :: d3Aphdr3, dummy, dummy3(3), dummy6(6), &
-                    Bth, Bph, dBth, dBph, d2Bth, d2Bph
-        real(dp) :: r_cont, th_cont
-        logical :: crossed
-
-        f%dAth = 0.0_dp
-        f%dAph = 0.0_dp
-        f%d2Ath = 0.0_dp
-        f%d2Aph = 0.0_dp
-        f%d2hth = 0.0_dp
-        f%d2hph = 0.0_dp
-
-        ! Axis continuation (#370), mirroring eval_field_booz: a negative
-        ! radial label denotes the physical point (|s|, theta+pi).
-        crossed = r < 0.0_dp
-        if (crossed) then
-            r_cont = -r
-            th_cont = th_c + 0.5_dp*twopi
-        else
-            r_cont = r
-            th_cont = th_c
-        end if
-
-        call splint_boozer_coord_device(r_cont, th_cont, ph_c, mode_secders, &
-                                        f%Ath, f%Aph, f%dAth(1), f%dAph(1), &
-                                        f%d2Aph(1), d3Aphdr3, &
-                                        Bth, dBth, d2Bth, Bph, dBph, d2Bph, &
-                                        f%Bmod, f%dBmod, f%d2Bmod, &
-                                        dummy, dummy3, dummy6)
-
-        if (crossed) then
-            f%dAth(1) = -f%dAth(1)
-            f%dAph(1) = -f%dAph(1)
-            dBth = -dBth
-            dBph = -dBph
-            f%dBmod(1) = -f%dBmod(1)
-            f%d2Bmod(2:3) = -f%d2Bmod(2:3)
-        end if
-
-        if (mode_secders == 2) then
-            call boozer_h_all(f, Bth, dBth, d2Bth, Bph, dBph, d2Bph)
-        else if (mode_secders > 0) then
-            call boozer_h_rr(f, Bth, dBth, d2Bth, Bph, dBph, d2Bph)
-        else
-            call boozer_h_first(f, Bth, dBth, Bph, dBph)
-        end if
-    end subroutine eval_field_booz_device
-
     include '../generated/boozer_h_derivatives.inc'
 
 end module field_can_boozer

@@ -27,6 +27,7 @@ integ_coords = {coords}
 integmode = {integmode}
 npoiper2 = {steps}
 orbit_coord = {cartesian}
+cpu_method = 'midpoint64'
 relerr = 1d-12
 /
 """
