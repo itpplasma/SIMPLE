@@ -135,8 +135,10 @@ contains
         integer, parameter :: QUANTITIES(0:4) = [1, 3, 5, 5, 7], &
                               POTENTIALS(0:4) = [0, 0, 2, 1, 3]
         !> Largest change of the radius for which the step expands the field about the
-        !> prediction. The error of the expansion stays below the rounding error.
-        real(dp), parameter :: REACH = 1.0e-2_dp
+        !> prediction. The error of the expansion always points along the prediction, so
+        !> passing markers gain energy in proportion to REACH**2, at 1e-2 up to 1.4 % of the
+        !> speed per second with 32 steps per turn.
+        real(dp), parameter :: REACH = 1.0e-3_dp
         type(field_c_t) :: field
         real(dp), pointer, contiguous :: coeff(:, :, :, :, :, :, :)
         real(dp), pointer, contiguous :: table(:, :, :)

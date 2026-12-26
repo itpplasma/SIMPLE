@@ -119,8 +119,20 @@ Source: ``src/params.f90``.
      - ``integer``
      - ``default``
      - ``scalar``
-     - ``256``
-     -
+     - ``0``
+     - Steps per path length 2 pi R0 at full speed, 0 = fewest steps within step_error
+   * - ``step_error``
+     - ``real``
+     - ``dp``
+     - ``scalar``
+     - ``0d0``
+     - Accepted relative error of bounce frequency and energy if npoiper2 = 0. 0 = half the largest statistical error of a loss fraction, 1/(4 sqrt(ntestpart))
+   * - ``check_losses``
+     - ``logical``
+     - ``default``
+     - ``scalar``
+     - ``.true.``
+     - Trace some markers again with twice the steps and write loss_error.dat.
    * - ``n_e``
      - ``integer``
      - ``default``
@@ -444,7 +456,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``0``
-     - Steps between two collisions of a marker, 0 = npoiper2/16
+     - Steps between two collisions of a marker, 0 = 1/16 of the steps per 2 pi R0
    * - ``collision_noise_seed``
      - ``integer``
      - ``8``

@@ -48,7 +48,7 @@ RULES = {
     "nper": {"min": 1},
     "ntimstep": {"min": 2},
     "npoiper": {"min": 1},
-    "npoiper2": {"min": 1},
+    "npoiper2": {"min": 0},
     "notrace_passing": {"min": 0, "max": 1},
     "num_surf": {"min": 0, "max": 2},
     "startmode": {"min": 1, "max": 7},

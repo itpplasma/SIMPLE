@@ -30,7 +30,7 @@ program test_chartmap_pipeline
     real(dp), parameter :: TOL_ROUNDTRIP = 5.0e-9_dp
     real(dp), parameter :: TOL_BASIS_REL = 5.0e-10_dp
     real(dp), parameter :: TOL_TRANSFORM = 5.0e-14_dp
-    real(dp), parameter :: FD_STEP = 1.0e-6_dp
+    real(dp), parameter :: FD_STEP = 1.0e-4_dp
 
     character(len=*), parameter :: VMEC_FILE = 'wout_ncsx.nc'
     character(len=*), parameter :: CHARTMAP_FILE = 'wout_ncsx.chartmap.nc'
@@ -203,11 +203,10 @@ contains
         integer, intent(inout) :: nerrors
 
         class(coordinate_system_t), allocatable :: vmec_cs, chart_cs
-        real(dp) :: u(3), u_plus(3), u_minus(3)
-        real(dp) :: x_plus(3), x_minus(3), e_cov_fd(3, 3), e_cov(3, 3)
+        real(dp) :: u(3), e_cov_fd(3, 3), e_cov(3, 3)
         real(dp) :: err, rel_err, max_elem
         logical :: vmec_exists, chartmap_exists
-        integer :: i, j, k
+        integer :: i, j
         real(dp) :: r, theta, phi
 
         real(dp), allocatable :: err_vmec_grid(:, :), err_chart_grid(:, :)
@@ -244,13 +243,7 @@ contains
                 u = [r**2, theta, phi]
                 call vmec_cs%covariant_basis(u, e_cov)
 
-                do k = 1, 3
-                    u_plus = u; u_plus(k) = u(k) + FD_STEP
-                    u_minus = u; u_minus(k) = u(k) - FD_STEP
-                    call vmec_cs%evaluate_cart(u_plus, x_plus)
-                    call vmec_cs%evaluate_cart(u_minus, x_minus)
-                    e_cov_fd(:, k) = (x_plus - x_minus)/(2.0_dp*FD_STEP)
-                end do
+                e_cov_fd = basis_from_differences(vmec_cs, u)
 
                 err = maxval(abs(e_cov - e_cov_fd))
                 max_elem = maxval(abs(e_cov))
@@ -267,13 +260,7 @@ contains
                 u = [r, theta, phi]
                 call chart_cs%covariant_basis(u, e_cov)
 
-                do k = 1, 3
-                    u_plus = u; u_plus(k) = u(k) + FD_STEP
-                    u_minus = u; u_minus(k) = u(k) - FD_STEP
-                    call chart_cs%evaluate_cart(u_plus, x_plus)
-                    call chart_cs%evaluate_cart(u_minus, x_minus)
-                    e_cov_fd(:, k) = (x_plus - x_minus)/(2.0_dp*FD_STEP)
-                end do
+                e_cov_fd = basis_from_differences(chart_cs, u)
 
                 err = maxval(abs(e_cov - e_cov_fd))
                 max_elem = maxval(abs(e_cov))
@@ -292,6 +279,29 @@ contains
 
         deallocate (r_grid, theta_grid, err_vmec_grid, err_chart_grid)
     end subroutine test_B_covariant_basis_fd
+
+    !> Central differences of fourth order. Rounding of coordinates of the size of the
+    !> basis vectors gives about 1e-16/FD_STEP, the step about (n FD_STEP)**4/30 for the
+    !> highest harmonic n.
+    function basis_from_differences(cs, u) result(basis)
+        class(coordinate_system_t), intent(in) :: cs
+        real(dp), intent(in) :: u(3)
+        real(dp) :: basis(3, 3)
+        real(dp), parameter :: WEIGHT(2) = [8.0_dp, -1.0_dp]/12.0_dp
+        real(dp) :: step(3), x_plus(3), x_minus(3)
+        integer :: j, k
+
+        basis = 0.0_dp
+        do k = 1, 3
+            do j = 1, 2
+                step = 0.0_dp
+                step(k) = j*FD_STEP
+                call cs%evaluate_cart(u + step, x_plus)
+                call cs%evaluate_cart(u - step, x_minus)
+                basis(:, k) = basis(:, k) + WEIGHT(j)*(x_plus - x_minus)/FD_STEP
+            end do
+        end do
+    end function basis_from_differences
 
     subroutine test_C_basis_transform_identity(nerrors)
         !> Test C: Cartesian <-> ref basis tensor transform identity.

@@ -3,7 +3,7 @@ program test_restart_io
     use params, only: ntestpart, times_lost, trap_par, perp_inv, zend, zstart, &
                       orbit_exit_code, boundary_event_radial_residual, &
                       boundary_event_time_width, ORBIT_EXIT_COMPLETED, &
-                      ORBIT_EXIT_LCFS, &
+                      ORBIT_EXIT_LCFS, ORBIT_EXIT_THERMALIZED, &
                       confpart_pass, confpart_trap, ntimstep, kt_macro, &
                       v0, dtaumin, trace_time
     use restart_mod, only: particle_done, read_restart_data, restore_confined_counts
@@ -177,8 +177,11 @@ contains
         trap_par(2) = 0.3d0
         orbit_exit_code(2) = ORBIT_EXIT_COMPLETED
 
-        ! Particle 3: not done
-        particle_done(3) = .false.
+        ! Particle 3: trapped, thermalized. It stays confined until the end of the trace.
+        particle_done(3) = .true.
+        times_lost(3) = 400.0d0*dtaumin/v0
+        trap_par(3) = 0.2d0
+        orbit_exit_code(3) = ORBIT_EXIT_THERMALIZED
 
         ! Particle 4: passing, exits just after step 200.
         particle_done(4) = .true.
@@ -187,25 +190,25 @@ contains
 
         call restore_confined_counts()
 
-        ! it=1: kt_macro=0 → p1(pass)+p2(trap)+p4(pass) → pass=2, trap=1
+        ! it=1: kt_macro=0 → p1(pass)+p2(trap)+p3(trap)+p4(pass) → pass=2, trap=2
         call assert_eq(confpart_pass(1), 2.0d0, 'pass(1)', 0)
-        call assert_eq(confpart_trap(1), 1.0d0, 'trap(1)', 0)
+        call assert_eq(confpart_trap(1), 2.0d0, 'trap(1)', 0)
 
         ! At step 100, both passing particles remain confined.
         call assert_eq(confpart_pass(2), 2.0d0, 'pass(2)', 0)
-        call assert_eq(confpart_trap(2), 1.0d0, 'trap(2)', 0)
+        call assert_eq(confpart_trap(2), 2.0d0, 'trap(2)', 0)
 
         ! At step 200, p1 is already lost; p4 exits just afterward.
         call assert_eq(confpart_pass(3), 1.0d0, 'pass(3)', 0)
-        call assert_eq(confpart_trap(3), 1.0d0, 'trap(3)', 0)
+        call assert_eq(confpart_trap(3), 2.0d0, 'trap(3)', 0)
 
-        ! it=4: kt_macro=300 → p1(250<300,skip)+p2(500>=300,trap) → pass=0, trap=1
+        ! it=4: kt_macro=300 → p1(250<300,skip)+p2,p3(trap) → pass=0, trap=2
         call assert_eq(confpart_pass(4), 0.0d0, 'pass(4)', 0)
-        call assert_eq(confpart_trap(4), 1.0d0, 'trap(4)', 0)
+        call assert_eq(confpart_trap(4), 2.0d0, 'trap(4)', 0)
 
-        ! it=5: kt_macro=400 → p2(500>=400,trap) → pass=0, trap=1
+        ! it=5: kt_macro=400 → p2,p3(trap) → pass=0, trap=2
         call assert_eq(confpart_pass(5), 0.0d0, 'pass(5)', 0)
-        call assert_eq(confpart_trap(5), 1.0d0, 'trap(5)', 0)
+        call assert_eq(confpart_trap(5), 2.0d0, 'trap(5)', 0)
 
         deallocate (times_lost, orbit_exit_code, trap_par, perp_inv, zend, zstart)
         deallocate (confpart_pass, confpart_trap, kt_macro, particle_done)

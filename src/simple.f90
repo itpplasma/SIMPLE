@@ -343,13 +343,11 @@ contains
         error stop trim(message)
     end subroutine stop_full_orbit_step
 
-    !> Stop with one step count that suffices for all markers z, before any is traced.
-    subroutine check_full_orbit_step(z, dtaumin)
-        use new_vmec_stuff_mod, only: rmajor
+    !> Fewest steps per path length 2 pi R0 for all full orbits or Pauli particles z.
+    integer function full_orbit_limit(z) result(min_steps)
         real(dp), intent(in) :: z(:, :)
-        real(dp), intent(in) :: dtaumin
         real(dp) :: u_gc(3), Bmod
-        integer :: i, min_steps
+        integer :: i
 
         min_steps = 0
         !$omp parallel do private(u_gc, Bmod) reduction(max:min_steps)
@@ -359,36 +357,26 @@ contains
             min_steps = max(min_steps, full_orbit_min_steps(Bmod))
         end do
         !$omp end parallel do
-        if (twopi*1d2*rmajor < min_steps*dtaumin*(1d0 - 1d-9)) &
-            call stop_full_orbit_step(min_steps)
-    end subroutine check_full_orbit_step
+    end function full_orbit_limit
 
-    !> Stop if the spurious gyration of Pauli particles runs away at the step of the run,
-    !> and name a step count at which it does not.
-    subroutine check_pauli_step(z, dtaumin)
-        use params, only: npoiper2, step_length
+    !> Smallest step count from steps on, in ratios of 1.1, at which the spurious gyration of
+    !> the Pauli particles z does not run away.
+    integer function stable_pauli_steps(z, steps) result(stable)
+        use params, only: step_length
         real(dp), intent(in) :: z(:, :)
-        real(dp), intent(in) :: dtaumin
+        integer, intent(in) :: steps
         real(dp), parameter :: REFINE = 1.1_dp
         integer, parameter :: MAX_REFINE = 20
-        integer :: k, n_runaway, n_first, steps
-        character(200) :: message
+        integer :: k
 
-        n_first = pauli_runaways(z, dtaumin)
-        if (n_first == 0) return
-        steps = npoiper2
-        do k = 1, MAX_REFINE
-            steps = ceiling(REFINE*steps)
-            n_runaway = pauli_runaways(z, step_length(steps))
-            if (n_runaway == 0) exit
+        stable = steps
+        do k = 0, MAX_REFINE
+            if (pauli_runaways(z, step_length(stable)) == 0) return
+            stable = ceiling(REFINE*stable)
         end do
-        if (n_runaway > 0) error stop 'orbit_model=8: v_perp exceeds 0.1 v at every &
-         &tested step, the field varies too fast for the Pauli particle (DOC/config.md)'
-       write (message, '(a,i0,a,i0,a)') 'orbit_model=8 is unstable at this step for ', &
-            n_first, ' test particles, set npoiper2 >= ', &
-            steps, ' (DOC/config.md)'
-        error stop trim(message)
-    end subroutine check_pauli_step
+        error stop 'orbit_model=8: v_perp exceeds 0.1 v at every tested step, the '// &
+            'field varies too fast for the Pauli particle (DOC/config.md)'
+    end function stable_pauli_steps
 
     !> Number of test particles whose gyration runs away within 200 field periods. The
     !> test particles are markers of the run in integration coordinates.

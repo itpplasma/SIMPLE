@@ -1,5 +1,5 @@
 Outputs
-=======
+========
 
 This page lists every file SIMPLE writes, its columns and the meaning of the
 exit codes. Times are in s; angles in radians, not wrapped; positions in the
@@ -28,6 +28,18 @@ Text files
    fractions are divided by the resolved markers at that time; the loss
    fraction is :math:`1 - f_\text{pass} - f_\text{trap}`. Passing means
    :math:`\kappa < 0` at the start.
+``loss_error.dat``
+   One row per macrostep: time, lost fraction, its lower and upper 95 %
+   statistical limit (Wilson), change of the lost fraction with twice the
+   steps and the standard error of this change. For the change SIMPLE traces
+   all lost and unresolved markers and a random fifth of the confined ones
+   again, which adds about half of the tracing time. Written for guiding centres
+   without collisions, walls, tallies or classification and at least 100
+   markers, unless ``check_losses = .false.``.
+``loss_error_radial.dat``
+   The same columns for runs in Boozer coordinates from a VMEC file. The change
+   is that by the radial covariant field component, which Boozer coordinates
+   leave out. Not written if it changes the radial drift by less than 0.1 %.
 ``unresolved_fraction.dat``
    One row per macrostep: time, fraction of unresolved markers, ``ntestpart``.
 ``times_lost.dat``

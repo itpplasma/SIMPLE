@@ -3,7 +3,7 @@
 
     python tools/loss_fraction.py build/simple.x simple.in --error 0.01
 
-1. SIMPLE names the smallest npoiper2 for the field of simple.in (guiding centre, RK4 with
+1. SIMPLE names the smallest npoiper2 for the field of simple.in and half the error (guiding centre, RK4 with
    integmode = 23 and the midpoint rule otherwise). The run uses twice that number, at least 32.
 2. A pilot of 256 markers estimates the loss fraction, which gives the number of markers for
    a statistical error of --error (95 %).
@@ -57,17 +57,19 @@ def run(simple_x, source, work, text, start=None):
 
 
 def trace(simple_x, source, work, text, start):
-    code, output = run(simple_x, source, work, set_keys(text, startmode=2), start)
+    text = set_keys(text, startmode=2, check_losses=".false.")
+    code, output = run(simple_x, source, work, text, start)
     if code != 0:
         raise SystemExit(f"SIMPLE failed in {work}:\n{output[-1500:]}")
     return work / "times_lost.dat"
 
 
-def step_limit(simple_x, source, work, text):
-    """The npoiper2 that SIMPLE names when it stops at one step per 2 pi R0."""
-    code, output = run(simple_x, source, work, set_keys(text, npoiper2=1, ntestpart=1))
-    named = re.search(r"guiding-centre losses are wrong .*npoiper2 >= (\d+)", output)
-    if code == 0 or not named:
+def step_limit(simple_x, source, work, text, error):
+    """The npoiper2 that SIMPLE names for the field and half the accepted error."""
+    keys = {"npoiper2": 1, "ntestpart": PILOT_MARKERS, "step_error": error / 2}
+    _, output = run(simple_x, source, work, set_keys(text, **keys))
+    named = re.search(r"the field needs npoiper2 >= +(\d+)", output)
+    if not named:
         raise SystemExit(
             "SIMPLE names no step limit. The tool needs orbit_model = 0:\n"
             + output[-1500:]
@@ -83,7 +85,8 @@ def loss_fraction(simple_x, source, error, work, max_markers=100000):
         )
     rk4 = re.search(r"(?im)^\s*integmode\s*=\s*23\b", text)
     text = set_keys(text, integmode=23 if rk4 else 3, orbit_model=0)
-    coarse_steps = max(MIN_STEPS, step_limit(simple_x, source, work / "limit", text))
+    limit = step_limit(simple_x, source, work / "limit", text, error)
+    coarse_steps = max(MIN_STEPS, limit)
     coarse = set_keys(text, npoiper2=coarse_steps)
     fine = set_keys(text, npoiper2=2 * coarse_steps)
 

@@ -9,8 +9,142 @@ setting at a time and compare loss statistics, not single trajectories.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `npoiper2` | 256 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps |
+| `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
+| `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
+| `check_losses` | `.true.` | trace some markers again with $2N$ steps, and in Boozer coordinates with the radial field component, and write the effect on the losses to `loss_error.dat` and `loss_error_radial.dat` |
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
+
+### Automatic step
+
+`npoiper2 = 0` takes the fewest steps $N$ per path length $2\pi R_0$ for which both errors below stay under the
+accepted error $\varepsilon$ = `step_error`, and prints them. Each error is a mean over the markers in which a wrong
+marker counts as 1. If the loss probability of a marker changes by at most $C \ge 1$ times the relative change of its
+energy or bounce frequency, the lost fraction changes by at most $C\varepsilon$ for each of the two.
+
+**Bounce frequency.** Near an extremum of $B$ on a field line a guiding centre with the pitch $\lambda$ oscillates or
+recedes at a rate of at most
+
+$$\omega = v\sqrt{\frac{1-\lambda^2}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|}.$$
+
+A midpoint step $h$ turns the phase of the oscillation by $2\arctan(h\omega/2)$ in a well and stretches it by
+$2\,\mathrm{artanh}(h\omega/2)$ at a maximum, instead of $h\omega$. The amplitude stays exact, so the error does not
+depend on the trace time. The relative error of the rate is at most $(h\omega)^2/9$ for $h\omega \le 1$. SIMPLE takes
+
+$$\left\langle e(h\omega)\right\rangle \le \varepsilon, \qquad
+e(x) = \begin{cases} x^2/9 & x \le 1 \\ 1 & x > 1 \end{cases}$$
+
+in the mean over the markers, each at 11 values of the radial coordinate. In Meiss and Albert coordinates
+neighbouring field lines approach and separate in $\vartheta$, and $N$ also resolves this in all but the fraction
+$\varepsilon$ of the plasma.
+
+**Energy.** A particle sees the field once per step. Harmonics of the field along its orbit that are in resonance with
+the steps change its energy at random. The mean square over all pitches grows linearly with time. For a harmonic with
+the relative amplitude $a$ that turns by at most $(2n+1)\pi$ per step it is, after $M$ steps,
+
+$$D M \le \left\langle\left(\frac{\Delta E}{E}\right)^2\right\rangle \le D M + 2\pi^2 a^2, \qquad
+D = \frac{4\pi a^2}{(2n+1)\pi}\sum_{j=1}^{n} (2\pi j)^2 .$$
+
+SIMPLE predicts the mean of $\min(|\Delta E/E|, 1)$ in the field of the run. A pilot traces $3/\varepsilon$ markers
+without collisions for at most 1 % of the steps of the run, but at least ten turns. The squares of the means after
+half and all of the pilot are continued linearly to the end of the run. Above $\varepsilon/2$, $N$ grows by 20 % and
+the pilot is repeated.
+
+**Check.** At the end of a run without collisions and radial electric field SIMPLE measures both errors for all
+markers, the lost ones included. While the mean of one exceeds $\varepsilon$, the markers whose own error exceeds
+$\varepsilon$ are traced again with twice as many steps, as long as each repetition halves the mean. If the mean stays
+above $\varepsilon$, SIMPLE prints a warning. With a given `npoiper2` it prints the warning at once.
+
+**Effect on the losses.** After the output is written, SIMPLE traces all lost and unresolved markers and a random part $q = 1/5$ of
+the confined ones again with $2N$ steps. With $a$ lost markers that are now confined, $b$ sampled confined markers
+that are now lost and $n$ markers in total, twice the steps change the lost fraction by
+
+$$\Delta = \frac{b/q - a}{n} \pm \frac{\sqrt{a + b/q^2}}{n}.$$
+
+At least one change counts as sampled, so the error is never below $1/(qn)$. The sample is random, so the mean of
+$\Delta$ is the difference between the two steps for any field and trace time, without an assumption on the relation
+between energy and losses. Only unresolved markers, which are left out of $n$, shift it. Orbits are chaotic: at 100 ms about 1.5 % of the
+markers change their fate at any refinement, as many in one direction as in the other. The step has an effect only if
+$\Delta$ exceeds its error.
+
+If $|\Delta|$ exceeds both $\varepsilon$ and twice its error, an automatic run takes $2N$ for all markers, writes the
+output again and repeats the comparison. It doubles $N$ at most three times. The markers of the comparison are not traced again. With a
+given `npoiper2` SIMPLE prints a warning instead. A difference below twice the error can stay undetected, so the
+error of the losses from the steps is known to $|\Delta|$ plus twice its error. If the error of the losses falls as
+$N^{-2}$, that of the run with $N$ steps is $4/3$ of the difference to $2N$.
+
+In 123 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ up to 5 %, in Boozer and Meiss
+coordinates, the lost fraction with the first $N$ differs from that with $8N$ by 0.50 % in the root mean square and by
+at most 3.7 %. The comparison doubles the steps in 8 % of them, which leaves 0.28 % and at most 1.0 %. Chance alone
+gives 0.24 %, and the statistical error of 2048 alphas is up to 1.1 %.
+
+**Radial field component.** Boozer coordinates leave out the covariant component $B_s$, which vanishes without pressure
+gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
+file, SIMPLE traces such a selection of markers with $2N$ steps, or twice as many as these need, in canonical
+flux coordinates, which keep $B_s$, and writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$
+and twice its error. In ten equilibria with $\beta$ of 1 to 5 % this $\Delta$ agrees with complete runs of 4096 alphas
+for 100 ms in both coordinates, for example $-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with
+the largest change. The bound alone does not predict the change. In a survey of 80 such equilibria the losses changed by
+up to 12 percentage points, by up to 3.2 where the bound was 1 to 3 %, and by at most 1.3 where it was below 1 %. A
+Boozer chartmap does not contain $B_s$, so only the bound is printed there.
+
+**Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
+resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,
+and stops. With `allow_poor_equilibrium = .true.` it goes on with the fewest steps whose error is at most twice the
+smallest one, and warns.
+
+The default $\varepsilon = 1/(4\sqrt n)$ is half the largest statistical error of a loss fraction from $n$ markers.
+At a given cost $nN$ the total error is smallest there, because the statistical variance falls as $1/n$ and the
+squared error of the step as $1/N^4$.
+
+**Field table.** Every orbit follows the spline table of its canonical field, and conserves its energy also in a wrong
+table. At the start of a run from a VMEC file SIMPLE compares the table with the file at 4096 points of the plasma. It
+prints the mean error of $|B|$, relative, and that of the parallel drift $\rho\,\mathbf h\cdot\nabla\times\mathbf h$
+with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$. In
+flux and Boozer coordinates the grid of the angles is as fine as the radial drift needs: SIMPLE starts from `multharm`
+nodes per VMEC mode and adds nodes until splines through them agree with splines through twice as many in the
+derivative of $|B|$ along the angles within 0.2 % (root mean square, mean over eight surfaces). The error of the table
+is then at most 0.21 %, if every harmonic of $|B|$ has more than two nodes per period. At high $\beta$ these angles are compressed. With
+`multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
+low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.26 percentage points in the
+root mean square over the 80 equilibria, of which chance gives 0.18. The grid stops at eight times its first size, with
+a warning. Meiss coordinates (`isw_field_type = 3`) are not compressed. Increase `multharm`, or in Meiss and Albert
+coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. Boozer coordinates leave out
+the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared there.
+
+These estimates are proved in [simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the
+linearized motion and the energy to first order in $a$.
+
+RK4 and symplectic Euler start from their limits below, Pauli particles from $h\omega = 0.4$ and full orbits from the
+limit of the gyration. Runs with a wall, orbit output, classification or tallies take at least 256 steps, and so do
+RK45, the test field and SPECTRE fields, for which $\omega$ is not computed.
+
+Alphas in ConStellaration equilibria at 0 to 5 % beta (`tools/step_survey.py`), 1024 markers from $s = 0.3$, or 2048
+for 100 ms. The energy change is a mean over the confined markers. The same markers with $4N$ steps give the last
+column. *Stopped* counts fields that the grid does not resolve. The devices of the rows with $\varepsilon$ = 7.8e-3
+were not used to develop the rule.
+
+| Coordinates | Accepted | Time | Runs | Stopped | N, median, largest | Energy change / accepted, median, 95 %, largest | More lost than with finer steps |
+|---|---|---|---|---|---|---|---|
+| Boozer | 7.8e-03 | 1 ms | 137 | 0 | 62, 292 | 0.19, 0.38, 0.49 | -0.00 ± 0.04 % |
+| Boozer | 7.8e-03 | 10 ms | 137 | 0 | 65, 351 | 0.18, 0.41, 0.69 | -0.00 ± 0.04 % |
+| Boozer | 5.5e-03 | 100 ms | 43 | 0 | 87, 264 | 0.20, 0.43, 0.58 | +0.03 ± 0.03 % |
+| Boozer | 1.0e-03 | 1 ms | 95 | 1 | 161, 579 | 0.29, 0.42, 0.50 | +0.02 ± 0.04 % |
+| Boozer | 2.5e-04 | 1 ms | 95 | 1 | 320, 1152 | 0.30, 0.42, 0.50 | +0.04 ± 0.03 % |
+| Canonical flux | 7.8e-03 | 1 ms | 137 | 0 | 50, 748 | 0.17, 0.58, 0.80 | +0.07 ± 0.04 % |
+| Canonical flux | 7.8e-03 | 10 ms | 135 | 2 | 57, 1072 | 0.17, 0.48, 0.86 | +0.14 ± 0.04 % |
+| Canonical flux | 5.5e-03 | 100 ms | 39 | 3 | 84, 393 | 0.18, 0.38, 0.58 | +0.27 ± 0.04 % |
+| Canonical flux | 1.0e-03 | 1 ms | 92 | 4 | 140, 622 | 0.25, 0.38, 0.56 | -0.00 ± 0.03 % |
+| Canonical flux | 2.5e-04 | 1 ms | 92 | 4 | 267, 1239 | 0.26, 0.41, 0.46 | -0.03 ± 0.03 % |
+| Meiss | 7.8e-03 | 1 ms | 137 | 0 | 109, 1207 | 0.18, 0.36, 0.47 | -0.01 ± 0.04 % |
+| Meiss | 7.8e-03 | 10 ms | 137 | 0 | 118, 1207 | 0.17, 0.42, 0.60 | +0.05 ± 0.04 % |
+| Meiss | 5.5e-03 | 100 ms | 37 | 0 | 147, 950 | 0.23, 0.41, 0.44 | -0.02 ± 0.04 % |
+| Meiss | 1.0e-03 | 1 ms | 95 | 1 | 346, 1940 | 0.21, 0.39, 0.41 | -0.02 ± 0.04 % |
+| Meiss | 2.5e-04 | 1 ms | 94 | 2 | 672, 3353 | 0.22, 0.41, 0.46 | -0.01 ± 0.03 % |
+
+In canonical flux coordinates the loss is too large by up to half of $\varepsilon$, mostly in the devices with the
+largest energy errors, and by nothing measurable at $\varepsilon = 10^{-3}$. In Boozer coordinates, with
+65536 markers and 100 ms, the losses of four published devices between 0.4 and 30 % change by at most 0.05 ± 0.05 %
+when the 32 to 143 steps are refined.
 
 `tools/loss_fraction.py` chooses the settings from the error you accept and prints error bands:
 
@@ -30,15 +164,16 @@ included. The tool is for collisionless guiding centres.
 
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
 The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
-second order. SIMPLE stops guiding-centre runs unless
+second order. With a given `npoiper2` SIMPLE stops guiding-centre runs with fewer steps than the bounce frequencies
+and the field lines need for `step_error` (section Automatic step), and names the smallest $N$. For symplectic Euler
+it demands
 
 $$N \ge \frac{2\pi R_0}{0.4}\,\max\sqrt{\frac{1}{2B}\left|\frac{\partial^2 B}{\partial l^2}\right|},$$
 
-with the distance $l$ along the field line and the maximum over $0.01 \le s \le 0.99$, and names the
-smallest $N$. The root is the rate $\omega/v$ at which a particle oscillates in a well of $B$ or
-leaves a maximum. The midpoint rule changes this rate by $(h\omega)^2/12$, at most 1.3 % at the
-limit $h\omega = 0.4$, and its equations can have several solutions for $h\omega > 2$. The limit
-depends on the field alone. Confined fraction of 1024 alphas (3.5 MeV, start at $s = 0.3$) after 0.1 s in
+with the distance $l$ along the field line and the maximum over $0.01 \le s \le 0.99$. The root is the
+rate $\omega/v$ at which a particle oscillates in a well of $B$ or leaves a maximum. The midpoint rule changes this
+rate by $(h\omega)^2/12$, at most 1.3 % at the limit $h\omega = 0.4$, and its equations can have several solutions
+for $h\omega > 2$. The limit depends on the field alone. Confined fraction of 1024 alphas (3.5 MeV, start at $s = 0.3$) after 0.1 s in
 devices scaled to a minor radius of 1.7 m:
 
 | Field | limit | $N=12$ | 16 | 24 | 32 | 48 | 64 | 96 |
@@ -53,11 +188,11 @@ devices scaled to a minor radius of 1.7 m:
 Meiss and Albert coordinates can need more steps, because field lines are not straight in them. Neighbouring
 field lines $d\vartheta/d\varphi = h^\vartheta/h^\varphi$ separate in $\vartheta$ at the rate
 $h^\varphi\,\partial_\vartheta(h^\vartheta/h^\varphi)$, with the contravariant components $h^i$ of the field
-direction. The midpoint map is chaotic if a step does not resolve this rate. For the implicit integrators SIMPLE
-therefore also needs
+direction. The midpoint map is chaotic if a step does not resolve this rate. SIMPLE therefore also needs
 
 $$N \ge \frac{2\pi R_0}{0.15}\,\max\left|h^\varphi\frac{\partial}{\partial\vartheta}\frac{h^\vartheta}{h^\varphi}\right|.$$
 
+for symplectic Euler, and for the midpoint rule in all but the fraction $\varepsilon$ of $0.1 \le s \le 0.9$.
 The rate is zero in canonical flux and Boozer coordinates. Lost particles of 2048 alphas after 5 ms, start at
 $s = 0.5$, devices scaled to a minor radius of 1.7 m:
 
@@ -72,7 +207,7 @@ $s = 0.5$, devices scaled to a minor radius of 1.7 m:
 
 Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the losses at the limit are
 up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
-statistical error. Use twice the limit for an error below 1 %.
+statistical error. `npoiper2 = 0` avoids this error by measuring it in the field of the run.
 
 Symplectic Euler (`integmode = 1` and `2`) is of first order. At the limit it loses more alphas than the midpoint
 rule, for example 206 instead of 182 of 2048 in the 2-period field above at $N=24$. SIMPLE warns above
@@ -225,9 +360,6 @@ not sufficient. It is of first order and can report spurious losses at 256 steps
 |---|---|---|---|---|---|
 | midpoint | 0 | 0 | 0 | 0 | not run |
 | Euler | 0.180 | 0.134 | 0.027 | 0.002 | 0 |
-
-With collisions (`swcoll = .true.`), which scatter markers into the passing
-region, keep `npoiper2 = 256` or more for both.
 
 To check a coarser step, run the same `start.dat` at two values of `npoiper2`
 and compare the loss statistics at the full trace time:

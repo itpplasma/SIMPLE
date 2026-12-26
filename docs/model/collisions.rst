@@ -24,8 +24,8 @@ A collision step follows every ``collision_interval`` orbit steps
 last step of a marker. It changes :math:`p` and :math:`\lambda`; the momenta
 :math:`J_\perp`, :math:`\bar v_\parallel`, :math:`\bar p_\varphi`
 (:doc:`guiding-centre`) follow from them at the same position. The default
-``collision_interval = 0`` is ``npoiper2/16``, 16 collision steps per field
-period. A failed collision step rejects the microstep as a numerical failure
+``collision_interval = 0`` is 1/16 of the steps per path length
+:math:`2\pi R_0`. A failed collision step rejects the microstep as a numerical failure
 (:doc:`integrators`).
 
 Guiding centres in all canonical coordinates, full orbits and Pauli particles
