@@ -162,7 +162,6 @@ program test_newton_solver_status
     newton_midpoint, orbit_sympl_init, &
     orbit_timestep_sympl, matrix3_near_singular, solve_newton_system, &
     get_boundary_event_tolerances, accept_warning_maxiter, &
-    accept_warning_axis_crossing, &
                                 limit_radial_newton_step, orbit_timestep_sympl_multi
   use orbit_symplectic_base, only: symplectic_integrator_t, sympl_rmax, &
                                      multistage_integrator_t, &
@@ -369,38 +368,6 @@ contains
       error stop 'strict mode accepted a Newton max-iteration state'
     end if
 
-    strict_integrator%z = [5.0e-7_dp, 1.0_dp, 2.0_dp, 3.0_dp]
-        axis_iterate = [-2.0e-7_dp, 1.0_dp, 2.0_dp, 3.0_dp]
-        axis_previous = [0.01_dp, 1.0_dp, 2.0_dp, 3.0_dp]
-        axis_tolref = [1.0_dp, twopi, twopi, 10.0_dp]
-    symplectic_newton_warning_mode = .true.
-    if (.not. accept_warning_axis_crossing(strict_integrator, axis_iterate, &
-        axis_previous, axis_tolref, 1.0e-12_dp)) then
-      error stop 'warning mode rejected a local converged axis crossing'
-    end if
-        axis_iterate(1) = 4.0e-7_dp
-    if (accept_warning_axis_crossing(strict_integrator, axis_iterate, &
-        axis_previous, axis_tolref, 1.0e-12_dp)) then
-      error stop 'axis recovery accepted a non-crossing max-iteration state'
-    end if
-        axis_iterate(1) = -2.0e-7_dp
-    axis_iterate(2) = axis_iterate(2) + 1.0e-6_dp
-    if (accept_warning_axis_crossing(strict_integrator, axis_iterate, &
-        axis_previous, axis_tolref, 1.0e-12_dp)) then
-      error stop 'axis recovery accepted an unconverged angular correction'
-    end if
-    axis_iterate(2) = axis_previous(2)
-    strict_integrator%z(1) = 0.1_dp
-    if (accept_warning_axis_crossing(strict_integrator, axis_iterate, &
-        axis_previous, axis_tolref, 1.0e-12_dp)) then
-      error stop 'axis recovery accepted a crossing from outside the axis chart'
-    end if
-    strict_integrator%z(1) = 5.0e-7_dp
-    symplectic_newton_warning_mode = .false.
-    if (accept_warning_axis_crossing(strict_integrator, axis_iterate, &
-        axis_previous, axis_tolref, 1.0e-12_dp)) then
-      error stop 'strict mode accepted an axis max-iteration state'
-    end if
   end subroutine test_newton_warning_mode
 
     subroutine test_multistage_stage_failure

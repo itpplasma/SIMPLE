@@ -113,8 +113,17 @@ compare_cases() {
             continue
         fi
 
+        if [ "${GOLDEN_RECORD_ORBITS_MOVED:-0}" = "1" ]; then
+            if python "$SCRIPT_DIR/compare_losses.py" \
+                "$REFERENCE_DIR/$CASE" "$CURRENT_DIR/$CASE"; then
+                echo "  ✓ PASSED (lost markers)"
+                passed_cases=$((passed_cases + 1))
+            else
+                echo "  ✗ FAILED"
+                failed_cases=$((failed_cases + 1))
+            fi
         # Check if this is albert_coils case with diagnostic file
-        if [ "$CASE" = "albert_coils" ]; then
+        elif [ "$CASE" = "albert_coils" ]; then
             # Albert coordinates with coils field: compare diagnostic files
             # With deterministic FP builds, results should be bit-identical
             REF_DIAG="$REFERENCE_DIR/$CASE/albert_coils_diagnostic.dat"

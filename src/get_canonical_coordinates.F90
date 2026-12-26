@@ -19,8 +19,7 @@ module get_can_sub
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use spl_three_to_five_sub
     use stencil_utils
-    use field, only: magnetic_field_t, vmec_field_t, create_vmec_field, field_clone
-    use field_newton, only: newton_theta_from_canonical
+    use field, only: vmec_field_t, create_vmec_field
     use interpolate, only: BatchSplineData1D, BatchSplineData3D, &
                            construct_batch_splines_1d, construct_batch_splines_3d, &
                            evaluate_batch_splines_1d_der2, &
@@ -32,7 +31,7 @@ module get_can_sub
     implicit none
     private
 
-    public :: get_canonical_coordinates, get_canonical_coordinates_with_field
+    public :: get_canonical_coordinates
     public :: splint_can_coord
     public :: can_to_vmec, vmec_to_can, vmec_to_cyl
     public :: deallocate_can_coord
@@ -41,9 +40,6 @@ module get_can_sub
 
     ! Constants
     real(dp), parameter :: TWOPI = 2.0_dp*3.14159265358979_dp
-
-    ! Workers share the read-only field selected before chart construction.
-    class(magnetic_field_t), allocatable :: current_field
 
     ! Batch spline for A_phi (vector potential)
     type(BatchSplineData1D), save, target :: aphi_batch_spline
@@ -60,29 +56,6 @@ module get_can_sub
 
 contains
 
-    subroutine get_canonical_coordinates_with_field(field)
-        implicit none
-
-        class(magnetic_field_t), intent(in) :: field
-
-        ! Store field in module variable for use in nested subroutines
-        call field_clone(field, current_field)
-
-        call reset_canflux_batch_splines
-
-        ! Call the actual implementation
-        call get_canonical_coordinates_impl
-
-    end subroutine get_canonical_coordinates_with_field
-
-    subroutine get_canonical_coordinates
-        ! Backward compatibility wrapper - uses VMEC field by default
-        type(vmec_field_t) :: vmec_field
-
-        call create_vmec_field(vmec_field)
-        call get_canonical_coordinates_with_field(vmec_field)
-    end subroutine get_canonical_coordinates
-
     subroutine reset_canflux_batch_splines
         if (aphi_batch_spline_ready) then
             call destroy_batch_splines_1d(aphi_batch_spline)
@@ -98,13 +71,13 @@ contains
         end if
     end subroutine reset_canflux_batch_splines
 
-    subroutine get_canonical_coordinates_impl
+    subroutine get_canonical_coordinates
         use canonical_coordinates_mod, only: ns_c, n_theta_c, n_phi_c, &
                                              hs_c, h_theta_c, h_phi_c, &
                                              ns_s_c, ns_tp_c, &
                                              nh_stencil, G_c, sqg_c, &
                                              B_vartheta_c, B_varphi_c
-        use vector_potentail_mod, only: ns, hs
+        use vector_potentail_mod, only: ns, hs, torflux
         use exchange_get_cancoord_mod, only: vartheta_c, varphi_c, sqg, aiota, &
                                              Bcovar_vartheta, Bcovar_varphi, &
                                              onlytheta
@@ -114,13 +87,16 @@ contains
         implicit none
 
         real(dp), parameter :: relerr = 1.0e-10_dp
-        integer :: i_theta, i_phi, i_sten, ndim, is_beg
+        !> The error of the angle G, which is 0 on the axis, relative to one radian.
+        real(dp), parameter :: ANGLE = 1.0_dp
+        integer :: i_theta, i_phi, i_sten, ndim
         integer, dimension(:), allocatable :: ipoi_t, ipoi_p
         real(dp), dimension(:), allocatable :: y, dy
         real(dp) :: dstencil_theta(-nh_stencil:nh_stencil), &
                     dstencil_phi(-nh_stencil:nh_stencil)
 
-        real(dp) :: r, r1, r2, G_beg, dG_c_dt, dG_c_dp
+        type(vmec_field_t) :: source
+        real(dp) :: r, r1, r2, dG_c_dt, dG_c_dp, Acov(3), hcov(3), Bmod
         integer :: is
         integer :: i_ctr
 
@@ -160,11 +136,10 @@ contains
 
         onlytheta = .false.
         ndim = 1
-        is_beg = 1
-        G_beg = 1.0e-8_dp
+        call create_vmec_field(source)
 
         i_ctr = 0
-!$omp parallel private(y, dy, i_theta, i_phi, is, r1, r2, r, dG_c_dt, dG_c_dp)
+!$omp parallel private(y, dy, i_theta, i_phi, is, r1, r2, r, dG_c_dt, dG_c_dp, Acov, hcov, Bmod)
 !$omp critical
         allocate (y(ndim), dy(ndim))
 !$omp end critical
@@ -181,26 +156,15 @@ contains
             do i_phi = 1, n_phi_c
                 varphi_c = h_phi_c*real(i_phi - 1, dp)
 
-                G_c(is_beg, i_theta, i_phi) = G_beg
-                y(1) = G_beg
+                y(1) = 0.0_dp
+                G_c(1, i_theta, i_phi) = y(1)
 
-                do is = is_beg - 1, 2, -1
-                    r1 = hs_c*real(is, dp)
-                    r2 = hs_c*real(is - 1, dp)
-
-                    call odeint_allroutines(y, ndim, r1, r2, relerr, rhs_cancoord)
-
-                    G_c(is, i_theta, i_phi) = y(1)
-                end do
-
-                y(1) = G_beg
-
-                do is = is_beg + 1, ns_c
+                do is = 2, ns_c
                     r1 = hs_c*real(is - 2, dp)
                     r2 = hs_c*real(is - 1, dp)
-                    if (is == 2) r1 = 1.0e-8_dp
 
-                    call odeint_allroutines(y, ndim, r1, r2, relerr, rhs_cancoord)
+                    call odeint_allroutines(y, ndim, r1, r2, relerr, &
+                                            rhs_cancoord, scale_floor=[ANGLE])
 
                     G_c(is, i_theta, i_phi) = y(1)
                 end do
@@ -243,15 +207,11 @@ contains
                                                      (aiota*Bcovar_vartheta + &
                                                       Bcovar_varphi)*dG_c_dp
                 end do
-                ! Extrapolate on-axis point (is=1) with parabola
-                sqg_c(1, i_theta, i_phi) = 3.0_dp*(sqg_c(2, i_theta, i_phi) &
-                                                   - sqg_c(3, i_theta, i_phi)) + &
-                                           sqg_c(4, i_theta, i_phi)
+                ! On the axis e_vartheta = 0, so that B**2 = B^varphi B_varphi.
+                call source%evaluate_rho([0.0_dp, 0.0_dp, varphi_c], Acov, hcov, Bmod)
                 B_vartheta_c(1, i_theta, i_phi) = 0.0_dp
-                B_varphi_c(1, i_theta, i_phi) = 3.0_dp*(B_varphi_c(2, i_theta, i_phi) &
-                                                        - B_varphi_c(3, i_theta, &
-                                                               i_phi)) + B_varphi_c(4, &
-                                                                         i_theta, i_phi)
+                B_varphi_c(1, i_theta, i_phi) = Bmod*hcov(3)
+                sqg_c(1, i_theta, i_phi) = torflux*hcov(3)/Bmod
             end do
         end do
 !$omp end do
@@ -273,7 +233,7 @@ contains
 
         deallocate (ipoi_t, ipoi_p, sqg_c, B_vartheta_c, B_varphi_c, G_c)
 
-    end subroutine get_canonical_coordinates_impl
+    end subroutine get_canonical_coordinates
 
     subroutine build_canflux_aphi_batch_spline
         use vector_potentail_mod, only: ns, hs, sA_phi
@@ -407,60 +367,40 @@ contains
         integer :: iter
         real(dp) :: s, varphi, A_theta, A_phi, dA_theta_ds, dA_phi_ds, &
                     alam, dl_ds, dl_dt, dl_dp, Bctrvr_vartheta, Bctrvr_varphi, Bcovar_r
-        logical :: converged
+        type(vmec_field_t) :: source
+        real(dp) :: Acov(3), hcov(3), Bmod
 
         real(dp) :: vartheta, daiota_ds, deltheta
 
         s = r**2
 
-        if (allocated(current_field)) then
-            call vmec_iota_interpolate_with_field(current_field, s, aiota, daiota_ds)
-        else
-            call vmec_iota_interpolate(s, aiota, daiota_ds)
-        end if
+        call vmec_iota_interpolate(s, aiota, daiota_ds)
 
         vartheta = vartheta_c + aiota*y(1)
         varphi = varphi_c + y(1)
 
-        ! Newton iteration to find field-specific theta from canonical theta
-        if (allocated(current_field)) then
-            theta = vartheta
-            call newton_theta_from_canonical(current_field, s, vartheta, varphi, &
-                                             theta, converged)
-            if (.not. converged) then
-                print *, 'WARNING: Newton iteration failed in rhs_cancoord'
-            end if
-        else
-            theta = vartheta
-            do iter = 1, 100
-                call vmec_lambda_interpolate(s, theta, varphi, alam, dl_dt)
-                deltheta = (vartheta - theta - alam)/(1.0_dp + dl_dt)
-                theta = theta + deltheta
-                if (abs(deltheta) < epserr) exit
-            end do
-        end if
+        theta = vartheta
+        do iter = 1, 100
+            call vmec_lambda_interpolate(s, theta, varphi, alam, dl_dt)
+            deltheta = (vartheta - theta - alam)/(1.0_dp + dl_dt)
+            theta = theta + deltheta
+            if (abs(deltheta) < epserr) exit
+        end do
 
         if (onlytheta) return
 
-        if (allocated(current_field)) then
-            call vmec_field_evaluate_with_field(current_field, s, theta, varphi, &
-                                                A_theta, A_phi, dA_theta_ds, &
-                                                dA_phi_ds, aiota, &
-                                                sqg, alam, dl_ds, dl_dt, dl_dp, &
-                                                Bctrvr_vartheta, Bctrvr_varphi, &
-                                                Bcovar_r, Bcovar_vartheta, &
-                                                Bcovar_varphi)
-        else
+        if (r > 0.0_dp) then
             call vmec_field_evaluate(s, theta, varphi, A_theta, A_phi, &
                                      dA_theta_ds, dA_phi_ds, aiota, &
                                      sqg, alam, dl_ds, dl_dt, dl_dp, Bctrvr_vartheta, &
                                      Bctrvr_varphi, &
                                      Bcovar_r, Bcovar_vartheta, Bcovar_varphi)
+            dy(1) = -2.0_dp*r*(Bcovar_r + daiota_ds*Bcovar_vartheta*y(1))/ &
+                    (aiota*Bcovar_vartheta + Bcovar_varphi)
+        else
+            call source%evaluate_rho([r, theta, varphi], Acov, hcov, Bmod)
+            dy(1) = -hcov(1)/hcov(3)
         end if
-
-        dy(1) = -(Bcovar_r + daiota_ds*Bcovar_vartheta*y(1))/ &
-                (aiota*Bcovar_vartheta + Bcovar_varphi)
-        dy(1) = 2.0_dp*r*dy(1)
 
     end subroutine rhs_cancoord
 
@@ -733,12 +673,7 @@ contains
             r_local = abs(r_local)
         end if
 
-        if (allocated(current_field)) then
-            call vmec_lambda_interpolate_with_field(current_field, r_local, theta, &
-                                                    varphi, alam, dl_dt)
-        else
-            call vmec_lambda_interpolate(r_local, theta, varphi, alam, dl_dt)
-        end if
+        call vmec_lambda_interpolate(r_local, theta, varphi, alam, dl_dt)
 
         vartheta = theta + alam
 
@@ -792,20 +727,11 @@ contains
                     R, Z, alam, dR_ds, dR_dt, dR_dp, dZ_ds, dZ_dt, dZ_dp, dl_ds, &
                     dl_dt, dl_dp
 
-        if (allocated(current_field)) then
-            call vmec_data_interpolate_with_field(current_field, s, theta, varphi, &
-                                                  A_phi, A_theta, dA_phi_ds, &
-                                                  dA_theta_ds, aiota, &
-                                                  R, Z, alam, dR_ds, dR_dt, dR_dp, &
-                                                  dZ_ds, dZ_dt, dZ_dp, &
-                                                  dl_ds, dl_dt, dl_dp)
-        else
-            call vmec_data_interpolate(s, theta, varphi, A_phi, A_theta, &
-                                       dA_phi_ds, dA_theta_ds, aiota, &
-                                       R, Z, alam, dR_ds, dR_dt, dR_dp, dZ_ds, &
-                                       dZ_dt, dZ_dp, &
-                                       dl_ds, dl_dt, dl_dp)
-        end if
+        call vmec_data_interpolate(s, theta, varphi, A_phi, A_theta, &
+                                   dA_phi_ds, dA_theta_ds, aiota, &
+                                   R, Z, alam, dR_ds, dR_dt, dR_dp, dZ_ds, &
+                                   dZ_dt, dZ_dp, &
+                                   dl_ds, dl_dt, dl_dp)
 
         Rcyl = R
         Zcyl = Z

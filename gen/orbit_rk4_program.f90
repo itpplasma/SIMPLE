@@ -92,7 +92,7 @@ contains
                 p%y(5:7) = v(3:5)
                 p%dy(:, 5:7) = dv(:, 3:5)
             else
-                p%dy(1, 2) = real(f%potential_slope, sp)
+                p%dy(1, 2) = 2.0_sp*real(f%potential_slope, sp)*real(z(1), sp)
                 p%dy(:, 3) = dv(:, 1)
                 p%y(5:7) = v(2:4)
                 p%dy(:, 5:7) = dv(:, 2:4)
@@ -207,9 +207,7 @@ contains
         good = .false.
         if (take) then
             flux_radius = kind == BOOZER .or. kind == FLUX
-            ! Albert's radius is a flux with another zero.
-            axis = kind /= ALBERT .and. &
-                   real(s%z(1), sp) < merge(S_AXIS, RHO_AXIS, flux_radius)
+            axis = real(s%z(1), sp) < merge(S_AXIS, RHO_AXIS, flux_radius)
             ! sqrt(s) (cos, sin) of the angle since the start of the step, or (r, theta).
             w0 = s%z(1:2)
             if (axis) then

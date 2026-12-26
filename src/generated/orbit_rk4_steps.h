@@ -2047,7 +2047,8 @@ FG_DEVICE void rk4_start_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const float v_3 = f.mean[2] + sums_3_1;
     const float h_1 = (float)f.inv_h_step[0];
     const float vpar = (float)m.z[3];
-    const float t1 = (float)f.potential_slope + sums_2_2 * h_1 * vpar;
+    const float t1 = 2.0f * ((float)m.z[0] * (float)f.potential_slope) + sums_2_2 * h_1
+        * vpar;
     const float v_2 = f.mean[1] + sums_2_1;
     // add_profiles
     const fg_double first = f.profiles[at_1];
@@ -2095,9 +2096,13 @@ FG_DEVICE void rk4_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
   float rates_3, rates_4, total_1, total_2, total_3, total_4, sums_2_1, sums_3_1;
   float sums_4_1, sums_5_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_1_3;
   float sums_3_3, sums_4_3, sums_2_4, sums_4_4;
-  fg_double z_1, z_2, z_3, z_4;
+  fg_double z_1, z_2, z_3, z_4, w_1, w_2;
   good = false;
   if (take) {
+    w_1 = s.z[0];
+    const bool axis = (float)s.z[0] < 0.2236068f;
+    const fg_double w_2b = axis ? FG_DP(0.0, 0.0f, 0.0f) : s.z[1];
+    w_2 = w_2b;
     rates_1 = s.rates[0];
     rates_2 = s.rates[1];
     rates_3 = s.rates[2];
@@ -2109,47 +2114,81 @@ FG_DEVICE void rk4_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
     total_4 = 0.0f;
     const float step = 0.16666667f * s.dt_sp;
     // locate
-    const int t4 = f.num_points[0] - 2;
-    const int t5 = f.num_points[1] - 2;
-    const int t6 = f.num_points[2] - 2;
+    const int t6 = f.num_points[0] - 2;
+    const int t7 = f.num_points[1] - 2;
+    const int t8 = f.num_points[2] - 2;
     const int row = 5 * f.node_count[0];
     const int corner_3 = f.node_count[1] * row;
-    const float p_dy_1_2b = (float)f.potential_slope;
+    const float t9 = (float)f.potential_slope;
     // evaluate_field
     const float h_1 = (float)f.inv_h_step[0];
     const float h_3 = (float)f.inv_h_step[2];
     const float h_2 = (float)f.inv_h_step[1];
     for (int stage_2 = 1; stage_2 <= 4; ++stage_2) {
-      // rk4_step
+      if (axis) {
+        // rk4_step
+        const float w1 = (float)w_1;
+        const float w2 = (float)w_2;
+        const float growth = rates_1 / sqrt(fmax(w1 * w1 + w2 * w2, 1.0e-16f));
+        rates_1 = w1 * growth - rates_2 * w2;
+        rates_2 = w2 * growth + rates_2 * w1;
+      }
       const bool t1 = stage_2 == 4;
       const float t2 = (stage_2 == 1 || t1) ? 1.0f : 2.0f;
       total_1 = total_1 + rates_1 * t2;
       rates_1 = t1 ? total_1 : rates_1;
       const float t3 = t1 ? step : s.dt_sp * ((stage_2 < 3) ? 0.5f : 1.0f);
-      z_1 = s.z[0] + (fg_double)(rates_1 * t3);
+      w_1 = s.z[0] + (fg_double)(rates_1 * t3);
+      z_1 = w_1;
+      total_2 = total_2 + rates_2 * t2;
+      rates_2 = t1 ? total_2 : rates_2;
+      w_2 = w_2b + (fg_double)(rates_2 * t3);
+      z_2 = w_2;
+      if (axis) {
+        const fg_double z_1b = fmax(w_1 * w_1 + w_2 * w_2,
+            FG_DP(1.0e-16, 1.0e-16f, -1.6862384e-24f));
+        // root_of
+        const float root_2 = sqrt((float)z_1b);
+        const fg_double y_2 = (fg_double)root_2;
+        z_1 = y_2 + (fg_double)((float)(z_1b - y_2 * y_2) * (0.5f / root_2));
+        const float y_3 = (float)w_2;
+        const float x_2 = (float)w_1;
+        // angle_of
+        const float t4 = fabs(y_3);
+        const float t5 = fabs(x_2);
+        const float small = fmin(t5, t4);
+        const float large = fmax(fmax(t5, t4), 1.0e-20f);
+        const bool turned = small > 0.41421357f * large;
+        const float t = (turned ? small - large : small) /
+            (turned ? small + large : large);
+        const float z = t * t;
+        const float angle = t + t * (z * (z * (z * (0.080537446f * z - 0.13877685f) +
+            0.19977711f) - 0.3333295f)) + (turned ? 0.7853982f : 0.0f);
+        const float angleb = (t4 > t5) ? 1.5707964f - angle : angle;
+        const float anglec = (x_2 < 0.0f) ? 3.1415927f - angleb : angleb;
+        z_2 = s.z[1] + (fg_double)((y_3 < 0.0f) ? -anglec : anglec);
+      }
       const fg_double t_2 = f.inv_h_step[0] * (z_1 - f.x_min[0]);
-      const int at_1 = max(0, min(t4, (int)t_2));
+      const int at_1 = max(0, min(t6, (int)t_2));
       const float t_3 = (float)(t_2 - (fg_double)at_1);
       float w_1_1[6];
       float w_2_1[6];
       bspline5_weights_sp(t_3, w_1_1, w_2_1);
-      total_2 = total_2 + rates_2 * t2;
-      rates_2 = t1 ? total_2 : rates_2;
-      z_2 = s.z[1] + (fg_double)(rates_2 * t3);
       const fg_double t_2b = f.inv_h_step[1] * (z_2 -
           FG_DP(6.28318530717958, 6.2831855f, -1.7484557e-7f) *
           floor(FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * z_2) - f.x_min[1]);
-      const int at_2 = max(0, min(t5, (int)t_2b));
+      const int at_2 = max(0, min(t7, (int)t_2b));
       const float t_4 = (float)(t_2b - (fg_double)at_2);
       float w_1_2[6];
       float w_2_2[6];
       bspline5_weights_sp(t_4, w_1_2, w_2_2);
+      // rk4_step
       total_3 = total_3 + rates_3 * t2;
       rates_3 = t1 ? total_3 : rates_3;
       z_3 = s.z[2] + (fg_double)(rates_3 * t3);
       const fg_double t_2c = f.inv_h_step[2] * (z_3 - f.phi_period *
           floor(f.inv_phi_period * z_3) - f.x_min[2]);
-      const int at_3 = max(0, min(t6, (int)t_2c));
+      const int at_3 = max(0, min(t8, (int)t_2c));
       const float t_5 = (float)(t_2c - (fg_double)at_3);
       float w_1_3[6];
       float w_2_3[6];
@@ -2198,18 +2237,19 @@ FG_DEVICE void rk4_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
       total_4 = total_4 + rates_4 * t2;
       rates_4 = t1 ? total_4 : rates_4;
       p_y_6 = f.mean[2] + sums_3_1;
+      p_dy_1_2 = 2.0f * ((float)z_1 * t9);
       p_dy_1_5 = sums_2_2 * h_1;
       z_4 = s.z[3] + (fg_double)(rates_4 * t3);
       p_pph = (float)z_4;
       p_y_5 = f.mean[1] + sums_2_1;
       // add_profiles
       const fg_double first = f.profiles[at_1];
-      const float t8 = w_2_1[1] * (float)(f.profiles[at_1 + 1] - first) + w_2_1[2] *
+      const float t11 = w_2_1[1] * (float)(f.profiles[at_1 + 1] - first) + w_2_1[2] *
           (float)(f.profiles[at_1 + 2] - first) + w_2_1[3] *
           (float)(f.profiles[at_1 + 3] - first);
-      const float t9 = h_1 * (t8 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
+      const float t12 = h_1 * (t11 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
           w_2_1[5] * (float)(f.profiles[at_1 + 5] - first));
-      p_dy_1_3 = sums_1_2 * h_1 + t9;
+      p_dy_1_3 = sums_1_2 * h_1 + t12;
       // evaluate_field
       p_dy_1_6 = sums_3_2 * h_1;
       p_dy_3_7 = sums_4_4 * h_3;
@@ -2220,21 +2260,20 @@ FG_DEVICE void rk4_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
       p_dy_1_7 = sums_4_2 * h_1;
       if (stage_2 < 4) {
         // explicit_covariant_rates
-        const float t7 = p_dy_1_2b + p_dy_1_5 * p_pph;
-        const float t10 = p_dy_1_3 + p_dy_1_6 * p_pph;
-        const float t11 = 1.0f / (p_y_6 * t7 - p_y_5 * t10);
-        const float t12 = p_dy_2_3 + p_pph * (p_dy_2_6 - p_dy_3_5);
-        rates_1 = t11 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + p_pph * t12);
-        rates_2 = t11 * (s.mu_sp * (p_y_6 * p_dy_1_7) - p_pph * t10);
-        rates_3 = t11 * (p_pph * t7 - s.mu_sp * (p_y_5 * p_dy_1_7));
-        rates_4 = -(p_dy_1_7 * t12 - p_dy_2_7 * t10 + p_dy_3_7 * t7) * (s.mu_sp * t11);
+        const float t10 = p_dy_1_2 + p_dy_1_5 * p_pph;
+        const float t13 = p_dy_1_3 + p_dy_1_6 * p_pph;
+        const float t14 = 1.0f / (p_y_6 * t10 - p_y_5 * t13);
+        const float t15 = p_dy_2_3 + p_pph * (p_dy_2_6 - p_dy_3_5);
+        rates_1 = t14 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + p_pph * t15);
+        rates_2 = t14 * (s.mu_sp * (p_y_6 * p_dy_1_7) - p_pph * t13);
+        rates_3 = t14 * (p_pph * t10 - s.mu_sp * (p_y_5 * p_dy_1_7));
+        rates_4 = -(p_dy_1_7 * t15 - p_dy_2_7 * t13 + p_dy_3_7 * t10) * (s.mu_sp * t14);
       }
       p_y_4 = 0.0f;
       p_y_7 = f.mean[3] + sums_4_1;
+      // rk4_step
       p_dy_2_1 = 0.0f;
       p_dy_3_1 = 0.0f;
-      p_dy_1_2 = p_dy_1_2b;
-      // rk4_step
       p_dy_3_2 = 0.0f;
       p_dy_2_4 = 0.0f;
       p_dy_3_4 = 0.0f;
@@ -2249,21 +2288,21 @@ FG_DEVICE void rk4_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
     s.z[2] = z_3;
     // settle
     const float restored = 2.0f * (s.energy - s.mu_sp * p_y_7);
-    const float t13 = fabs(p_pph);
-    const float t14 = sqrt(fmax(restored, 0.0f));
+    const float t16 = fabs(p_pph);
+    const float t17 = sqrt(fmax(restored, 0.0f));
     const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * s.energy) ? 0.0f :
-        ((p_pph < 0.0f) ? t13 - t14 : t14 - t13);
+        ((p_pph < 0.0f) ? t16 - t17 : t17 - t16);
     s.z[3] = z_4 + (fg_double)change;
     const float vpar = p_pph + change;
     // explicit_covariant_rates
-    const float t15 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
-    const float t16 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
-    const float t17 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
-    const float t18 = 1.0f / (p_y_4 * t15 + p_y_5 * t16 + p_y_6 * t17);
-    s.rates[0] = t18 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t15);
-    s.rates[1] = t18 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t16);
-    s.rates[2] = t18 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t17);
-    s.rates[3] = -(p_dy_1_7 * t15 + p_dy_2_7 * t16 + p_dy_3_7 * t17) * (s.mu_sp * t18);
+    const float t18 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
+    const float t19 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
+    const float t20 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
+    const float t21 = 1.0f / (p_y_4 * t18 + p_y_5 * t19 + p_y_6 * t20);
+    s.rates[0] = t21 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t18);
+    s.rates[1] = t21 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t19);
+    s.rates[2] = t21 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t20);
+    s.rates[3] = -(p_dy_1_7 * t18 + p_dy_2_7 * t19 + p_dy_3_7 * t20) * (s.mu_sp * t21);
     s.vpar = vpar;
     // rk4_step
     s.hph = 1.0f;
@@ -2366,7 +2405,8 @@ FG_DEVICE void rk4_kick_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const float v_3 = f.mean[2] + sums_3_1;
     const float h_1 = (float)f.inv_h_step[0];
     const float vpar = (float)s_z_4;
-    const float t2 = (float)f.potential_slope + sums_2_2 * h_1 * vpar;
+    const float t2 = 2.0f * ((float)s.z[0] * (float)f.potential_slope) + sums_2_2 * h_1
+        * vpar;
     const float v_2 = f.mean[1] + sums_2_1;
     // add_profiles
     const fg_double first = f.profiles[at_1];

@@ -111,11 +111,8 @@ program test_sympl_testfield
     use simple_main, only: classify_orbit_exit, init_field, locate_linear_lcfs, &
                            locate_validated_lcfs, macrostep, &
                      recovery_state_has_valid_phase_space, recovery_state_is_physical, &
-                           rk_recovery_state_t, validate_rk_state, &
-                           validate_rk_step_or_reference_boundary, &
-                           activate_rk_recovery, should_resume_symplectic, &
-                           normalized_flux_from_reference_radial, &
-                           should_classify_numerically_confined
+                           validate_rk_state, &
+                           validate_rk_step_or_reference_boundary
     use simple, only: tracer_t, init_sympl, reseed_sympl, ORBIT_FO_LOSS, &
                       ORBIT_FO_NUMERICAL
     use params, only: isw_field_type, field_input, coord_input, integmode, &
@@ -180,10 +177,7 @@ program test_sympl_testfield
     call test_failed_step_preserves_state
     call test_collision_failure_propagation
     call test_wrong_energy_symplectic_endpoint
-    call test_rk_recovery_regions
-    call test_recovery_backoff_after_probe
     call test_exit_classification
-    call test_numerically_confined_classification
     call test_fo_lcfs_location
     call test_validated_rk_lcfs_location
     call test_rk_state_validation
@@ -265,7 +259,6 @@ contains
         integer(int64) :: kt
         integer :: hold_streak, step_error
         logical :: numerical_hold
-        type(rk_recovery_state_t) :: recovery
 
         swcoll = .false.
         orbit_model = ORBIT_GC
@@ -274,10 +267,7 @@ contains
         kt = 0_int64
         symplectic_newton_warning_mode = .false.
 
-        recovery = rk_recovery_state_t(failures=1, symplectic_steps=1)
-        call macrostep(norb, z, kt, step_error, 1, rk_recovery=recovery)
-        if (recovery%symplectic_steps /= 0 .or. recovery%failures /= 1) &
-            error stop 'failed symplectic attempt preserved a provisional success'
+        call macrostep(norb, z, kt, step_error, 1)
 
         if (step_error /= 1) error stop 'failed step status was not preserved'
         if (kt /= 0_int64) error stop 'failed step advanced the time index'
@@ -288,11 +278,7 @@ contains
         z = initial_state
         x_previous = 0.0_dp
         kt = 0_int64
-        recovery = rk_recovery_state_t(failures=1, symplectic_steps=1)
-        call macrostep(norb, z, kt, step_error, 1, ipart=1, x_prev_m=x_previous, &
-                       rk_recovery=recovery)
-        if (recovery%symplectic_steps /= 0 .or. recovery%failures /= 1) &
-            error stop 'failed wall attempt preserved a provisional success'
+        call macrostep(norb, z, kt, step_error, 1, ipart=1, x_prev_m=x_previous)
         if (step_error /= 1) error stop 'wall path lost failed step status'
         if (kt /= 0_int64) error stop 'failed wall path advanced the time index'
         if (any(z /= initial_state)) then
@@ -303,21 +289,18 @@ contains
         kt = 0_int64
         hold_streak = 0
         symplectic_newton_warning_mode = .true.
-        recovery = rk_recovery_state_t(failures=1, symplectic_steps=1)
         call macrostep(norb, z, kt, step_error, 1, hold_streak=hold_streak, &
-                       numerical_hold_any=numerical_hold, rk_recovery=recovery)
+                       numerical_hold_any=numerical_hold)
         if (step_error /= 0) error stop 'isolated warning failure stopped orbit'
         if (kt /= 1_int64) error stop 'isolated warning hold lost its interval'
         if (.not. numerical_hold .or. hold_streak /= 1) &
             error stop 'isolated warning hold was not reported'
-        if (recovery%symplectic_steps /= 0 .or. recovery%failures /= 1) &
-            error stop 'unresolved hold preserved a provisional success'
         if (any(z /= initial_state)) then
             error stop 'isolated warning hold changed the last accepted state'
         end if
 
         call macrostep(norb, z, kt, step_error, 1, hold_streak=hold_streak, &
-                       numerical_hold_any=numerical_hold, rk_recovery=recovery)
+                       numerical_hold_any=numerical_hold)
         if (step_error == 0) error stop 'repeated warning failure was hidden'
         if (kt /= 1_int64) error stop 'repeated failure consumed another interval'
         if (numerical_hold .or. hold_streak /= 1) &
@@ -330,23 +313,18 @@ contains
         x_previous = 0.0_dp
         kt = 0_int64
         hold_streak = 0
-        recovery = rk_recovery_state_t(failures=1, symplectic_steps=1)
         call macrostep(norb, z, kt, step_error, 1, ipart=1, x_prev_m=x_previous, &
-                       hold_streak=hold_streak, numerical_hold_any=numerical_hold, &
-                       rk_recovery=recovery)
+                       hold_streak=hold_streak, numerical_hold_any=numerical_hold)
         if (step_error /= 0) error stop 'isolated wall warning stopped orbit'
         if (kt /= 1_int64) error stop 'isolated wall hold lost its interval'
         if (.not. numerical_hold .or. hold_streak /= 1) &
             error stop 'isolated wall hold was not reported'
-        if (recovery%symplectic_steps /= 0 .or. recovery%failures /= 1) &
-            error stop 'unresolved wall hold preserved a provisional success'
         if (any(z /= initial_state)) then
             error stop 'isolated wall hold changed the last accepted state'
         end if
 
         call macrostep(norb, z, kt, step_error, 1, ipart=1, x_prev_m=x_previous, &
-                       hold_streak=hold_streak, numerical_hold_any=numerical_hold, &
-                       rk_recovery=recovery)
+                       hold_streak=hold_streak, numerical_hold_any=numerical_hold)
         if (step_error == 0) error stop 'repeated wall failure was hidden'
         if (kt /= 1_int64) error stop 'repeated wall failure consumed another interval'
         if (numerical_hold .or. hold_streak /= 1) &
@@ -369,7 +347,6 @@ contains
                                          SYMPLECTIC_STEP_EVENT_NOT_CONVERGED
         use params, only: dtaumin, wall_query_rho_lcfs
         type(tracer_t) :: local_orbit
-        type(rk_recovery_state_t) :: recovery
         class(coordinate_system_t), allocatable :: saved_ref_coords
         type(symplectic_integrator_t) :: saved_si
         type(field_can_t) :: saved_field
@@ -423,16 +400,13 @@ contains
                 x_previous = [1.0_dp, 2.0_dp, 3.0_dp]
                 kt = 7_int64
                 hold_streak = 0
-                recovery = rk_recovery_state_t(failures=1, symplectic_steps=1)
                 if (wall_path == 0) then
                     call macrostep(local_orbit, z, kt, step_error, 1, ipart=1, &
-                           hold_streak=hold_streak, numerical_hold_any=numerical_hold, &
-                                   rk_recovery=recovery)
+                             hold_streak=hold_streak, numerical_hold_any=numerical_hold)
                 else
                     call macrostep(local_orbit, z, kt, &
                  step_error, 1, ipart=1, x_prev_m=x_previous, hold_streak=hold_streak, &
-                                   numerical_hold_any=numerical_hold, &
-                                   rk_recovery=recovery)
+                                   numerical_hold_any=numerical_hold)
                 end if
                 if (successful_drift_calls /= 1) &
                     error stop 'Collision caller fixture did not complete its drift'
@@ -445,8 +419,6 @@ contains
                     error stop 'Collision failure committed drift or elapsed time'
                 if (hold_streak /= 0 .or. numerical_hold) &
                     error stop 'Collision failure was consumed as warning hold'
-                if (recovery%symplectic_steps /= 0 .or. recovery%failures /= 1) &
-                    error stop 'Collision rejection lost provisional-probe history'
                 if (any(local_orbit%si%z /= saved_si%z) .or. &
                     local_orbit%si%pabs /= saved_si%pabs .or. &
                     local_orbit%f%H /= saved_field%H .or. &
@@ -495,10 +467,8 @@ contains
         symplectic_newton_warning_mode = .false.
         orbit_model = ORBIT_GC
         integmode = 3
-        do excessive = 0, 4
-            ! The equations of a midpoint step have several solutions next to the axis,
-            ! so the smaller jump is one to reject there.
-            rejected = excessive == 1 .or. excessive == 4
+        do excessive = 0, 3
+            rejected = excessive == 1
             injected_stale_cache = excessive == 3
             radial_electric_potential_slope = 0.0_dp
             if (excessive == 2) radial_electric_potential_slope = -1.0_dp
@@ -511,7 +481,6 @@ contains
                 swcoll = collisions == 1
                 ! A collision can change both momentum and pitch before this push.
                 initial = [0.2_dp, 1.0_dp, 0.2_dp, 1.0_dp, 0.25_dp]
-                if (excessive == 4) initial(1) = 0.05_dp
                 do endpoint = 0, 1
                     ! Bounded boundary states return before another collision kick.
                     if (.not. rejected .and. excessive /= 3 .and. endpoint == 0) cycle
@@ -596,151 +565,6 @@ contains
         call move_alloc(saved_ref_coords, ref_coords)
     end subroutine test_wrong_energy_symplectic_endpoint
 
-    subroutine test_rk_recovery_regions
-        type(rk_recovery_state_t) :: recovery
-        real(dp) :: z(5)
-
-        z = [0.005_dp, 0.0_dp, 0.0_dp, 1.0_dp, 0.0_dp]
-        call activate_rk_recovery(recovery, z, 1.0_dp)
-        if (.not. recovery%active) error stop 'near-axis RK recovery did not start'
-        if (.not. recovery%has_momentum_reference) then
-            error stop 'RK recovery did not retain its momentum reference'
-        end if
-        if (recovery%momentum_reference /= 1.0_dp) then
-            error stop 'RK recovery changed its momentum reference'
-        end if
-        recovery%safe_steps = 255
-        z(1) = 0.12_dp
-        if (should_resume_symplectic(recovery, z)) then
-            error stop 'near-axis recovery resumed inside its hysteresis band'
-        end if
-        recovery%safe_steps = 256
-        if (.not. should_resume_symplectic(recovery, z)) then
-            error stop 'near-axis recovery did not resume after a safe streak'
-        end if
-
-        recovery = rk_recovery_state_t()
-        z(1) = 0.5_dp
-        call activate_rk_recovery(recovery, z, 1.0_dp)
-        recovery%safe_steps = 255
-        if (should_resume_symplectic(recovery, z)) then
-            error stop 'generic recovery ignored its first cooldown'
-        end if
-        recovery%safe_steps = 256
-        if (.not. should_resume_symplectic(recovery, z)) then
-            error stop 'generic recovery did not probe after its cooldown'
-        end if
-        call activate_rk_recovery(recovery, z, 1.0_dp)
-        recovery%safe_steps = 511
-        if (should_resume_symplectic(recovery, z)) then
-            error stop 'repeated generic recovery did not back off'
-        end if
-        recovery%safe_steps = 512
-        if (.not. should_resume_symplectic(recovery, z)) then
-            error stop 'backed-off generic recovery never resumed probing'
-        end if
-
-        recovery = rk_recovery_state_t()
-        z(1) = 0.995_dp
-        call activate_rk_recovery(recovery, z, 1.0_dp)
-        recovery%safe_steps = 256
-        z(1) = 0.99_dp
-        if (should_resume_symplectic(recovery, z)) then
-            error stop 'edge recovery resumed before moving safely inward'
-        end if
-        z(1) = 0.98_dp
-        if (.not. should_resume_symplectic(recovery, z)) then
-            error stop 'edge recovery did not resume after moving inward'
-        end if
-    end subroutine test_rk_recovery_regions
-
-    subroutine test_recovery_backoff_after_probe
-        use parmot_mod, only: ro0
-        use reference_coordinates, only: ref_coords
-        use libneo_coordinates, only: coordinate_system_t
-        use cartesian_coordinates, only: cartesian_coordinate_system_t
-        use params, only: wall_query_rho_lcfs
-        type(tracer_t) :: local_orbit
-        type(rk_recovery_state_t) :: recovery
-        class(coordinate_system_t), allocatable :: saved_ref_coords
-        real(dp), parameter :: initial(5) = [0.5_dp, 1.0_dp, 0.2_dp, &
-                                             1.0_dp, 0.0_dp]
-        real(dp) :: z(5), x_previous(3), saved_ro0, saved_wall_gate
-        integer(int64) :: kt
-        integer :: wall_path, step_error, step
-
-        saved_ro0 = ro0
-        ro0 = 1.0_dp
-        saved_wall_gate = wall_query_rho_lcfs
-        wall_query_rho_lcfs = huge(1.0_dp)
-        call move_alloc(ref_coords, saved_ref_coords)
-        allocate (cartesian_coordinate_system_t :: ref_coords)
-        swcoll = .false.
-        orbit_model = ORBIT_GC
-        integmode = 3
-        injected_radial_drift = 0.0_dp
-        do wall_path = 0, 1
-            local_orbit = norb
-            z = initial
-            call init_sympl(local_orbit%si, local_orbit%f, z, &
-                            1.0e-3_dp, 1.0e-3_dp, 1.0e-12_dp, 3)
-            orbit_timestep_sympl => successful_drift_step
-            call activate_rk_recovery(recovery, z, 1.0_dp)
-            recovery%active = .false.
-            recovery%safe_steps = 256
-            kt = 0_int64
-            x_previous = 0.0_dp
-            if (wall_path == 0) then
-                call macrostep(local_orbit, z, kt, step_error, 1, &
-                               rk_recovery=recovery)
-            else
-                call macrostep(local_orbit, z, kt, &
-                               step_error, 1, ipart=1, x_prev_m=x_previous, &
-                               rk_recovery=recovery)
-            end if
-            if (step_error /= 0 .or. kt /= 1_int64) &
-                error stop 'successful recovery probe did not advance'
-            if (recovery%has_momentum_reference) &
-                error stop 'successful probe retained stale recovery momentum'
-            if (recovery%failures /= 1) &
-                error stop 'first successful probe erased recovery backoff'
-            call activate_rk_recovery(recovery, z, 1.0_dp)
-            recovery%safe_steps = 511
-            if (should_resume_symplectic(recovery, z)) &
-                error stop 'brief successful probe erased recovery backoff'
-            recovery%safe_steps = 512
-            if (.not. should_resume_symplectic(recovery, z)) &
-                error stop 'brief successful probe prevented later resumption'
-            recovery%active = .false.
-            do step = 1, 2
-                if (wall_path == 0) then
-                    call macrostep(local_orbit, z, kt, step_error, 1, &
-                                   rk_recovery=recovery)
-                else
-                    call macrostep(local_orbit, z, kt, &
-                                   step_error, 1, ipart=1, x_prev_m=x_previous, &
-                                   rk_recovery=recovery)
-                end if
-                if (step_error /= 0) &
-                    error stop 'stable symplectic recovery probe failed'
-                if (step == 1 .and. recovery%failures /= 2) &
-                    error stop 'first accepted continuation erased recovery backoff'
-                if (step == 2 .and. recovery%failures /= 0) &
-                    error stop 'second accepted continuation retained old backoff'
-            end do
-            call activate_rk_recovery(recovery, z, 1.0_dp)
-            recovery%safe_steps = 256
-            if (.not. should_resume_symplectic(recovery, z)) &
-                error stop 'stable symplectic streak retained old backoff'
-            recovery = rk_recovery_state_t()
-        end do
-        injected_radial_drift = 0.01_dp
-        wall_query_rho_lcfs = saved_wall_gate
-        deallocate (ref_coords)
-        call move_alloc(saved_ref_coords, ref_coords)
-        ro0 = saved_ro0
-    end subroutine test_recovery_backoff_after_probe
-
     subroutine test_recovery_preserves_magnetic_moment
         use parmot_mod, only: ro0, rmu
         use reference_coordinates, only: ref_coords
@@ -749,12 +573,11 @@ contains
         use params, only: dtaumin, relerr, wall_query_rho_lcfs
         use simple_main, only: to_standard_z_coordinates
         type(tracer_t) :: local_orbit
-        type(rk_recovery_state_t) :: recovery
         class(coordinate_system_t), allocatable :: saved_ref_coords
         real(dp) :: initial(5), z(5), x_previous(3), initial_mu
         real(dp) :: saved_ro0, saved_rmu, saved_dt, saved_tol, saved_wall_gate
         integer(int64) :: kt
-        integer :: wall_path, resume, step_error, ipitch
+        integer :: wall_path, step_error, ipitch
         logical :: shell_holds_mu
         ! At pitch 0.05 the 0.4% momentum excess gives p^2*(1-pitch^2) > 1:
         ! no pitch on the reference shell keeps mu, so recovery must keep
@@ -779,56 +602,41 @@ contains
         symplectic_newton_warning_mode = .true.
         do ipitch = 1, 2
             shell_holds_mu = ipitch == 1
-            do resume = 0, 1
-                do wall_path = 0, 1
-                    local_orbit = norb
-                    initial = [0.2_dp, 1.0_dp, 0.2_dp, 1.004_dp, pitches(ipitch)]
-                    call init_sympl(local_orbit%si, local_orbit%f, initial, &
-                                    dtaumin, dtaumin, relerr, integmode)
-                    initial_mu = local_orbit%f%mu
-                    ! An accepted endpoint can differ from the fixed reference by 0.4%.
-                    local_orbit%si%pabs = 1.0_dp
-                    recovery = rk_recovery_state_t()
-                    if (resume == 0) then
-                        ! Euler caches need not describe the carried canonical endpoint.
-                        local_orbit%f%vpar = 1.01_dp*local_orbit%f%vpar
-                        call to_standard_z_coordinates(local_orbit, z)
-                        orbit_timestep_sympl => fail_symplectic_step
-                    else
-                        z = initial
-                        call activate_rk_recovery(recovery, z, 1.0_dp)
-                        recovery%safe_steps = 255
-                    end if
-                    kt = 0_int64
-                    x_previous = z(1:3)
-                    if (wall_path == 0) then
-                        call macrostep(local_orbit, z, kt, step_error, 1, &
-                                       rk_recovery=recovery)
-                    else
-                        call macrostep(local_orbit, z, kt, step_error, 1, &
-                                       ipart=1, x_prev_m=x_previous, &
-                                       rk_recovery=recovery)
-                    end if
-                    if (step_error /= 0 .or. kt /= 1_int64) &
-                        error stop 'Magnetic-moment recovery fixture did not advance'
-                    if (abs(local_orbit%f%mu/initial_mu - 1.0_dp) > 1.0e-9_dp) &
-                        error stop 'Collisionless recovery changed magnetic moment'
-                    if (.not. shell_holds_mu) then
-                        if (.not. recovery%active) &
-                            error stop 'Recovery resumed on a shell that cannot hold mu'
-                        if (abs(z(4) - 1.0_dp) > 0.005_dp) &
-                            error stop 'Kept recovery state left the momentum band'
-                        cycle
-                    end if
-                    if (recovery%active .neqv. (resume == 0)) &
-                        error stop 'Magnetic-moment fixture missed recovery transition'
-                    if (local_orbit%si%pabs /= 1.0_dp) &
+            do wall_path = 0, 1
+                local_orbit = norb
+                initial = [0.2_dp, 1.0_dp, 0.2_dp, 1.004_dp, pitches(ipitch)]
+                call init_sympl(local_orbit%si, local_orbit%f, initial, &
+                                dtaumin, dtaumin, relerr, integmode)
+                initial_mu = local_orbit%f%mu
+                ! An accepted endpoint can differ from the fixed reference by 0.4%.
+                local_orbit%si%pabs = 1.0_dp
+                ! Euler caches need not describe the carried canonical endpoint.
+                local_orbit%f%vpar = 1.01_dp*local_orbit%f%vpar
+                call to_standard_z_coordinates(local_orbit, z)
+                orbit_timestep_sympl => fail_symplectic_step
+                kt = 0_int64
+                x_previous = z(1:3)
+                if (wall_path == 0) then
+                    call macrostep(local_orbit, z, kt, step_error, 1)
+                else
+                    call macrostep(local_orbit, z, kt, step_error, 1, &
+                                   ipart=1, x_prev_m=x_previous)
+                end if
+                if (step_error /= 0 .or. kt /= 1_int64) &
+                    error stop 'Magnetic-moment recovery fixture did not advance'
+                if (abs(local_orbit%f%mu/initial_mu - 1.0_dp) > 1.0e-9_dp) &
+                    error stop 'Collisionless recovery changed magnetic moment'
+                if (.not. shell_holds_mu) then
+                    if (abs(z(4) - 1.0_dp) > 0.005_dp) &
+                        error stop 'Kept recovery state left the momentum band'
+                    cycle
+                end if
+                if (local_orbit%si%pabs /= 1.0_dp) &
                  error stop 'Invariant-preserving recovery ratcheted momentum reference'
-                    ! Seeding with the decoded 1.004 random-walks energy over many
-                    ! recoveries (#639); the reference momentum is the invariant.
-                    if (abs(z(4) - 1.0_dp) > 1.0e-9_dp) &
+                ! Seeding with the decoded 1.004 random-walks energy over many
+                ! recoveries (#639); the reference momentum is the invariant.
+                if (abs(z(4) - 1.0_dp) > 1.0e-9_dp) &
                 error stop 'Recovery kept the decoded instead of the reference momentum'
-                end do
             end do
         end do
         deallocate (ref_coords)
@@ -931,62 +739,6 @@ contains
             error stop 'classifier mode promoted an RK fault to a physical loss'
         end if
     end subroutine test_exit_classification
-
-    subroutine test_numerically_confined_classification
-        use libneo_coordinates, only: RHO_TOR, PSI_TOR_NORM
-        if (abs(normalized_flux_from_reference_radial(0.1_dp, RHO_TOR, 1.0_dp) - &
-                0.01_dp) > epsilon(1.0_dp)) then
-            error stop 'chartmap rho was not converted to normalized flux s'
-        end if
-        if (normalized_flux_from_reference_radial(0.1_dp, 0, 1.0_dp) /= 0.1_dp) then
-            error stop 'VMEC normalized flux s was incorrectly rescaled'
-        end if
-        ! A psi_tor_norm chart radius is s itself, so s = 0.05 is outside
-        ! the s < 0.01 core; squaring it would give 0.0025.
-        if (normalized_flux_from_reference_radial(0.05_dp, PSI_TOR_NORM, &
-                                                  1.0_dp) /= 0.05_dp) then
-            error stop 'psi_tor_norm chart radius was squared'
-        end if
-        ! Extended charts scale rho = rho_lcfs*sqrt(s): rho = 0.09 at
-        ! rho_lcfs = 0.8 is s = 0.0127, outside the core, not rho^2 = 0.0081.
-        if (abs(normalized_flux_from_reference_radial(0.09_dp, RHO_TOR, 0.8_dp) - &
-                (0.09_dp/0.8_dp)**2) > epsilon(1.0_dp)) then
-            error stop 'extended chartmap rho was not scaled by rho_lcfs'
-        end if
-        if (.not. should_classify_numerically_confined( &
-            ORBIT_EXIT_NUMERICAL_MAXITER, ORBIT_GC, 1, .true., .false., &
-            .true., 0.0099_dp)) then
-            error stop 'eligible core recovery failure was not classified confined'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_MAXITER, &
-                                    ORBIT_GC, 1, .true., .false., .true., 0.01_dp)) then
-            error stop 'axis fallback included its outer radial boundary'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_MAXITER, &
-                                     ORBIT_GC, 1, .true., .true., .true., 0.01_dp)) then
-            error stop 'collisional marker was classified numerically confined'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_MAXITER, &
-                                   ORBIT_GC, 1, .false., .false., .true., 0.01_dp)) then
-            error stop 'strict-mode marker was classified numerically confined'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_MAXITER, &
-                                   ORBIT_GC, 1, .true., .false., .false., 0.01_dp)) then
-            error stop 'failure without exhausted recovery was classified confined'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_MAXITER, &
-                            ORBIT_FULL_ORBIT, 1, .true., .false., .true., 0.01_dp)) then
-            error stop 'full-orbit marker was classified numerically confined'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_MAXITER, &
-                                    ORBIT_GC, 0, .true., .false., .true., 0.01_dp)) then
-            error stop 'non-symplectic marker was classified numerically confined'
-        end if
-        if (should_classify_numerically_confined(ORBIT_EXIT_NUMERICAL_DOMAIN, &
-                                    ORBIT_GC, 1, .true., .false., .true., 0.01_dp)) then
-            error stop 'domain failure was classified numerically confined'
-        end if
-    end subroutine test_numerically_confined_classification
 
     subroutine test_fo_lcfs_location
         real(dp), parameter :: z_before(5) = [0.9_dp, 6.2_dp, 3.0_dp, 1.0_dp, &
@@ -1188,7 +940,7 @@ contains
 
     ! A reference-boundary event during RK recovery reports its radial residual
     ! in the reference radius on the wall path as on the plain one (#740). The
-    ! Albert radius A_theta/A_norm is not constant on s = 1. Runs last because
+    ! Albert radius sqrt(A_theta/A_norm) is not constant on s = 1. Runs last because
     ! it replaces the TEST field.
     subroutine test_albert_wall_boundary_residual
         use magfie_sub, only: ALBERT
@@ -1198,7 +950,6 @@ contains
                           canonical_grid_nphi, canonical_ode_relerr
         use field_can_mod, only: ref_to_integ
         type(tracer_t) :: albert_orbit, local_orbit
-        type(rk_recovery_state_t) :: recovery
         real(dp) :: z0(5), z(5), z_event(5), x_previous(3), residual(0:1)
         integer(int64) :: kt
         integer :: wall_path, step_error, icase, events
@@ -1231,17 +982,15 @@ contains
                 local_orbit = albert_orbit
                 call init_sympl(local_orbit%si, local_orbit%f, z0, dtaumin, &
                                 dtaumin, relerr, integmode)
-                recovery = rk_recovery_state_t()
-                call activate_rk_recovery(recovery, z0, 1.0_dp)
+                orbit_timestep_sympl => fail_symplectic_step
                 z = z0
                 kt = 0_int64
                 x_previous = z(1:3)
                 if (wall_path == 0) then
-                    call macrostep(local_orbit, z, kt, step_error, 1, &
-                                   rk_recovery=recovery)
+                    call macrostep(local_orbit, z, kt, step_error, 1)
                 else
                     call macrostep(local_orbit, z, kt, step_error, 1, &
-                                   ipart=1, x_prev_m=x_previous, rk_recovery=recovery)
+                                   ipart=1, x_prev_m=x_previous)
                 end if
                 if (step_error /= SYMPLECTIC_STEP_BOUNDARY) exit
                 residual(wall_path) = local_orbit%si%last_event_radial_residual
@@ -1279,7 +1028,7 @@ contains
         class(coordinate_system_t), allocatable :: saved_ref_coords
         real(dp) :: z_start(5), z_end(5), z_event(5), z(5), event_fraction
         real(dp) :: saved_ro0, saved_wall_gate, saved_dtaumin, saved_relerr
-        integer :: component, endpoint, warning, wall_path, path, mode
+        integer :: component, endpoint, warning, wall_path
         integer :: step_error, saved_integmode
         logical :: found, numerical_hold, saved_warning_mode
 
@@ -1352,7 +1101,7 @@ contains
                                         1.0e-3_dp, 1.0e-3_dp, 1.0e-12_dp, 1)
                         z = initial
                         call run_nan_macrostep(local_orbit, z, wall_path, &
-                                               .false., step_error, numerical_hold)
+                                               step_error, numerical_hold)
                         call require_not_lost(step_error, 1, &
                                               'non-finite symplectic step was lost')
                         if (.not. all(is_finite(z))) &
@@ -1362,27 +1111,24 @@ contains
             end do
         end do
 
-        ! Adaptive RK (integmode=0) and active RK recovery, entered with a
-        ! non-finite state beyond the chamber flag z(1) >= 1.
-        do path = 0, 1
-            mode = path
-            integmode = mode
-            do component = 2, 5
-                do warning = 0, 1
-                    symplectic_newton_warning_mode = warning == 1
-                    do wall_path = 0, 1
-                        local_orbit = norb
-                        call init_sympl(local_orbit%si, local_orbit%f, initial, &
-                                        1.0e-3_dp, 1.0e-3_dp, 1.0e-12_dp, 1)
-                        z = [1.5_dp, 0.2_dp, 0.3_dp, 1.0_dp, 0.1_dp]
-                        z(component) = quiet_nan()
-                        call run_nan_macrostep(local_orbit, z, wall_path, &
-                                               path == 1, step_error, numerical_hold)
-                        call require_not_lost(step_error, mode, &
-                                              'non-finite RK state became a loss')
-                        if (step_error == 0 .and. .not. numerical_hold) &
-                            error stop 'non-finite RK state was accepted as a step'
-                    end do
+        ! Adaptive RK (integmode=0), entered with a non-finite state beyond the
+        ! chamber flag z(1) >= 1.
+        integmode = 0
+        do component = 2, 5
+            do warning = 0, 1
+                symplectic_newton_warning_mode = warning == 1
+                do wall_path = 0, 1
+                    local_orbit = norb
+                    call init_sympl(local_orbit%si, local_orbit%f, initial, &
+                                    1.0e-3_dp, 1.0e-3_dp, 1.0e-12_dp, 1)
+                    z = [1.5_dp, 0.2_dp, 0.3_dp, 1.0_dp, 0.1_dp]
+                    z(component) = quiet_nan()
+                    call run_nan_macrostep(local_orbit, z, wall_path, &
+                                           step_error, numerical_hold)
+                    call require_not_lost(step_error, 0, &
+                                          'non-finite RK state became a loss')
+                    if (step_error == 0 .and. .not. numerical_hold) &
+                        error stop 'non-finite RK state was accepted as a step'
                 end do
             end do
         end do
@@ -1400,36 +1146,25 @@ contains
 
     end subroutine test_nan_state_is_never_a_loss
 
-    subroutine run_nan_macrostep(orbit, state, wall_path, recovery_active, &
-                                 step_error, numerical_hold)
+    subroutine run_nan_macrostep(orbit, state, wall_path, step_error, numerical_hold)
         type(tracer_t), intent(inout) :: orbit
         real(dp), intent(inout) :: state(5)
         integer, intent(in) :: wall_path
-        logical, intent(in) :: recovery_active
         integer, intent(out) :: step_error
         logical, intent(out) :: numerical_hold
-        type(rk_recovery_state_t) :: recovery
         real(dp) :: x_previous(3), exit_step
         integer(int64) :: kt
         integer :: hold_streak
 
-        recovery = rk_recovery_state_t()
-        if (recovery_active) then
-            recovery = rk_recovery_state_t(active=.true., &
-                                           has_momentum_reference=.true., &
-                                           momentum_reference=1.0_dp)
-        end if
         kt = 0_int64
         hold_streak = 0
         x_previous = 0.0_dp
         if (wall_path == 0) then
             call macrostep(orbit, state, kt, step_error, 1, exit_step, &
-                           hold_streak=hold_streak, numerical_hold_any=numerical_hold, &
-                           rk_recovery=recovery)
+                           hold_streak=hold_streak, numerical_hold_any=numerical_hold)
         else
             call macrostep(orbit, state, kt, step_error, 1, exit_step, &
-                           hold_streak=hold_streak, numerical_hold_any=numerical_hold, &
-                           rk_recovery=recovery, ipart=1, x_prev_m=x_previous)
+                           hold_streak=hold_streak, numerical_hold_any=numerical_hold, ipart=1, x_prev_m=x_previous)
         end if
     end subroutine run_nan_macrostep
 

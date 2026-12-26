@@ -18,7 +18,6 @@
     field/field_file_kind.f90
     field/field_chartmap_nodes.f90
     field/field_boozer_chartmap.f90
-    field/field_newton.F90
     field.F90
     field/field_can_base.f90
     field/field_can_test.f90

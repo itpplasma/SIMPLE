@@ -15,15 +15,14 @@ module classification
     use params, only: ntau_macro
     use util, only: twopi, sqrt2
     use velo_mod,   only : isw_field_type
-    use orbit_symplectic, only : advance_symplectic_with_retry, &
-        orbit_timestep_sympl, get_val
+    use orbit_symplectic, only: advance_symplectic_with_retry, get_val
     use orbit_symplectic_base, only: SYMPLECTIC_STEP_BOUNDARY, &
         SYMPLECTIC_STEP_OUTSIDE_DOMAIN, SYMPLECTIC_STEP_MAXITER, &
         SYMPLECTIC_STEP_LINEAR_SOLVE, symplectic_newton_warning_mode
     use orbit_symplectic_base, only: SYMPLECTIC_STEP_EVENT_NOT_CONVERGED, &
                                      symplectic_integrator_t
     use field_can_base, only: field_can_t
-    use simple, only : init_sympl, tracer_t
+    use simple, only: init_sympl, orbit_timestep_gc_sympl, tracer_t
     use cut_detector, only : fract_dimension
     use diag_mod, only : icounter
     use get_can_sub, only : vmec_to_can, can_to_vmec
@@ -308,7 +307,7 @@ contains
                     si_step_start = anorb%si
                     f_step_start = anorb%f
                     call advance_symplectic_with_retry(anorb%si, anorb%f, &
-                        orbit_timestep_sympl, ierr)
+                                                       orbit_timestep_gc_sympl, ierr)
                     if (ierr == SYMPLECTIC_STEP_BOUNDARY .and. &
                         .not. all(is_finite(anorb%si%z))) then
                         anorb%si = si_step_start

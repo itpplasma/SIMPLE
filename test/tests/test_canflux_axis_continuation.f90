@@ -7,8 +7,7 @@ program test_canflux_axis_continuation
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use util, only: pi
     use simple, only: init_vmec
-    use field, only: vmec_field_t, create_vmec_field
-    use get_can_sub, only: get_canonical_coordinates_with_field
+    use get_can_sub, only: get_canonical_coordinates
     use field_can_flux, only: evaluate_flux
     use field_can_base, only: field_can_t
 
@@ -16,13 +15,11 @@ program test_canflux_axis_continuation
 
     real(dp), parameter :: s = 0.02_dp, theta = 0.7_dp, phi = 0.3_dp
     real(dp), parameter :: ds = 1.0e-5_dp
-    type(vmec_field_t) :: vmec_field
     type(field_can_t) :: fneg, fpos, fp, fm
     real(dp) :: field_period, fd
 
     call init_vmec('wout.nc', 5, 5, 3, field_period)
-    call create_vmec_field(vmec_field)
-    call get_canonical_coordinates_with_field(vmec_field)
+    call get_canonical_coordinates
 
     call evaluate_flux(fneg, -s, theta, phi, 2)
     call evaluate_flux(fpos, s, theta + pi, phi, 2)

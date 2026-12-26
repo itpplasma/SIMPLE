@@ -13,7 +13,8 @@ use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_
   SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_OUTSIDE_DOMAIN, &
   SYMPLECTIC_STEP_MAXITER, SYMPLECTIC_STEP_LINEAR_SOLVE, &
   SYMPLECTIC_STEP_BOUNDARY, SYMPLECTIC_STEP_EVENT_NOT_CONVERGED, &
-  SYMPLECTIC_STEP_BOUNDARY_LIMITED, boundary_event_fraction_tolerance, &
+                               SYMPLECTIC_STEP_BOUNDARY_LIMITED, SYMPLECTIC_STEP_AXIS, &
+                                     boundary_event_fraction_tolerance, &
                       boundary_event_radial_tolerance, symplectic_newton_warning_mode, &
                          history_valid, predict_state, record_history, rate_converged, &
                                      max_retry_depth, retry_split, retry_next
@@ -35,18 +36,18 @@ use orbit_symplectic_euler1, only: sympl_euler1_residual, sympl_euler1_jacobian,
                             SYSTEM_RK_GAUSS, SYSTEM_RK_LOBATTO, NEWTON_NMAX, &
                             WARNING_NONE, WARNING_ACCEPT, WARNING_REJECT_100, &
                             WARNING_REJECT_1E4, WARNING_REJECT_LARGE, &
-                            WARNING_NONFINITE, WARNING_AXIS_ACCEPT, &
+                            WARNING_NONFINITE, &
                             finite_newton_iterate, warning_maxiter_class, &
-                            axis_crossing_converged, matrix3_near_singular, &
+                            matrix3_near_singular, &
                             limit_radial_newton_step, radial_boundary_reached
 use orbit_rk_core, only: rk_gauss_residual, rk_gauss_jacobian, rk_solve, MODEL_GC
 use vector_potentail_mod, only: torflux
 use diag_counters, only: count_event, EVT_NEWTON1_MAXIT, EVT_NEWTON2_MAXIT, &
-  EVT_RK_GAUSS_MAXIT, EVT_RK_LOBATTO_MAXIT, EVT_FIXPOINT_MAXIT, EVT_R_NEGATIVE, &
+                         EVT_RK_GAUSS_MAXIT, EVT_RK_LOBATTO_MAXIT, EVT_FIXPOINT_MAXIT, &
   EVT_MIDPOINT_MAXIT, EVT_WARNING_MAXIT_ACCEPT, &
   EVT_WARNING_MAXIT_REJECT_100, EVT_WARNING_MAXIT_REJECT_1E4, &
   EVT_WARNING_MAXIT_REJECT_LARGE, EVT_WARNING_MAXIT_NONFINITE, &
-  EVT_RETRY_EXHAUSTED, EVT_WARNING_AXIS_CROSSING_ACCEPT
+                             EVT_RETRY_EXHAUSTED
 
 implicit none
 
@@ -82,21 +83,8 @@ contains
             call count_event(EVT_WARNING_MAXIT_REJECT_LARGE)
         case (WARNING_NONFINITE)
             call count_event(EVT_WARNING_MAXIT_NONFINITE)
-        case (WARNING_AXIS_ACCEPT)
-            call count_event(EVT_WARNING_AXIS_CROSSING_ACCEPT)
         end select
     end subroutine count_warning
-
-    logical function accept_warning_axis_crossing(si, x, xlast, tolref, rtol)
-        type(symplectic_integrator_t), intent(in) :: si
-        real(dp), intent(in) :: x(4), xlast(4), tolref(4), rtol
-
-        accept_warning_axis_crossing = axis_crossing_converged( &
-                                       symplectic_newton_warning_mode, si%z(1), x, &
-                                       xlast, tolref, rtol, si%warning_factor)
-        if (accept_warning_axis_crossing) &
-            call count_event(EVT_WARNING_AXIS_CROSSING_ACCEPT)
-    end function accept_warning_axis_crossing
 
     subroutine advance_symplectic_with_retry(si, f, stepper, status, &
                                              accepted_fraction)
@@ -171,20 +159,20 @@ contains
         if (present(accepted_fraction)) accepted_fraction = fraction
     end subroutine advance_symplectic_with_retry
 
-subroutine apply_axis_chart_switch(radius, theta, crossed, status)
-  real(dp), intent(inout) :: radius, theta
-  logical, intent(out) :: crossed
-  integer, intent(out) :: status
+    !> SYMPLECTIC_STEP_AXIS if a step from z to radius and theta is long against the
+    !> distance from the axis. The equations of the polar coordinates have other solutions
+    !> there, which turn the marker by half a circle in every step. The caller takes the
+    !> step in the coordinates r*cos(theta), r*sin(theta) instead.
+    pure integer function polar_step_status(z, radius, theta) result(status)
+        real(dp), intent(in) :: z(4), radius, theta
+        !> The phase error of the midpoint rule is about the cube of the angle over 12.
+        real(dp), parameter :: LONGEST = 0.5_dp
 
-  crossed = radius < 0d0
-  status = SYMPLECTIC_STEP_OK
-  if (.not. crossed) return
-
-  radius = -radius
-  theta = theta + pi
-  call count_event(EVT_R_NEGATIVE)
-  if (radius > sympl_rmax) status = SYMPLECTIC_STEP_OUTSIDE_DOMAIN
-end subroutine apply_axis_chart_switch
+        status = SYMPLECTIC_STEP_OK
+        if (abs(theta - z(2)) > LONGEST .or. &
+            abs(radius - z(1)) > LONGEST*0.5_dp*(radius + z(1))) &
+            status = SYMPLECTIC_STEP_AXIS
+    end function polar_step_status
 
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
@@ -1051,7 +1039,6 @@ recursive subroutine orbit_timestep_sympl_expl_impl_euler(si, f, ierr)
   real(dp), dimension(n) :: x, xlast
         real(dp) :: z_start(4), z_guess(4)
   integer :: ktau, newton_status
-  logical :: crossed
   type(symplectic_integrator_t) :: accepted_integrator
   type(field_can_t) :: accepted_field
 
@@ -1082,27 +1069,24 @@ recursive subroutine orbit_timestep_sympl_expl_impl_euler(si, f, ierr)
       return
     end if
 
-    call apply_axis_chart_switch(x(1), si%z(2), crossed, ierr)
-    if (ierr /= SYMPLECTIC_STEP_OK) then
-      si = accepted_integrator
-      f = accepted_field
-      return
-    end if
-
     si%z(1) = x(1)
     si%z(4) = x(2)
 
-    if (extrap_field .and. .not. crossed) then
+            if (extrap_field) then
       call sympl_euler1_extrapolate_field(si, f, x, xlast)
     else
-      ! After a chart switch xlast lives in the other chart; extrapolation
-      ! across the flip is invalid, evaluate the field fresh instead.
       call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
       call get_derivatives(f, si%z(4))
     endif
 
     call sympl_euler1_advance_angles(si, f)
-            call record_history(si, z_start,.not. crossed)
+            ierr = polar_step_status(z_start, si%z(1), si%z(2))
+            if (ierr /= SYMPLECTIC_STEP_OK) then
+                si = accepted_integrator
+                f = accepted_field
+                return
+            end if
+            call record_history(si, z_start)
 
     ktau = ktau+1
   enddo
@@ -1125,7 +1109,6 @@ recursive subroutine orbit_timestep_sympl_impl_expl_euler(si, f, ierr)
         real(dp), dimension(n) :: x, xlast, dz
         real(dp) :: z_start(4), z_guess(4)
   integer :: ktau, newton_status
-  logical :: crossed
   type(symplectic_integrator_t) :: accepted_integrator
   type(field_can_t) :: accepted_field
 
@@ -1155,7 +1138,7 @@ recursive subroutine orbit_timestep_sympl_impl_expl_euler(si, f, ierr)
       return
     end if
 
-    call apply_axis_chart_switch(x(1), x(2), crossed, ierr)
+            ierr = polar_step_status(si%z, x(1), x(2))
     if (ierr /= SYMPLECTIC_STEP_OK) then
       si = accepted_integrator
       f = accepted_field
@@ -1164,7 +1147,7 @@ recursive subroutine orbit_timestep_sympl_impl_expl_euler(si, f, ierr)
 
     si%z(1:3) = x
 
-    if (extrap_field .and. .not. crossed) then
+            if (extrap_field) then
       dz(1) = x(1)-xlast(1)
       dz(2) = x(2)-xlast(2)
       dz(3) = x(3)-xlast(3)
@@ -1183,7 +1166,7 @@ recursive subroutine orbit_timestep_sympl_impl_expl_euler(si, f, ierr)
 
     f%pth = si%pthold - si%dt*(f%dH(2) - f%dH(1)*f%dpth(2)/f%dpth(1))
     si%z(4) = si%z(4) - si%dt*(f%dH(3) - f%dH(1)*f%dpth(3)/f%dpth(1))
-            call record_history(si, z_start,.not. crossed)
+            call record_history(si, z_start)
 
     ktau = ktau+1
   enddo
@@ -1193,39 +1176,6 @@ end subroutine orbit_timestep_sympl_impl_expl_euler
 
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
-subroutine attempt_midpoint_step(si, f, status)
-  type(symplectic_integrator_t), intent(inout) :: si
-  type(field_can_t), intent(inout) :: f
-  integer, intent(out) :: status
-
-        integer, parameter :: n = 5, maxit = 32
-        real(dp) :: x(n), z_start(4), z_guess(4)
-  logical :: crossed
-
-  ! 32 as in the other schemes: the atol/rtol exits keep converged steps cheap,
-  ! and the exact-landing substep solve (#441) needs fully converged trial
-  ! steps, which 8 iterations do not guarantee near interfaces.
-  si%pthold = f%pth
-        z_start = si%z
-        x(1:4) = predict_state(si, 1d0)
-        z_guess = predict_state(si, 0.5d0)
-        x(5) = z_guess(1)
-
-        call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, status)
-  if (status /= SYMPLECTIC_STEP_OK) return
-
-  call apply_axis_chart_switch(x(1), x(2), crossed, status)
-  if (status /= SYMPLECTIC_STEP_OK) return
-
-  si%z = x(1:4)
-        if (crossed) then
-            ! The first-order end values do not hold in the switched chart.
-            call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-            call get_val(f, si%z(4))
-        end if
-        call record_history(si, z_start,.not. crossed)
-end subroutine attempt_midpoint_step
-
 subroutine get_boundary_event_tolerances(rtol, fraction_tolerance, radial_tolerance)
   real(dp), intent(in) :: rtol
   real(dp), intent(out) :: fraction_tolerance, radial_tolerance
@@ -1385,56 +1335,39 @@ end subroutine locate_symplectic_boundary
         si%nhist = 0
     end subroutine settle_symplectic_radius
 
-recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
-  type(symplectic_integrator_t), intent(inout) :: si
-  type(field_can_t), intent(inout) :: f
-  integer, intent(out) :: ierr
+    recursive subroutine orbit_timestep_sympl_midpoint(si, f, ierr)
+        type(symplectic_integrator_t), intent(inout) :: si
+        type(field_can_t), intent(inout) :: f
+        integer, intent(out) :: ierr
 
-  integer, parameter :: n = 5, maxit = 32
-        real(dp) :: x(n), z_start(4), z_guess(4)
-  integer :: ktau, step_status
-  type(symplectic_integrator_t) :: accepted_integrator
-  type(field_can_t) :: accepted_field
-        logical :: crossed
+        ! 32 as in the other schemes: the atol/rtol exits keep converged steps cheap,
+        ! and the exact-landing substep solve (#441) needs fully converged trial
+        ! steps, which 8 iterations do not guarantee near interfaces.
+        integer, parameter :: maxit = 32
+        real(dp) :: x(5), z_guess(4)
+        integer :: ktau
+        type(symplectic_integrator_t) :: accepted_integrator
+        type(field_can_t) :: accepted_field
 
-  if (sympl_rmax > 1d0) then
-    ierr = SYMPLECTIC_STEP_OK
-    do ktau = 1, si%ntau
-      accepted_integrator = si
-      accepted_field = f
-      si%pthold = f%pth
-                z_start = si%z
-                x(1:4) = predict_state(si, 1d0)
-                z_guess = predict_state(si, 0.5d0)
-                x(5) = z_guess(1)
-                call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, step_status)
-      if (step_status /= SYMPLECTIC_STEP_OK) then
-        si = accepted_integrator
-        f = accepted_field
-        ierr = step_status
-        return
-      end if
-                if (abs(x(1)) > sympl_rmax) then
-        ierr = SYMPLECTIC_STEP_OUTSIDE_DOMAIN
-        return
-      end if
-                call apply_axis_chart_switch(x(1), x(2), crossed, ierr)
-                if (ierr /= SYMPLECTIC_STEP_OK) return
-      si%z = x(1:4)
-                if (crossed) then
-                    ! The first-order end values do not hold in the switched chart.
-                    call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-                    call get_val(f, si%z(4))
-                end if
-                call record_history(si, z_start,.not. crossed)
-    end do
-    return
-  end if
-
-  if (si%ntau /= 1) error stop &
-    'orbit_timestep_sympl_midpoint raw step requires ntau=1'
-  call attempt_midpoint_step(si, f, ierr)
-end subroutine orbit_timestep_sympl_midpoint
+        ierr = SYMPLECTIC_STEP_OK
+        do ktau = 1, si%ntau
+            accepted_integrator = si
+            accepted_field = f
+            si%pthold = f%pth
+            x(1:4) = predict_state(si, 1d0)
+            z_guess = predict_state(si, 0.5d0)
+            x(5) = z_guess(1)
+            call newton_midpoint(si, f, x, si%atol, si%rtol, maxit, ierr)
+            if (ierr == SYMPLECTIC_STEP_OK) ierr = polar_step_status(si%z, x(1), x(2))
+            if (ierr /= SYMPLECTIC_STEP_OK) then
+                si = accepted_integrator
+                f = accepted_field
+                return
+            end if
+            si%z = x(1:4)
+            call record_history(si, accepted_integrator%z)
+        end do
+    end subroutine orbit_timestep_sympl_midpoint
 
     recursive subroutine orbit_timestep_sympl_with_boundary(si, f, ierr)
         type(symplectic_integrator_t), intent(inout) :: si
@@ -1648,7 +1581,6 @@ recursive subroutine orbit_timestep_sympl_rk_gauss(si, f, s, ierr)
         real(dp) :: geometry_gradients(3, 5)
         real(dp) :: radius_end, r_rate, theta_rate, phi_rate, pphi_rate, canonical_pth
         real(dp) :: z_start(4)
-        logical :: crossed
 
   do k = 1,s
     fs(k) = f
@@ -1822,35 +1754,22 @@ recursive subroutine orbit_timestep_sympl_rk_gauss(si, f, s, ierr)
                 ierr = SYMPLECTIC_STEP_OUTSIDE_DOMAIN
                 return
             end if
-            ! The polar chart cannot represent a negative radius. Near the axis keep
-            ! the last stage radius and cache, as before; the next step solves its
-            ! stages anew.
-            if (radius_end >= 0d0) then
-                si%z(1) = radius_end
-                canonical_pth = f%pth
-                f%Ath = endpoint_value(2)
-                f%Aph = endpoint_value(3)
-                f%hth = endpoint_value(4)
-                f%hph = endpoint_value(5)
-                f%Bmod = endpoint_value(6)
-                call get_val(f, si%z(4))
-                f%pth = canonical_pth
-            end if
-            ! A stage radius past the axis is the point (|r|, theta+pi); commit that
-            ! chart switch as the Euler and midpoint steps do (#370).
-            call apply_axis_chart_switch(si%z(1), si%z(2), crossed, ierr)
+            si%z(1) = radius_end
+            canonical_pth = f%pth
+            f%Ath = endpoint_value(2)
+            f%Aph = endpoint_value(3)
+            f%hth = endpoint_value(4)
+            f%hph = endpoint_value(5)
+            f%Bmod = endpoint_value(6)
+            call get_val(f, si%z(4))
+            f%pth = canonical_pth
+            ierr = polar_step_status(z_start, si%z(1), si%z(2))
             if (ierr /= SYMPLECTIC_STEP_OK) then
                 si = accepted_integrator
                 f = accepted_field
                 return
             end if
-            if (crossed) then
-                ! The stage cache lives in the other chart: evaluate the field
-                ! and p_theta afresh at the new endpoint, as Euler and midpoint do.
-                call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-                call get_val(f, si%z(4))
-            end if
-            call record_history(si, z_start,.not. crossed)
+            call record_history(si, z_start)
 
     ktau = ktau+1
   enddo
@@ -1887,7 +1806,6 @@ recursive subroutine orbit_timestep_sympl_rk_lobatto(si, f, s, ierr)
   type(symplectic_integrator_t) :: accepted_integrator
   real(dp) :: a(s,s), ahat(s,s), b(s), c(s), Hprime(s)
         real(dp) :: z_start(4)
-        logical :: crossed
 
   do k = 1,s
     fs(k) = f
@@ -1937,21 +1855,13 @@ recursive subroutine orbit_timestep_sympl_rk_lobatto(si, f, s, ierr)
       si%z(3) = si%z(3) + si%dt*b(l)*(fs(l)%vpar-Hprime(l)*fs(l)%hth)/fs(l)%hph
       si%z(4) = si%z(4) - si%dt*b(l)*(fs(l)%dH(3) - Hprime(l)*fs(l)%dpth(3))
     end do
-            ! A stage radius past the axis is the point (|r|, theta+pi); commit that
-            ! chart switch as the Euler and midpoint steps do (#370).
-            call apply_axis_chart_switch(si%z(1), si%z(2), crossed, ierr)
+            ierr = polar_step_status(z_start, si%z(1), si%z(2))
             if (ierr /= SYMPLECTIC_STEP_OK) then
                 si = accepted_integrator
                 f = accepted_field
                 return
             end if
-            if (crossed) then
-                ! The stage cache lives in the other chart: evaluate the field
-                ! and p_theta afresh at the new endpoint, as Euler and midpoint do.
-                call eval_field(f, si%z(1), si%z(2), si%z(3), 0)
-                call get_val(f, si%z(4))
-            end if
-            call record_history(si, z_start,.not. crossed)
+            call record_history(si, z_start)
 
     ktau = ktau+1
   enddo

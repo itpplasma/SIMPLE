@@ -1,33 +1,26 @@
 module spectre_orbit
-    !> Single-volume SPECTRE RK45 stepping, with an absorbing outer boundary
-    !> and reflection before the singular coordinate axis.
+    !> Single-volume SPECTRE RK45 stepping with an absorbing outer boundary. Next to the
+    !> axis orbit_timestep_axis integrates in Cartesian coordinates.
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use finite_check, only: is_finite
     use odeint_allroutines_sub, only: odeint_allroutines, odeint_has_failed
-    use alpha_lifetime_sub, only: velo_can
+    use alpha_lifetime_sub, only: velo_can, orbit_timestep_axis
 
     implicit none
     private
 
-    public :: spectre_orbit_state_t, spectre_event_t, spectre_state_reset, &
-        orbit_timestep_spectre, SPECTRE_OK, SPECTRE_BOUNDARY, SPECTRE_FAULT
+    public :: orbit_timestep_spectre, SPECTRE_OK, SPECTRE_BOUNDARY, SPECTRE_FAULT
 
     integer, parameter :: SPECTRE_OK = 0
     integer, parameter :: SPECTRE_BOUNDARY = 88
     integer, parameter :: SPECTRE_FAULT = 2
 
-    real(dp), parameter :: axis_offset = 1.0d-3
+    real(dp), parameter :: near_axis = 0.1d0
     real(dp), parameter :: rho_tol = 1.0d-10
     integer, parameter :: max_bisect = 80
     integer, parameter :: max_retry_depth = 8
 
-    !> Boundary limits of the single-volume clamped RHS, private to each thread.
-    real(dp) :: ev_lo = 0.0_dp, ev_hi = 0.0_dp
-    !$omp threadprivate(ev_lo, ev_hi)
-
-    !> Keep the first accepted state strictly inside the outer boundary.
-    real(dp), parameter :: clamp_margin = 1.0d-9
     !> Preserve the existing single-volume boundary regularization.
     real(dp), parameter :: drift_band = 2.0d-2
     !> Backstop for the same Bstar_par -> 0 breakdown when it falls inside the
@@ -36,90 +29,43 @@ module spectre_orbit
     !> layer instead of collapsing to zero step and exhausting its step budget.
     real(dp), parameter :: drift_cap = 1.0d0
 
-    type :: spectre_orbit_state_t
-        logical :: initialized = .false.
-    end type spectre_orbit_state_t
-
-    type :: spectre_event_t
-        real(dp) :: t_frac = 0.0_dp
-    end type spectre_event_t
-
 contains
 
-    subroutine spectre_state_reset(state, mvol)
-        type(spectre_orbit_state_t), intent(out) :: state
-        integer, intent(in) :: mvol
-
-        if (mvol /= 1) error stop 'SPECTRE orbit stepping requires one volume'
-        state%initialized = .false.
-    end subroutine spectre_state_reset
-
-    subroutine orbit_timestep_spectre(state, z, dtaumin, relerr, ierr, event)
-        !> Advance z = (rho_g, theta, zeta, p, lambda) by one microstep.
-        type(spectre_orbit_state_t), intent(inout) :: state
+    !> Advance z = (rho_g, theta, zeta, p, lambda) by one microstep. ierr is
+    !> SPECTRE_BOUNDARY for a crossing of the outer boundary after the fraction t_frac of
+    !> the microstep. A failed step leaves z unchanged.
+    subroutine orbit_timestep_spectre(z, dtaumin, relerr, ierr, t_frac)
         real(dp), intent(inout) :: z(5)
         real(dp), intent(in) :: dtaumin, relerr
         integer, intent(out) :: ierr
-        type(spectre_event_t), intent(out) :: event
+        real(dp), intent(out) :: t_frac
 
-        real(dp) :: z_start(5), z_end(5), z_hit(5), boundary
-        integer :: direction
+        real(dp) :: z_end(5)
 
-        ierr = SPECTRE_OK
-        z_start = z
-
-        if (.not. state%initialized) then
-            ev_lo = axis_offset
-            ev_hi = 1.0_dp
-            call integrate_clamped(z_start, dtaumin, relerr, z_end, ierr)
-            if (ierr /= SPECTRE_OK) return
-            state%initialized = .true.
-            z = z_end
-            z(1) = max(0.0_dp, min(z(1), 1.0_dp - clamp_margin))
+        t_frac = 1.0_dp
+        if (z(1) < near_axis) then
+            call orbit_timestep_axis(z, dtaumin, dtaumin, relerr, ierr)
+            if (ierr /= SPECTRE_OK) ierr = SPECTRE_FAULT
             return
         end if
 
-        ev_lo = 0.0_dp
-        ev_hi = 1.0_dp
-        call integrate_clamped(z_start, dtaumin, relerr, z_end, ierr)
+        call integrate_clamped(z, dtaumin, relerr, z_end, ierr)
         if (ierr /= SPECTRE_OK) return
-
-        if (z_end(1) > 1.0_dp .or. &
-            (z_end(1) == 1.0_dp .and. z_start(1) < 1.0_dp)) then
-            boundary = 1.0_dp
-            direction = 1
-        else if (z_end(1) < 0.0_dp .or. &
-                (z_end(1) == 0.0_dp .and. z_start(1) > 0.0_dp)) then
-            boundary = 0.0_dp
-            direction = -1
-        else
-            z = z_end
-            return
-        end if
-
-        call locate_boundary(z_start, dtaumin, relerr, boundary, z_hit, &
-            event%t_frac, ierr)
-        if (ierr /= SPECTRE_OK) then
-            z = z_start
-            return
-        end if
-        z = z_hit
-        if (direction > 0) then
-            z(1) = 1.0_dp
+        if (z_end(1) >= 1.0_dp) then
+            call locate_boundary(z, dtaumin, relerr, z_end, t_frac, ierr)
+            if (ierr /= SPECTRE_OK) return
+            z_end(1) = 1.0_dp
             ierr = SPECTRE_BOUNDARY
-        else
-            z(1) = axis_offset
-            z(5) = -z_hit(5)
         end if
+        z = z_end
     end subroutine orbit_timestep_spectre
 
-    subroutine locate_boundary(z_start, dtaumin, relerr, boundary, z_hit, t_frac, &
-            ierr)
-        !> Find the microstep time where the clamped-RHS trajectory reaches rho_g =
-        !> boundary to |rho_g - boundary| < rho_tol, by the Illinois variant of
-        !> false position. z_start is strictly inside the home volume and the full
-        !> step already overshot the boundary, so [0, dtaumin] brackets the root.
-        real(dp), intent(in) :: z_start(5), dtaumin, relerr, boundary
+    subroutine locate_boundary(z_start, dtaumin, relerr, z_hit, t_frac, ierr)
+        !> Find the microstep time where the clamped-RHS trajectory reaches rho_g = 1
+        !> to |rho_g - 1| < rho_tol, by the Illinois variant of false position. z_start
+        !> is inside the volume and the full step already overshot the boundary, so
+        !> [0, dtaumin] brackets the root.
+        real(dp), intent(in) :: z_start(5), dtaumin, relerr
         real(dp), intent(out) :: z_hit(5)
         real(dp), intent(out) :: t_frac
         integer, intent(out) :: ierr
@@ -130,11 +76,11 @@ contains
 
         t_lo = 0.0_dp
         ierr = SPECTRE_OK
-        f_lo = z_start(1) - boundary
+        f_lo = z_start(1) - 1.0_dp
         t_hi = dtaumin
         call integrate_clamped(z_start, t_hi, relerr, z_mid, ierr)
         if (ierr /= SPECTRE_OK) return
-        f_hi = z_mid(1) - boundary
+        f_hi = z_mid(1) - 1.0_dp
         z_hit = z_mid
         t_mid = t_hi
         last_side = 0
@@ -146,7 +92,7 @@ contains
             t_mid = t_hi - f_hi*(t_hi - t_lo)/(f_hi - f_lo)
             call integrate_clamped(z_start, t_mid, relerr, z_mid, ierr)
             if (ierr /= SPECTRE_OK) return
-            f_mid = z_mid(1) - boundary
+            f_mid = z_mid(1) - 1.0_dp
             z_hit = z_mid
             if (abs(f_mid) < rho_tol) then
                 converged = .true.
@@ -175,10 +121,8 @@ contains
     end subroutine locate_boundary
 
     subroutine velo_can_clamped(tau, z, vz)
-        !> velo_can with rho_g clamped to the home volume [ev_lo, ev_hi). Inside
-        !> the volume the drift is exact; past a boundary the field is held at
-        !> its boundary value. The final state can move beyond the boundary,
-        !> allowing the caller to locate the loss or axis-reflection event.
+        !> velo_can with rho_g held at drift_band before the outer boundary. The final
+        !> state can move beyond the boundary, so that the caller can locate the loss.
         real(dp), intent(in) :: tau
         real(dp), intent(in) :: z(:)
         real(dp), intent(out) :: vz(:)
@@ -186,8 +130,7 @@ contains
         real(dp) :: zc(size(z)), vmag
 
         zc = z
-        zc(1) = max(max(ev_lo + drift_band, axis_offset), &
-            min(z(1), ev_hi - drift_band))
+        zc(1) = min(z(1), 1.0_dp - drift_band)
         call velo_can(tau, zc, vz)
         vmag = sqrt(sum(vz**2))
         if (vmag > drift_cap) vz = vz*(drift_cap/vmag)

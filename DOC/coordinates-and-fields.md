@@ -36,7 +36,7 @@ Collisions evaluate `&profiles` at `profile_s(z)` (`src/profile_radius.f90`),
 which maps the integration radius to toroidal flux `s`: `z(1)` for
 `integ_coords` -1, 0, 1, 2; the source-field radius after `integ_to_ref` for
 3 and 4 (Meiss `r = sqrt(s)` on VMEC, chartmap `rho` on splined fields; the
-Albert radius `psi/Ath_norm` is not `s`); for 5, `s = z(1)^2` on a VMEC
+Albert radius is a function of `A_theta`, not of `s`); for 5, `s = z(1)^2` on a VMEC
 reference and the reference radius on a chartmap; the
 enclosed toroidal flux of `rho_g` for 6. Chartmap radii use `s = rho^2`, or
 `(rho/rho_lcfs)^2` for `vmec_extended`/`vmec_to_wall` charts.
@@ -405,7 +405,7 @@ evaluation is needed.
 | canonical flux | `src/field/field_can_flux.f90` | $s$ | libneo `vmec_to_can`, `can_to_vmec`, `splint_can_coord` |
 | Boozer | `src/field/field_can_boozer.f90` | $s$ | libneo `splint_boozer_coord`, `vmec_to_boozer`, `boozer_to_vmec` |
 | Meiss | `src/field/field_can_meiss.f90` | reference radius after scaling | radial ODE on a grid |
-| Albert | `src/field/field_can_albert.f90` | $\psi = A_\vartheta/A_\text{norm}$ | Meiss, then regrid |
+| Albert | `src/field/field_can_albert.f90` | $\rho = \sqrt{(A_\vartheta - A_0)/A_\text{norm}}$ | Meiss, then regrid |
 | SPECTRE | `src/field/field_can_spectre.f90` | $\rho_g$ | Meiss per volume (section 6) |
 | test | `src/field/field_can_test.f90` | $r$ | analytic circular tokamak |
 
@@ -476,14 +476,17 @@ $$
 for $\varphi_c$ by Newton iteration (tolerance $10^{-12}$, at most 16
 iterations). `diag_meiss.x` plots the stored components.
 
-**Albert.** `init_albert` builds Meiss coordinates, maps $r \to \psi =
-A_\vartheta(r)/A_\text{norm}$ with $A_\text{norm} = \pm\max|A_\vartheta|$
-(`src/field/psi_transform.f90`) and regrids all components to $\psi$. Then
-$A_\vartheta = A_\text{norm}\psi$ and $\partial_\psi A_\vartheta = A_\text{norm}$
-are exact. $A_\vartheta$ is not a flux function, so the $\psi$ grid runs up to
+**Albert.** `init_albert` builds Meiss coordinates, maps $r \to \rho =
+\sqrt{(A_\vartheta(r) - A_0)/A_\text{norm}}$ with the value $A_0$ on the axis and
+$A_\text{norm} = \pm\max|A_\vartheta - A_0|$
+(`src/field/psi_transform.f90`) and regrids all components to $\rho$. Then
+$A_\vartheta = A_\text{norm}\rho^2$ is exact, where the constant $A_0$, a gauge, is
+left out. The components vary like $\rho$ next to the axis, so a uniform grid in $\rho$
+resolves them there, unlike one in $\rho^2$.
+$A_\vartheta$ is not a flux function, so the $\rho$ grid runs up to
 the largest edge value over all angles, with at most the spacing of the range
 that every angle covers (up to $4 n_r$ points); it contains the whole plasma,
-and at angles whose edge $\psi$ is smaller the components continue linearly beyond
+and at angles whose edge $\rho$ is smaller the components continue linearly beyond
 the edge. `diag_albert.x` plots the four stored components at three radii
 with fortplot (disabled without fortplot).
 

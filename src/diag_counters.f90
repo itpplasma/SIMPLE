@@ -18,11 +18,11 @@ module diag_counters
         EVT_FO_LOSS, EVT_FO_FAULT, EVT_MIDPOINT_MAXIT, &
         EVT_WARNING_STEP_SKIP, EVT_SPECTRE_REF_INVERSE_MAXIT, &
         EVT_SPECTRE_INVALID_STATE, EVT_SYMPLECTIC_RK_RECOVERY, &
-        EVT_SYMPLECTIC_RESUME, EVT_WARNING_MAXIT_ACCEPT, &
+              EVT_AXIS_STEP, EVT_WARNING_MAXIT_ACCEPT, &
         EVT_WARNING_MAXIT_REJECT_100, EVT_WARNING_MAXIT_REJECT_1E4, &
         EVT_WARNING_MAXIT_REJECT_LARGE, EVT_WARNING_MAXIT_NONFINITE, &
-        EVT_RETRY_EXHAUSTED, EVT_WARNING_AXIS_CROSSING_ACCEPT, &
-              EVT_TOROIDAL_REGULARIZATION, EVT_AXIS_FO_BRIDGE, EVT_RECOVERY_STORM, &
+              EVT_RETRY_EXHAUSTED, &
+              EVT_RECOVERY_STORM, &
               EVT_CPP_RESTART, EVT_LEFT_VECTOR_PATH, N_EVENT
     public :: diag_counters_init, count_event, diag_counters_total, &
         diag_counters_reset, event_name
@@ -43,23 +43,20 @@ module diag_counters
     integer, parameter :: EVT_SPECTRE_REF_INVERSE_MAXIT = 11
     integer, parameter :: EVT_SPECTRE_INVALID_STATE = 12
     integer, parameter :: EVT_SYMPLECTIC_RK_RECOVERY = 13
-    integer, parameter :: EVT_SYMPLECTIC_RESUME = 14
+    integer, parameter :: EVT_AXIS_STEP = 14
     integer, parameter :: EVT_WARNING_MAXIT_ACCEPT = 15
     integer, parameter :: EVT_WARNING_MAXIT_REJECT_100 = 16
     integer, parameter :: EVT_WARNING_MAXIT_REJECT_1E4 = 17
     integer, parameter :: EVT_WARNING_MAXIT_REJECT_LARGE = 18
     integer, parameter :: EVT_WARNING_MAXIT_NONFINITE = 19
     integer, parameter :: EVT_RETRY_EXHAUSTED = 20
-    integer, parameter :: EVT_WARNING_AXIS_CROSSING_ACCEPT = 21
-    integer, parameter :: EVT_TOROIDAL_REGULARIZATION = 22
-    integer, parameter :: EVT_AXIS_FO_BRIDGE = 23
-    integer, parameter :: EVT_RECOVERY_STORM = 24
+    integer, parameter :: EVT_RECOVERY_STORM = 21
     ! Pauli particle restarted on its guiding centre to end parasitic gyration.
-    integer, parameter :: EVT_CPP_RESTART = 25
+    integer, parameter :: EVT_CPP_RESTART = 22
     ! Marker that the slow path traced for longer than the step that the vectorised one
     ! rejected.
-    integer, parameter :: EVT_LEFT_VECTOR_PATH = 26
-    integer, parameter :: N_EVENT = 26
+    integer, parameter :: EVT_LEFT_VECTOR_PATH = 23
+    integer, parameter :: N_EVENT = 23
 
     ! Whole cache lines per thread column keep neighbouring threads from sharing
     ! a line. The event id indexes within a column; STRIDE >= N_EVENT.
@@ -134,8 +131,8 @@ contains
             name = 'spectre_invalid_state'
         case (EVT_SYMPLECTIC_RK_RECOVERY)
             name = 'symplectic_rk_recovery'
-        case (EVT_SYMPLECTIC_RESUME)
-            name = 'symplectic_resume'
+        case (EVT_AXIS_STEP)
+            name = 'axis_step'
         case (EVT_WARNING_MAXIT_ACCEPT)
             name = 'warning_maxit_accept'
         case (EVT_WARNING_MAXIT_REJECT_100)
@@ -148,12 +145,6 @@ contains
             name = 'warning_maxit_nonfinite'
         case (EVT_RETRY_EXHAUSTED)
             name = 'retry_exhausted'
-        case (EVT_WARNING_AXIS_CROSSING_ACCEPT)
-            name = 'warning_axis_crossing_accept'
-        case (EVT_TOROIDAL_REGULARIZATION)
-            name = 'toroidal_regularization'
-        case (EVT_AXIS_FO_BRIDGE)
-            name = 'axis_fo_bridge'
         case (EVT_CPP_RESTART)
             name = 'cpp_restart'
         case (EVT_LEFT_VECTOR_PATH)

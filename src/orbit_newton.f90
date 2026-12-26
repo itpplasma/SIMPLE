@@ -30,8 +30,7 @@ module orbit_newton
                                   WARNING_REJECT_100 = 2, &
                                   WARNING_REJECT_1E4 = 3, &
                                   WARNING_REJECT_LARGE = 4, &
-                                  WARNING_NONFINITE = 5, &
-                                  WARNING_AXIS_ACCEPT = 6
+                                  WARNING_NONFINITE = 5
 
     ! No default initialization: newton_begin sets every component, and type
     ! initializers in device routines trip nvfortran (redefinition of global).
@@ -44,7 +43,7 @@ module orbit_newton
     end type newton_state_t
 
     public :: newton_begin, newton_advance, end_radius_update, midpoint_end_pth
-    public :: finite_newton_iterate, warning_maxiter_class, axis_crossing_converged
+    public :: finite_newton_iterate, warning_maxiter_class
     public :: solve_euler2_system, matrix3_near_singular
     public :: limit_radial_newton_step, radial_boundary_reached
 
@@ -275,15 +274,6 @@ contains
             return
         end if
         state%maxit_reached = .true.
-        if (state%system == SYSTEM_MIDPOINT) then
-            if (axis_crossing_converged(state%warning_mode, state%radius_start, &
-                                        x, xlast, state%tolref, state%rtol, &
-                                        state%warning_factor)) then
-                state%warning = WARNING_AXIS_ACCEPT
-                state%status = SYMPLECTIC_STEP_OK
-                return
-            end if
-        end if
         state%warning = warning_maxiter_class(state%warning_mode, x, xlast, &
                                               state%tolref(1:state%n), &
                                               state%rtol, state%warning_factor)
@@ -460,31 +450,6 @@ contains
             warning_maxiter_class = WARNING_REJECT_LARGE
         end if
     end function warning_maxiter_class
-
-    pure logical function axis_crossing_converged(warning_mode, radius_start, x, &
-                                                  xlast, tolref, rtol, &
-                                                  warning_factor)
-        ! x = (rmid, thend, phend, pphend). Near the polar-coordinate axis, the
-        ! endpoint and midpoint radii can change sign while the physical step and
-        ! its angular/momentum components have converged. Accept only that local chart crossing; the caller
-        ! immediately maps the negative endpoint to the equivalent positive-radius
-        ! chart.
-        logical, intent(in) :: warning_mode
-        real(dp), intent(in) :: radius_start, x(4), xlast(4), tolref(4)
-        real(dp), intent(in) :: rtol, warning_factor
-        real(dp), parameter :: axis_radius = 1.0e-6_dp
-
-        axis_crossing_converged = .false.
-        if (.not. warning_mode .or. rtol <= 0.0_dp) return
-        if (radius_start < 0.0_dp .or. radius_start > axis_radius) return
-        if (.not. finite_newton_iterate(x)) return
-        if (.not. finite_newton_iterate(xlast)) return
-        if (.not. finite_newton_iterate(tolref)) return
-        if (2.0_dp*x(1) - radius_start >= 0.0_dp) return
-        if (abs(x(1)) > axis_radius) return
-        axis_crossing_converged = all(abs(x(2:4) - xlast(2:4)) <= &
-                                      warning_factor*rtol*abs(tolref(2:4)))
-    end function axis_crossing_converged
 
     pure subroutine solve_euler2_system(fjac, fvec, correction, failed)
         real(dp), intent(in) :: fjac(3, 3), fvec(3)
