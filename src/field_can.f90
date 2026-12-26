@@ -196,7 +196,7 @@ end function id_from_name
 
 subroutine init_field_can(field_id, field_noncan, n_r, n_th, n_phi, &
     transformation_relerr)
-  use get_can_sub, only : get_canonical_coordinates, get_canonical_coordinates_with_field
+        use get_can_sub, only: get_canonical_coordinates
   use boozer_sub, only : get_boozer_coordinates
   use boozer_chartmap, only : load_boozer_from_chartmap
   use field_can_meiss, only : get_meiss_coordinates
@@ -220,7 +220,7 @@ subroutine init_field_can(field_id, field_noncan, n_r, n_th, n_phi, &
       case (TEST)
         continue
       case (CANFLUX)
-        call get_canonical_coordinates_with_field(field_noncan)
+                call get_canonical_coordinates
       case (BOOZER)
         select type (f => field_noncan)
         type is (boozer_chartmap_field_t)

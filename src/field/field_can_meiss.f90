@@ -53,7 +53,7 @@ end type grid_indices_t
 class(magnetic_field_t), allocatable :: field_noncan
 integer, parameter :: default_n_r = 62, default_n_th = 63, default_n_phi = 64
 real(dp), parameter :: default_transformation_relerr = 1d-11
-real(dp), parameter :: default_xmin(3) = [1d-6, 0d0, 0d0]
+    real(dp), parameter :: default_xmin(3) = [0d0, 0d0, 0d0]
 integer :: n_r=default_n_r, n_th=default_n_th, n_phi=default_n_phi
 real(dp) :: transformation_relerr = default_transformation_relerr
 real(dp) :: xmin(3) = default_xmin
@@ -673,46 +673,44 @@ subroutine ah_cov_on_slice(r, phi, i_th, Ar, Ap, hr, hp)
     integer, intent(in) :: i_th
     real(dp), intent(out) :: Ar, Ap, hr, hp
 
-    real(dp), dimension(3) :: Acov, hcov, x_integ, x_ref, jac
+        real(dp), dimension(3) :: Acov, hcov, x_integ
     real(dp) :: Bmod
     real(dp) :: th
 
     th = xmin(2) + h_th*(i_th-1)
     x_integ = [r, th, phi]
 
-    select type (fld => field_noncan)
-    type is (vmec_field_t)
-        ! VMEC field expects s-coordinates, so convert r->s and apply Jacobian
-        call coord_scaling%inverse(x_integ, x_ref, jac)
-        call fld%evaluate(x_ref, Acov, hcov, Bmod)
-        ! Convert output from s-coords to r-coords: A_r = A_s * ds/dr
-        Ar = Acov(1) * jac(1)
-        Ap = Acov(3)
-        hr = hcov(1) * jac(1)
-        hp = hcov(3)
-    type is (splined_field_t)
-        ! Splined field already stores data in scaled coordinates (r = sqrt(s))
-        ! matching the Meiss integrator coordinates - no conversion needed
-        call fld%evaluate(x_integ, Acov, hcov, Bmod)
+        call source_field(x_integ, Acov, hcov, Bmod)
         Ar = Acov(1)
         Ap = Acov(3)
         hr = hcov(1)
         hp = hcov(3)
-    type is (spectre_field_t)
-        ! SPECTRE chart (rho_g, theta, zeta) with identity scaling; covariant
-        ! components are used raw in SI, the Gaussian-CGS conversion is applied at
-        ! canonical evaluation. Here h_s = hcov(1) is nonzero (the reason the Meiss
-        ! angle transform is required), while A_s = Acov(1) = 0 in the SPECTRE gauge.
-        call bias_spectre_upper_endpoint(fld, x_integ)
-        call fld%evaluate(x_integ, Acov, hcov, Bmod)
-        Ar = Acov(1)
-        Ap = Acov(3)
-        hr = hcov(1)
-        hp = hcov(3)
-    class default
-        error stop "ah_cov_on_slice: unsupported field type"
-    end select
 end subroutine ah_cov_on_slice
+
+    !> The source field at x in the coordinates of the integrator.
+    subroutine source_field(x, Acov, hcov, Bmod)
+        real(dp), intent(in) :: x(3)
+        real(dp), intent(out) :: Acov(3), hcov(3), Bmod
+        real(dp) :: x_inner(3)
+
+        select type (fld => field_noncan)
+        type is (vmec_field_t)
+            call fld%evaluate_rho(x, Acov, hcov, Bmod)
+        type is (splined_field_t)
+            ! Its splines are in the same scaled coordinates.
+            call fld%evaluate(x, Acov, hcov, Bmod)
+        type is (spectre_field_t)
+            ! SPECTRE chart (rho_g, theta, zeta); covariant components are used raw in SI,
+            ! the Gaussian-CGS conversion is applied at canonical evaluation. Here h_s is
+            ! nonzero (the reason the Meiss angle transform is required), while A_s = 0 in
+            ! the SPECTRE gauge.
+            x_inner = x
+            call bias_spectre_upper_endpoint(fld, x_inner)
+            call fld%evaluate(x_inner, Acov, hcov, Bmod)
+        class default
+            error stop 'field_can_meiss: unsupported field type'
+        end select
+    end subroutine source_field
 
 logical function is_hr_zero_on_slice(i_th, i_phi) result(is_zero)
 !> Check if hr ≈ 0 along the entire radial direction for given (i_th, i_phi)
@@ -775,25 +773,7 @@ end function is_hr_zero_on_slice
                     ! xref here is the non-canonical angle coords (th, phi + lam)
                   xref = [xcan(1), modulo(xcan(2), twopi), modulo(xcan(3) + lam, twopi)]
 
-                    select type (fld => field_noncan)
-                    type is (vmec_field_t)
-                        ! VMEC field expects s-coordinates
-                        block
-                            real(dp) :: x_integ_local(3), x_ref_local(3), jac_local(3)
-                            x_integ_local = xref
-                       call coord_scaling%inverse(x_integ_local, x_ref_local, jac_local)
-                            call fld%evaluate(x_ref_local, Acov, hcov, Bmod)
-                        end block
-                    type is (splined_field_t)
-                        ! Splined field already in scaled coordinates
-                        call fld%evaluate(xref, Acov, hcov, Bmod)
-                    type is (spectre_field_t)
-                        ! SPECTRE chart is its own radial coordinate (identity scaling)
-                        call bias_spectre_upper_endpoint(fld, xref)
-                        call fld%evaluate(xref, Acov, hcov, Bmod)
-                    class default
-                    error stop "init_canonical_field_components: unsupported field type"
-                    end select
+                    call source_field(xref, Acov, hcov, Bmod)
 
                     ! Note: We only use theta/phi components of Acov/hcov below
 

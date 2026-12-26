@@ -560,29 +560,19 @@ if (ENABLE_OPENMP)
         LABELS "integration"
         TIMEOUT 120)
 
-    add_executable(test_axis_crossing_midpoint.x test_axis_crossing_midpoint.f90)
-    target_link_libraries(test_axis_crossing_midpoint.x simple)
-    add_test(NAME test_axis_crossing_midpoint
-        COMMAND test_axis_crossing_midpoint.x single
+    add_executable(test_axis_step.x test_axis_step.f90)
+    target_link_libraries(test_axis_step.x simple)
+    add_test(NAME test_axis_step
+        COMMAND test_axis_step.x
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    add_test(NAME test_axis_crossing_midpoint_multivolume
-        COMMAND test_axis_crossing_midpoint.x multivolume
-        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-    set_tests_properties(test_axis_crossing_midpoint
-        test_axis_crossing_midpoint_multivolume PROPERTIES
-        LABELS "integration"
-        TIMEOUT 120)
+    set_tests_properties(test_axis_step PROPERTIES LABELS "integration" TIMEOUT 120)
 
-    add_executable(test_axis_crossing_gauss.x test_axis_crossing_gauss.f90)
-    target_link_libraries(test_axis_crossing_gauss.x simple)
-    foreach(scheme gauss1 gauss2 gauss3 gauss4 lobatto3)
-        add_test(NAME test_axis_crossing_${scheme}
-            COMMAND test_axis_crossing_gauss.x ${scheme}
-            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
-        set_tests_properties(test_axis_crossing_${scheme} PROPERTIES
-            LABELS "integration"
-            TIMEOUT 120)
-    endforeach()
+    add_executable(test_axis_unique.x test_axis_unique.f90)
+    target_link_libraries(test_axis_unique.x simple)
+    add_test(NAME test_axis_unique
+        COMMAND test_axis_unique.x
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    set_tests_properties(test_axis_unique PROPERTIES LABELS "integration" TIMEOUT 120)
 
     add_executable(test_axis_regular_rhs.x test_axis_regular_rhs.f90)
     target_link_libraries(test_axis_regular_rhs.x simple)

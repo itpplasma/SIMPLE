@@ -161,83 +161,17 @@ main() {
     "$SCRIPT_DIR/run_golden_tests.sh" "$PROJECT_ROOT_CUR" "$RUN_DIR_CUR" "$TEST_DATA_DIR" "$SINGLE_CASE" \
         "$CURRENT_BUILD_DIR" || handle_failure $?
 
-    # These historical references predate physical endpoint momentum validation.
-    # Preserve their raw runs; compare coil orbits with the qualified #560
-    # records instead. Other cases, diagnostics and tolerances are unchanged.
-    local comparison_ref="$RUN_DIR_REF" reference_revision baseline_set=""
-    reference_revision=$(git -C "$PROJECT_ROOT_REF" rev-parse HEAD)
-    case "$reference_revision" in
-        9ec87fda7d42864b85121eb901375183aa2ba34c|9a6697e192f37c73a4acd2eda2b6a6a8b6e31092)
-            baseline_set=physical_momentum
-            ;;
-    esac
-    # A reference that predates the physical-direction coil field (#622) is
-    # compared through the records of that corrected field, only for a
-    # candidate that contains it.
-    local direction_marker=src/field/field_splined.f90
-    if [ -z "$baseline_set" ] && \
-       grep -q regular_cartesian_direction "$PROJECT_ROOT_CUR/$direction_marker" && \
-       ! grep -q regular_cartesian_direction "$PROJECT_ROOT_REF/$direction_marker" \
-           2>/dev/null; then
-        baseline_set=physical_direction
-    fi
-    # A reference that still rejects symplectic Euler steps at 0.5 % momentum
-    # (#560) is compared through the records without that gate (#697), only
-    # for a candidate that contains the fix.
-    local jump_marker=src/simple_main.f90
-    if [ -z "$baseline_set" ] && \
-       grep -q SYMPLECTIC_JUMP_FRACTION "$PROJECT_ROOT_CUR/$jump_marker" && \
-       ! grep -q SYMPLECTIC_JUMP_FRACTION "$PROJECT_ROOT_REF/$jump_marker" \
-           2>/dev/null; then
-        baseline_set=symplectic_jump
-    fi
-    # A reference whose Albert psi grid stops at the smallest edge value of
-    # A_theta, inside the plasma, is compared through the records of the grid
-    # that contains the whole plasma, only for a candidate that has it.
-    local albert_marker=src/field/field_can_albert.f90
-    if [ -z "$baseline_set" ] && \
-       grep -q psi_edge_any "$PROJECT_ROOT_CUR/$albert_marker" && \
-       ! grep -q psi_edge_any "$PROJECT_ROOT_REF/$albert_marker" \
-           2>/dev/null; then
-        baseline_set=albert_plasma_grid
-    fi
-    # A reference that extrapolates the Albert tables beyond the outer surface
-    # with a polynomial of degree five is compared through the records of the
-    # linear continuation, only for a candidate that has it.
-    local continuation_marker=src/field/psi_transform.f90
-    if [ -z "$baseline_set" ] && \
-       grep -q psi_known "$PROJECT_ROOT_CUR/$continuation_marker" && \
-       ! grep -q psi_known "$PROJECT_ROOT_REF/$continuation_marker" \
-           2>/dev/null; then
-        baseline_set=albert_edge_continuation
-    fi
-    # A reference that solves the midpoint step together with its end radius
-    # leaves the end point less converged, so its SPECTRE losses depend on the
-    # Newton tolerance. Compare them through the records of the 4-equation
-    # solve, only for a candidate that has it.
-    local midpoint_marker=src/orbit_newton.f90
-    if [ -z "$baseline_set" ] && \
-       grep -q end_radius_update "$PROJECT_ROOT_CUR/$midpoint_marker" && \
-       ! grep -q end_radius_update "$PROJECT_ROOT_REF/$midpoint_marker" \
-           2>/dev/null; then
-        baseline_set=midpoint_end_radius
-    fi
-    if [ -n "$baseline_set" ]; then
-        comparison_ref="$RUN_DIR_CUR.reference"
-        local case_name baseline
-        for case_name in $TEST_CASES; do
-            mkdir -p "$comparison_ref/$case_name"
-            cp -asf "$RUN_DIR_REF/$case_name/." "$comparison_ref/$case_name/"
-            baseline="$SCRIPT_DIR/baselines/$baseline_set/$case_name"
-            if [ -d "$baseline" ]; then
-                cp --remove-destination "$baseline/"*.dat "$comparison_ref/$case_name/"
-                echo "Using qualified $baseline_set orbit records for $case_name"
-            fi
-        done
+    # The radial grids start on the axis (#903), which moves the orbits. Against a reference
+    # without that change only the lost markers and their loss times are compared.
+    local moved=0 marker=src/simple.f90
+    if grep -q orbit_timestep_gc_sympl "$PROJECT_ROOT_CUR/$marker" && \
+       ! grep -q orbit_timestep_gc_sympl "$PROJECT_ROOT_REF/$marker" 2>/dev/null; then
+        moved=1
     fi
 
     # Compare results
-    "$SCRIPT_DIR/compare_golden_results.sh" "$comparison_ref" "$RUN_DIR_CUR" "$TEST_CASES"
+    GOLDEN_RECORD_ORBITS_MOVED=$moved \
+        "$SCRIPT_DIR/compare_golden_results.sh" "$RUN_DIR_REF" "$RUN_DIR_CUR" "$TEST_CASES"
     comparison_result=$?
 
     if [ $comparison_result -eq 0 ]; then

@@ -81,7 +81,7 @@ def main():
     n_theta_geom = args.ntheta
     n_phi_geom = args.nphi
 
-    rho_grid = np.linspace(1e-3, 1, n_rho)
+    rho_grid = np.linspace(0.0, 1.0, n_rho)
     s = np.linspace(rho_grid[0] ** 2, 1.0, n_rho)
     rho_profile = np.sqrt(s)
     theta_geom = np.linspace(0, twopi, n_theta_geom, endpoint=False)

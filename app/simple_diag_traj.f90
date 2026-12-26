@@ -1,10 +1,10 @@
 program diag_traj_main
 !> Stream the trajectory of one particle through the PRODUCTION integrator
 !> selected by integmode (RK orbit_timestep_axis for integmode<=0, symplectic
-!> orbit_timestep_sympl otherwise). Unlike diag_orbit.x it does not hardcode a
+!> orbit_timestep_gc_sympl otherwise). Unlike diag_orbit.x it does not hardcode a
 !> solver and does not preallocate ntimstep*ntau points: it writes s, theta, phi,
 !> pphi, H every `stride` substeps and reports min(s), loss time, and the number
-!> of axis crossings (EVT_R_NEGATIVE). Built to localize the symplectic-vs-RK
+!> of steps next to the axis (EVT_AXIS_STEP). Built to localize the symplectic-vs-RK
 !> non-prompt loss discrepancy on the internal Boozer field (#370).
 !>
 !> Usage: ./diag_traj.x [config_file] particle_number [stride]
@@ -14,17 +14,16 @@ program diag_traj_main
              params_init, dtaumin, relerr, ntestpart, zstart, startmode, grid_density, &
                       special_ants_file, reuse_batch, num_surf, sbeg, trace_time, v0, &
                       orbit_model, ORBIT_FULL_ORBIT
-    use simple, only: tracer_t, init_sympl, init_fo
+    use simple, only: tracer_t, init_sympl, init_fo, orbit_timestep_gc_sympl
     use simple_main, only: init_field
     use magfie_sub, only: init_magfie, VMEC
     use samplers, only: init_starting_surf, sample, START_FILE
     use field_can_mod, only: field_can_t, get_val, ref_to_integ
-    use orbit_symplectic, only: orbit_timestep_sympl
     use orbit_symplectic_base, only: symplectic_integrator_t
     use alpha_lifetime_sub, only: orbit_timestep_axis
     use orbit_fo_boris, only: fo_step, fo_to_gc, fo_energy, FO_OK, FO_LOSS
     use diag_counters, only: diag_counters_init, diag_counters_reset, &
-                             diag_counters_total, EVT_R_NEGATIVE
+                             diag_counters_total, EVT_AXIS_STEP
     use util, only: twopi
 
     implicit none
@@ -104,7 +103,7 @@ program diag_traj_main
             s = z(1)
             H = -1.0_dp
         else
-            call orbit_timestep_sympl(si, f, ierr)
+            call orbit_timestep_gc_sympl(si, f, ierr)
             z(1:4) = si%z
             s = si%z(1)
             call get_val(f, si%z(4))
@@ -124,7 +123,7 @@ program diag_traj_main
     print '(A,I0,A,I0)', 'particle ', pnum, '  integmode ', integmode
     print '(A,L1,A,ES12.5)', 'lost = ', (ierr /= 0), '   t_end[s] = ', t
     print '(A,ES12.5)', 'min(s) reached       = ', smin
-    print '(A,I0)', 'axis crossings (R<0) = ', int(diag_counters_total(EVT_R_NEGATIVE))
+    print '(A,I0)', 'steps at the axis     = ', int(diag_counters_total(EVT_AXIS_STEP))
     print '(A,A)', 'trajectory written   : ', trim(fname)
 
 contains

@@ -2872,8 +2872,9 @@ FG_DEVICE void gc_kick_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL colli
         (t5 + tb * (tb * (tb * tt_sq)) * change_6) + (fg_double)sums_1_1)) * tinv_hph;
     const float t7 = tinv_hph * (sums_1_2 * h_1 + h_1 * t1 + dv_1_3 * t6);
     const float dv_1_2 = sums_2_2 * h_1;
-    const float t8 = 1.0f / ((float)f.potential_slope - v_2 * t7 + dv_1_2 * t6) *
-        ((float)(f.potential_slope * s.z[0] - s.pth) + v_2 * t6);
+    const float t8 = 1.0f / (2.0f * ((float)s.z[0] * (float)f.potential_slope) - v_2 *
+        t7 + dv_1_2 * t6) * ((float)(s.z[0] * (f.potential_slope * s.z[0]) - s.pth) + v_2 *
+        t6);
     const float bmod = f.mean[3] + sums_4_1 - sums_4_2 * h_1 * t8;
     // gc_kick
     const float t9 = s.inv_ro0 * (t6 + t7 * t8);
@@ -2900,24 +2901,24 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
     &s, const bool take, FG_LOCAL bool &good) {
   float p_y_3, p_y_4, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2;
   float p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5;
-  float p_dy_2_5, p_dy_3_5, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2;
+  float p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1;
+  float p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2;
   float p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3;
   float p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4;
   float p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5;
-  float p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_pph, p_r, p_label, p_dlabel_1;
-  float p_dlabel_2, p_dlabel_3, p_d2label_1, p_d2label_2, p_d2label_3;
-  float p_d2label_4, p_d2label_5, p_d2label_6, d_1, d_2, d_3, fv_1, fv_2, fv_3;
-  float fv_4, dpth, grad_1, grad_2, grad_3, grad_4, lu_1_1, lu_2_1, lu_3_1;
-  float lu_4_1, lu_1_2, lu_2_2, lu_3_2, lu_4_2, lu_1_3, lu_2_3, lu_3_3, lu_4_3;
-  float lu_1_4, lu_2_4, lu_3_4, lu_4_4, move_1, move_2, move_3, move_4, last;
-  float label, sums_1_1, sums_2_1, sums_3_1, sums_5_1, sums_1_2, sums_2_2;
-  float sums_3_2, sums_4_2, sums_5_2, sums_1_3, sums_2_3, sums_3_3, sums_4_3;
-  float sums_5_3, sums_1_4, sums_2_4, sums_3_4, sums_4_4, sums_5_4, sums_1_5;
-  float sums_2_5, sums_3_5, sums_4_5, sums_5_5, sums_1_6, sums_2_6, sums_3_6;
-  float sums_4_6, sums_5_6, sums_1_7, sums_2_7, sums_3_7, sums_4_7, sums_5_7;
-  float sums_1_8, sums_2_8, sums_3_8, sums_4_8, sums_5_8, sums_1_9, sums_2_9;
-  float sums_3_9, sums_4_9, sums_5_9, sums_1_10, sums_2_10, sums_3_10, sums_4_10;
-  float sums_5_10;
+  float p_d2y_5_5, p_d2y_6_5, p_gap, p_pph, p_r, p_label, p_dlabel_1, p_dlabel_2;
+  float p_dlabel_3, p_d2label_1, p_d2label_2, p_d2label_3, p_d2label_4;
+  float p_d2label_5, p_d2label_6, d_1, d_2, d_3, fv_1, fv_2, fv_3, fv_4, dpth;
+  float grad_1, grad_2, grad_3, grad_4, lu_1_1, lu_2_1, lu_3_1, lu_4_1, lu_1_2;
+  float lu_2_2, lu_3_2, lu_4_2, lu_1_3, lu_2_3, lu_3_3, lu_4_3, lu_1_4, lu_2_4;
+  float lu_3_4, lu_4_4, move_1, move_2, move_3, move_4, last, label, sums_1_1;
+  float sums_2_1, sums_3_1, sums_5_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2;
+  float sums_5_2, sums_1_3, sums_2_3, sums_3_3, sums_4_3, sums_5_3, sums_1_4;
+  float sums_2_4, sums_3_4, sums_4_4, sums_5_4, sums_1_5, sums_2_5, sums_3_5;
+  float sums_4_5, sums_5_5, sums_1_6, sums_2_6, sums_3_6, sums_4_6, sums_5_6;
+  float sums_1_7, sums_2_7, sums_3_7, sums_4_7, sums_5_7, sums_1_8, sums_2_8;
+  float sums_3_8, sums_4_8, sums_5_8, sums_1_9, sums_2_9, sums_3_9, sums_4_9;
+  float sums_5_9, sums_1_10, sums_2_10, sums_3_10, sums_4_10, sums_5_10;
   fg_double r;
   bool swap_2_1, swap_3_1, swap_4_1, swap_3_2, swap_4_2, swap_4_3, refresh;
   const float s_r_change_1 = s.r_change[0];
@@ -2964,20 +2965,21 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
     const int t3 = f.num_points[2] - 2;
     const int row = 5 * f.node_count[0];
     const int corner_3 = f.node_count[1] * row;
-    const float p_dy_1_1b = (float)f.potential_slope;
+    const float t4 = (float)f.potential_slope;
     // midpoint_step
     const float h_1 = (float)f.inv_h_step[0];
     const float h_2 = (float)f.inv_h_step[1];
     const float h_3 = (float)f.inv_h_step[2];
-    const float t4 = h_1 * h_1;
-    const float t5 = (float)(f.inv_h_step[0] * f.inv_h_step[0]);
+    const float p_d2y_1_1b = 2.0f * t4;
+    const float t6 = h_1 * h_1;
+    const float t7 = (float)(f.inv_h_step[0] * f.inv_h_step[0]);
     // evaluate_field
-    const float t6 = h_1 * h_2;
-    const float t7 = h_1 * h_3;
-    const float t8 = h_2 * h_2;
-    const float t9 = h_2 * h_3;
-    const float t10 = h_3 * h_3;
-    const float t73 = (float)f.reach;
+    const float t8 = h_1 * h_2;
+    const float t9 = h_1 * h_3;
+    const float t10 = h_2 * h_2;
+    const float t11 = h_2 * h_3;
+    const float t12 = h_3 * h_3;
+    const float t75 = (float)f.reach;
     for (int kit_2 = 1; kit_2 <= 8; ++kit_2) {
       if (refresh) {
         r = r + (fg_double)move_1;
@@ -3104,7 +3106,10 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
         }
         p_y_3 = f.mean[1] + sums_2_1;
         p_y_4 = f.mean[2] + sums_3_1;
-        p_dy_1_1 = p_dy_1_1b;
+        // look_up
+        p_r = (float)r;
+        const float t5 = p_r * t4;
+        p_dy_1_1 = 2.0f * t5;
         p_dy_2_1 = 0.0f;
         p_dy_3_1 = 0.0f;
         // add_profiles
@@ -3133,125 +3138,130 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
         p_dy_1_5 = h_1 * sums_4_2;
         p_dy_2_5 = h_2 * sums_4_3;
         p_dy_3_5 = h_3 * sums_4_4;
-        p_d2y_1_2 = sums_1_5 * t4 + (w_1_3_1_3[1] * rest_2 + w_1_3_1_3[2] * rest_3 +
-            w_1_3_1_3[3] * rest_4 + w_1_3_1_3[4] * rest_5 + w_1_3_1_3[5] * rest_6) * t5;
-        p_d2y_2_2 = sums_1_6 * t6;
-        p_d2y_3_2 = sums_1_7 * t7;
-        p_d2y_4_2 = sums_1_8 * t8;
-        p_d2y_5_2 = sums_1_9 * t9;
-        p_d2y_6_2 = sums_1_10 * t10;
-        p_d2y_1_3 = sums_2_5 * t4;
-        p_d2y_2_3 = sums_2_6 * t6;
-        p_d2y_3_3 = sums_2_7 * t7;
-        p_d2y_4_3 = sums_2_8 * t8;
-        p_d2y_5_3 = sums_2_9 * t9;
-        p_d2y_6_3 = sums_2_10 * t10;
-        p_d2y_1_4 = sums_3_5 * t4;
-        p_d2y_2_4 = sums_3_6 * t6;
-        p_d2y_3_4 = sums_3_7 * t7;
-        p_d2y_4_4 = sums_3_8 * t8;
-        p_d2y_5_4 = sums_3_9 * t9;
-        p_d2y_6_4 = sums_3_10 * t10;
-        p_d2y_1_5 = sums_4_5 * t4;
-        p_d2y_2_5 = sums_4_6 * t6;
-        p_d2y_3_5 = sums_4_7 * t7;
-        p_d2y_4_5 = sums_4_8 * t8;
-        p_d2y_5_5 = sums_4_9 * t9;
-        p_d2y_6_5 = sums_4_10 * t10;
-        p_gap = (float)(f.potential_slope * r - s.pth);
-        p_dgap_1 = p_dy_1_1b;
+        p_d2y_1_1 = p_d2y_1_1b;
+        // midpoint_step
+        p_d2y_2_1 = 0.0f;
+        p_d2y_3_1 = 0.0f;
+        p_d2y_4_1 = 0.0f;
+        p_d2y_5_1 = 0.0f;
+        p_d2y_6_1 = 0.0f;
+        p_d2y_1_2 = sums_1_5 * t6 + (w_1_3_1_3[1] * rest_2 + w_1_3_1_3[2] * rest_3 +
+            w_1_3_1_3[3] * rest_4 + w_1_3_1_3[4] * rest_5 + w_1_3_1_3[5] * rest_6) * t7;
+        // evaluate_field
+        p_d2y_2_2 = sums_1_6 * t8;
+        p_d2y_3_2 = sums_1_7 * t9;
+        p_d2y_4_2 = sums_1_8 * t10;
+        p_d2y_5_2 = sums_1_9 * t11;
+        p_d2y_6_2 = sums_1_10 * t12;
+        p_d2y_1_3 = sums_2_5 * t6;
+        p_d2y_2_3 = sums_2_6 * t8;
+        p_d2y_3_3 = sums_2_7 * t9;
+        p_d2y_4_3 = sums_2_8 * t10;
+        p_d2y_5_3 = sums_2_9 * t11;
+        p_d2y_6_3 = sums_2_10 * t12;
+        p_d2y_1_4 = sums_3_5 * t6;
+        p_d2y_2_4 = sums_3_6 * t8;
+        p_d2y_3_4 = sums_3_7 * t9;
+        p_d2y_4_4 = sums_3_8 * t10;
+        p_d2y_5_4 = sums_3_9 * t11;
+        p_d2y_6_4 = sums_3_10 * t12;
+        p_d2y_1_5 = sums_4_5 * t6;
+        p_d2y_2_5 = sums_4_6 * t8;
+        p_d2y_3_5 = sums_4_7 * t9;
+        p_d2y_4_5 = sums_4_8 * t10;
+        p_d2y_5_5 = sums_4_9 * t11;
+        p_d2y_6_5 = sums_4_10 * t12;
+        p_gap = (float)(r * (f.potential_slope * r) - s.pth);
         // bspline5_values_dp
-        const fg_double t11 = FG_DP(5.0, 5.0f, 0.0f) * tb;
+        const fg_double t13 = FG_DP(5.0, 5.0f, 0.0f) * tb;
         const fg_double tt_sq = tb * tb;
-        const fg_double t12 = FG_DP(10.0, 10.0f, 0.0f) * tb;
-        const fg_double t13 = (tb * (tb * (tb * (tb * (t11 - FG_DP(20.0, 20.0f, 0.0f))
+        const fg_double t14 = FG_DP(10.0, 10.0f, 0.0f) * tb;
+        const fg_double t15 = (tb * (tb * (tb * (tb * (t13 - FG_DP(20.0, 20.0f, 0.0f))
             + FG_DP(20.0, 20.0f, 0.0f)) + FG_DP(20.0, 20.0f, 0.0f)) -
             FG_DP(50.0, 50.0f, 0.0f)) + FG_DP(26.0, 26.0f, 0.0f)) * change_2 +
-            (tt_sq * (tt_sq * (FG_DP(30.0, 30.0f, 0.0f) - t12) - FG_DP(60.0, 60.0f, 0.0f))
+            (tt_sq * (tt_sq * (FG_DP(30.0, 30.0f, 0.0f) - t14) - FG_DP(60.0, 60.0f, 0.0f))
             + FG_DP(66.0, 66.0f, 0.0f)) * change_3;
-        const fg_double t14 = t13 + (tb * (tb * (tb *
-            (tb * (t12 - FG_DP(20.0, 20.0f, 0.0f)) - FG_DP(20.0, 20.0f, 0.0f)) +
+        const fg_double t16 = t15 + (tb * (tb * (tb *
+            (tb * (t14 - FG_DP(20.0, 20.0f, 0.0f)) - FG_DP(20.0, 20.0f, 0.0f)) +
             FG_DP(20.0, 20.0f, 0.0f)) + FG_DP(50.0, 50.0f, 0.0f)) +
             FG_DP(26.0, 26.0f, 0.0f)) * change_4 + (tb *
-            (tb * (tb * (tb * (FG_DP(5.0, 5.0f, 0.0f) - t11) + FG_DP(10.0, 10.0f, 0.0f)) +
+            (tb * (tb * (tb * (FG_DP(5.0, 5.0f, 0.0f) - t13) + FG_DP(10.0, 10.0f, 0.0f)) +
             FG_DP(10.0, 10.0f, 0.0f)) + FG_DP(5.0, 5.0f, 0.0f)) + FG_DP(1.0, 1.0f, 0.0f)) *
             change_5;
-        // look_up
-        const fg_double t15 = s.z[3] + (fg_double)(0.5f * d_3) -
-            (FG_DP(120.0, 120.0f, 0.0f) * first + (t14 + tb * (tb * (tb * tt_sq)) *
+        const fg_double t17 = s.z[3] + (fg_double)(0.5f * d_3) -
+            (FG_DP(120.0, 120.0f, 0.0f) * first + (t16 + tb * (tb * (tb * tt_sq)) *
             change_6) + (fg_double)sums_1_1);
-        p_pph = (float)t15;
-        p_r = (float)r;
+        p_pph = (float)t17;
         // evaluate_field
         p_label = f.mean[4] + sums_5_1;
         p_dlabel_1 = h_1 * sums_5_2;
         p_dlabel_2 = h_2 * sums_5_3;
         p_dlabel_3 = h_3 * sums_5_4;
-        p_d2label_1 = sums_5_5 * t4;
-        p_d2label_2 = sums_5_6 * t6;
-        p_d2label_3 = sums_5_7 * t7;
-        p_d2label_4 = sums_5_8 * t8;
-        p_d2label_5 = sums_5_9 * t9;
-        p_d2label_6 = sums_5_10 * t10;
+        p_d2label_1 = sums_5_5 * t6;
+        p_d2label_2 = sums_5_6 * t8;
+        p_d2label_3 = sums_5_7 * t9;
+        p_d2label_4 = sums_5_8 * t10;
+        p_d2label_5 = sums_5_9 * t11;
+        p_d2label_6 = sums_5_10 * t12;
         // midpoint_canonical_step_system
         const float tinv_hph = 1.0f / p_y_4;
-        const float t16 = p_pph * tinv_hph;
-        const float t17 = p_dy_1_3 * t16;
-        const float t18 = tinv_hph * (p_dy_1_2 + p_dy_1_4 * t16);
-        grad_1 = t17 + (p_dy_1_1b - p_y_3 * t18);
-        const float t19 = tinv_hph * (p_dy_2_2 + p_dy_2_4 * t16);
-        const float t20 = s.mu_sp * p_dy_2_5 - t16 * t19;
-        const float t21 = p_dy_2_3 * t16;
-        grad_2 = t21 - p_y_3 * t19;
-        const float t22 = s.mu_sp * p_dy_1_5 - t16 * t18;
-        dpth = p_gap + p_y_3 * t16;
-        fv_1 = 0.5f * (s.dt_sp * (grad_1 * t20 - grad_2 * t22)) + grad_1 * dpth;
-        fv_2 = d_1 * grad_1 - s.dt_sp * t22;
-        const float t23 = d_2 * p_y_4;
-        const float t24 = t16 * grad_1 - p_y_3 * t22;
-        fv_3 = grad_1 * t23 - s.dt_sp * t24;
-        const float t25 = tinv_hph * (p_dy_3_2 + p_dy_3_4 * t16);
-        const float t26 = s.mu_sp * p_dy_3_5 - t16 * t25;
-        const float t27 = p_dy_3_3 * t16;
-        grad_3 = t27 - p_y_3 * t25;
-        fv_4 = d_3 * grad_1 + s.dt_sp * (grad_1 * t26 - t22 * grad_3);
+        const float t18 = p_pph * tinv_hph;
+        const float t19 = p_dy_1_3 * t18;
+        const float t20 = tinv_hph * (p_dy_1_2 + p_dy_1_4 * t18);
+        grad_1 = t19 + (p_dy_1_1 - p_y_3 * t20);
+        const float t21 = tinv_hph * (p_dy_2_2 + p_dy_2_4 * t18);
+        const float t22 = s.mu_sp * p_dy_2_5 - t18 * t21;
+        const float t23 = p_dy_2_3 * t18;
+        grad_2 = t23 - p_y_3 * t21;
+        const float t24 = s.mu_sp * p_dy_1_5 - t18 * t20;
+        dpth = p_gap + p_y_3 * t18;
+        fv_1 = 0.5f * (s.dt_sp * (grad_1 * t22 - grad_2 * t24)) + grad_1 * dpth;
+        fv_2 = d_1 * grad_1 - s.dt_sp * t24;
+        const float t25 = d_2 * p_y_4;
+        const float t26 = t18 * grad_1 - p_y_3 * t24;
+        fv_3 = grad_1 * t25 - s.dt_sp * t26;
+        const float t27 = tinv_hph * (p_dy_3_2 + p_dy_3_4 * t18);
+        const float t28 = s.mu_sp * p_dy_3_5 - t18 * t27;
+        const float t29 = p_dy_3_3 * t18;
+        grad_3 = t29 - p_y_3 * t27;
+        fv_4 = d_3 * grad_1 + s.dt_sp * (grad_1 * t28 - t24 * grad_3);
         grad_4 = p_y_3 * tinv_hph;
-        const float t28 = p_d2y_1_3 * t16;
-        const float t29 = p_dy_1_3 * t18;
-        const float t30 = t28 - t29;
-        const float t31 = tinv_hph * (p_d2y_3_2 - p_dy_3_4 * t18 - p_dy_1_4 * t25 +
-            p_d2y_3_4 * t16);
-        const float t32 = p_d2y_3_3 * t16;
-        const float t33 = s.dt_sp * (s.mu_sp * (p_d2y_3_5 * grad_1 - p_d2y_1_5 *
-            grad_3) - t31 * t24 - t22 * (t32 - p_dy_1_3 * t25) + t26 * t30);
-        const float t34 = p_dy_3_3 * t22;
-        const float t35 = d_3 * p_dy_1_3 + s.dt_sp *
-            (p_dy_1_3 * t26 - t25 * grad_1 - (t34 - t18 * grad_3));
-        const float t36 = tinv_hph * (p_d2y_1_2 - 2.0f * (p_dy_1_4 * t18) + p_d2y_1_4 *
-            t16);
-        const float t37 = d_3 * p_y_3 + s.dt_sp * (p_y_3 * t26 - t16 * grad_3);
-        const float q_1 = d_3 * t30 + t33 - t18 * t35 - t36 * t37;
-        const float t38 = d_2 * (p_y_4 * (t28 - (t29 + p_y_3 * t36)) + p_dy_1_4 *
-            grad_1) - s.dt_sp * (t16 * t30 - (s.mu_sp * (p_y_3 * p_d2y_1_5) + p_dy_1_3 *
-            t22));
-        const float t39 = p_dy_1_3 * t23 - s.dt_sp * (p_dy_1_1b + 2.0f * t17);
-        const float q_1b = t38 - t18 * t39;
-        const float t40 = d_1 * p_dy_1_3 + s.dt_sp * t18;
-        const float t41 = d_1 * p_y_3 - s.dt_sp * t16;
-        const float q_1c = d_1 * t30 - s.mu_sp * (s.dt_sp * p_d2y_1_5) - t18 * t40 -
-            t36 * t41;
-        const float t42 = tinv_hph * (p_d2y_2_2 - p_dy_1_4 * t19 + p_d2y_2_4 * t16 -
-            p_dy_2_4 * t18);
-        const float t43 = p_d2y_2_3 * t16;
-        const float t44 = s.dt_sp * (s.mu_sp * (p_d2y_2_5 * grad_1 - p_d2y_1_5 *
-            grad_2) - t42 * t24 + t20 * t30 - t22 * (t43 - p_dy_1_3 * t19));
-        const float t45 = p_dy_2_3 * t22;
-        const float t46 = 0.5f * (s.dt_sp * (p_dy_1_3 * t20 - t19 * grad_1 -
-            (t45 - t18 * grad_2))) + p_y_3 * grad_1 + p_dy_1_3 * dpth;
-        const float t47 = 0.5f * (s.dt_sp * (p_y_3 * t20 - t16 * grad_2)) + p_y_3 *
+        const float t30 = p_d2y_1_3 * t18;
+        const float t31 = p_dy_1_3 * t20;
+        const float t32 = t30 + (p_d2y_1_1b - t31);
+        const float t33 = tinv_hph * (p_d2y_3_2 - p_dy_3_4 * t20 - p_dy_1_4 * t27 +
+            p_d2y_3_4 * t18);
+        const float t34 = p_d2y_3_3 * t18;
+        const float t35 = s.dt_sp * (s.mu_sp * (p_d2y_3_5 * grad_1 - p_d2y_1_5 *
+            grad_3) - t33 * t26 - t24 * (t34 - p_dy_1_3 * t27) + t28 * t32);
+        const float t36 = p_dy_3_3 * t24;
+        const float t37 = d_3 * p_dy_1_3 + s.dt_sp *
+            (p_dy_1_3 * t28 - t27 * grad_1 - (t36 - t20 * grad_3));
+        const float t38 = tinv_hph * (p_d2y_1_2 - 2.0f * (p_dy_1_4 * t20) + p_d2y_1_4 *
+            t18);
+        const float t39 = d_3 * p_y_3 + s.dt_sp * (p_y_3 * t28 - t18 * grad_3);
+        const float q_1 = d_3 * t32 + t35 - t20 * t37 - t38 * t39;
+        const float t40 = d_2 * (p_y_4 * (t30 + (p_d2y_1_1b - p_y_3 * t38 - t31)) +
+            p_dy_1_4 * grad_1) - s.dt_sp * (t18 * t32 -
+            (s.mu_sp * (p_y_3 * p_d2y_1_5) + p_dy_1_3 * t24));
+        const float t41 = p_dy_1_3 * t25 - 2.0f * (s.dt_sp * (t5 + t19));
+        const float q_1b = t40 - t20 * t41;
+        const float t42 = d_1 * p_dy_1_3 + s.dt_sp * t20;
+        const float t43 = d_1 * p_y_3 - s.dt_sp * t18;
+        const float q_1c = d_1 * t32 - s.mu_sp * (s.dt_sp * p_d2y_1_5) - t20 * t42 -
+            t38 * t43;
+        const float t44 = tinv_hph * (p_d2y_2_2 - p_dy_1_4 * t21 + p_d2y_2_4 * t18 -
+            p_dy_2_4 * t20);
+        const float t45 = p_d2y_2_3 * t18;
+        const float t46 = s.dt_sp * (s.mu_sp * (p_d2y_2_5 * grad_1 - p_d2y_1_5 *
+            grad_2) - t44 * t26 + t22 * t32 - t24 * (t45 - p_dy_1_3 * t21));
+        const float t47 = p_dy_2_3 * t24;
+        const float t48 = 0.5f * (s.dt_sp * (p_dy_1_3 * t22 - t21 * grad_1 -
+            (t47 - t20 * grad_2))) + p_y_3 * grad_1 + p_dy_1_3 * dpth;
+        const float t49 = 0.5f * (s.dt_sp * (p_y_3 * t22 - t18 * grad_2)) + p_y_3 *
             dpth;
-        const float p_1 = 0.5f * t44 - t18 * t46 - t36 * t47 + grad_1 *
-            (p_dy_1_1b + t17) + dpth * t30;
+        const float p_1 = 0.5f * t46 - t20 * t48 - t38 * t49 + grad_1 *
+            (p_dy_1_1 + t19) + dpth * t32;
         // factor
         swap_2_1 = fabs(q_1c) > fabs(p_1);
         const float p_1b = swap_2_1 ? q_1c : p_1;
@@ -3260,28 +3270,28 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
         swap_4_1 = fabs(q_1) > fabs(p_1c);
         lu_1_1 = 1.0f / (swap_4_1 ? q_1 : p_1c);
         // midpoint_canonical_step_system
-        const float t48 = p_dy_2_3 * t18;
-        const float t49 = t43 - t48;
-        const float t50 = d_2 * (p_y_4 * (t43 - p_y_3 * t42 - t48) + p_dy_2_4 * grad_1)
-            - s.dt_sp * (t16 * t49 - (t45 + s.mu_sp * (p_y_3 * p_d2y_2_5)));
-        const float q_2_2 = 0.5f * (t50 - t19 * t39);
-        const float q_2_2b = grad_1 + 0.5f * (d_1 * t49 - s.mu_sp *
-            (s.dt_sp * p_d2y_2_5) - t42 * t41 - t19 * t40);
-        const float t51 = s.mu_sp * (p_d2y_4_5 * grad_1 - p_d2y_2_5 * grad_2) -
-            tinv_hph * (p_d2y_4_2 - 2.0f * (p_dy_2_4 * t19) + p_d2y_4_4 * t16) * t24 + t20
-            * t49;
-        const float t52 = 0.5f * (s.dt_sp * (t51 - t22 *
-            (p_d2y_4_3 * t16 - p_dy_2_3 * t19))) - t42 * t47 - t19 * t46 + grad_1 * t21;
-        const float p_2 = 0.5f * (t52 + dpth * t49);
+        const float t50 = p_dy_2_3 * t20;
+        const float t51 = t45 - t50;
+        const float t52 = d_2 * (p_y_4 * (t45 - p_y_3 * t44 - t50) + p_dy_2_4 * grad_1)
+            - s.dt_sp * (t18 * t51 - (t47 + s.mu_sp * (p_y_3 * p_d2y_2_5)));
+        const float q_2_2 = 0.5f * (t52 - t21 * t41);
+        const float q_2_2b = grad_1 + 0.5f * (d_1 * t51 - s.mu_sp *
+            (s.dt_sp * p_d2y_2_5) - t44 * t43 - t21 * t42);
+        const float t53 = s.mu_sp * (p_d2y_4_5 * grad_1 - p_d2y_2_5 * grad_2) -
+            tinv_hph * (p_d2y_4_2 - 2.0f * (p_dy_2_4 * t21) + p_d2y_4_4 * t18) * t26 + t22
+            * t51;
+        const float t54 = 0.5f * (s.dt_sp * (t53 - t24 *
+            (p_d2y_4_3 * t18 - p_dy_2_3 * t21))) - t44 * t49 - t21 * t48 + grad_1 * t23;
+        const float p_2 = 0.5f * (t54 + dpth * t51);
         const float p_2b = swap_2_1 ? q_2_2b : p_2;
         const float p_2c = swap_3_1 ? q_2_2 : p_2b;
-        const float t53 = p_d2y_5_5 * grad_1;
-        const float t54 = tinv_hph * (p_d2y_5_2 - p_dy_3_4 * t19 - p_dy_2_4 * t25 +
-            p_d2y_5_4 * t16) * t24;
-        const float t55 = p_d2y_5_3 * t16;
-        const float t56 = d_3 * t49 + s.dt_sp * (s.mu_sp * (t53 - p_d2y_2_5 * grad_3) -
-            t54 + t26 * t49 - t22 * (t55 - p_dy_2_3 * t25));
-        const float q_2_2c = 0.5f * (t56 - t42 * t37 - t19 * t35);
+        const float t55 = p_d2y_5_5 * grad_1;
+        const float t56 = tinv_hph * (p_d2y_5_2 - p_dy_3_4 * t21 - p_dy_2_4 * t27 +
+            p_d2y_5_4 * t18) * t26;
+        const float t57 = p_d2y_5_3 * t18;
+        const float t58 = d_3 * t51 + s.dt_sp * (s.mu_sp * (t55 - p_d2y_2_5 * grad_3) -
+            t56 + t28 * t51 - t24 * (t57 - p_dy_2_3 * t27));
+        const float q_2_2c = 0.5f * (t58 - t44 * t39 - t21 * t37);
         // factor
         lu_1_2 = swap_4_1 ? q_2_2c : p_2c;
         const float q_1d = (swap_4_1 ? p_1c : q_1) * lu_1_1;
@@ -3296,22 +3306,22 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
         const float p_1e = swap_3_2 ? q_1e : p_1d;
         lu_2_1 = swap_4_2 ? q_1d : p_1e;
         // midpoint_canonical_step_system
-        const float t57 = p_dy_3_3 * t18;
-        const float t58 = t32 - t57;
-        const float q_3 = 0.5f * (d_1 * t58 - s.mu_sp * (s.dt_sp * p_d2y_3_5) - t31 *
-            t41 - t25 * t40);
-        const float t59 = 0.5f * (s.dt_sp * (s.mu_sp * (t53 - p_d2y_3_5 * grad_2) - t54
-            + t20 * t58 - t22 * (t55 - p_dy_3_3 * t19))) - t31 * t47;
-        const float p_3 = 0.5f * (t59 - t25 * t46 + grad_1 * t27 + dpth * t58);
+        const float t59 = p_dy_3_3 * t20;
+        const float t60 = t34 - t59;
+        const float q_3 = 0.5f * (d_1 * t60 - s.mu_sp * (s.dt_sp * p_d2y_3_5) - t33 *
+            t43 - t27 * t42);
+        const float t61 = 0.5f * (s.dt_sp * (s.mu_sp * (t55 - p_d2y_3_5 * grad_2) - t56
+            + t22 * t60 - t24 * (t57 - p_dy_3_3 * t21))) - t33 * t49;
+        const float p_3 = 0.5f * (t61 - t27 * t48 + grad_1 * t29 + dpth * t60);
         const float p_3b = swap_2_1 ? q_3 : p_3;
-        const float t60 = d_2 * (p_y_4 * (t32 - (t57 + p_y_3 * t31)) + p_dy_3_4 *
-            grad_1) - s.dt_sp * (t16 * t58 - (t34 + s.mu_sp * (p_y_3 * p_d2y_3_5)));
-        const float q_3b = p_y_4 * grad_1 + 0.5f * (t60 - t25 * t39);
-        const float t61 = s.mu_sp * (p_d2y_6_5 * grad_1 - p_d2y_3_5 * grad_3) -
-            tinv_hph * (p_d2y_6_2 - 2.0f * (p_dy_3_4 * t25) + p_d2y_6_4 * t16) * t24 - t22
-            * (p_d2y_6_3 * t16 - p_dy_3_3 * t25);
-        const float q_3c = 0.5f * (d_3 * t58 + s.dt_sp * (t61 + t26 * t58) - t31 * t37
-            - t25 * t35);
+        const float t62 = d_2 * (p_y_4 * (t34 - (t59 + p_y_3 * t33)) + p_dy_3_4 *
+            grad_1) - s.dt_sp * (t18 * t60 - (t36 + s.mu_sp * (p_y_3 * p_d2y_3_5)));
+        const float q_3b = p_y_4 * grad_1 + 0.5f * (t62 - t27 * t41);
+        const float t63 = s.mu_sp * (p_d2y_6_5 * grad_1 - p_d2y_3_5 * grad_3) -
+            tinv_hph * (p_d2y_6_2 - 2.0f * (p_dy_3_4 * t27) + p_d2y_6_4 * t18) * t26 - t24
+            * (p_d2y_6_3 * t18 - p_dy_3_3 * t27);
+        const float q_3c = 0.5f * (d_3 * t60 + s.dt_sp * (t63 + t28 * t60) - t33 * t39
+            - t27 * t37);
         // factor
         const float p_3c = swap_3_1 ? q_3b : p_3b;
         lu_1_3 = swap_4_1 ? q_3c : p_3c;
@@ -3335,13 +3345,13 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
         lu_3_3 = 1.0f / (swap_4_3 ? q_3f : p_3f);
         lu_4_3 = (swap_4_3 ? p_3f : q_3f) * lu_3_3;
         // midpoint_canonical_step_system
-        const float t62 = tinv_hph * (p_dy_1_4 * tinv_hph);
-        const float q_4 = grad_1 + 0.5f * (tinv_hph * t35 -
-            (t24 * (s.dt_sp * (tinv_hph * (p_dy_3_4 * tinv_hph))) + t62 * t37));
-        const float q_4b = 0.5f * (tinv_hph * t39 - t62 * (p_y_3 * t23));
-        const float q_4c = 0.5f * (tinv_hph * t40 - t62 * t41);
-        const float p_4 = 0.5f * ((-0.5f) * (t24 *
-            (s.dt_sp * (tinv_hph * (p_dy_2_4 * tinv_hph)))) - t62 * t47 + tinv_hph * t46);
+        const float t64 = tinv_hph * (p_dy_1_4 * tinv_hph);
+        const float q_4 = grad_1 + 0.5f * (tinv_hph * t37 -
+            (t26 * (s.dt_sp * (tinv_hph * (p_dy_3_4 * tinv_hph))) + t64 * t39));
+        const float q_4b = 0.5f * (tinv_hph * t41 - t64 * (p_y_3 * t25));
+        const float q_4c = 0.5f * (tinv_hph * t42 - t64 * t43);
+        const float p_4 = 0.5f * ((-0.5f) * (t26 *
+            (s.dt_sp * (tinv_hph * (p_dy_2_4 * tinv_hph)))) - t64 * t49 + tinv_hph * t48);
         // factor
         const float p_4b = swap_2_1 ? q_4c : p_4;
         const float p_4c = swap_3_1 ? q_4b : p_4b;
@@ -3363,61 +3373,68 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
         label = p_label;
       } else {
         // expand
-        const float step_1_3 = p_d2y_1_3 * move_1 + p_d2y_2_3 * move_2 + p_d2y_3_3 *
+        const float step_1 = p_d2y_1_1 * move_1 + p_d2y_2_1 * move_2 + p_d2y_3_1 *
             move_3;
-        const float step_2_3 = p_d2y_2_3 * move_1 + p_d2y_4_3 * move_2 + p_d2y_5_3 *
+        const float step_1_4 = p_d2y_1_3 * move_1 + p_d2y_2_3 * move_2 + p_d2y_3_3 *
             move_3;
-        const float step_3_3 = p_d2y_3_3 * move_1 + p_d2y_5_3 * move_2 + p_d2y_6_3 *
+        const float step_2_4 = p_d2y_2_3 * move_1 + p_d2y_4_3 * move_2 + p_d2y_5_3 *
             move_3;
-        const float q_y_3 = p_y_3 + (move_1 * (p_dy_1_3 + 0.5f * step_1_3) + move_2 *
-            (p_dy_2_3 + 0.5f * step_2_3) + move_3 * (p_dy_3_3 + 0.5f * step_3_3));
-        const float step_1_4 = p_d2y_1_4 * move_1 + p_d2y_2_4 * move_2 + p_d2y_3_4 *
+        const float step_3_4 = p_d2y_3_3 * move_1 + p_d2y_5_3 * move_2 + p_d2y_6_3 *
             move_3;
-        const float step_2_4 = p_d2y_2_4 * move_1 + p_d2y_4_4 * move_2 + p_d2y_5_4 *
+        const float q_y_3 = p_y_3 + (move_1 * (p_dy_1_3 + 0.5f * step_1_4) + move_2 *
+            (p_dy_2_3 + 0.5f * step_2_4) + move_3 * (p_dy_3_3 + 0.5f * step_3_4));
+        const float step_1_5 = p_d2y_1_4 * move_1 + p_d2y_2_4 * move_2 + p_d2y_3_4 *
             move_3;
-        const float step_3_4 = p_d2y_3_4 * move_1 + p_d2y_5_4 * move_2 + p_d2y_6_4 *
+        const float step_2_5 = p_d2y_2_4 * move_1 + p_d2y_4_4 * move_2 + p_d2y_5_4 *
             move_3;
-        const float q_y_4 = p_y_4 + (move_1 * (p_dy_1_4 + 0.5f * step_1_4) + move_2 *
-            (p_dy_2_4 + 0.5f * step_2_4) + move_3 * (p_dy_3_4 + 0.5f * step_3_4));
+        const float step_3_5 = p_d2y_3_4 * move_1 + p_d2y_5_4 * move_2 + p_d2y_6_4 *
+            move_3;
+        const float q_y_4 = p_y_4 + (move_1 * (p_dy_1_4 + 0.5f * step_1_5) + move_2 *
+            (p_dy_2_4 + 0.5f * step_2_5) + move_3 * (p_dy_3_4 + 0.5f * step_3_5));
         const float tinv_hph_2 = 1.0f / q_y_4;
-        const float step_1_2 = p_d2y_1_2 * move_1 + p_d2y_2_2 * move_2 + p_d2y_3_2 *
+        const float step_1_3 = p_d2y_1_2 * move_1 + p_d2y_2_2 * move_2 + p_d2y_3_2 *
             move_3;
-        const float step_2_2 = p_d2y_2_2 * move_1 + p_d2y_4_2 * move_2 + p_d2y_5_2 *
+        const float step_2_3 = p_d2y_2_2 * move_1 + p_d2y_4_2 * move_2 + p_d2y_5_2 *
             move_3;
-        const float step_3_2 = p_d2y_3_2 * move_1 + p_d2y_5_2 * move_2 + p_d2y_6_2 *
+        const float step_3_3 = p_d2y_3_2 * move_1 + p_d2y_5_2 * move_2 + p_d2y_6_2 *
             move_3;
-        const float q_pph = p_pph + (move_4 - (move_1 * (p_dy_1_2 + 0.5f * step_1_2) +
-            move_2 * (p_dy_2_2 + 0.5f * step_2_2) + move_3 * (p_dy_3_2 + 0.5f * step_3_2)));
+        const float q_pph = p_pph + (move_4 - (move_1 * (p_dy_1_2 + 0.5f * step_1_3) +
+            move_2 * (p_dy_2_2 + 0.5f * step_2_3) + move_3 * (p_dy_3_2 + 0.5f * step_3_3)));
         // midpoint_canonical_step_residual
-        const float t63 = q_pph * tinv_hph_2;
-        const float t64 = tinv_hph_2 * (p_dy_1_2 + step_1_2 + (p_dy_1_4 + step_1_4) *
-            t63);
-        grad_1 = p_dy_1_1 - q_y_3 * t64 + (p_dy_1_3 + step_1_3) * t63;
-        const float t65 = tinv_hph_2 * (p_dy_2_2 + step_2_2 + (p_dy_2_4 + step_2_4) *
-            t63);
-        grad_2 = p_dy_2_1 - q_y_3 * t65 + (p_dy_2_3 + step_2_3) * t63;
-        const float t66 = s.mu_sp * (p_dy_1_5 + (p_d2y_1_5 * move_1 + p_d2y_2_5 *
-            move_2 + p_d2y_3_5 * move_3)) - t63 * t64;
-        const float t67 = s.dt_sp * (grad_1 * (s.mu_sp *
-            (p_dy_2_5 + (p_d2y_2_5 * move_1 + p_d2y_4_5 * move_2 + p_d2y_5_5 * move_3)) -
-            t63 * t65) - grad_2 * t66);
-        dpth = p_gap + p_dgap_1 * move_1 + q_y_3 * t63;
-        fv_1 = 0.5f * t67 + grad_1 * dpth;
-        fv_2 = d_1 * grad_1 - s.dt_sp * t66;
-        fv_3 = grad_1 * (d_2 * q_y_4) - s.dt_sp * (t63 * grad_1 - q_y_3 * t66);
-        const float t68 = tinv_hph_2 * (p_dy_3_2 + step_3_2 + (p_dy_3_4 + step_3_4) *
-            t63);
-        grad_3 = p_dy_3_1 - q_y_3 * t68 + (p_dy_3_3 + step_3_3) * t63;
+        const float t65 = q_pph * tinv_hph_2;
+        const float t66 = tinv_hph_2 * (p_dy_1_2 + step_1_3 + (p_dy_1_4 + step_1_5) *
+            t65);
+        grad_1 = p_dy_1_1 + step_1 - q_y_3 * t66 + (p_dy_1_3 + step_1_4) * t65;
+        const float t67 = tinv_hph_2 * (p_dy_2_2 + step_2_3 + (p_dy_2_4 + step_2_5) *
+            t65);
+        const float step_2 = p_d2y_2_1 * move_1 + p_d2y_4_1 * move_2 + p_d2y_5_1 *
+            move_3;
+        grad_2 = p_dy_2_1 + step_2 - q_y_3 * t67 + (p_dy_2_3 + step_2_4) * t65;
+        const float t68 = s.mu_sp * (p_dy_1_5 + (p_d2y_1_5 * move_1 + p_d2y_2_5 *
+            move_2 + p_d2y_3_5 * move_3)) - t65 * t66;
         const float t69 = s.dt_sp * (grad_1 * (s.mu_sp *
+            (p_dy_2_5 + (p_d2y_2_5 * move_1 + p_d2y_4_5 * move_2 + p_d2y_5_5 * move_3)) -
+            t65 * t67) - grad_2 * t68);
+        const float step_3 = p_d2y_3_1 * move_1 + p_d2y_5_1 * move_2 + p_d2y_6_1 *
+            move_3;
+        dpth = p_gap + (move_1 * (p_dy_1_1 + 0.5f * step_1) + move_2 *
+            (p_dy_2_1 + 0.5f * step_2) + move_3 * (p_dy_3_1 + 0.5f * step_3)) + q_y_3 * t65;
+        fv_1 = 0.5f * t69 + grad_1 * dpth;
+        fv_2 = d_1 * grad_1 - s.dt_sp * t68;
+        fv_3 = grad_1 * (d_2 * q_y_4) - s.dt_sp * (t65 * grad_1 - q_y_3 * t68);
+        const float t70 = tinv_hph_2 * (p_dy_3_2 + step_3_3 + (p_dy_3_4 + step_3_5) *
+            t65);
+        grad_3 = p_dy_3_1 + step_3 - q_y_3 * t70 + (p_dy_3_3 + step_3_4) * t65;
+        const float t71 = s.dt_sp * (grad_1 * (s.mu_sp *
             (p_dy_3_5 + (p_d2y_3_5 * move_1 + p_d2y_5_5 * move_2 + p_d2y_6_5 * move_3)) -
-            t63 * t68) - t66 * grad_3);
-        fv_4 = d_3 * grad_1 + t69;
+            t65 * t70) - t68 * grad_3);
+        fv_4 = d_3 * grad_1 + t71;
         grad_4 = q_y_3 * tinv_hph_2;
-        const float t70 = move_1 * (p_dlabel_1 + 0.5f *
+        const float t72 = move_1 * (p_dlabel_1 + 0.5f *
             (p_d2label_1 * move_1 + p_d2label_2 * move_2 + p_d2label_3 * move_3)) + move_2
             * (p_dlabel_2 + 0.5f * (p_d2label_2 * move_1 + p_d2label_4 * move_2 +
             p_d2label_5 * move_3));
-        label = p_label + (t70 + move_3 * (p_dlabel_3 + 0.5f *
+        label = p_label + (t72 + move_3 * (p_dlabel_3 + 0.5f *
             (p_d2label_3 * move_1 + p_d2label_5 * move_2 + p_d2label_6 * move_3)));
       }
       // solve
@@ -3452,16 +3469,16 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
       move_2 = move_2 - 0.5f * fv_2;
       move_3 = move_3 - 0.5f * fv_3;
       move_4 = move_4 - 0.5f * fv_4;
-      const bool t71 = kit_2 > 1;
-      const float t72 = t71 ? norm / last : 1.0f;
-      if (norm < 9.9999994e-11f || (t72 < 1.0f && norm * t72 < 1.0e-8f * (1.0f - t72))
-          || (t72 > 0.1f && norm < 1.0e-6f)) {
+      const bool t73 = kit_2 > 1;
+      const float t74 = t73 ? norm / last : 1.0f;
+      if (norm < 9.9999994e-11f || (t74 < 1.0f && norm * t74 < 1.0e-8f * (1.0f - t74))
+          || (t74 > 0.1f && norm < 1.0e-6f)) {
         good = true;
         break;
       }
       last = norm;
-      refresh = (t71 && t72 > 0.3f) || fmax(fmax(h_1 * fabs(move_1b), h_2 *
-          fabs(move_2)), h_3 * fabs(move_3)) > t73;
+      refresh = (t73 && t74 > 0.3f) || fmax(fmax(h_1 * fabs(move_1b), h_2 *
+          fabs(move_2)), h_3 * fabs(move_3)) > t75;
     }
   }
   const fg_double rb = r + (fg_double)move_1;

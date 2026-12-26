@@ -72,8 +72,7 @@ contains
         real(dp), intent(out), optional :: sqgBctr(3)
 
         real(dp) :: y_batch(7)
-        real(dp) :: u(3), jacobian(3), basis(3, 3), scaled(3, 3), direction(3)
-        real(dp) :: zeros(3, 3, 3), unused(3, 3, 3), position(3)
+        real(dp) :: u(3), basis(3, 3), direction(3), position(3)
 
         call evaluate_batch_splines_3d(self%splines, x, y_batch)
 
@@ -87,13 +86,10 @@ contains
 
         Bmod = y_batch(7)
         if (self%regular_cartesian_direction) then
-            call self%direction_scaling%inverse(x, u, jacobian)
-            call self%coords%cart_and_covariant_basis(u, position, basis)
-            zeros = 0.0_dp
-            call scale_basis_der(jacobian, [0.0_dp, 0.0_dp, 0.0_dp], basis, zeros, &
-                                 scaled, unused)
+            call position_and_scaled_basis(self%coords, self%direction_scaling, x, u, &
+                                           position, basis)
             call cylindrical_field_direction(position, y_batch(4:6), direction)
-            call pullback_covector(direction, scaled, hcov)
+            call pullback_covector(direction, basis, hcov)
         end if
 
         if (present(sqgBctr)) then
@@ -181,6 +177,27 @@ contains
         end if
     end subroutine splined_evaluate_with_der_basis
 
+    !> The reference point u and the position at x in scaled coordinates with the
+    !> derivatives of the position by x. Those of the chart by s are infinite on the axis,
+    !> those by sqrt(s) are not.
+    subroutine position_and_scaled_basis(coords, scaling, x, u, position, basis)
+        class(coordinate_system_t), intent(in) :: coords
+        class(coordinate_scaling_t), intent(in) :: scaling
+        real(dp), intent(in) :: x(3)
+        real(dp), intent(out) :: u(3), position(3), basis(3, 3)
+        real(dp) :: jacobian(3)
+
+        call scaling%inverse(x, u, jacobian)
+        select type (coords)
+        type is (vmec_coordinate_system_t)
+            ! The scaling of these coordinates is always sqrt_s_scaling_t.
+            call coords%cart_and_rho_basis(x, position, basis)
+        class default
+            call coords%cart_and_covariant_basis(u, position, basis)
+            basis(:, 1) = basis(:, 1)*jacobian(1)
+        end select
+    end subroutine position_and_scaled_basis
+
     subroutine create_splined_field(source, ref_coords, field, scaling, &
                                     n_r, n_th, n_phi, xmin, xmax)
         !> Create splined field by sampling source field onto ref_coords grid.
@@ -246,12 +263,12 @@ contains
         real(dp), parameter :: step(3) = [0.8191725133961645_dp, &
                                           0.6710436067037893_dp, &
                                           0.5497004779019703_dp]
-        real(dp) :: q(3), x(3), u(3), jacobian(3), position(3), basis(3, 3)
+        real(dp) :: q(3), x(3), u(3), position(3), basis(3, 3)
         real(dp) :: y(7), dy(3, 7), curl(3), b(3), a(3), h(3), bmod, volume
         integer :: i
 
         error = 0.0_dp
-        !$omp parallel do private(q, x, u, jacobian, position, basis, y, dy, curl, b, &
+        !$omp parallel do private(q, x, u, position, basis, y, dy, curl, b, &
         !$omp& a, h, bmod, volume) reduction(max: error)
         do i = 1, n_check
             q = modulo(i*step, 1.0_dp)
@@ -259,9 +276,8 @@ contains
             q(1) = 0.05_dp + 0.94_dp*q(1)
             x = field%splines%x_min + q*field%splines%h_step* &
                 (field%splines%num_points - 1)
-            call field%direction_scaling%inverse(x, u, jacobian)
-            call field%coords%cart_and_covariant_basis(u, position, basis)
-            basis(:, 1) = basis(:, 1)*jacobian(1)
+           call position_and_scaled_basis(field%coords, field%direction_scaling, x, u, &
+                                           position, basis)
             call evaluate_batch_splines_3d_der(field%splines, x, y, dy)
             curl = [dy(2, 3) - dy(3, 2), dy(3, 1) - dy(1, 3), dy(1, 2) - dy(2, 1)]
             volume = dot_product(basis(:, 1), &
@@ -383,7 +399,7 @@ contains
             continue
         end select
 
-        xmin = [1d-12, 0d0, 0d0]
+        xmin = 0d0
         xmax = [1d0, twopi, twopi/nper]
         if (present(xmin_in)) xmin = xmin_in
         if (present(xmax_in)) xmax = xmax_in
@@ -454,12 +470,7 @@ contains
 
         logical, intent(in) :: regular_direction
         type(axis_potential_t) :: axis
-        real(dp) :: x_scaled(3), x_ref(3), x_cart(3)
-        real(dp) :: e_cov(3, 3), scaling_jac(3)
-        real(dp) :: Bmod
-        real(dp) :: Acov(3), hcov(3)
-        logical :: needs_scaling
-        logical :: is_identity_scaling, is_sqrt_s_scaling
+        real(dp) :: x_scaled(3), Bmod, Acov(3), hcov(3)
         integer :: i_r, i_th, i_phi, i_ctr
 
         allocate (Ar(n_r, n_th, n_phi), Ath(n_r, n_th, n_phi))
@@ -468,21 +479,9 @@ contains
         allocate (hphi(n_r, n_th, n_phi))
         allocate (Bmod_arr(n_r, n_th, n_phi))
 
-        is_identity_scaling = .false.
-        is_sqrt_s_scaling = .false.
-        select type (scaling_ptr)
-        type is (identity_scaling_t)
-            is_identity_scaling = .true.
-        type is (sqrt_s_scaling_t)
-            is_sqrt_s_scaling = .true.
-        class default
-            error stop 'sample_spline_arrays: Unsupported scaling type'
-        end select
-
         i_ctr = 0
 
-!$omp parallel private(i_r, i_th, i_phi, x_scaled, x_ref, x_cart, &
-!$omp&                  e_cov, scaling_jac, Bmod, Acov, hcov, needs_scaling, axis)
+!$omp parallel private(i_r, i_th, i_phi, x_scaled, Bmod, Acov, hcov, axis)
 !$omp do
         do i_phi = 1, n_phi
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
@@ -499,25 +498,8 @@ contains
                     x_scaled(2) = xmin(2) + h_th*dble(i_th - 1)
                     x_scaled(3) = xmin(3) + h_phi*dble(i_phi - 1)
 
-                    scaling_jac = 1d0
-                    if (is_identity_scaling) then
-                        x_ref = x_scaled
-                    else if (is_sqrt_s_scaling) then
-                        x_ref(1) = x_scaled(1)**2
-                        x_ref(2) = x_scaled(2)
-                        x_ref(3) = x_scaled(3)
-                        scaling_jac(1) = 2d0*x_scaled(1)
-                    end if
-
-                    call evaluate_at_ref_coords(source, ref_coords, x_scaled, &
-                                                x_ref, x_cart, e_cov, Acov, &
-                                         hcov, Bmod, needs_scaling, regular_direction, &
-                                                axis)
-                    if (needs_scaling) then
-                        Acov(1) = Acov(1)*scaling_jac(1)
-                        if (.not. regular_direction) &
-                            hcov(1) = hcov(1)*scaling_jac(1)
-                    end if
+                    call sample_source(source, ref_coords, scaling_ptr, x_scaled, &
+                                       regular_direction, axis, Acov, hcov, Bmod)
 
                     Ar(i_r, i_th, i_phi) = Acov(1)
                     Ath(i_r, i_th, i_phi) = Acov(2)
@@ -550,7 +532,7 @@ contains
         real(dp), parameter :: step = 2.0e-3_dp
         real(dp), parameter :: weight(4) = [1.0_dp, -8.0_dp, 8.0_dp, -1.0_dp]/12.0_dp
         integer, parameter :: offset(4) = [-2, -1, 1, 2]
-        real(dp) :: x_ref(3), jacobian(3), basis(3, 3), potential(3), h(3), bmod
+        real(dp) :: x_ref(3), basis(3, 3), potential(3), h(3), bmod
         integer :: i
 
         axis%position = 0.0_dp
@@ -560,9 +542,8 @@ contains
         if (.not. allocated(source%coords)) return
         select type (coords => source%coords)
         type is (cartesian_coordinate_system_t)
-            call scaling%inverse(x_scaled, x_ref, jacobian)
-            call ref_coords%evaluate_cart(x_ref, axis%position)
-            call ref_coords%covariant_basis(x_ref, basis)
+            call position_and_scaled_basis(ref_coords, scaling, x_scaled, x_ref, &
+                                           axis%position, basis)
             axis%dposition = basis(:, 3)
             call source%evaluate(axis%position, axis%potential, h, bmod)
             do i = 1, 4
@@ -573,67 +554,47 @@ contains
         end select
     end subroutine potential_on_axis
 
-    subroutine evaluate_at_ref_coords(source, ref_coords, x_scaled, x_ref, x_cart, &
-                                      e_cov, Acov, hcov, Bmod, needs_scaling, &
-                                      regular_direction, axis)
-        !> Evaluate source field for spline sampling.
-        !>
-        !> Supported source modes:
-        !>   1. VMEC source: evaluate at x_ref = (s, theta, phi) and return covariant
-        !>      components in reference coordinates. Caller must apply scaling.
-        !>   2. Cartesian source: evaluate at x_cart and transform to reference
-        !>      coordinates (s, theta, phi). Caller must apply scaling.
-        !>
-        !> All sources now return components in reference coordinates (s, theta, phi).
-        !> Caller applies coordinate scaling to obtain components in scaled coords.
+    subroutine sample_source(source, ref_coords, scaling, x_scaled, regular_direction, &
+                             axis, Acov, hcov, Bmod)
+        !> The source field at x_scaled with covariant components in the scaled
+        !> coordinates. With regular_direction hcov holds the cylindrical components
+        !> (B_R, B^phi, B_Z) instead.
         class(magnetic_field_t), intent(in) :: source
         class(coordinate_system_t), intent(in) :: ref_coords
+        class(coordinate_scaling_t), intent(in) :: scaling
         real(dp), intent(in) :: x_scaled(3)
-        real(dp), intent(in) :: x_ref(3)
-        real(dp), intent(out) :: x_cart(3), e_cov(3, 3)
-        real(dp), intent(out) :: Acov(3), hcov(3), Bmod
-        logical, intent(out) :: needs_scaling
         logical, intent(in) :: regular_direction
         type(axis_potential_t), intent(in) :: axis
+        real(dp), intent(out) :: Acov(3), hcov(3), Bmod
 
-        real(dp) :: A_cart(3), h_cart(3)
-        real(dp) :: x_src(3), radius_squared, radius
+        real(dp) :: x_ref(3), x_cart(3), basis(3, 3), jacobian(3)
+        real(dp) :: A_cart(3), h_cart(3), x_src(3), radius_squared, radius
 
         select type (source)
         type is (vmec_field_t)
             select type (ref_coords)
             type is (vmec_coordinate_system_t)
-                ! Same coordinate system: evaluate directly in VMEC coordinates.
-                call source%evaluate(x_ref, Acov, hcov, Bmod)
-                x_cart = 0d0
-                e_cov = 0d0
-                needs_scaling = .true.
-                return
+                call source%evaluate_rho(x_scaled, Acov, hcov, Bmod)
             class default
                 ! Different reference coordinates: evaluate VMEC field at the same
                 ! physical point and transform covariant components into ref_coords.
-                call ref_coords%evaluate_cart(x_ref, x_cart)
+                call position_and_scaled_basis(ref_coords, scaling, x_scaled, x_ref, &
+                                               x_cart, basis)
                 call find_vmec_coords_for_cart_point(source%coords, ref_coords, &
                                                      x_ref, x_cart, x_src)
-
-                call source%evaluate(x_src, Acov, hcov, Bmod)
-
-                call source%coords%cov_to_cart(x_src, Acov, A_cart)
-                call source%coords%cov_to_cart(x_src, hcov, h_cart)
-
-                call ref_coords%covariant_basis(x_ref, e_cov)
-                Acov = matmul(A_cart, e_cov)
-                hcov = matmul(h_cart, e_cov)
+               call source%evaluate_cart([sqrt(x_src(1)), x_src(2:3)], A_cart, h_cart, &
+                                          Bmod)
+                Acov = matmul(A_cart, basis)
+                hcov = matmul(h_cart, basis)
             end select
-            needs_scaling = .true.
             return
         type is (boozer_chartmap_field_t)
             ! Boozer chartmap evaluates directly in (rho, theta_B, phi_B),
             ! which matches the chartmap reference coordinate system.
+            call scaling%inverse(x_scaled, x_ref, jacobian)
             call source%evaluate(x_ref, Acov, hcov, Bmod)
-            x_cart = 0d0
-            e_cov = 0d0
-            needs_scaling = .true.
+            Acov(1) = Acov(1)*jacobian(1)
+            hcov(1) = hcov(1)*jacobian(1)
             return
         class default
             continue
@@ -641,13 +602,13 @@ contains
 
         select type (coords => source%coords)
         type is (cartesian_coordinate_system_t)
-            call ref_coords%evaluate_cart(x_ref, x_cart)
-            call ref_coords%covariant_basis(x_ref, e_cov)
+            call position_and_scaled_basis(ref_coords, scaling, x_scaled, x_ref, &
+                                           x_cart, basis)
             call source%evaluate(x_cart, A_cart, h_cart, Bmod)
             ! Subtract the gradient of A0(phi).(X - X0(phi)). A covariant component is
             ! A times a chart derivative, so a large A makes the spline follow every
             ! ripple of the chart and spoils curl A. The remainder vanishes on the axis.
-            Acov = matmul(A_cart - axis%potential, e_cov)
+            Acov = matmul(A_cart - axis%potential, basis)
             Acov(3) = Acov(3) + dot_product(axis%potential, axis%dposition) &
                       - dot_product(axis%dpotential, x_cart - axis%position)
             if (regular_direction) then
@@ -661,14 +622,13 @@ contains
                hcov(2) = Bmod*(x_cart(1)*h_cart(2) - x_cart(2)*h_cart(1))/radius_squared
                 hcov(3) = Bmod*h_cart(3)
             else
-                hcov = matmul(h_cart, e_cov)
+                hcov = matmul(h_cart, basis)
             end if
-            needs_scaling = .true.
         class default
             error stop &
-                "evaluate_at_ref_coords: unsupported source coordinate system"
+                "sample_source: unsupported source coordinate system"
         end select
-    end subroutine evaluate_at_ref_coords
+    end subroutine sample_source
 
     subroutine find_vmec_coords_for_cart_point(vmec_coords, ref_coords, u_ref, &
                                                x_target, u_vmec)

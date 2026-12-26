@@ -8,7 +8,7 @@ program test_sympl
 
   implicit none
 
-  integer, parameter :: steps_per_bounce = 8
+    integer, parameter :: steps_per_bounce = 32
   integer, parameter :: nbounce = 30
   integer, parameter :: ntau = 1
   real(dp), parameter :: taub = 7800.0_dp
@@ -95,13 +95,13 @@ contains
 
     select case (mode)
     case (EXPL_IMPL_EULER)
-      tol = 1.24e-1_dp
+            tol = 2.6e-2_dp
     case (IMPL_EXPL_EULER)
-      tol = 1.20e-1_dp
+            tol = 2.6e-2_dp
     case (MIDPOINT)
-      tol = 5.3e-3_dp
+            tol = 3.8e-4_dp
     case (GAUSS4)
-      tol = 4.5e-5_dp
+            tol = 1.0e-10_dp
     case default
       tol = 1.0e-5_dp
     end select

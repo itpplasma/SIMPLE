@@ -71,7 +71,7 @@ program test_gc_field_extrapolation
     use gc_extrapolation_oracle
     use field_can_mod, only: evaluate, field_can_t
     use orbit_symplectic, only: orbit_sympl_init, &
-        attempt_midpoint_step, orbit_timestep_sympl_midpoint, &
+                                orbit_timestep_sympl_midpoint, &
         newton_rk_gauss, orbit_timestep_sympl_rk_gauss
     use orbit_symplectic_base, only: symplectic_integrator_t, &
         MIDPOINT, GAUSS1, coeff_rk_gauss, sympl_rmax
@@ -158,11 +158,7 @@ contains
         integer :: status
         sympl_rmax = merge(2.0_dp, 1.0_dp, multiple_volume)
         call initialize(si, f, tolerance, MIDPOINT)
-        if (multiple_volume) then
-            call orbit_timestep_sympl_midpoint(si, f, status)
-        else
-            call attempt_midpoint_step(si, f, status)
-        end if
+        call orbit_timestep_sympl_midpoint(si, f, status)
         if (status /= 0) error stop 'oracle midpoint production step'
         start_state = canonical_state(START)
         end_state = canonical_state(si%z)

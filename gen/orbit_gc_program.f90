@@ -12,9 +12,11 @@ module orbit_gc_program
 
     integer, parameter :: wp = sp
     integer, parameter :: BOOZER = 0, FLUX = 1, MEISS = 2, ALBERT = 3
-    real(wp), parameter :: TOLERANCE = 1.0e-8_dp, ENERGY_JUMP = 5.0e-3_wp
+    real(wp), parameter :: TOLERANCE = 1.0e-8_dp
     !> Corrections of the Newton iteration below which they may be rounding errors.
     real(wp), parameter :: ROUNDING = 1.0e-6_dp
+    !> Longest step against the distance from the axis, see polar_step_status.
+    real(wp), parameter :: LONGEST = 0.5_wp
 
     !> Quintic splines of the field. nodes are B-spline coefficients over 120**3 (quantity, x_1, x_2,
     !> x_3), profiles those over 120 of the part of the potentials that depends on x_1 only. aphi and bcov
@@ -26,8 +28,7 @@ module orbit_gc_program
         real(dp), pointer :: profiles(:), aphi(:), bcov(:)
         real(dp) :: x_min(3), inv_h_step(3), aphi_grid(2), bcov_grid(2)
         real(dp) :: torflux, potential_slope, phi_period, inv_phi_period, rmax
-        ! Below r_double the step is taken in double precision, which continues it across
-        ! the axis. momentum scales p_phi in the convergence test.
+        ! Below r_double the step is taken in double precision. momentum scales p_phi in the convergence test.
         real(dp) :: r_double, momentum
         ! Cells that the table is not read again for in one step.
         real(dp) :: reach
@@ -210,7 +211,7 @@ contains
             p%dgap(1) = real(f%torflux, wp)*p%sigma
         else
             ! A_theta, A_phi, h_theta, h_phi and |B|. In Albert coordinates A_theta is
-            ! linear in the radius and the last quantity is the label.
+            ! slope*r**2 and the last quantity is the label.
             p%y = 0.0_wp
             p%dy = 0.0_wp
             p%d2y = 0.0_wp
@@ -221,8 +222,9 @@ contains
             else
        call evaluate_albert(orders, f, x, p%y(1:5), p%dy(:, 1:5), p%d2y, potential(2), &
                                      p%label, p%dlabel, p%d2label)
-                p%gap = real(f%potential_slope*z(1) - pth, wp)
-                p%dy(1, 1) = real(f%potential_slope, wp)
+                p%gap = real(f%potential_slope*z(1)*z(1) - pth, wp)
+                p%d2y(1, 1) = 2.0_wp*real(f%potential_slope, wp)
+                p%dy(1, 1) = p%d2y(1, 1)*real(z(1), wp)
             end if
             p%pph = real(z(4) - potential(2), wp)
             p%dgap = p%dy(:, 1)
@@ -280,12 +282,9 @@ contains
                 end do
             end if
         else
-            if (kind == MEISS) then
-                call expand(by, p%dy(:, 1), p%d2y(:, 1), change, q%dy(:, 1))
-                q%gap = p%gap + change
-            else
-                q%dy(:, 1) = p%dy(:, 1)
-                q%gap = p%gap + move(1)*p%dgap(1)
+            call expand(by, p%dy(:, 1), p%d2y(:, 1), change, q%dy(:, 1))
+            q%gap = p%gap + change
+            if (kind == ALBERT) then
                 call expand(by, p%dlabel, p%d2label, change, q%dlabel)
                 q%label = p%label + change
             end if
@@ -530,23 +529,20 @@ contains
         end if
     end subroutine midpoint_step
 
-    !> The radius of z from p_theta and the square of the speed there. Not found if the
-    !> radius lies outside the boundary.
-    pure subroutine settle_radius(kind, nq, np, f, s, pth, z, speed2, found)
+    !> The radius of z from p_theta. Not found if it lies outside the boundary.
+    pure subroutine settle_radius(kind, nq, np, f, s, pth, z, found)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
         type(gc_state_t), intent(in) :: s
         real(dp), intent(in) :: pth
         real(dp), intent(inout) :: z(4)
-        real(wp), intent(out) :: speed2
         logical, intent(out) :: found
         type(gc_point_t) :: p
-      real(wp) :: still(3), fv(4), dpth, grad(4), unused(4, 4), dr, vpar, hth, hph, bmod
+        real(wp) :: still(3), fv(4), dpth, grad(4), unused(4, 4)
         real(dp) :: change
         integer :: kit
 
         found = .false.
-        speed2 = 0.0_wp
         still = 0.0_wp
         do kit = 1, 32
             call look_up(kind, nq, np, 2, .true., f, &
@@ -560,18 +556,13 @@ contains
                 exit
             end if
         end do
-        if (found) then
-            call settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
-            speed2 = real(s%mu, wp)*bmod + 0.5_wp*vpar*vpar
-        end if
     end subroutine settle_radius
 
     !> The step if `take` with all equations in double precision, for wp = dp, where
-    !> midpoint_step cannot decide: across the axis, next to the boundary and where its
-    !> iteration fails. good is false for a marker that leaves the domain, and where this
-    !> iteration fails too. The state is unchanged then. The equations have several
-    !> solutions next to the axis, where a step can turn the marker around it. Those that
-    !> change the energy are not the orbit.
+    !> midpoint_step cannot decide: next to the axis and the boundary and where its iteration
+    !> fails. good is false for a marker that leaves the domain, for a step that is long
+    !> against the distance from the axis, and where this iteration fails too. The state is
+    !> unchanged then.
     pure subroutine double_step(kind, nq, np, f, s, take, good)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
@@ -580,14 +571,14 @@ contains
         logical, intent(out) :: good
         real(dp) :: start(4), z(4), r, pth
         type(gc_point_t) :: p
-       real(wp) :: d(3), fv(4), dpth, grad(4), lu(4, 4), norm, last, rate, before, after
-        logical :: swap(4, 4), turned
+        real(wp) :: d(3), fv(4), dpth, grad(4), lu(4, 4), norm, last, rate
+        logical :: swap(4, 4)
         integer :: kit
 
         good = .false.
         if (take) then
             start = s%z
-            call settle_radius(kind, nq, np, f, s, s%pth, start, before, good)
+            call settle_radius(kind, nq, np, f, s, s%pth, start, good)
             if (good) then
                 good = .false.
                 r = start(1)
@@ -622,31 +613,18 @@ contains
                                     grad(2)*fv(2) + grad(3)*fv(3) + grad(4)*fv(4))), dp)
                 z(1) = 2.0_dp*r - start(1)
                 z(2:4) = start(2:4) + real(d, dp)
-                good = abs(z(1)) < f%rmax
+                good = z(1) < f%rmax .and. abs(d(1)) < LONGEST .and. &
+                       abs(z(1) - start(1)) < LONGEST*r
                 if (good) then
-                    call settle_radius(kind, nq, np, f, s, pth, z, after, good)
-                    good = good .and. abs(after - before) < ENERGY_JUMP*before
+                    call settle_radius(kind, nq, np, f, s, pth, z, good)
                 end if
             end if
             if (good) then
-                turned = z(1) < 0.0_dp
-                if (turned) then
-                    ! The same point in the chart with a positive radius, where p_theta
-                    ! has another value.
-                    z(1) = -z(1)
-                    z(2) = z(2) + 0.5_dp*TWOPI
-                    d = 0.0_wp
-                    call look_up(kind, nq, np, 2, .true., f, &
-                                 pth, z, p)
-                   call midpoint_system(kind, 2, .true., f, s, p, d, fv, dpth, grad, lu)
-                    pth = pth + real(dpth, dp)
-                end if
                 s%z = z
                 s%pth = pth
                 s%r_mid = r
                 s%increments(:, 1) = real(d, sp)
-                s%history = merge(0, 1, turned)
-                if (turned) s%r_mid = z(1)
+                s%history = 1
             end if
         end if
     end subroutine double_step

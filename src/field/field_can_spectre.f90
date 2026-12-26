@@ -54,7 +54,6 @@ module field_can_spectre
     !> energy invariants; a positive spectre_ncon_phi overrides it (raise to NPHI_FULL
     !> for high-order convergence, lower for RK45-only or memory-bound runs).
     integer, parameter :: AXISYM_NPHI = 8, NPHI_FULL = 32
-    real(dp), parameter :: AXIS_OFFSET = 1.0e-3_dp
     !> C1 radial extension used by canonical field evaluation at volume edges.
     !> This boundary regularization is retained for single-volume tracing and
     !> per-volume field diagnostics; it supplies no interface crossing model.
@@ -112,9 +111,7 @@ contains
     end subroutine set_spectre_construction_grid
 
     subroutine construct_spectre_coordinates(field_noncan, ierr)
-        !> Build one Meiss chart per SPECTRE volume on r in [lvol-1, lvol]. The axis
-        !> volume starts at AXIS_OFFSET so the construction never touches the r = 0
-        !> coordinate singularity.
+        !> Build one Meiss chart per SPECTRE volume on r in [lvol-1, lvol].
         class(magnetic_field_t), intent(in) :: field_noncan
         integer, intent(out), optional :: ierr
 
@@ -150,7 +147,6 @@ contains
 
         do lvol = 1, spectre_mvol
             rmin = real(lvol - 1, dp)
-            if (lvol == 1) rmin = rmin + AXIS_OFFSET
             rmax = real(lvol, dp)
 
             call init_meiss(field_noncan, ncon_r, ncon_th, nphi_eff, rmin, rmax, &
@@ -198,13 +194,14 @@ contains
 
     pure function band_clamp(r, vol) result(rc)
         !> Evaluation radius for the canonical field: pinned EDGE_BAND inside the
-        !> volume; evaluate_spectre_can extends the values over the remaining
-        !> distance (see EDGE_BAND and extend_band).
+        !> interfaces of the volume; evaluate_spectre_can extends the values over the
+        !> remaining distance (see EDGE_BAND and extend_band). The axis is no interface.
         real(dp), intent(in) :: r
         type(meiss_volume_t), intent(in) :: vol
         real(dp) :: rc
 
-        rc = max(vol%rmin + EDGE_BAND, min(vol%rmax - EDGE_BAND, r))
+        rc = min(vol%rmax - EDGE_BAND, r)
+        if (vol%rmin > 0.0_dp) rc = max(vol%rmin + EDGE_BAND, rc)
     end function band_clamp
 
 

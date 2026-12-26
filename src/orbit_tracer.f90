@@ -232,7 +232,7 @@ contains
             ! the axis. momentum is the flux that scales p_phi in the convergence test.
             select case (t%kind)
             case (3)
-                f%r_double = f%x_min(1) + 1.0e-2_dp*(n(1) - 1)*field%field_h_step(1)
+                f%r_double = 1.0e-1_dp  ! the radius is rho
                 f%momentum = abs(f%potential_slope)
             case (2)
                 f%r_double = 1.0e-1_dp  ! the radius is rho

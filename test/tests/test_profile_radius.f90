@@ -59,7 +59,7 @@ program test_profile_radius
         call check_states('meiss', s_known, .true., 1.0e-10_dp, legacy_differs=.true.)
     case ('albert')
         call init_vmec_case(ALBERT, 'wout.nc')
-        ! psi/Ath_norm is not s (#571 item 4); the Albert inverse on this
+        ! The Albert radius is not a function of s (#571 item 4); the Albert inverse on this
         ! coarse grid round-trips s to ~1e-3 (test_field_can_albert: 5e-2).
         call check_states('albert', s_known, .true., 2.0e-3_dp, legacy_differs=.true.)
     case ('refcoords')

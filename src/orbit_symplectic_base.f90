@@ -51,6 +51,8 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     integer, parameter :: SYMPLECTIC_STEP_BOUNDARY = 4
     integer, parameter :: SYMPLECTIC_STEP_EVENT_NOT_CONVERGED = 5
     integer, parameter :: SYMPLECTIC_STEP_BOUNDARY_LIMITED = 6
+    ! theta turns too far for polar coordinates, which shorter steps do not cure.
+    integer, parameter :: SYMPLECTIC_STEP_AXIS = 7
     ! Newton starting guess: z_n, or Lagrange extrapolation of the last two or
     ! three accepted states.
     integer, parameter :: PREDICT_NONE = 0, PREDICT_LINEAR = 1, &
@@ -159,17 +161,11 @@ contains
         if (.not. (z(1) > 0d0 .and. z(1) < sympl_rmax)) z = si%z
     end function predict_state
 
-    pure subroutine record_history(si, z_start, keep)
-        ! Append the accepted step z_start -> si%z to the history, or restart it
-        ! when keep is false (chart switch).
+    pure subroutine record_history(si, z_start)
+        ! Append the accepted step z_start -> si%z to the history.
         type(symplectic_integrator_t), intent(inout) :: si
         real(dp), intent(in) :: z_start(4)
-        logical, intent(in) :: keep
 
-        if (.not. keep) then
-            si%nhist = 0
-            return
-        end if
         if (si%nhist > 0 .and. si%hist_dt == si%dt .and. all(si%hist_z == z_start)) then
             si%hist_dz(:, 2) = si%hist_dz(:, 1)
             si%nhist = min(si%nhist + 1, 2)

@@ -6,11 +6,11 @@ program test_albert_intermediate
     !> Pipeline stages:
     !>   1. Grid parameters (n_r, n_th, n_phi, xmin, xmax)
     !>   2. Meiss field initialization (spl_field_batch values)
-    !>   3. psi_of_x grid computation (from Ath component)
+    !>   3. rho_of_x grid computation (from Ath component)
     !>   4. Ath_norm normalization factor
-    !>   5. psi_inner, psi_outer boundary computation
+    !>   5. rho_inner, rho_outer boundary computation
     !>   6. r_of_xc inverse mapping
-    !>   7. Field components after psi transform (Aph, hth, hph, Bmod)_of_xc
+    !>   7. Field components after the regridding (Aph, hth, hph, Bmod)_of_xc
     !>   8. Final Albert spline values (spl_albert_batch)
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
@@ -18,8 +18,8 @@ program test_albert_intermediate
     use simple_main, only: init_field
     use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, field_input
     use field_can_meiss, only: spl_field_batch, xmin, xmax, n_r, n_th, n_phi, order
-    use field_can_albert, only: psi_inner, psi_outer, psi_of_x, Ath_norm, &
-        dpsi_dr_positive, r_of_xc, Aph_of_xc, hth_of_xc, hph_of_xc, Bmod_of_xc, &
+    use field_can_albert, only: rho_inner, rho_outer, rho_of_x, Ath_norm, &
+                                r_of_xc, Aph_of_xc, hth_of_xc, hph_of_xc, Bmod_of_xc, &
         spl_albert_batch
     use interpolate, only: evaluate_batch_splines_3d
 
@@ -28,8 +28,8 @@ program test_albert_intermediate
     type(tracer_t) :: norb
     integer :: i_r, i_th, i_phi, unit_id
     real(dp) :: x(3), y_batch_meiss(5), y_batch_albert(4)
-    real(dp) :: r, th, ph, psi
-    real(dp) :: h_psi
+    real(dp) :: r, th, ph, rho
+    real(dp) :: h_rho
     character(len=256) :: config_file
 
     config_file = 'simple.in'
@@ -52,14 +52,13 @@ program test_albert_intermediate
     write(unit_id, '(A,3E25.17)') 'xmax = ', xmax
     write(unit_id, *)
 
-    ! STAGE 1: Normalization constants computed in init_psi_grid
+    ! STAGE 1: Normalization constants computed in init_rho_grid
     write(unit_id, '(A)') '=== STAGE 1: Normalization constants ==='
     write(unit_id, '(A,E25.17)') 'Ath_norm = ', Ath_norm
-    write(unit_id, '(A,E25.17)') 'psi_inner = ', psi_inner
-    write(unit_id, '(A,E25.17)') 'psi_outer = ', psi_outer
-    write(unit_id, '(A,L2)') 'dpsi_dr_positive = ', dpsi_dr_positive
-    h_psi = (psi_outer - psi_inner) / dble(n_r - 1)
-    write(unit_id, '(A,E25.17)') 'h_psi = ', h_psi
+    write (unit_id, '(A,E25.17)') 'rho_inner = ', rho_inner
+    write (unit_id, '(A,E25.17)') 'rho_outer = ', rho_outer
+    h_rho = (rho_outer - rho_inner)/dble(n_r - 1)
+    write (unit_id, '(A,E25.17)') 'h_rho = ', h_rho
     write(unit_id, *)
 
     ! STAGE 2: Meiss spline values at grid points
@@ -83,39 +82,39 @@ program test_albert_intermediate
     end do
     write(unit_id, *)
 
-    ! STAGE 3: psi_of_x grid (raw, before normalization is applied for storage)
-    ! Note: psi_of_x is already normalized by Ath_norm in init_psi_grid
-    write(unit_id, '(A)') '=== STAGE 3: psi_of_x grid samples ==='
-    write(unit_id, '(A)') '# Format: i_r, i_th, i_phi, psi'
+    ! STAGE 3: rho_of_x grid (raw, before normalization is applied for storage)
+    ! Note: rho_of_x is already normalized by Ath_norm in init_rho_grid
+    write (unit_id, '(A)') '=== STAGE 3: rho_of_x grid samples ==='
+    write (unit_id, '(A)') '# Format: i_r, i_th, i_phi, rho'
     do i_phi = 1, n_phi, max(1, (n_phi-1)/4)
         do i_th = 1, n_th, max(1, (n_th-1)/4)
             do i_r = 1, n_r, max(1, (n_r-1)/4)
                 write(unit_id, '(3I6,E25.17)') i_r, i_th, i_phi, &
-                    psi_of_x(i_r, i_th, i_phi)
+                    rho_of_x(i_r, i_th, i_phi)
             end do
         end do
     end do
     write(unit_id, *)
 
-    ! STAGE 4: psi_of_x extremes used for boundary computation
-    write(unit_id, '(A)') '=== STAGE 4: psi_of_x extremes for boundaries ==='
-    write(unit_id, '(A,E25.17)') 'maxval(psi_of_x(1,:,:)) = ', &
-        maxval(psi_of_x(1,:,:))
-    write(unit_id, '(A,E25.17)') 'minval(psi_of_x(1,:,:)) = ', &
-        minval(psi_of_x(1,:,:))
-    write(unit_id, '(A,E25.17)') 'maxval(psi_of_x(n_r,:,:)) = ', &
-        maxval(psi_of_x(n_r,:,:))
-    write(unit_id, '(A,E25.17)') 'minval(psi_of_x(n_r,:,:)) = ', &
-        minval(psi_of_x(n_r,:,:))
-    write(unit_id, '(A,E25.17)') 'psi_of_x(n_r,n_th/2,n_phi/2) = ', &
-        psi_of_x(n_r, n_th/2, n_phi/2)
-    write(unit_id, '(A,E25.17)') 'psi_of_x(1,n_th/2,n_phi/2) = ', &
-        psi_of_x(1, n_th/2, n_phi/2)
+    ! STAGE 4: rho_of_x extremes used for boundary computation
+    write (unit_id, '(A)') '=== STAGE 4: rho_of_x extremes for boundaries ==='
+    write (unit_id, '(A,E25.17)') 'maxval(rho_of_x(1,:,:)) = ', &
+        maxval(rho_of_x(1, :, :))
+    write (unit_id, '(A,E25.17)') 'minval(rho_of_x(1,:,:)) = ', &
+        minval(rho_of_x(1, :, :))
+    write (unit_id, '(A,E25.17)') 'maxval(rho_of_x(n_r,:,:)) = ', &
+        maxval(rho_of_x(n_r, :, :))
+    write (unit_id, '(A,E25.17)') 'minval(rho_of_x(n_r,:,:)) = ', &
+        minval(rho_of_x(n_r, :, :))
+    write (unit_id, '(A,E25.17)') 'rho_of_x(n_r,n_th/2,n_phi/2) = ', &
+        rho_of_x(n_r, n_th/2, n_phi/2)
+    write (unit_id, '(A,E25.17)') 'rho_of_x(1,n_th/2,n_phi/2) = ', &
+        rho_of_x(1, n_th/2, n_phi/2)
     write(unit_id, *)
 
     ! STAGE 5: r_of_xc transformation result
     write(unit_id, '(A)') '=== STAGE 5: r_of_xc samples ==='
-    write(unit_id, '(A)') '# Format: i_psi, i_th, i_phi, r_of_xc'
+    write (unit_id, '(A)') '# Format: i_rho, i_th, i_phi, r_of_xc'
     do i_phi = 1, n_phi, max(1, (n_phi-1)/4)
         do i_th = 1, n_th, max(1, (n_th-1)/4)
             do i_r = 1, n_r, max(1, (n_r-1)/4)
@@ -126,9 +125,9 @@ program test_albert_intermediate
     end do
     write(unit_id, *)
 
-    ! STAGE 6: Field components after psi transform
+    ! STAGE 6: Field components after the regridding
     write(unit_id, '(A)') '=== STAGE 6: Field components after grid_r_to_psi ==='
-    write(unit_id, '(A)') '# Format: i_psi, i_th, i_phi, Aph, hth, hph, Bmod'
+    write (unit_id, '(A)') '# Format: i_rho, i_th, i_phi, Aph, hth, hph, Bmod'
     do i_phi = 1, n_phi, max(1, (n_phi-1)/4)
         do i_th = 1, n_th, max(1, (n_th-1)/4)
             do i_r = 1, n_r, max(1, (n_r-1)/4)
@@ -142,16 +141,16 @@ program test_albert_intermediate
 
     ! STAGE 7: Albert spline evaluation at canonical coordinate test points
     write(unit_id, '(A)') '=== STAGE 7: spl_albert_batch evaluation ==='
-    write(unit_id, '(A)') '# Format: psi, th_c, ph_c, Aph, hth, hph, Bmod'
+    write (unit_id, '(A)') '# Format: rho, th_c, ph_c, Aph, hth, hph, Bmod'
     do i_phi = 1, 3
         ph = xmin(3) + (i_phi - 1) * (xmax(3) - xmin(3)) / 2
         do i_th = 1, 3
             th = xmin(2) + (i_th - 1) * (xmax(2) - xmin(2)) / 2
             do i_r = 1, 5
-                psi = psi_inner + (i_r - 1) * (psi_outer - psi_inner) / 4
-                x = [psi, th, ph]
+                rho = rho_inner + (i_r - 1)*(rho_outer - rho_inner)/4
+                x = [rho, th, ph]
                 call evaluate_batch_splines_3d(spl_albert_batch, x, y_batch_albert)
-                write(unit_id, '(7E25.17)') psi, th, ph, &
+                write (unit_id, '(7E25.17)') rho, th, ph, &
                     y_batch_albert(1), y_batch_albert(2), &
                     y_batch_albert(3), y_batch_albert(4)
             end do
@@ -161,7 +160,7 @@ program test_albert_intermediate
 
     ! STAGE 8: Statistics
     write(unit_id, '(A)') '=== STAGE 8: Summary statistics ==='
-    write(unit_id, '(A,E25.17)') 'sum(psi_of_x) = ', sum(psi_of_x)
+    write (unit_id, '(A,E25.17)') 'sum(rho_of_x) = ', sum(rho_of_x)
     write(unit_id, '(A,E25.17)') 'sum(r_of_xc) = ', sum(r_of_xc)
     write(unit_id, '(A,E25.17)') 'sum(Aph_of_xc) = ', sum(Aph_of_xc)
     write(unit_id, '(A,E25.17)') 'sum(hth_of_xc) = ', sum(hth_of_xc)

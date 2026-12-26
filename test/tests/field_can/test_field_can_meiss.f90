@@ -101,7 +101,7 @@ contains
         if (transformation_relerr /= 1.0e-11_dp) then
             error stop 'canonical ODE tolerance default was not restored'
         end if
-        if (any(xmin /= [1.0e-6_dp, 0.0_dp, 0.0_dp]) .or. &
+        if (any(xmin /= 0.0_dp) .or. &
             xmax(1) /= 1.0_dp .or. xmax(2) /= twopi) then
             error stop 'canonical map bounds defaults were not restored'
         end if

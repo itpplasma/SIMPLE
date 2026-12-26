@@ -281,25 +281,12 @@ Positive values refine the event independently of `relerr`
 a Newton solve reaches its iteration limit.
 
 - `.true.`: SIMPLE accepts a finite final correction within 100 times the
-  requested tolerance (10 times for SPECTRE). Near the polar axis it also
-  accepts a step whose endpoint radius changes sign when both radial Newton
-  variables stay below $10^{-6}$ and all angular and momentum corrections meet
-  the same bound; the step continues in the equivalent positive-radius chart
-  (counter `warning_axis_crossing_accept`). A step that still fails goes
+  requested tolerance (10 times for SPECTRE). A step that still fails goes
   through the recovery sequence in {doc}`/model/integrators`. A marker whose
   recovery is exhausted ends with a numerical exit code (101–105, see
   {doc}`/user-guide/outputs`).
 - `.false.`: the marker ends at the first exhausted recovery. Use this for
   strict diagnostic runs.
-
-In warning mode, a collisionless guiding-centre marker of a symplectic run
-whose recovery is exhausted while its last valid $s < 0.01$ counts as
-confined, with exit code 4 and `trace_time` as loss time
-(`src/simple_main.f90`, `should_classify_numerically_confined`). Chartmap runs
-convert the chart radius to $s$ first: $s = (\rho/\rho_\mathrm{lcfs})^2$, with
-$\rho_\mathrm{lcfs}$ from the chartmap metadata (1 if absent), except for
-`psi_tor_norm` and `psi_pol_norm` charts, whose radius is already a flux. This rule is off with collisions, in
-strict mode, for full orbits and for SPECTRE.
 
 ## STL wall query radius
 
