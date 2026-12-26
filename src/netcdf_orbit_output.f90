@@ -312,7 +312,9 @@ contains
 
         ! Convert integrator to reference coordinates
         do it = 1, n_times
-            call integ_to_ref(orbit_traj(1:3, it), xref)
+            ! The positions after a loss are NaN.
+            xref = orbit_traj(1:3, it)
+            if (all(is_finite(xref))) call integ_to_ref(orbit_traj(1:3, it), xref)
             s_array(it) = xref(1)
             theta_array(it) = xref(2)
             phi_array(it) = xref(3)

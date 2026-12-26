@@ -594,6 +594,7 @@ subroutine integrate(i_r, i_th, i_phi, y, ierr)
         real(dp), intent(inout) :: y(6)
         integer, intent(out) :: ierr
 
+        real(dp), parameter :: DERIVATIVE = 100.0_dp
         real(dp) :: r1, r2, dy_end(6), floor_abs(6), Ar, Ap, hr, hp
         type(grid_indices_t) :: context
 
@@ -607,8 +608,11 @@ subroutine integrate(i_r, i_th, i_phi, y, ierr)
         call transformation_rates(r2, y, dy_end, i_th, i_phi)
         call ah_cov_on_slice(r2, xmin(3) + h_phi*(i_phi - 1), &
                              xmin(2) + h_th*(i_th - 1), Ar, Ap, hr, hp)
-        floor_abs(1::2) = 1.0e-4_dp
-        floor_abs(2::2) = 1.0e-4_dp*max(abs(Ar), abs(Ap), tiny(1.0_dp))
+        ! The derivatives, which only enter the field components, are accurate to
+        ! transformation_relerr relative to DERIVATIVE.
+        floor_abs(1:2) = 1.0e-4_dp
+        floor_abs(3:) = DERIVATIVE
+        floor_abs(2::2) = floor_abs(2::2)*max(abs(Ar), abs(Ap), tiny(1.0_dp))
         floor_abs = max(floor_abs, 1.0e-6_dp*h_r*abs(dy_end))
         call odeint_allroutines(y, 6, context, r1, r2, transformation_relerr, &
                                 rh_can_wrapper, step_limit=ode_step_limit, ierr=ierr, &
@@ -629,17 +633,16 @@ end subroutine integrate
         real(dp), intent(in) :: r_c, y(:)
         real(dp), intent(out) :: dy(:)
         integer, intent(in) :: i_th, i_phi
-        !> Error of the differences STEP**2/6 times the third derivative.
-        real(dp), parameter :: STEP = 1.0e-4_dp
+        !> The differences have an error of STEP/2 times the second derivative, a relative
+        !> error of 2e-5 for poloidal mode 20.
+        real(dp), parameter :: STEP = 1.0e-7_dp
         real(dp) :: th, phi, over_th(2), over_phi(2)
 
         th = xmin(2) + h_th*(i_th - 1)
         phi = xmin(3) + h_phi*(i_phi - 1) + y(1)
         dy(1:2) = line_rates(r_c, th, phi)
-        over_th = (line_rates(r_c, th + STEP, phi) &
-                   - line_rates(r_c, th - STEP, phi))/(2.0_dp*STEP)
-        over_phi = (line_rates(r_c, th, phi + STEP) &
-                    - line_rates(r_c, th, phi - STEP))/(2.0_dp*STEP)
+        over_th = (line_rates(r_c, th + STEP, phi) - dy(1:2))/STEP
+        over_phi = (line_rates(r_c, th, phi + STEP) - dy(1:2))/STEP
         dy(3:4) = over_th + over_phi*y(3)
         dy(5:6) = over_phi*(1.0_dp + y(5))
     end subroutine transformation_rates
