@@ -305,8 +305,7 @@ if(NOT CMAKE_Fortran_COMPILER_ID STREQUAL "NVHPC")
         OPTIONS "FORTPLOT_BUILD_FORTARRAY_ADAPTER OFF")
 endif()
 
-# fortio before libneo: wout files written by netCDF4-python need the dense
-# HDF5 link reader of 0d745aa, and libneo still pins an older fortio.
+# Before libneo, so this pin is built even when libneo asks for another one.
 itp_add_dependency(fortio REF ${_simple_fortio_ref}
     GIT_REPOSITORY https://github.com/lazy-fortran/fortio.git
     TARGET fortio)

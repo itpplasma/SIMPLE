@@ -698,10 +698,10 @@ contains
         call check_nc(nf90_put_att(ncid, var_time, 'units', 's'), 'units of loss_time')
         do i = 1, size(loss_errors)
             associate (e => loss_errors(i))
-                call check_nc(nf90_def_var(ncid, e%name, nf90_double, [dim], var(1, i)), &
+              call check_nc(nf90_def_var(ncid, e%name, nf90_double, [dim], var(1, i)), &
                               'def_var '//e%name)
                 call check_nc(nf90_put_att(ncid, var(1, i), 'description', &
-                    'change of the lost fraction by '//e%cause), e%name)
+                                    'change of the lost fraction by '//e%cause), e%name)
                 call check_nc(nf90_def_var(ncid, e%name//'_standard_error', &
                                            nf90_double, [dim], var(2, i)), &
                               'def_var '//e%name//'_standard_error')

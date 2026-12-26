@@ -17,7 +17,7 @@ import netCDF4
 import numpy as np
 
 STEPS = 16
-MARKERS = 1024
+MARKERS = 2048
 CONFIG = """&config
 netcdffile = '{wout}'
 isw_field_type = {kind}

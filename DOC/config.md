@@ -78,9 +78,11 @@ gives 0.24 %, and the statistical error of 2048 alphas is up to 1.1 %.
 gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
 file, SIMPLE traces such a selection of markers with $2N$ steps in canonical flux coordinates, which keep $B_s$, and
 writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$
-and twice its error. In 61 equilibria of $\beta$ up to 5 % the losses of 2048 alphas in 100 ms changed by up to 11
-percentage points where the bound was above 3 %, and by at most 1.7 where it was below and the equilibrium in force
-balance. A Boozer chartmap does not contain $B_s$, so only the bound is printed there.
+and twice its error. In ten equilibria with $\beta$ of 1 to 5 % this $\Delta$ agrees with complete runs of 4096 alphas
+for 100 ms in both coordinates, for example $-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with
+the largest change. The bound alone does not predict the change. In a survey of 80 such equilibria the losses changed by
+up to 11 percentage points, by up to 2.9 where the bound was 1 to 3 %, and by at most 1.3 where it was below 1 %. A
+Boozer chartmap does not contain $B_s$, so only the bound is printed there.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
 resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,
@@ -94,15 +96,15 @@ squared error of the step as $1/N^4$.
 **Field table.** Every orbit follows the spline table of its canonical field, and conserves its energy also in a wrong
 table. At the start of a run from a VMEC file SIMPLE compares the table with the file at 4096 points of the plasma. It
 prints the mean error of $|B|$, relative, and that of the parallel drift $\rho\,\mathbf h\cdot\nabla\times\mathbf h$
-with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$.
-In flux and Boozer coordinates the grid
-of the angles is as fine as the radial drift needs: SIMPLE starts from `multharm` nodes per VMEC mode and adds nodes
-until splines through half of them reproduce the derivative of $|B|$ along the angles within 1 % (root mean square,
-mean over eight surfaces). At high $\beta$ these angles are compressed, and with `multharm = 5` alone this error is
-28 % in an equilibrium with $\beta = 5$ % and its losses in 20 ms are 20 % too low. If the warning appears, increase
-`multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the
-warning is gone. Boozer coordinates leave out the radial covariant component of $\mathbf B$ on purpose, so only
-$|B|$ is compared there.
+with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$. In
+flux and Boozer coordinates the grid of the angles is as fine as the radial drift needs: SIMPLE starts from `multharm`
+nodes per VMEC mode and adds nodes until splines through half of them reproduce the derivative of $|B|$ along the angles
+within 1 % (root mean square, mean over eight surfaces). At high $\beta$ these angles are compressed. With
+`multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
+low. The grid stops at eight times its first size, with a warning. Meiss coordinates (`isw_field_type = 3`) are not
+compressed. Increase `multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`,
+until the warning is gone. Boozer coordinates leave out the radial covariant component of $\mathbf B$ on purpose, so
+only $|B|$ is compared there.
 
 These estimates are proved in [simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the
 linearized motion and the energy to first order in $a$.

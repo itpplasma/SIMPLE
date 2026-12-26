@@ -2501,7 +2501,7 @@ contains
         use params, only: am1, am2, Z1, Z2, particle_energy_eV_effective, &
                           collision_model, nu_star_standard, lorentz_major_radius_cm, &
                           lorentz_iota, lorentz_nu, dchichi, slowrate, &
-                          dchichi_norm, slowrate_norm, v0, m_ion, n_e, collision_scheme, &
+                        dchichi_norm, slowrate_norm, v0, m_ion, n_e, collision_scheme, &
                           run_seed
         use simple_profiles, only: get_plasma_params
 

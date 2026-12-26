@@ -224,7 +224,7 @@ contains
                     vartheta = merge(along, other, self%poloidal)
                     varphi = merge(other, along, self%poloidal)/nper
                     call self%source%evaluate_rho( &
-                        [sqrt(s), vmec_theta(s, vartheta, varphi, start=vartheta), varphi], &
+                   [sqrt(s), vmec_theta(s, vartheta, varphi, start=vartheta), varphi], &
                         Acov, hcov, values(i, j + (k - 1)*LINE_ANGLES))
                 end do
             end do
