@@ -271,37 +271,35 @@ def summary(args):
     """Table of DOC/config.md from the output of `run`."""
     line = re.compile(
         r"beta .* (\w+) +error (\S+) time (\S+) steps +(\d+) lost +(\d+)"
-        r" mean \S+ \w+ (\S+)(?: repeated (\d+))?"
+        r" mean \S+ \w+ (\S+)( unresolved)?(?: repeated (\d+))?"
         r"(?: finer \d+ lost +\d+ \(\+(\d+) -(\d+),)?"
     )
     groups, failed = {}, {}
     for text in (text for name in args.logs for text in open(name)):
         found = line.search(text)
-        if " unresolved" in text:
-            key = re.search(r"(\w+) +error (\S+) time (\S+)", text).groups()
-            failed[key] = failed.get(key, 0) + 1
-        elif found:
+        if found:
             groups.setdefault(found.groups()[:3], []).append(found.groups()[3:])
         elif "FAILED" in text:
             key = re.search(r"(\w+) +error (\S+) time (\S+)", text).groups()
             failed[key] = failed.get(key, 0) + 1
     print(
-        "| Coordinates | Accepted | Time | Resolved | Unresolved | N, median, largest | Repeated | "
+        "| Coordinates | Accepted | Time | Runs | Failed | Grid warning | N, median, largest | Repeated | "
         "Energy change / accepted, median, 95 %, largest | More lost than with finer steps |"
     )
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("|---" * 10 + "|")
     for key, rows in sorted(groups.items()):
         steps = np.array([int(row[0]) for row in rows])
         change = np.array([float(row[2]) for row in rows])
-        repeated = sum(row[3] is not None for row in rows)
-        pairs = np.array([[int(row[4]), int(row[5])] for row in rows if row[4]])
+        warned = sum(row[3] is not None for row in rows)
+        repeated = sum(row[4] is not None for row in rows)
+        pairs = np.array([[int(row[5]), int(row[6])] for row in rows if row[5]])
         more = "-"
         if len(pairs):
             unit = 100 / (len(pairs) * args.markers)
             more = f"{np.sum(pairs[:, 0] - pairs[:, 1]) * unit:+.2f} ± {np.sqrt(pairs.sum()) * unit:.2f} %"
         print(
             f"| {key[0]} | {float(key[1]) or 0.25 / np.sqrt(args.markers):.1e} | {key[2]} s | "
-            f"{len(rows)} | {failed.get(key, 0)} | {np.median(steps):.0f}, {steps.max()} | {repeated} | "
+            f"{len(rows)} | {failed.get(key, 0)} | {warned} | {np.median(steps):.0f}, {steps.max()} | {repeated} | "
             f"{np.median(change):.2f}, {np.quantile(change, 0.95):.2f}, {change.max():.2f} | {more} |"
         )
 
