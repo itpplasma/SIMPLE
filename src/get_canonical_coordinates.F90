@@ -62,15 +62,16 @@ contains
         use vector_potentail_mod, only: ns, hs, torflux
         use exchange_get_cancoord_mod, only: vartheta_c, varphi_c, sqg, aiota, &
                                              Bcovar_vartheta, Bcovar_varphi, &
-                                             onlytheta
+                                             theta, onlytheta
         use new_vmec_stuff_mod, only: n_theta, n_phi, h_theta, h_phi, ns_s, ns_tp
         use odeint_allroutines_sub, only: odeint_allroutines
 
         implicit none
 
         real(dp), parameter :: relerr = 1.0e-10_dp
-        !> The error of the angle G, which is 0 on the axis, relative to one radian.
-        real(dp), parameter :: ANGLE = 1.0_dp
+        !> The errors of the angle G, which is 0 on the axis, and of its derivatives are
+        !> relative to these values. The derivatives only enter the field components.
+        real(dp), parameter :: SCALES(3) = [1.0_dp, 100.0_dp, 100.0_dp]
         integer :: i_theta, i_phi
         !> G and its derivatives over vartheta_c and varphi_c.
         real(dp) :: y(3), dy(1)
@@ -111,6 +112,7 @@ contains
                 varphi_c = h_phi_c*real(i_phi - 1, dp)
 
                 y = 0.0_dp
+                theta = vartheta_c
                 G_c(1, i_theta, i_phi) = 0.0_dp
 
                 do is = 2, ns_c
@@ -118,7 +120,7 @@ contains
                     r2 = hs_c*real(is - 1, dp)
 
                     call odeint_allroutines(y, 3, r1, r2, relerr, rhs_generating, &
-                                            scale_floor=[ANGLE, ANGLE, ANGLE])
+                                            scale_floor=SCALES)
 
                     G_c(is, i_theta, i_phi) = y(1)
                     gradient(:, is, i_theta, i_phi) = y(2:3)
@@ -324,7 +326,7 @@ contains
         vartheta = vartheta_c + aiota*y(1)
         varphi = varphi_c + y(1)
 
-        theta = vmec_theta(s, vartheta, varphi)
+        theta = vmec_theta(s, vartheta, varphi, start=vartheta)
 
         if (onlytheta) return
 
@@ -348,27 +350,26 @@ contains
     !> peaks narrower than the grid that cancel in B_vartheta_c. A difference of G between the
     !> grid points would leave them in.
     subroutine rhs_generating(r, y, dy)
-        use exchange_get_cancoord_mod, only: vartheta_c, varphi_c
+        use exchange_get_cancoord_mod, only: vartheta_c, varphi_c, theta
         use vmec_field_eval, only: vmec_iota_interpolate
 
         real(dp), intent(in) :: r
         real(dp), intent(in) :: y(:)
         real(dp), intent(out) :: dy(:)
 
-        !> Error of the differences STEP**2/6 times the third derivative.
-        real(dp), parameter :: STEP = 1.0e-4_dp
-        real(dp) :: iota, diota_ds, theta, varphi, rate(3), over_theta(3), over_phi(3)
+        !> The differences have an error of STEP/2 times the second derivative, a relative
+        !> error of 2e-5 for poloidal mode 20.
+        real(dp), parameter :: STEP = 1.0e-7_dp
+        real(dp) :: iota, diota_ds, varphi, rate(3), over_theta(3), over_phi(3)
         real(dp) :: drate_dt, drate_dp
 
         call vmec_iota_interpolate(r**2, iota, diota_ds)
         varphi = varphi_c + y(1)
-        theta = vmec_theta(r**2, vartheta_c + iota*y(1), varphi)
+        theta = vmec_theta(r**2, vartheta_c + iota*y(1), varphi, start=theta)
 
         rate = radial_rates(r, theta, varphi)
-        over_theta = (radial_rates(r, theta + STEP, varphi) - &
-                      radial_rates(r, theta - STEP, varphi))/(2.0_dp*STEP)
-        over_phi = (radial_rates(r, theta, varphi + STEP) - &
-                    radial_rates(r, theta, varphi - STEP))/(2.0_dp*STEP)
+        over_theta = (radial_rates(r, theta + STEP, varphi) - rate)/STEP
+        over_phi = (radial_rates(r, theta, varphi + STEP) - rate)/STEP
         ! From fixed theta to fixed vartheta = theta + lambda.
         over_theta(1:2) = over_theta(1:2)/(1.0_dp + over_theta(3))
         over_phi(1:2) = over_phi(1:2) - over_phi(3)*over_theta(1:2)
@@ -408,24 +409,26 @@ contains
     !> Root theta of theta + lambda(s, theta, varphi) = vartheta. The left side increases with
     !> theta, but where lambda is steep the plain Newton iteration can cycle. Halving a step
     !> until it reduces the residual by at least half its length makes it converge.
-    function vmec_theta(s, vartheta, varphi) result(theta)
+    function vmec_theta(s, vartheta, varphi, start) result(theta)
         use vmec_field_eval, only: vmec_lambda_interpolate
 
-        real(dp), intent(in) :: s, vartheta, varphi
+        real(dp), intent(in) :: s, vartheta, varphi, start
         real(dp) :: theta
 
         real(dp), parameter :: EPSERR = 1.0e-14_dp
-        integer :: iter
+        !> A limit, since the angles of a lost marker are NaN.
+        integer, parameter :: HALVINGS = 60
+        integer :: iter, halving
         real(dp) :: alam, dl_dt, residual, step, trial, before, part
 
-        theta = vartheta
+        theta = start
         call vmec_lambda_interpolate(s, theta, varphi, alam, dl_dt)
         residual = vartheta - theta - alam
         do iter = 1, 100
             step = residual/(1.0_dp + dl_dt)
             before = residual
             part = 1.0_dp
-            do
+            do halving = 1, HALVINGS
                 trial = theta + step
                 call vmec_lambda_interpolate(s, trial, varphi, alam, dl_dt)
                 residual = vartheta - trial - alam
@@ -435,7 +438,7 @@ contains
                 part = 0.5_dp*part
             end do
             theta = trial
-            if (abs(step) < EPSERR) exit
+            if (abs(step) < EPSERR .or. halving > HALVINGS) exit
         end do
     end function vmec_theta
 

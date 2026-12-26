@@ -430,6 +430,7 @@ contains
         end if
         if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC) &
             call report_radial_component(ro0)
+        call check_field_table
         call set_gc_rk4(merge(merge(GC_RK4_CARTESIAN, GC_RK4_FIELD, &
                                     orbit_coord == ORBIT_COORD_CARTESIAN), &
                               GC_RK45, gc_rk4_general))
@@ -440,6 +441,31 @@ contains
         if (swcoll .and. orbit_model == ORBIT_GC) call set_collision_interval
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
     end subroutine init_tracing_field
+
+    !> Compares the table of a canonical field with the VMEC file. The energy of the orbits
+    !> does not show such an error, since they conserve it in the wrong field as well.
+    subroutine check_field_table
+        use gc_step_check, only: field_table_error
+        use magfie_sub, only: CANFLUX, BOOZER, MEISS, ALBERT
+        use new_vmec_stuff_mod, only: nper
+        use params, only: netcdffile, coord_input, field_input, ro0
+        real(dp) :: error(2)
+
+        if (run_input_kind() /= INPUT_VMEC) return
+        if (all(isw_field_type /= [CANFLUX, BOOZER, MEISS, ALBERT])) return
+        if (field_input /= '' .and. field_input /= netcdffile) return
+        if (coord_input /= '' .and. coord_input /= netcdffile) return
+        error = field_table_error(isw_field_type, nper, ro0)
+        ! The Boozer field leaves out B_s, see report_radial_component.
+        if (isw_field_type == BOOZER) error(2) = 0.0_dp
+        print '(a,2es8.1)', ' Mean error of |B| and of the parallel drift in the'// &
+            ' field table: ', error
+        if (maxval(error) <= accepted_error()) return
+        print '(a,f0.4)', ' WARNING: this field table error is above the accepted'// &
+            ' error ', accepted_error()
+        print '(a)', ' Increase multharm, or canonical_grid_ntheta and'// &
+            ' canonical_grid_nphi for isw_field_type = 3 and 4'
+    end subroutine check_field_table
 
     !> Fewest steps per path length 2 pi R0 of the midpoint rule for guiding centres.
     integer function midpoint_steps() result(steps)

@@ -17,6 +17,7 @@ module gc_step_check
     public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
     public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate
     public :: bounce_phases, bounce_error, steps_for_bounce, steps_for_separation
+    public :: field_table_error
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
@@ -183,6 +184,59 @@ contains
         end do
         !$omp end parallel do
     end function separation_rates
+
+    !> Mean relative error of |B| and mean error of rho h.curl(h), the correction of the speed
+    !> along the field line, in the table of the integration coordinates `kind`. The
+    !> reference is the field in VMEC coordinates at COUNT points of a low-discrepancy
+    !> sequence in 0 < s < 1. A point counts as at most 1. rho = larmor/|B|.
+    function field_table_error(kind, nfp, larmor) result(error)
+        use field_can_mod, only: ref_to_integ
+        use magfie_sub, only: init_magfie, VMEC
+        integer, intent(in) :: kind, nfp
+        real(dp), intent(in) :: larmor
+        real(dp) :: error(2)
+        integer, parameter :: COUNT = 4096
+        real(dp), parameter :: TWOPI = 2.0_dp*acos(-1.0_dp)
+        !> Powers of the root of x**4 = x + 1, for equidistributed points in 3 dimensions.
+        real(dp), parameter :: ROTATION(3) = 1.2207440846057596_dp**[-1, -2, -3]
+        real(dp) :: x_ref(3), x(3), true(2, COUNT), table(2, COUNT)
+        integer :: i
+
+        call init_magfie(VMEC)
+        !$omp parallel do private(x_ref)
+        do i = 1, COUNT
+            x_ref = point(i)
+            true(:, i) = strength_and_twist(x_ref)
+        end do
+        !$omp end parallel do
+        call init_magfie(kind)
+        !$omp parallel do private(x)
+        do i = 1, COUNT
+            call ref_to_integ(point(i), x)
+            table(:, i) = strength_and_twist(x)
+        end do
+        !$omp end parallel do
+        error(1) = sum(min(1.0_dp, abs(table(1, :)/true(1, :) - 1.0_dp)))/COUNT
+        error(2) = sum(min(1.0_dp, abs(table(2, :) - true(2, :))))/COUNT
+
+    contains
+
+        pure function point(i)
+            integer, intent(in) :: i
+            real(dp) :: point(3)
+
+            point = modulo(i*ROTATION, 1.0_dp)*[1.0_dp, TWOPI, TWOPI/nfp]
+        end function point
+
+        function strength_and_twist(x) result(value)
+            use magfie_sub, only: magfie
+            real(dp), intent(in) :: x(3)
+            real(dp) :: value(2), sqrtg, bder(3), hcov(3), h(3), hcurl(3)
+
+            call magfie(x, value(1), sqrtg, bder, hcov, h, hcurl)
+            value(2) = larmor/value(1)*dot_product(hcov, hcurl)
+        end function strength_and_twist
+    end function field_table_error
 
     function direction(x) result(h)
         use magfie_sub, only: magfie
