@@ -104,6 +104,11 @@ if(SIMPLE_ENABLE_PYTHON_TOOLS)
 endif()
 
 if(SIMPLE_ENABLE_PYTHON_TOOLS)
+    add_test(NAME test_repeat_run
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_repeat_run.py
+            $<TARGET_FILE:simple.x> ${WOUT_FILE})
+    set_tests_properties(test_repeat_run PROPERTIES
+        LABELS "integration;python" TIMEOUT 300)
     add_test(NAME test_rk4_coordinates
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_rk4_coordinates.py
             $<TARGET_FILE:simple.x> ${WOUT_FILE})

@@ -28,10 +28,12 @@ poor_equilibrium_reason = 'coarse tables are the test'
 """
 GRID = "canonical_grid_ntheta = {0}\ncanonical_grid_nphi = {0}\n"
 # 24 lines are the fewest that resolve the poloidal harmonics up to 11.
-FIELDS = {"canonical flux": (0, "multharm = 3", "multharm = 6"),
-          "Boozer": (2, "multharm = 3", "multharm = 6"),
-          "Meiss": (3, GRID.format(24), GRID.format(48)),
-          "Albert": (4, GRID.format(24), GRID.format(48))}
+# The last number is the largest allowed error on the finer grid relative to the coarse one.
+# For the first two SIMPLE refines the coarse poloidal grid by itself.
+FIELDS = {"canonical flux": (0, "multharm = 3", "multharm = 6", 1/2),
+          "Boozer": (2, "multharm = 3", "multharm = 6", 1/2),
+          "Meiss": (3, GRID.format(24), GRID.format(48), 1/4),
+          "Albert": (4, GRID.format(24), GRID.format(48), 1/4)}
 
 
 def table_error(simple_x, wout, kind, extra):
@@ -50,11 +52,11 @@ def table_error(simple_x, wout, kind, extra):
 def main():
     simple_x, wout = (str(Path(a).resolve()) for a in sys.argv[1:3])
     failed = False
-    for name, (kind, coarse, fine) in FIELDS.items():
+    for name, (kind, coarse, fine, ratio) in FIELDS.items():
         *error, _ = table_error(simple_x, wout, kind, coarse)
         *better, _ = table_error(simple_x, wout, kind, fine)
         print(f"{name}: coarse {error}, fine {better}")
-        failed |= not all(b <= e/4 for e, b in zip(error, better))
+        failed |= not all(b <= ratio*e for e, b in zip(error, better))
         for factor, expected in ((0.8, True), (1.2, False)):
             *_, warned = table_error(simple_x, wout, kind,
                                      f"{coarse}\nstep_error = {factor*max(error)}")

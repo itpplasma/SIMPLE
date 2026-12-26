@@ -35,7 +35,6 @@ Write ``tutorial1/simple.in`` and copy it to both directories
    sbeg = 0.6d0                  ! start surface, normalised toroidal flux
    ntestpart = 256               ! number of alpha particles
    deterministic = .true.        ! reproducible sampling
-   output_results_netcdf = .true.
    /
 
 ``trace_time = 0.1``

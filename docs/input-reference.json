@@ -1668,8 +1668,8 @@
           "length": "",
           "shape": [],
           "extent": [],
-          "default": ".False.",
-          "default_value": ".False.",
+          "default": ".True.",
+          "default_value": ".True.",
           "documentation": "",
           "source": "src/params.f90"
         },

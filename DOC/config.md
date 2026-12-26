@@ -479,6 +479,9 @@ set `particle_index_offset` to the number of rows before the shard (default
 subset must keep the original row numbers. Distinct streams are not a proof
 of statistical independence.
 
+Without `deterministic` the run draws a new seed and uses it in the same way.
+`results.nc` keeps it, so that `tools/repeat_run.py` can repeat every run.
+
 Batch draws (`batch_size`) use `ran_seed` also without `deterministic`.
 Collision substeps are chosen automatically; their bounds are in
 {doc}`/model/collisions`.

@@ -12,7 +12,7 @@ Losses on the last closed flux surface
 
 A standard run stops a marker when its guiding centre crosses the LCFS (exit
 code 1). Its final state ``zend`` and ``xend_cart`` in ``results.nc``
-(``output_results_netcdf = .true.``) is the crossing point. Binning these
+is the crossing point. Binning these
 points in :math:`(\vartheta, \varphi)`, weighting each by :math:`(v/v_0)^2`
 and dividing by the bin area from a chartmap gives the LCFS heat flux; use
 ``docs/tutorials/scripts/lcfs_heat_flux.py``. The estimate needs no wall
@@ -52,8 +52,6 @@ accepted step with the wall surface.
    * - ``wall_query_min_rho``
      - chart-radius cutoff, ``-1`` for the LCFS radius (default), ``0`` to query
        all chords, or a positive value below 1
-   * - ``output_results_netcdf``
-     - ``.true.``, to write the hits
 
 By default the wall is queried after an accepted step ends outside the LCFS.
 Lower ``wall_query_min_rho`` when facets reach inside the LCFS. A hit ends the

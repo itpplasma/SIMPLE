@@ -32,7 +32,7 @@ module simple_main
                    fast_class, generate_start_only, ntcut, iclass, bmin, bmax, zstart, &
                       zend, trap_par, perp_inv, class_scores, sbeg, ntimstep, &
                       should_skip, &
-                      reset_seed_if_deterministic, particle_stream_id, &
+                      reset_seed, particle_stream_id, &
                       classification_enabled, field_input, &
                       isw_field_type, reuse_batch, &
                       max_consecutive_warning_holds, &
@@ -118,6 +118,14 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
         type(gc_marker_t) :: gc
         type(fo_marker_t) :: fo
     end type pilot_marker_t
+
+    !> Losses of a complete run, kept while a comparison traces markers again.
+    type :: losses_t
+        real(dp), allocatable :: time(:), end(:, :), passing(:), trapped(:)
+        integer, allocatable :: code(:), unresolved(:)
+    contains
+        procedure :: restore => restore_losses
+    end type losses_t
     type(pilot_marker_t), allocatable, save :: pilot_marker(:)
     !> False for the markers that have left the plasma.
     logical, allocatable, save :: pilot_on(:)
@@ -201,7 +209,7 @@ contains
         character(256) :: config_file
         type(tracer_t) :: norb
 
-        print '(A,A)', 'SIMPLE version ', simple_version
+        print '(A,A)', 'SIMPLE version ', simple_version()
         call init_timer()
 
         if (command_argument_count() == 0) then
@@ -219,7 +227,7 @@ contains
         call init_run(norb)
         call init_sampling_field
         call sample_start
-        ! Ranks that sampled with their own random state trace root's markers.
+        ! Different processors may round the start points differently.
         if (mpi_ranks > 1) call mpi_broadcast_r64(zstart, size(zstart))
         if (generate_start_only) stop 'stopping after generating start.dat'
         call init_tracing_field
@@ -266,6 +274,7 @@ contains
             if (.not. finer_steps_taken(norb)) exit
         end do
         call report_radial_effect(norb)
+        if (mpi_is_root() .and. losses_comparable()) call write_results_file
 
         call stl_wall_finalize(wall)
     end subroutine main
@@ -286,11 +295,13 @@ contains
     !> Read and validate a simple.in file, including its &profiles group.
     subroutine load_config(config_file)
         use params, only: read_config
+        use run_record, only: record_config_file
         use timing, only: print_phase_time
 
         character(*), intent(in) :: config_file
 
         call read_config(config_file)
+        call record_config_file(config_file)
         call validate_orbit_model_config
         call validate_skipped_physics
         call validate_restart_starts
@@ -304,10 +315,12 @@ contains
     !> Load the field and derive run parameters from the current &config values.
     subroutine init_run(norb)
         use params, only: netcdffile, ns_s, ns_tp, multharm, params_init
+        use run_record, only: record_input_files
         use timing, only: print_phase_time
 
         type(tracer_t), intent(inout) :: norb
 
+        call record_input_files
         call init_field(norb, netcdffile, ns_s, ns_tp, multharm, integmode)
         call print_phase_time('Field initialization completed')
         call params_init
@@ -788,19 +801,11 @@ contains
         integer, save :: doublings = 0
         logical, allocatable :: traced(:)
         logical :: large
-        real(dp), allocatable :: time_kept(:), end_kept(:, :)
-        real(dp), dimension(ntimstep) :: passing_kept, trapped_kept
-        integer :: unresolved_kept(ntimstep)
-        integer, allocatable :: code_kept(:)
+        type(losses_t) :: kept
 
         taken = .false.
         if (.not. losses_comparable()) return
-        time_kept = times_lost
-        end_kept = zend
-        code_kept = orbit_exit_code
-        passing_kept = confpart_pass
-        trapped_kept = confpart_trap
-        unresolved_kept = unresolved_orbits
+        kept = losses_of_run()
         call set_steps(2*steps_per_turn)
         call compare_losses(norb, 'loss_error.dat', 'twice the steps', traced, large)
         if (large .and. (npoiper2 /= 0 .or. doublings == MOST_DOUBLINGS)) then
@@ -809,12 +814,7 @@ contains
             large = .false.
         end if
         if (.not. large) then
-            times_lost = time_kept
-            zend = end_kept
-            orbit_exit_code = code_kept
-            confpart_pass = passing_kept
-            confpart_trap = trapped_kept
-            unresolved_orbits = unresolved_kept
+            call kept%restore
             call set_steps(steps_per_turn/2)
             return
         end if
@@ -843,6 +843,7 @@ contains
         logical, allocatable :: traced(:)
         logical :: large
         integer :: steps
+        type(losses_t) :: kept
 
         if (isw_field_type /= BOOZER .or. .not. losses_comparable()) return
         if (run_input_kind() /= INPUT_VMEC) return
@@ -850,6 +851,7 @@ contains
         if (coord_input /= '' .and. coord_input /= netcdffile) return
         if (radial_drift_bound(ro0) < NEGLIGIBLE) return
         steps = steps_per_turn
+        kept = losses_of_run()
         isw_field_type = CANFLUX
         call init_field_can(CANFLUX)
         call init_tracing_field
@@ -861,7 +863,31 @@ contains
         if (large .and. mpi_is_root()) print '(a)', &
             ' WARNING: Boozer coordinates change the losses by more than the'// &
             ' accepted error, use isw_field_type = 0'
+        ! The results file describes the run in Boozer coordinates.
+        call kept%restore
+        isw_field_type = BOOZER
+        call set_steps(steps)
     end subroutine report_radial_effect
+
+    type(losses_t) function losses_of_run() result(kept)
+        kept%time = times_lost
+        kept%end = zend
+        kept%code = orbit_exit_code
+        kept%passing = confpart_pass
+        kept%trapped = confpart_trap
+        kept%unresolved = unresolved_orbits
+    end function losses_of_run
+
+    subroutine restore_losses(self)
+        class(losses_t), intent(in) :: self
+
+        times_lost = self%time
+        zend = self%end
+        orbit_exit_code = self%code
+        confpart_pass = self%passing
+        confpart_trap = self%trapped
+        unresolved_orbits = self%unresolved
+    end subroutine restore_losses
 
     !> Traces markers again with other steps or another field, which the caller has set, and
     !> writes the change of the lost fraction. It is large if it exceeds both the accepted
@@ -984,6 +1010,7 @@ contains
     !> Statistical error of the lost fraction over time, its change by the given cause and
     !> the standard error of this change.
     subroutine write_loss_error(file, cause, time, lost, change, spread)
+        use netcdf_results_output, only: keep_loss_error
         character(*), intent(in) :: file, cause
         real(dp), intent(in) :: time(:), lost(:), change(:), spread(:)
         !> Two-sided 95 % of the normal distribution.
@@ -1004,6 +1031,7 @@ contains
                 min(middle + width, 1.0_dp), change(i), spread(i)
         end do
         close (unit)
+        call keep_loss_error(file(:index(file, '.') - 1), cause, time, change, spread)
         i = size(time)
         print '(3(a,f0.4))', ' Lost fraction ', lost(i), &
             ', change by '//cause//' ', change(i), ' +- ', spread(i)
@@ -1323,6 +1351,7 @@ contains
         chart_boundary_kind_effective = 'lcfs'
         invariant_edge_radius = 1.0_dp
         ! Drop a chart left by a previous library run; canonical fields set their own.
+        if (allocated(ref_coords)) deallocate (ref_coords)
         call set_refcoords_transform(.false.)
 
         ! Check if field_input is a Boozer chartmap or SPECTRE file (no VMEC needed)
@@ -1891,6 +1920,7 @@ contains
         use orbit_symplectic_base, only: sympl_rmax
         use orbit_tracer, only: orbit_tracer_t, create_gc_tracer, trace_on_lanes, lanes
         use orbit_fo_tracer, only: create_fo_tracer
+        use run_record, only: tracing_path
         type(tracer_t), intent(in) :: norb
         logical, intent(out) :: traced
         type(orbit_tracer_t), target :: tracer
@@ -1908,8 +1938,10 @@ contains
         last_started = mpi_rank + 1 - mpi_ranks
         allocate (confined_until(ntimstep, 2), source=0)
         if (trim(gpu_mode) == 'production') then
+            tracing_path = gpu_backend
             call trace_on_devices(tracer, norb)
         else
+            tracing_path = 'vector'
             print '(a,i0,a)', ' Tracing ', lanes, ' markers per thread at once'
             !$omp parallel private(worker)
             call allocate_worker(worker, norb, lanes)
@@ -1944,6 +1976,7 @@ contains
         use orbit_tracer, only: orbit_tracer_t
 #ifdef SIMPLE_ENABLE_GPU
         use orbit_tracer, only: trace_on_device
+        use run_record, only: devices_in_use
 #endif
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
         use cuda_devices, only: device_count, select_device
@@ -1963,6 +1996,7 @@ contains
         threads = 1
 !$      threads = max(1, omp_get_max_threads()/ndev)
 !$      if (ndev > 1) call omp_set_max_active_levels(2)
+        devices_in_use = ndev
         slots = (min((markers - 1)/ndev + 1, MAX_MARKERS) - 1)/threads + 1
         !$omp parallel num_threads(ndev) if(ndev > 1) default(shared) &
         !$omp&   private(worker, dev, first, team, i, ierr)
@@ -2434,7 +2468,7 @@ contains
             end if
 #endif
 
-            if (swcoll) call reset_seed_if_deterministic(particle_stream_id(i))
+            if (swcoll) call reset_seed(particle_stream_id(i))
             call trace_orbit_with_classifiers(norb, i, class_result)
 
             ! Store classification flags in params arrays
@@ -2467,7 +2501,8 @@ contains
         use params, only: am1, am2, Z1, Z2, particle_energy_eV_effective, &
                           collision_model, nu_star_standard, lorentz_major_radius_cm, &
                           lorentz_iota, lorentz_nu, dchichi, slowrate, &
-                          dchichi_norm, slowrate_norm, v0, m_ion, n_e, collision_scheme
+                          dchichi_norm, slowrate_norm, v0, m_ion, n_e, collision_scheme, &
+                          run_seed
         use simple_profiles, only: get_plasma_params
 
         real(dp) :: v0_coll, ealpha
@@ -2479,7 +2514,7 @@ contains
         if (trim(collision_model) == 'full_no_pitch') full_operator_mode = 2
         if (trim(collision_model) == 'pitch_only') full_operator_mode = 4
         if (trim(collision_model) == 'drag_only') full_operator_mode = 3
-        call set_collision_seed
+        collisions_of_s%seed = run_seed()
         if (trim(collision_model) == 'lorentz_nustar') then
             collision_kind = COLLISIONS_LORENTZ_NUSTAR
             call configure_lorentz_nustar(nu_star_standard, &
@@ -2542,17 +2577,6 @@ contains
         end if
         collisions_of_radius%interval = collisions_of_s%interval
     end subroutine set_collision_interval
-
-    subroutine set_collision_seed
-        use params, only: deterministic, ran_seed
-        real(dp) :: u
-
-        collisions_of_s%seed = ran_seed
-        if (.not. deterministic) then
-            call random_number(u)
-            collisions_of_s%seed = int(u*2.0_dp**53, c_int64_t)
-        end if
-    end subroutine set_collision_seed
 
     !> True after the step number `steps` of a marker if its collisions follow.
     logical function collisions_due(steps)
@@ -2701,7 +2725,7 @@ contains
         !> TEST field uses (r, theta, phi) coordinates with B0=1, R0=1, a=0.5, iota=1.
         !> bmod = B0 * (1 - r/R0 * cos(theta))
         use params, only: ntestpart, sbeg, bmod00, bmin, bmax, zstart, &
-                          reset_seed_if_deterministic
+                          reset_seed
 
         real(dp), parameter :: B0 = 1.0d0, R0 = 1.0d0, a = 0.5d0
         real(dp) :: r_start, tmp_rand
@@ -2721,7 +2745,7 @@ contains
 
         print *, 'TEST field: bmod00 = ', bmod00, 'bmin = ', bmin, 'bmax = ', bmax
 
-        call reset_seed_if_deterministic
+        call reset_seed
 
         ! Sample particles uniformly in (theta, phi) at fixed r
         do ipart = 1, ntestpart
@@ -2770,6 +2794,10 @@ contains
     end function needs_bminmax_cache
 
     subroutine init_counters
+        use run_record, only: tracing_path, devices_in_use
+
+        tracing_path = 'scalar'
+        devices_in_use = 0
         icounter = 0 ! evaluation counter
         kpart = 0
 
@@ -3086,7 +3114,7 @@ contains
             orbit_times = quiet_nan()
         end if
 
-        if (swcoll) call reset_seed_if_deterministic(particle_stream_id(ipart))
+        if (swcoll) call reset_seed(particle_stream_id(ipart))
 
         if (classification_enabled()) then
             call trace_orbit_with_classifiers(anorb, ipart, class_result)
@@ -4351,9 +4379,6 @@ contains
     subroutine write_output
         use field_can_base, only: n_field_evaluations, n_field_evaluations_d1, &
                                   n_field_evaluations_d2
-        use params, only: output_results_netcdf, marker_weights_input
-        use netcdf_results_output, only: write_results_netcdf
-
         integer(8) :: total_field_evaluations
         integer(8) :: total_field_evaluations_d1, total_field_evaluations_d2
 
@@ -4381,6 +4406,15 @@ contains
 
         call write_results
 
+        call write_results_file
+        if (nbi_tally_enabled) call nbi_tally_write('nbi_torque.dat')
+        if (ntv_tally_enabled) call ntv_tally_write('thermal_ntv.dat')
+    end subroutine write_output
+
+    subroutine write_results_file
+        use params, only: output_results_netcdf, marker_weights_input
+        use netcdf_results_output, only: write_results_netcdf
+
         if (output_results_netcdf) then
             if (allocated(marker_weights_input)) then
                 call write_results_netcdf('results.nc', wall%facet_count, &
@@ -4389,9 +4423,7 @@ contains
                 call write_results_netcdf('results.nc', wall%facet_count)
             end if
         end if
-        if (nbi_tally_enabled) call nbi_tally_write('nbi_torque.dat')
-        if (ntv_tally_enabled) call ntv_tally_write('thermal_ntv.dat')
-    end subroutine write_output
+    end subroutine write_results_file
 
     subroutine write_results
         !> Write the per-particle and confined-fraction result files from the

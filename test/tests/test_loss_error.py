@@ -13,6 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import netCDF4
 import numpy as np
 
 STEPS = 16
@@ -44,6 +45,11 @@ def lost_over_time(simple_x, wout, check, steps="", kind=2):
         assert proc.returncode == 0, (proc.stdout + proc.stderr)[-3000:]
         tables = {f.stem: np.loadtxt(f) for f in work.glob("loss_error*.dat")}
         assert bool(tables) == (check == ".true.")
+        with netCDF4.Dataset(work / "results.nc") as results:
+            for name, table in tables.items():
+                stored = [results[v][:] for v in
+                          ("loss_time", name, name + "_standard_error")]
+                assert np.allclose(stored, table.T[[0, 4, 5]], rtol=1e-6, atol=0)
         confined = np.loadtxt(work / "confined_fraction.dat")
         return tables, confined[:, 1] + confined[:, 2], proc.stdout
 

@@ -767,7 +767,7 @@ Source: ``src/params.f90``.
      - ``logical``
      - ``default``
      - ``scalar``
-     - ``.False.``
+     - ``.True.``
      -
    * - ``output_error``
      - ``logical``
