@@ -419,7 +419,7 @@ contains
     integer function automatic_steps(min_steps) result(steps)
         use gc_step_check, only: step_margin
         use params, only: DEFAULT_STEPS, ntv_tally, step_error
-        ! Passing particles turn by at most 1/5 of a radian per step in both angles.
+        ! A passing particle then moves by at most 1/5 of a radian around the torus per step.
         integer, parameter :: FEWEST = 32
         integer, intent(in) :: min_steps
 
