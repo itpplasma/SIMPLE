@@ -436,6 +436,14 @@ if (ENABLE_OPENMP)
     set_tests_properties(test_canflux_axis_continuation PROPERTIES
         LABELS "unit" TIMEOUT 120)
 
+    add_executable(test_canflux_theta_root.x test_canflux_theta_root.f90)
+    target_link_libraries(test_canflux_theta_root.x simple)
+    add_test(NAME test_canflux_theta_root
+        COMMAND test_canflux_theta_root.x
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/canflux_axis)
+    set_tests_properties(test_canflux_theta_root PROPERTIES
+        LABELS "unit" TIMEOUT 120)
+
     add_executable (test_sympl_tok.x test_sympl.f90)
     target_link_libraries(test_sympl_tok.x simple)
     add_test(NAME test_sympl_tokamak
