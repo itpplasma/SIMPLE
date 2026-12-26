@@ -25,6 +25,10 @@ build fetches, so no NetCDF or HDF5 library is needed.
    # macOS with Homebrew
    brew install gcc cmake ninja lapack openblas
 
+A C++ compiler is needed only for the GPU (``SIMPLE_ENABLE_CUDA``, or
+``SIMPLE_ENABLE_METAL`` with the one of Xcode), for CGAL walls
+(``SIMPLE_ENABLE_CGAL``) and for VMEC++.
+
 On macOS, select the Homebrew GNU compilers before the first configuration;
 Apple Clang has no OpenMP:
 
@@ -32,7 +36,6 @@ Apple Clang has no OpenMP:
 
    export FC=gfortran
    export CC="gcc-$(gfortran -dumpversion | cut -d. -f1)"
-   export CXX="g++-$(gfortran -dumpversion | cut -d. -f1)"
    export CPATH="$(brew --prefix)/include${CPATH:+:$CPATH}"
    export LIBRARY_PATH="$(brew --prefix)/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
 
