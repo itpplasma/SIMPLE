@@ -93,7 +93,7 @@ IDS field (DD 4 names)                                SIMPLE quantity
 **distribution_sources** ``source[]`` or              one population each
 **distributions** ``distribution[]``
 ``.gyro_type``; ``.species.type.index``               2 (guiding centre); 2 or 3 (ion)
-``.species.ion.element[0].a``                         ``n_d``, mass :math:`A\,m_p`
+``.species.ion.element[0].a``                         ``n_d``, mass number
 ``.species.ion.z_ion`` (or ``.state.z_min``)          ``n_e``, charge
 ``.markers[]`` identifiers 4, 5, 3, 301, 403          :math:`R` [m], :math:`\varphi` [rad], :math:`Z` [m],
                                                       :math:`E` [eV], :math:`\lambda`; any column order

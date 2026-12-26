@@ -131,7 +131,7 @@ contains
                 error stop 'unexpected exit in fractional-loss fixture'
             end select
             call get_plasma_params(s, te, ti1, ti2, n1, n2)
-            rate = dd_beam_maxwellian_rate(1.0e-2_dp*v0*z_end(4), ti1, 2.0e-3_dp*p_mass)
+  rate = dd_beam_maxwellian_rate(1.0e-2_dp*v0*z_end(4), ti1, 1.99900750139e-3_dp*p_mass)
             expected_neutron = expected_neutron + loss_time*n1*rate
         end do
         close (unit)

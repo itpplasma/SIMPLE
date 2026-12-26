@@ -57,7 +57,9 @@ and ``facE_al`` (default ``1d0``, energy :math:`E_0 = 3.5\,\text{MeV}/`
 ``facE_al``) set the species: 100 keV protons are ``n_e = 1, n_d = 1d0,
 facE_al = 35d0``. Alternatively set ``particle_energy_eV = 100000``
 with the default ``facE_al = 1``. These species settings apply to both
-orbit integration and full Coulomb collisions.
+orbit integration and full Coulomb collisions. Whole mass numbers 1 to 4 stand
+for the nuclei p, d, t (:math:`^3`\ He for ``n_e = 2``) and :math:`^4`\ He with
+their measured masses. Any other ``n_d`` is the mass in proton masses.
 
 Start positions
 ---------------

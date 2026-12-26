@@ -1,5 +1,5 @@
 module simple
-  use util, only: c, e_charge, p_mass, ev, twopi
+    use util, only: c, e_charge, p_mass, ev, ion_mass, twopi
   use new_vmec_stuff_mod, only : netcdffile, multharm, ns_s, ns_tp, &
                                  vmec_B_scale, vmec_RZ_scale
 
@@ -118,6 +118,7 @@ contains
 
     integer, intent(in), optional :: store_step       ! Store every X timesteps
     real(dp), intent(in), optional :: relerr  ! Relative error
+        real(dp) :: mass
 
     if (present(Z_charge)) self%n_e = Z_charge
     if (present(m_mass)) self%n_d = m_mass
@@ -127,14 +128,15 @@ contains
     rmu=1d8
 
     ! Reference velocity and normalized Larmor radius
+        mass = ion_mass(real(self%n_d, dp), self%n_e)*p_mass
     if (present(E_kin)) then
-      self%v0 = sqrt(2.d0*E_kin*ev/(self%n_d*p_mass))
+            self%v0 = sqrt(2.d0*E_kin*ev/mass)
     else
-      self%v0 = sqrt(2.d0*3.5d6*ev/(self%n_d*p_mass))
+            self%v0 = sqrt(2.d0*3.5d6*ev/mass)
     end if
 
     ! Larmor radius times magnetic field:
-    ro0=self%v0*self%n_d*p_mass*c/(self%n_e*e_charge)
+        ro0 = self%v0*mass*c/(self%n_e*e_charge)
 
     if (present(npoints)) then
       self%dtaumin=twopi*rmajor*1.0d2/npoints

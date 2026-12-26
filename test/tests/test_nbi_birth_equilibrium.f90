@@ -12,11 +12,11 @@ program test_nbi_birth_equilibrium
     use magfie_sub, only: magfie
     use nbi_birth, only: nbi_marker_position
     use nbi_source, only: ev_joule
-    use util, only: p_mass
     use timing, only: init_timer
     use spline_vmec_sub, only: vmec_field
     implicit none
     real(dp), parameter :: e_si = 1.602176634e-19_dp, energy = 1.0e6_dp
+    real(dp), parameter :: deuteron_kg = 3.3435837724e-27_dp
     real(dp) :: xgc(3), xi(3), bmod, sqrtg, bder(3), hcov(3), hctr(3), hcurl(3)
     real(dp), allocatable :: z(:, :)
     real(dp) :: at, ap, dat, dap, iota, sqg, alam, dl_ds, dl_dt, dl_dp, bctr_t, bctr_p
@@ -96,7 +96,7 @@ if (min(injected, ionized, shine) < 0.0_dp) error stop 'rates missing in nbi_sou
     if (trim(mode) == 'tangential' .and. previous_trial == ntestpart) &
         error stop 'expected at least one rejected trial in the tangential fixture'
 
-    speed = sqrt(2.0_dp*energy*ev_joule/(2.0e-3_dp*p_mass))
+    speed = sqrt(2.0_dp*energy*ev_joule/deuteron_kg)
     worst = 0.0_dp
     worst_pitch = 0.0_dp
     do i = 1, size(z, 2)
@@ -117,7 +117,7 @@ if (min(injected, ionized, shine) < 0.0_dp) error stop 'rates missing in nbi_sou
         call ref_to_integ(z(1:3, i), xi)
         call magfie(xi, bmod, sqrtg, bder, hcov, hctr, hcurl)
         ! Gyroradius in m from B in Gauss.
-   rho = 2.0e-3_dp*p_mass*speed*sqrt(max(0.0_dp, 1.0_dp - lam**2))/(e_si*bmod*1.0e-4_dp)
+        rho = deuteron_kg*speed*sqrt(max(0.0_dp, 1.0_dp - lam**2))/(e_si*bmod*1.0e-4_dp)
         if (rho < 1.0e-3_dp) cycle
   worst = max(worst, abs(norm2(1.0e-2_dp*xgc - nbi_marker_position(:, i))/rho - 1.0_dp))
     end do

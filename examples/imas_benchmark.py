@@ -22,6 +22,7 @@ import numpy as np
 
 # Published example equilibria: (immutable URL, SHA256, COCOS of the file).
 # Downloaded on first use into --cache; nothing is stored in Git.
+ION_KG = {2: 3.3435837724e-27, 4: 6.6446573357e-27}  # d and alpha, CODATA 2018
 SOURCES = {
     # DIII-D shot 145419 at 2100 ms (EFIT), OMAS sample data, MIT licence.
     # Conventional single-null tokamak of ASDEX Upgrade size; EFIT stores |q|.
@@ -323,10 +324,9 @@ def ascot_run(equilibrium, markers, path, duration, step, plasma=None):
     )
     options["ENABLE_COULOMB_COLLISIONS"] = int(plasma is not None)
     a.simulation_initoptions(**options)
-    # Match SIMPLE's integer-multiple-of-proton-mass, nonrelativistic ion model.
-    # ASCOT's isotope number and SIMPLE's n_d both remain the IDS mass number.
-    mass_number = float(markers.source[0].species.ion.element[0].a)
-    m["mass"] = np.full(m["n"], mass_number * 1.6726e-27) * unyt.kg
+    # SIMPLE takes the mass number of the IDS as the ion with its measured mass.
+    mass_number = int(markers.source[0].species.ion.element[0].a)
+    m["mass"] = np.full(m["n"], ION_KG[mass_number]) * unyt.kg
     # Gyrocentre IDS markers have no gyrophase; ASCOT's simulation API asks
     # for one even for a gyroaveraged calculation, where it has no effect.
     m["zeta"] = np.zeros(m["n"]) * unyt.rad
@@ -520,7 +520,7 @@ def cylinder(directory, duration, step, energy, species):
         m = a.data.create_input(
             "imas marker", distribution_sources_ids=source, dryrun=True
         )
-        m["mass"] = np.full(m["n"], mass * 1.6726e-27) * unyt.kg
+        m["mass"] = np.full(m["n"], ION_KG[mass]) * unyt.kg
         a.simulation_initinputs()
         options = Opt.get_default()
         options.update(
@@ -557,7 +557,7 @@ def cylinder(directory, duration, step, energy, species):
             expected = [x0 + vpar * duration, y0, z]
         else:
             gamma = 1 / np.sqrt(1 - (vx * vx + vy * vy + vz * vz) / 299792458.0**2)
-            omega = charge * 1.602176634e-19 * 2 / (gamma * mass * 1.6726e-27)
+            omega = charge * 1.602176634e-19 * 2 / (gamma * ION_KG[mass])
             angle = omega * duration
             expected = [
                 x0 + vx * duration,

@@ -9,8 +9,8 @@ Usage: :doc:`/user-guide/running`.
 Phase-space Lagrangian
 ----------------------
 
-A particle of mass :math:`m = n_d m_p` and charge :math:`e = n_e e_0`
-(``n_d``, ``n_e``) moves in a static field
+A particle of mass :math:`m` (mass number ``n_d``) and charge :math:`e = n_e e_0`
+(charge number ``n_e``) moves in a static field
 :math:`\mathbf B = \nabla\times\mathbf A` without electric field. In Gaussian
 units and arbitrary spatial coordinates :math:`x^k`, the guiding-centre
 phase-space Lagrangian to first order in :math:`\rho_L/L` is (Littlejohn 1983)
