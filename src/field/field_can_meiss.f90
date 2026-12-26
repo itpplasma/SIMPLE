@@ -747,6 +747,10 @@ end subroutine ah_cov_on_slice
             end do
         end do
         deallocate (lam_phi, chi_gauge, gradient)
+        ! The first and last points in both angles differ by rounding, which would be a jump
+        ! of the periodic spline.
+        y_batch(:, n_th, :, :) = y_batch(:, 1, :, :)
+        y_batch(:, :, n_phi, :) = y_batch(:, :, 1, :)
 
   call construct_batch_splines_3d(xmin, xmax, y_batch, order, periodic, spl_field_batch)
         batch_splines_initialized = .true.
