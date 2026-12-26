@@ -35,19 +35,18 @@ module gc_step_check
 
 contains
 
-    !> Mean error of the bounce frequencies with `steps` steps per path length, from the phases
-    !> of the bounces over that length. One step turns the phase of an oscillation by
-    !> 2 atan(x/2) in a well and stretches it by 2 atanh(x/2) at a maximum instead of
-    !> x = h omega, a relative change of at most x**2/12/(1 - x**2/4) <= x**2/9 for x <= 1.
+    !> Relative error of the bounce frequency at x = h omega. One step turns the phase of an
+    !> oscillation by 2 atan(x/2) in a well and stretches it by 2 atanh(x/2) at a maximum
+    !> instead of x, a relative change of at most x**2/12/(1 - x**2/4) <= x**2/9 for x <= 1.
     !> A marker counts as wrong above that.
-    pure real(dp) function bounce_error(phase, steps) result(error)
-        real(dp), intent(in) :: phase(:)
-        integer, intent(in) :: steps
+    elemental real(dp) function bounce_error(x)
+        real(dp), intent(in) :: x
 
-        error = sum(merge((phase/steps)**2/9.0_dp, 1.0_dp, phase <= steps))/size(phase)
+        bounce_error = merge(x**2/9.0_dp, 1.0_dp, x <= 1.0_dp)
     end function bounce_error
 
-    !> Fewest steps with a bounce_error of at most `error`.
+    !> Fewest steps with a mean bounce_error of at most `error` for the phases of the bounces
+    !> over the length of these steps.
     pure integer function steps_for_bounce(phase, error) result(steps)
         real(dp), intent(in) :: phase(:), error
         integer :: below, middle
@@ -56,7 +55,7 @@ contains
         steps = max(1, ceiling(maxval(phase)/min(1.0_dp, 3.0_dp*sqrt(error))))
         do while (steps - below > 1)
             middle = below + (steps - below)/2
-            if (bounce_error(phase, middle) > error) then
+            if (sum(bounce_error(phase/middle)) > error*size(phase)) then
                 below = middle
             else
                 steps = middle

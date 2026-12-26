@@ -197,10 +197,8 @@ def trace(simple_x, work, data, kind, time, error, steps, markers, radius):
     done = subprocess.run(
         [simple_x, "simple.in"], cwd=work, capture_output=True, text=True
     )
-    # Every pilot and every repeat of the trace prints its steps, the last one counts.
-    chosen = re.findall(
-        r"(?:Automatic step:|tracing again with) npoiper2 = (\d+)", done.stdout
-    )
+    chosen = re.search(r"Automatic step: npoiper2 = (\d+)", done.stdout)
+    repeats = done.stdout.count("tracing the wrong markers again")
     if done.returncode:
         lines = (done.stdout + done.stderr).splitlines()
         text = "; ".join(x.strip() for x in lines if re.search(r"rror|STOP", x))
@@ -208,8 +206,8 @@ def trace(simple_x, work, data, kind, time, error, steps, markers, radius):
     end = np.loadtxt(work / "times_lost.dat")
     end = end[np.argsort(end[:, 0])]
     notes = " unresolved" * ("does not resolve" in done.stdout)
-    notes += f" repeated {len(chosen) - 1}" * (len(chosen) > 1)
-    return int(chosen[-1]) if chosen else steps, end, notes
+    notes += f" repeated {repeats}" * (repeats > 0)
+    return int(chosen.group(1)) if chosen else steps, end, notes
 
 
 def compare(args, work, data, kind, time, error):

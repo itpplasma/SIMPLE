@@ -149,11 +149,8 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
 
     integer, parameter :: RK_RECOVERY_STEP_LIMIT = 10000
     real(dp), parameter :: MOMENTUM_SANITY_FRACTION = 0.005_dp
-    !> A run is not traced again above this multiple of its first steps.
-    real(dp), parameter :: LARGEST_INCREASE = 8.0_dp
-
-    ! The pilot found that more steps do not help.
-    logical, save :: grid_limits_steps = .false.
+    ! Error of the bounce frequency of each marker in its last trace.
+    real(dp), allocatable, save :: bounce_part(:)
     ! Wide enough for the energy oscillation of the first-order methods.
     real(dp), parameter :: SYMPLECTIC_JUMP_FRACTION = 0.2_dp
 
@@ -243,8 +240,7 @@ contains
         call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
         do
             call trace_parallel(norb)
-            if (.not. more_steps_needed()) exit
-            call init_counters
+            if (.not. markers_to_repeat()) exit
         end do
         call progress_finalize
         if (max_weighted_loss < 1.0_dp) print '(a,f0.4,a,es11.4,a,i0,a)', &
@@ -503,7 +499,6 @@ contains
         steps = given(findloc(change <= 2.0_dp*minval(change), .true., dim=1))
         call set_steps(steps)
         if (minval(change) <= error) return
-        grid_limits_steps = .true.
         write (message, '(a,f0.4,a)') &
             'The grid does not resolve the field for about ', &
             minval(change), ' of the markers at any step. Increase multharm or use '// &
@@ -652,36 +647,40 @@ contains
     !> times the mean of wrong_part over the markers. The bounce frequencies count at the end
     !> points, a sample of the places where the markers stay, or at the birth of a lost one.
     !>
-    !> True if a run that chose its steps itself needs more, which this sets.
-    logical function more_steps_needed() result(needed)
+    !> If a run that chose its steps itself exceeds the accepted error, the markers whose own
+    !> error exceeds it are traced again with twice the steps, which this prepares and returns
+    !> true. It stops where that does not halve the mean, since the steps are not the cause.
+    logical function markers_to_repeat() result(repeat)
         use gc_step_check, only: bounce_error, bounce_phases
         use params, only: dtaumin, npoiper2, ORBIT_EXIT_NUMERICAL_DOMAIN, restart, &
                           set_steps
         use new_vmec_stuff_mod, only: rmajor
         use orbit_symplectic_base, only: MIDPOINT
-        real(dp), parameter :: INCREASE = 1.5_dp
         real(dp) :: change, bounce, error, traced, turn
-        real(dp), allocatable :: wrong(:), z(:, :)
+        real(dp), allocatable :: energy_part(:), now(:), z(:, :)
+        logical, allocatable :: fresh(:)
         integer, allocatable :: indices(:)
-        integer, save :: first = 0
+        real(dp), save :: last = huge(1.0_dp)
         integer :: i, steps
 
-        needed = .false.
+        repeat = .false.
         if (swcoll .or. radial_electric_potential_slope /= 0.0_dp) return
         indices = [(i, i=mpi_rank + 1, ntestpart, mpi_ranks)]
         indices = pack(indices, orbit_exit_code(indices) /= ORBIT_EXIT_SKIPPED &
                        .and. zstart(4, indices) > 0.0_dp)
         traced = mpi_sum_r64(real(size(indices), dp))
         if (traced == 0.0_dp) return
-        wrong = wrong_part((zend(4, indices)/zstart(4, indices))**2)
-        where (orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN) wrong = 1.0_dp
-        change = mpi_sum_r64(sum(wrong))/traced
         error = accepted_error()
         turn = twopi*1d2*rmajor
         steps = nint(turn/dtaumin)
+
+        energy_part = wrong_part((zend(4, indices)/zstart(4, indices))**2)
+        where (orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN) energy_part = 1.0_dp
+        change = mpi_sum_r64(sum(energy_part))/traced
         if (mpi_is_root()) print '(a,es8.1)', &
             ' Energy change of the markers by the steps, mean: ', change
-        bounce = 0.0_dp
+
+        if (.not. allocated(bounce_part)) allocate (bounce_part(ntestpart), source=0.0_dp)
         if (npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. &
             fixed_step_method() == MIDPOINT) then
             z = zstart(:, indices)
@@ -689,30 +688,55 @@ contains
                 if (orbit_exit_code(indices(i)) == ORBIT_EXIT_COMPLETED) &
                     z(:, i) = zend(:, indices(i))
             end do
-            bounce = mpi_sum_r64(size(indices)*bounce_error( &
-                      bounce_phases(z, 1d2*rmajor, turn, spread=.false.), steps))/traced
+            ! Only the markers of the last trace took the present steps.
+            fresh = [(.true., i=1, size(indices))]
+            if (allocated(particle_done)) fresh = .not. particle_done(indices)
+            now = bounce_error(bounce_phases(z, 1d2*rmajor, turn, spread=.false.)/steps)
+            bounce_part(indices) = merge(now, bounce_part(indices), fresh)
         end if
+        bounce = mpi_sum_r64(sum(bounce_part(indices)))/traced
         if (max(change, bounce) <= error) return
-        if (first == 0) first = steps
-        needed = npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. .not. restart &
-                 .and. whole_traces_suffice() .and. .not. grid_limits_steps &
-                 .and. steps < LARGEST_INCREASE*first
-        if (needed) then
-            steps = ceiling(INCREASE*steps)
-            call set_steps(steps)
-            if (mpi_is_root()) print '(a,2es8.1,a,es8.1,a,i0)', &
-                ' The errors of energy and bounce frequency', change, bounce, &
-                ' exceed the accepted ', error, &
-                ', tracing again with npoiper2 = ', steps
-        else if (mpi_is_root() .and. grid_limits_steps) then
-            print '(a,es8.1,a)', ' WARNING: this exceeds the accepted error', error, &
-                ', because the grid does not resolve the field (DOC/config.md)'
-        else if (mpi_is_root()) then
-            print '(a,es8.1,a,i0,a)', &
-                ' WARNING: this exceeds the accepted error', error, &
-                ', compare with npoiper2 = ', 2*steps, ' (DOC/config.md)'
+
+        repeat = npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. .not. restart &
+                 .and. whole_traces_suffice() .and. max_weighted_loss >= 1.0_dp &
+                 .and. max(change, bounce) <= 0.5_dp*last
+        last = max(change, bounce)
+        if (.not. repeat) then
+            if (mpi_is_root()) print '(a,es8.1,a)', &
+                ' WARNING: the error of the steps exceeds the accepted', error, &
+                ' (DOC/config.md)'
+            return
         end if
-    end function more_steps_needed
+        if (.not. allocated(particle_done)) allocate (particle_done(ntestpart))
+        particle_done = .false.
+        particle_done(indices) = &
+            .not. (change > error .and. energy_part > error) .and. &
+            .not. (bounce > error .and. bounce_part(indices) > error)
+        call set_steps(2*steps)
+        call forget_unfinished_markers
+        if (mpi_is_root()) print '(a,2es8.1,a,es8.1,a,i0)', &
+            ' The errors of energy and bounce frequency', change, bounce, &
+            ' exceed the accepted ', error, &
+            ', tracing the wrong markers again with npoiper2 = ', 2*steps
+    end function markers_to_repeat
+
+    !> Counters as they are when only the markers of particle_done have been traced.
+    subroutine forget_unfinished_markers
+        confpart_trap = 0.0_dp
+        confpart_pass = 0.0_dp
+        unresolved_orbits = 0
+        call restore_confined_counts
+        where (.not. particle_done)
+            times_lost = -1.0_dp
+            orbit_exit_code = ORBIT_EXIT_COMPLETED
+            boundary_event_radial_residual = -1.0_dp
+            boundary_event_time_width = -1.0_dp
+        end where
+        weighted_loss = sum(exp(-times_lost/loss_tau), &
+                            mask=particle_done .and. (orbit_exit_code == ORBIT_EXIT_LCFS &
+                                  .or. orbit_exit_code == ORBIT_EXIT_WALL))/ntestpart
+        call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
+    end subroutine forget_unfinished_markers
 
     !> Integrator of a run that traces guiding centres with a fixed step, else RK45.
     integer function fixed_step_method() result(method)

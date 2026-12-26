@@ -127,11 +127,9 @@ contains
             passing = trap_par(i) < 0.0d0
             survived_steps = times_lost(i)*v0/dtaumin
             do it = 1, ntimstep
-                if (orbit_exit_code(i) == ORBIT_EXIT_COMPLETED) then
-                    if (real(kt_macro(it), dp) > survived_steps) exit
-                else
-                    if (real(kt_macro(it), dp) >= survived_steps) exit
-                end if
+                if (orbit_exit_code(i) /= ORBIT_EXIT_COMPLETED .and. &
+                    orbit_exit_code(i) /= ORBIT_EXIT_THERMALIZED .and. &
+                    real(kt_macro(it), dp) >= survived_steps) exit
                 if (passing) then
                     confpart_pass(it) = confpart_pass(it) + 1.0d0
                 else
