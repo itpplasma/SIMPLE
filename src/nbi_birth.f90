@@ -8,7 +8,7 @@ module nbi_birth
     use nbi_source, only: nbi_beamlet_t, nbi_plasma_t, nbi_segment_t, &
                           read_nbi_beamlets, beamlet_deposition, guiding_centre_shift, &
                           ev_joule
-    use util, only: p_mass
+    use util, only: ion_mass, p_mass
     implicit none
     private
     public :: sample_nbi_birth, vmec_beam_plasma, nbi_marker_angmom, nbi_marker_rate, &
@@ -137,7 +137,7 @@ contains
                 seg%beamlet = ib
                 all_seg = [all_seg, seg]
                 energy = beamlets(ib)%energy_ev/j
-                mass = beamlets(ib)%mass*proton_kg
+                mass = ion_mass(real(beamlets(ib)%mass, dp), 1)*proton_kg
                 speed = sqrt(2.0_dp*energy*ev_joule/mass)
                 total_injected = total_injected + injected
                 total_shine = total_shine + shine
@@ -188,7 +188,7 @@ contains
             l = all_seg(k)%l0 + rnd(2)*(all_seg(k)%l1 - all_seg(k)%l0)
             x = beamlets(ib)%origin + l*beamlets(ib)%direction
             energy = beamlets(ib)%energy_ev/j
-            mass = beamlets(ib)%mass*proton_kg
+            mass = ion_mass(real(beamlets(ib)%mass, dp), 1)*proton_kg
             speed = sqrt(2.0_dp*energy*ev_joule/mass)
             v = speed*beamlets(ib)%direction
             ! Guiding centre in cm and cm/s, Gaussian units.

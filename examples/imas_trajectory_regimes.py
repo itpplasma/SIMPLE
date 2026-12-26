@@ -28,15 +28,19 @@ import numpy as np
 
 EV = 1.602176634e-19  # J, used by a5py/unyt for eV inputs
 LIGHT = 299792458.0
-PROTON = 1.6726e-27  # Benchmark marker mass unit in both codes
-SIMPLE_EV_CGS = 1.6022e-12  # SIMPLE src/util.F90 ``ev``
-SIMPLE_PROTON_CGS = 1.6726e-24  # SIMPLE src/util.F90 ``p_mass``
+PROTON = 1.67262192369e-27
+ION_KG = {2: 3.3435837724e-27, 4: 6.6446573357e-27}  # d and alpha, CODATA 2018
 SIMPLE_EXIT = {0: "confined", 1: "LCFS", 2: "wall"}
+
+
+def ion_kg(mass_number):
+    """Ion mass [kg]; a fractional mass number is in proton masses, as in SIMPLE."""
+    return ION_KG.get(mass_number, mass_number * PROTON)
 
 
 def ascot_speed(energy, mass_number):
     """Relativistic speed [m/s] and gamma of a marker of kinetic energy [eV]."""
-    gamma = 1 + energy * EV / (mass_number * PROTON * LIGHT**2)
+    gamma = 1 + energy * EV / (ion_kg(mass_number) * LIGHT**2)
     return LIGHT * np.sqrt(1 - 1 / gamma**2), gamma
 
 
@@ -96,7 +100,7 @@ def _simple_settings(mass_number, charge, duration, samples, energy, speed, rele
         # v0**2 = 2 (3.5 MeV/facE_al) ev/(n_d m_p) (src/params.f90).
         v0 = 100 * speed * np.sqrt(3.5e6 / energy)
         settings["facE_al"] = (
-            2 * 3.5e6 * SIMPLE_EV_CGS / (mass_number * SIMPLE_PROTON_CGS * v0**2)
+            2 * 3.5e6 * 1e7 * EV / (1e3 * ion_kg(mass_number) * v0**2)
         )
     if relerr is not None:
         settings["relerr"] = relerr
@@ -275,7 +279,7 @@ def ascot_orbits(
             ORBITWRITE_INTERVAL=(every - 0.5) * step,
         )
     a.simulation_initoptions(**options)
-    m["mass"] = np.full(m["n"], mass_number * PROTON) * unyt.kg
+    m["mass"] = np.full(m["n"], ion_kg(mass_number)) * unyt.kg
     m["zeta"] = np.zeros(m["n"]) * unyt.rad
     a.simulation_initmarkers(**m)
     run = a.simulation_run(printsummary=False)
@@ -654,7 +658,7 @@ def compare(
     output = Path(output)
     common = CommonField(equilibrium)
     energy = float(positions[0, 3])
-    mass, q = mass_number * PROTON, charge * EV
+    mass, q = ion_kg(mass_number), charge * EV
     v_ascot, gamma = ascot_speed(energy, mass_number)
     perturbed = positions.copy()
     perturbed[:, 0] += perturbation
@@ -670,7 +674,7 @@ def compare(
         field, positions, mass_number, charge, duration, samples, relerr=1e-10
     )
     simple["relativistic_equivalent"], v_equivalent = simple_orbits(
-        field, positions, mass_number * gamma, charge, duration, samples, speed=v_ascot
+        field, positions, mass / PROTON * gamma, charge, duration, samples, speed=v_ascot
     )
     both, _ = ascot_orbits(
         equilibrium,
@@ -965,7 +969,7 @@ def compare(
         )
         s_nominal = simple_cohort(field, cohort, mass_number, charge, duration)
         s_equivalent = simple_cohort(
-            field, cohort, mass_number * gamma, charge, duration, speed=v_ascot
+            field, cohort, ion_kg(mass_number) / PROTON * gamma, charge, duration, speed=v_ascot
         )
         _, a_end = ascot_orbits(
             equilibrium,

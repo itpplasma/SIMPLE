@@ -60,7 +60,7 @@ contains
         !> [kg m^2/s] and the flux label of the integration state z.
         use field_can_mod, only: integ_to_ref
         use spline_vmec_sub, only: vmec_field
-        use params, only: v0, n_d, n_e
+        use params, only: v0, m_ion, n_e
         use util, only: c, e_charge, p_mass
         real(dp), intent(in) :: z(5)
         real(dp), intent(out) :: l, a, s
@@ -72,8 +72,7 @@ contains
                         dl_dt, dl_dp, bctr_t, bctr_p, bco_s, bco_t, bco_p)
         bmod = sqrt(bctr_t*bco_t + bctr_p*bco_p)
         h_phi = (bco_p + dl_dp*bco_t)/bmod
-        ! SIMPLE's orbit equations use the mass n_d m_p.
-        l = n_d*p_mass*v0*z(4)*z(5)*h_phi*to_si
+        l = m_ion*p_mass*v0*z(4)*z(5)*h_phi*to_si
         a = n_e*e_charge/c*ap*to_si
         s = u(1)
     end subroutine nbi_gc_momentum
@@ -119,7 +118,7 @@ contains
     function beam_target_neutrons(z, s, dt) result(yield)
         !> Expected D(d,n)3He reactions on Maxwellian deuterium during the
         !> accepted drift duration dt [s]: n_D <sigma u> dt.
-        use params, only: n_d, v0, am1, am2
+        use params, only: n_d, m_ion, v0, am1, am2
         use simple_profiles, only: get_plasma_params
         use fusion_source, only: dd_beam_maxwellian_rate
         use util, only: p_mass
@@ -139,8 +138,9 @@ contains
             nd = nd + n1
             ti = ti1
         end if
-        ! Speed in m/s; SIMPLE's ions have mass n_d m_p, p_mass in g.
-        yield = nd*dd_beam_maxwellian_rate(1.0e-2_dp*v0*z(4), ti, 2.0e-3_dp*p_mass)*dt
+        ! SI units: speed in m/s, mass in kg.
+        yield = nd*dd_beam_maxwellian_rate(1.0e-2_dp*v0*z(4), ti, &
+                                           1.0e-3_dp*m_ion*p_mass)*dt
     end function beam_target_neutrons
 
     subroutine nbi_tally_collision(ipart, z)
