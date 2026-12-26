@@ -262,9 +262,7 @@ from its configured build directory, including when ``BUILD_DIR`` differs from
 ``GOLDEN_RECORD_CUR_BUILD_DIR`` to select another candidate build.
 Use ``make test-regression TEST=golden_record_``:
 it pins the reference libneo revision (``libneo_golden`` in
-``cmake/dependency_versions.json``) for both builds. Patches in
-``test/golden_record/reference_patches/`` make old reference revisions
-buildable and comparable. The stochastic ``collision`` case uses its own
+``cmake/dependency_versions.json``) for both builds. The stochastic ``collision`` case uses its own
 acceptance rule (:doc:`/collision-golden-contract`). Add a case when a new
 field type, integrator or output path becomes part of the supported workflow.
 A change of golden output is a scientific change and must be explained in the

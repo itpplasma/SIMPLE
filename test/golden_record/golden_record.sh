@@ -29,7 +29,7 @@ CURRENT_BUILD_DIR=${GOLDEN_RECORD_CUR_BUILD_DIR:-"$PROJECT_ROOT_CUR/build"}
 RUN_DIR_REF="$GOLDEN_RECORD_BASE_DIR/runs/run_$REF_VER"
 RUN_DIR_CUR="$GOLDEN_RECORD_BASE_DIR/runs/run_$CUR_VER"
 TEST_DATA_DIR="$GOLDEN_RECORD_BASE_DIR/test_data"
-GOLDEN_LIBNEO_REF=${GOLDEN_LIBNEO_REF:-81b21609c15f230339f73947fddcd04cec4cdbb1}
+GOLDEN_LIBNEO_REF=${GOLDEN_LIBNEO_REF:-$(cd "$SCRIPT_DIR/../.." && cmake -DDEPENDENCY=libneo_golden -P cmake/read_dependency_version.cmake 2>&1)}
 
 # Find test cases - they should be copied by CMake to the golden_record directory
 if [ -n "$SINGLE_CASE" ]; then
@@ -61,52 +61,6 @@ handle_failure() {
     echo "Tests failed with exit code: $exit_code"
     echo "Results preserved for debugging in: $GOLDEN_RECORD_BASE_DIR"
     exit $exit_code
-}
-
-# Determine and check out appropriate libneo version for historical builds
-setup_libneo() {
-    local PROJECT_ROOT="$1"
-    local BASE_DIR="$(dirname "$PROJECT_ROOT")"
-    local LIBNEO_URL="https://github.com/itpplasma/libneo.git"
-
-    # Timestamp of SIMPLE commit
-    local SIMPLE_TS
-    SIMPLE_TS=$(git -C "$PROJECT_ROOT" log -1 --format=%ct)
-
-    # Cache repository with all tags for lookup
-    local LIBNEO_TAGS_DIR="$BASE_DIR/libneo_tags"
-    if [ ! -d "$LIBNEO_TAGS_DIR/.git" ]; then
-        git clone --quiet --no-checkout "$LIBNEO_URL" "$LIBNEO_TAGS_DIR"
-    else
-        git -C "$LIBNEO_TAGS_DIR" fetch --tags --quiet
-    fi
-
-    # Find newest tag not newer than SIMPLE commit
-    # Use creatordate which works for both annotated and lightweight tags
-    local LIBNEO_TAG
-    LIBNEO_TAG=$(git -C "$LIBNEO_TAGS_DIR" for-each-ref --sort=-creatordate \
-        --format '%(refname:short) %(creatordate:unix)' refs/tags | while read tag ts; do
-            # Check that timestamp is not empty and is valid
-            if [ -n "$ts" ] && [ "$ts" -le "$SIMPLE_TS" ] 2>/dev/null; then
-                echo "$tag"
-                break
-            fi
-        done)
-
-    if [ -z "$LIBNEO_TAG" ]; then
-        echo "No suitable libneo tag found; using oldest available for compatibility"
-        # Use oldest tag for better compatibility with historical commits
-        LIBNEO_TAG=$(git -C "$LIBNEO_TAGS_DIR" for-each-ref --sort=creatordate \
-            --format '%(refname:short)' refs/tags | head -n 1)
-    fi
-
-    echo "Using libneo tag: $LIBNEO_TAG"
-    local LIBNEO_TAG_DIR="$BASE_DIR/libneo_$LIBNEO_TAG"
-    if [ ! -d "$LIBNEO_TAG_DIR/.git" ]; then
-        git clone --quiet --branch "$LIBNEO_TAG" --depth 1 "$LIBNEO_URL" "$LIBNEO_TAG_DIR"
-    fi
-
-    ln -sfn "$LIBNEO_TAG_DIR" "$BASE_DIR/libneo"
 }
 
 main() {
@@ -200,69 +154,11 @@ build() {
     echo "Building SIMPLE in $PROJECT_ROOT"
     cd $PROJECT_ROOT
 
-    # Keep historical plotting sources buildable without changing numerical flags.
-    if grep -Eq \
-        '^[[:space:]]*add_library[[:space:]]*\([[:space:]]*pyplot([[:space:]]|\))' \
-        CMakeLists.txt; then
-        local PYPLOT_PATCH="$SCRIPT_DIR/reference_patches/pyplot_line_length.patch"
-        if git apply --check "$PYPLOT_PATCH" 2>/dev/null; then
-            git apply "$PYPLOT_PATCH" || return $?
-        elif ! git apply --reverse --check "$PYPLOT_PATCH" 2>/dev/null; then
-            echo "Reference build patch does not apply cleanly: $PYPLOT_PATCH"
-            return 1
-        fi
-    fi
-
-    if ! git merge-base --is-ancestor 96fbb63eca01ab0a826ecf884b3814e011655aab HEAD; then
-        local REFERENCE_PATCH
-        for REFERENCE_PATCH in \
-            "$SCRIPT_DIR/reference_patches/rejected_step_state.patch" \
-            "$SCRIPT_DIR/reference_patches/physical_exit_reporting.patch" \
-            "$SCRIPT_DIR/reference_patches/canonical_map_resolution.patch"; do
-            if git apply --check "$REFERENCE_PATCH"; then
-                git apply "$REFERENCE_PATCH"
-            elif ! git apply --reverse --check "$REFERENCE_PATCH"; then
-                echo "Reference patch does not apply cleanly: $REFERENCE_PATCH"
-                return 1
-            fi
-        done
-    fi
-
-    # Compare against the reference with the same physical constants.
-    if grep -q 'c=2.9979d10' src/util.F90 2>/dev/null; then
-        sed -i -e 's/pi=3.14159265358979d0/pi=3.141592653589793d0/' \
-            -e 's/twopi=6.28318530717958d0/twopi=6.283185307179586d0/' \
-            -e 's/c=2.9979d10/c=2.99792458d10/' \
-            -e 's/e_charge=4.8032d-10/e_charge=4.803204712570263d-10/' \
-            -e 's/e_mass=9.1094d-28/e_mass=9.1093837015d-28/' \
-            -e 's/p_mass=1.6726d-24/p_mass=1.67262192369d-24/' \
-            -e 's/ev=1.6022d-12/ev=1.602176634d-12/' src/util.F90
-    fi
-    if grep -q 'pmass = 1.6726d-24' src/collis_alphas.f90 2>/dev/null; then
-        sed -i -e 's/pi = 3.14159265358979d0/pi = 3.141592653589793d0/' \
-            -e 's/pmass = 1.6726d-24/pmass = 1.67262192369d-24/' \
-            -e 's/emass = 9.1094d-28/emass = 9.1093837015d-28/' \
-            -e 's/e_cgs = 4.8032d-10/e_cgs = 4.803204712570263d-10/' \
-            -e 's/ev_cgs = 1.6022d-12/ev_cgs = 1.602176634d-12/' src/collis_alphas.f90
-    fi
-
-    # For older versions, check if libneo is needed as a sibling directory
-    if [ -f "SRC/CMakeLists.txt" ] && grep -q "../libneo" "SRC/CMakeLists.txt" 2>/dev/null; then
-        echo "Old project structure detected, setting up libneo..."
-        setup_libneo "$PROJECT_ROOT"
-    fi
-
-    # Check if CMakeLists.txt has fortplot dependency and adjust accordingly
     local CMAKE_OPTS="-DCMAKE_BUILD_TYPE=Release -DENABLE_PYTHON_INTERFACE=OFF -DSIMPLE_TESTING=OFF"
-
-    if grep -q "fortplot" CMakeLists.txt 2>/dev/null; then
-        echo "Detected fortplot dependency in CMakeLists.txt"
-    fi
 
     # Enable deterministic floating-point for reproducible golden record tests
     CMAKE_OPTS="$CMAKE_OPTS -DSIMPLE_DETERMINISTIC_FP=ON -DLIBNEO_DETERMINISTIC_FP=ON"
-    # Older SIMPLE versions read LIBNEO_REF, current ones ITP_LIBNEO_REF.
-    CMAKE_OPTS="$CMAKE_OPTS -DLIBNEO_REF=$GOLDEN_LIBNEO_REF -DITP_LIBNEO_REF=$GOLDEN_LIBNEO_REF"
+    CMAKE_OPTS="$CMAKE_OPTS -DITP_LIBNEO_REF=$GOLDEN_LIBNEO_REF"
     CMAKE_OPTS="$CMAKE_OPTS -DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
 
     cmake -S . -Bbuild -GNinja $CMAKE_OPTS > $PROJECT_ROOT/configure.log 2>&1

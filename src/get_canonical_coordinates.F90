@@ -34,8 +34,6 @@ module get_can_sub
     public :: get_canonical_coordinates
     public :: splint_can_coord
     public :: can_to_vmec, vmec_to_can, vmec_to_cyl
-    public :: deallocate_can_coord
-    public :: reset_canflux_batch_splines
     public :: get_canflux_batch_splines
 
     ! Constants
@@ -55,21 +53,6 @@ module get_can_sub
     logical, save :: sqg_B_batch_spline_ready = .false.
 
 contains
-
-    subroutine reset_canflux_batch_splines
-        if (aphi_batch_spline_ready) then
-            call destroy_batch_splines_1d(aphi_batch_spline)
-            aphi_batch_spline_ready = .false.
-        end if
-        if (G_batch_spline_ready) then
-            call destroy_batch_splines_3d(G_batch_spline)
-            G_batch_spline_ready = .false.
-        end if
-        if (sqg_B_batch_spline_ready) then
-            call destroy_batch_splines_3d(sqg_B_batch_spline)
-            sqg_B_batch_spline_ready = .false.
-        end if
-    end subroutine reset_canflux_batch_splines
 
     subroutine get_canonical_coordinates
         use canonical_coordinates_mod, only: ns_c, n_theta_c, n_phi_c, &
@@ -638,10 +621,6 @@ contains
         varphi_vmec = varphi_c_in + G_c
 
     end subroutine can_to_vmec
-
-    subroutine deallocate_can_coord
-        call reset_canflux_batch_splines
-    end subroutine deallocate_can_coord
 
     subroutine vmec_to_can(r, theta, varphi, vartheta_c, varphi_c)
         ! Input : r,theta,varphi      - VMEC coordinates

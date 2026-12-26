@@ -191,71 +191,6 @@ contains
         !
         !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         !
-        subroutine orbit_timestep_can(z,dtau,dtaumin,relerr,ierr)
-            use diag_mod, only : dodiag
-            use odeint_allroutines_sub, only : odeint_allroutines
-            use chamb_sub, only : chamb_can
-            !
-            implicit none
-            !
-            integer, parameter          :: ndim=5, nstepmax=1000000
-            !
-            integer :: ierr
-            real(dp) :: dtau,dtaumin,phi,tau1,tau2
-            !
-            real(dp), dimension(2)    :: y
-            real(dp), dimension(ndim) :: z
-            real(dp) :: relerr
-            !
-            if(abs(dtaumin*nstepmax).le.abs(dtau)) then
-                ierr=2
-                print *,'orbit_timestep: number of steps exceeds nstepmax'
-                return
-            endif
-            !
-            ierr=0
-            y(1)=z(1)
-            y(2)=z(2)
-            phi=z(3)
-            !
-            call chamb_can(y,phi,ierr)
-            !
-            if(ierr.eq.1) return
-            tau1=0.d0
-            tau2=dtaumin
-            !
-            do while((dtau>0 .and. (tau2 .lt. dtau)) .or. (dtau<0 .and. (tau2 .gt. dtau)))
-                !
-                call odeint_allroutines(z,ndim,tau1,tau2,relerr,velo_can)
-                !
-                if(dodiag) write (123,*) tau2,z
-                y(1)=z(1)
-                y(2)=z(2)
-                phi=z(3)
-                !
-                call chamb_can(y,phi,ierr)
-                !
-                if(ierr.eq.1) return
-                tau1=tau2
-                tau2=tau2+dtaumin
-            enddo
-            !
-            tau2=dtau
-            !
-            call odeint_allroutines(z,ndim,tau1,tau2,relerr,velo_can)
-            !
-            y(1)=z(1)
-            y(2)=z(2)
-            phi=z(3)
-            !
-            call chamb_can(y,phi,ierr)
-            !
-            if(ierr.eq.1) return
-            !
-        end subroutine orbit_timestep_can
-        !
-        !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-        !
             subroutine rhs_mflint_can(phi, y, dery)
                 !
                 ! Computes the right hand side of the magnetic field line equation for
@@ -363,21 +298,6 @@ contains
                 bmod00 = y(5)/y(4)
                 !
             end subroutine integrate_mfl_can
-        !
-        !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-        !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-        !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-        !
-        !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-        !
-        subroutine velo_axis(tau,z_axis,vz_axis)
-            real(dp), intent(in) :: tau
-            real(dp), intent(in) :: z_axis(:)
-            real(dp), intent(out) :: vz_axis(:)
-            real(dp), parameter :: legacy_s_floor = 1.d-8
-
-            call velo_axis_regularized(tau, z_axis, vz_axis, legacy_s_floor)
-        end subroutine velo_axis
 
             subroutine velo_axis_regularized(tau, z_axis, vz_axis, s_floor)
                 ! s_floor uses native radial units; reconstruction uses Cartesian R**2.
