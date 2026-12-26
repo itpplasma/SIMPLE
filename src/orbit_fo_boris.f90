@@ -23,24 +23,12 @@ module orbit_fo_boris
   use reference_coordinates, only: ref_coords
     use orbit_fo_field, only: fo_eval_field
     use orbit_fo_coils, only: fo_coils_field, fo_coils_cart, fo_coils_locate
-  use libneo_coordinates, only: chartmap_coordinate_system_t, chartmap_from_cyl_ok, &
-                                CHARTMAP_NO_ROOT
+  use libneo_coordinates, only: chartmap_coordinate_system_t, CHARTMAP_NO_ROOT
   implicit none
   private
 
   real(dp), parameter :: c = 1.0_dp
   real(dp), parameter :: twopi = 8.0_dp*atan(1.0_dp)
-
-  ! Inverse-Newton classification: a converged locate has residual below
-  ! NEWTON_ACCEPT_TOL; a loosely converged point counts as the edge only when its
-  ! residual is below EDGE_FRAC of a radial cell (a genuine gyro-overshoot loss sits
-  ! within a Larmor radius of RHO_EDGE), otherwise it is a stalled interior fault.
-  real(dp), parameter :: NEWTON_ACCEPT_TOL = 1.0e-6_dp, RHO_EDGE = 1.0_dp, &
-                         EDGE_FRAC = 0.05_dp
-
-  ! A stalled inverse counts as the clamped edge only when its warm guess was within
-  ! this gap of the edge (accept_or_fail).
-  real(dp), parameter :: GC_PARTICLE_GAP = 0.05_dp
 
   ! cart_field / locate status: regular interior point, physical edge loss, or a
   ! numerical locate fault (NOT a loss).
@@ -51,7 +39,7 @@ module orbit_fo_boris
     real(dp), parameter, public :: CPP_MAX_VPERP = 0.1_dp
 
     public :: fo_state_t, fo_init, fo_step, cpp_restart, fo_energy, &
-              fo_mu, fo_to_gc, fo_to_reference_gc, accept_or_fail, fo_step_rkng, &
+              fo_mu, fo_to_gc, fo_to_reference_gc, fo_step_rkng, &
               fo_step_rkng_adaptive, cpp_min_steps, fo_min_steps, &
               fo_is_inside, field_period, fo_collide
 
@@ -85,24 +73,18 @@ module orbit_fo_boris
 
 contains
 
-  ! Cartesian (wedge) -> logical chart (rho, theta_B, phi_B). Warm damped Newton on
-  ! the chartmap forward map x(u)=evaluate_cart(u) from the carried guess (a Larmor
-  ! step away, 1-2 iters, thread-safe read-only spline eval); on stall -- e.g. the
-  ! guess went stale across a field-period seam -- fall back to the chartmap's robust
-  ! multi-seed from_cart, which seeds zeta across [0, 2pi/nfp). status: FO_OK (located,
-  ! rho reported through u for the caller's guiding-centre loss test) or FO_LOCATE_FAIL
-  ! (no converged root -> numerical fault, never itself a loss).
+  ! Cartesian (wedge) -> logical chart (rho, theta_B, phi_B), from the guess of the last
+  ! step. A point beyond the edge is found on it, at rho = 1. status: FO_OK or
+  ! FO_LOCATE_FAIL (no root, a numerical fault and never itself a loss).
   subroutine invert_cart_warm(x, u_guess, u, status)
     real(dp), intent(in) :: x(3), u_guess(3)
     real(dp), intent(out) :: u(3)
     integer, intent(out) :: status
-    real(dp) :: xc(3), Jc(3, 3), rn, ug(3), period
-    integer :: ierr, geom_status
+    real(dp) :: ug(3), period
+    integer :: geom_status
 
-    ! On a chartmap, libneo's warm inverse keeps the line search inside rho <= 1
-    ! and classifies the root by its residual. The local Newton below could step
-    ! past the edge into the clamped map, stall at rho = 1 and, near the edge,
-    ! accept that as a located guiding centre: a spurious loss from mid-radius.
+    u = u_guess
+    status = FO_LOCATE_FAIL
     select type (cs => ref_coords)
     class is (chartmap_coordinate_system_t)
         ! x is in the first wedge, but the carried phi can be a field period off
@@ -111,156 +93,9 @@ contains
         ug = u_guess
         ug(3) = u_guess(3) - period*nint((u_guess(3) - atan2(x(2), x(1)))/period)
         call cs%invert_cart(x, ug, u, geom_status)
-        status = FO_OK
-        if (geom_status == CHARTMAP_NO_ROOT) status = FO_LOCATE_FAIL
-        return
+        if (geom_status /= CHARTMAP_NO_ROOT) status = FO_OK
     end select
-    call invert_warm_newton(x, u_guess, u, status)
-    if (status /= FO_LOCATE_FAIL) return
-    select type (cs => ref_coords)               ! robust multi-seed fallback
-    class is (chartmap_coordinate_system_t)
-      call cs%from_cart(x, u, ierr)
-    class default
-      return
-    end select
-    if (ierr /= chartmap_from_cyl_ok) return     ! genuine no-root: keep LOCATE_FAIL
-    ! Re-verify the fallback root with the same residual-vs-radial-cell criterion as
-    ! the warm path: from_cart clamps rho to [0,1], so a seam point it cannot solve
-    ! comes back pinned at rho=1 with a large residual. Accepting that as the edge
-    ! fakes a loss from mid-radius, so classify by the actual residual, not by rho.
-    call ref_coords%evaluate_cart(u, xc)
-    call ref_coords%covariant_basis(u, Jc)
-    rn = sqrt((xc(1) - x(1))**2 + (xc(2) - x(2))**2 + (xc(3) - x(3))**2)
-    status = accept_or_fail(u(1), rn, radial_scale(Jc), NEWTON_ACCEPT_TOL, RHO_EDGE, &
-                            u_guess(1))
   end subroutine invert_cart_warm
-
-  ! Cartesian (wedge) -> logical Newton. Seed rho and theta from the carried guess
-  ! (they do not jump between substeps) and the toroidal coordinate from the in-wedge
-  ! geometric angle atan2(y,x). The carried Boozer phi lives on the global
-  ! multi-period sheet and goes a full period 2*pi/nfp stale across a field-period
-  ! seam; the geometric angle is always in-wedge and differs from logical phi only by
-  ! the Boozer shift O(0.1 rad). One robust seed, no seam special case. (A warm phi
-  ! seed is faster away from seams but cannot be trusted at them: evaluate_cart wraps
-  ! phi mod 2*pi/nfp, so a stale guess can converge to a clamped-edge root and fake a
-  ! loss.) On stall the caller (invert_cart_warm) runs the multi-seed from_cart.
-  subroutine invert_warm_newton(x, u_guess, u, status)
-    real(dp), intent(in) :: x(3), u_guess(3)
-    real(dp), intent(out) :: u(3)
-    integer, intent(out) :: status
-
-    call newton_from(x, [u_guess(1), u_guess(2), atan2(x(2), x(1))], u, status)
-  end subroutine invert_warm_newton
-
-  ! Damped Newton on the chartmap forward map x(u)=evaluate_cart(u) from an explicit
-  ! seed. Iterate in the pseudo-Cartesian chart w=(X,Y,phi)=(rho cos th, rho sin th,
-  ! phi): the polar (rho,theta) Newton is singular at the axis (dx/dtheta ~ rho,
-  ! det(Jc)->0), whereas the (X,Y) step stays regular and crosses the axis without
-  ! the reflect hack. w_to_u recovers rho>=0, theta=atan2 automatically.
-  subroutine newton_from(x, u_seed, u, status)
-    real(dp), intent(in) :: x(3), u_seed(3)
-    real(dp), intent(out) :: u(3)
-    integer, intent(out) :: status
-    integer, parameter :: maxit = 30, maxls = 30
-    ! The forward map is a deterministic spline, so a damped Newton converges to
-    ! ~machine precision; tol targets that. accept_or_fail classifies a stall.
-    real(dp), parameter :: tol = 1.0e-9_dp
-    real(dp) :: xc(3), Jc(3,3), Jw(3,3), Jinv(3,3), res(3)
-    real(dp) :: w(3), wt(3), ut(3), dw(3), cth, sth, rho, rn, rnew, alpha
-    integer :: it, ls, i
-
-    u = u_seed
-    w(1) = u(1)*cos(u(2)); w(2) = u(1)*sin(u(2)); w(3) = u(3)
-    call ref_coords%evaluate_cart(u, xc)
-    res = xc - x
-    rn = sqrt(res(1)**2 + res(2)**2 + res(3)**2)
-    do it = 1, maxit
-      if (rn < tol) then
-        status = accept_or_fail(u(1), rn, 0.0_dp, NEWTON_ACCEPT_TOL, RHO_EDGE, u_seed(1))
-        return
-      end if
-      call ref_coords%covariant_basis(u, Jc)
-      call pseudocart_basis(u, Jc, Jw, cth, sth, rho)
-      if (.not. jacobian_ok(Jw)) then   ! genuinely degenerate (off the chart)
-        status = FO_LOCATE_FAIL; return
-      end if
-      call inv3(Jw, Jinv)
-      do i = 1, 3
-        dw(i) = -(Jinv(i,1)*res(1) + Jinv(i,2)*res(2) + Jinv(i,3)*res(3))
-      end do
-      ! Backtracking line search: Newton is not monotonic for a finite offset.
-      ! A trial that overshoots past rho=1 must be rejected, not evaluated: the
-      ! forward map clamps rho to the grid edge, so a past-edge trial returns a
-      ! point ON the edge whose residual can be smaller than the current interior
-      ! point -- the line search would accept it and the next step stalls on the
-      ! flat clamped region (the failure seen for mid-radius orbits crossing a
-      ! field-period seam, where the seam-corrupted step points outward). w_to_u
-      ! gives the trial rho before the clamp, so reject rho > 1 and keep backtracking
-      ! toward the true interior root. Loss is decided only on the guiding centre.
-      alpha = 1.0_dp
-      do ls = 1, maxls
-        wt = w + alpha*dw
-        call w_to_u(wt, ut)
-        if (ut(1) > 1.0_dp) then
-          alpha = 0.5_dp*alpha
-          cycle
-        end if
-        call ref_coords%evaluate_cart(ut, xc)
-        res = xc - x
-        rnew = sqrt(res(1)**2 + res(2)**2 + res(3)**2)
-        if (rnew < rn) exit
-        alpha = 0.5_dp*alpha
-      end do
-      if (rnew >= rn) then   ! line search could not improve -> stalled at the floor
-        status = accept_or_fail(u(1), rn, radial_scale(Jc), NEWTON_ACCEPT_TOL, RHO_EDGE, &
-                                u_seed(1))
-        return
-      end if
-      w = wt
-      u = ut
-      rn = rnew
-    end do
-    status = accept_or_fail(u(1), rn, radial_scale(Jc), NEWTON_ACCEPT_TOL, RHO_EDGE, &
-                            u_seed(1))
-  end subroutine newton_from
-
-  ! Length of one unit-rho radial step |dx/drho| = |Jc(:,1)|, the chart scale used to
-  ! judge a stalled Newton: a residual that is a small fraction of a radial cell means
-  ! the target is essentially at the edge, a large fraction means an interior stall.
-  pure real(dp) function radial_scale(Jc) result(s)
-    real(dp), intent(in) :: Jc(3,3)
-    s = sqrt(Jc(1,1)**2 + Jc(2,1)**2 + Jc(3,1)**2)
-  end function radial_scale
-
-  ! Classify a finished Newton by the Cartesian residual rn, judged against the local
-  ! radial cell |dx/drho| (scale), not an absolute length. A point is located when rn
-  ! is at machine tolerance OR a small fraction (EDGE_FRAC) of a radial cell. The
-  ! relative test is what makes this scale-correct: on a reactor-size chartmap
-  ! (positions ~1e3 cm) and near the magnetic axis, where the chart is barely resolved
-  ! (innermost rho grid point ~1e-3) and |dx/drho| is large, the residual floors well
-  ! above any fixed accept_tol while the point still sits a tiny fraction of a cell
-  ! from its target. A genuine stall -- a residual that is a sizable fraction of a
-  ! radial cell -- is a fault, EXCEPT when it clamps to the edge (rho ~ rho_edge) for a
-  ! marker whose warm guess rho_guess was already within GC_PARTICLE_GAP of the edge:
-  ! that is a marker leaving the plasma, whose true position is past rho=1 where the
-  ! forward map cannot represent it, so the inverse stalls on the clamped edge. Accept
-  ! it as located at the edge so the push continues on the clamped-edge field and
-  ! fo_to_gc decides the loss on the guiding centre -- never a blanket confined fault
-  ! that would silently keep an exiting marker. A mid-radius seam glitch that clamps to
-  ! rho=1 has rho_guess well inside, fails the guard, and stays a fault, so it is never
-  ! turned into a spurious loss.
-  pure integer function accept_or_fail(rho, rn, scale, accept_tol, rho_edge, rho_guess) &
-                                       result(status)
-    real(dp), intent(in) :: rho, rn, scale, accept_tol, rho_edge, rho_guess
-    if (rn < accept_tol .or. (scale > 0.0_dp .and. rn < EDGE_FRAC*scale)) then
-      status = FO_OK
-    else if (rho >= rho_edge - GC_PARTICLE_GAP .and. &
-             rho_guess >= rho_edge - GC_PARTICLE_GAP) then
-      status = FO_OK
-    else
-      status = FO_LOCATE_FAIL
-    end if
-  end function accept_or_fail
 
   ! Geometric field period 2*pi/nfp; the device is exactly nfp-fold symmetric about
   ! Z, so a rotation by this angle maps one field period onto the next.

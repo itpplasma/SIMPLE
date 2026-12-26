@@ -34,7 +34,7 @@ program test_fo_boris
   use simple_main, only: init_field
     use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_step_rkng, &
                               fo_step_rkng_adaptive, &
-                    fo_energy, fo_mu, fo_to_gc, accept_or_fail, FO_OK, FO_LOCATE_FAIL, &
+                    fo_energy, fo_mu, fo_to_gc, FO_OK, &
                               FO_PARASITIC, cpp_restart
   use orbit_fo_field, only: fo_eval_field
   use reference_coordinates, only: ref_coords
@@ -45,9 +45,11 @@ program test_fo_boris
   use field_can_mod, only: integ_to_ref, ref_to_integ
   use boozer_coordinates_mod, only: use_B_r, use_del_tp_B
   use boozer_sub, only: get_boozer_coordinates
+  use boozer_chartmap, only: export_boozer_chartmap
   implicit none
 
   integer, parameter :: ans_s = 5, ans_tp = 5, amultharm = 5
+  character(*), parameter :: CHART = 'fo_boris.chartmap.nc'
   type(tracer_t) :: norb
   real(dp) :: ro0_bar
   integer :: nfail
@@ -63,11 +65,20 @@ program test_fo_boris
   dtaumin = norb%dtaumin
   ro0_bar = ro0/sqrt(2.0_dp)
 
+  call check_reference_fallback_field(nfail)
+
+  ! Full orbits take the geometry from a chart map in the same Boozer angles.
+  call export_boozer_chartmap(CHART)
+  field_input = CHART; coord_input = CHART
+  call init_field(norb, CHART, ans_s, ans_tp, amultharm, integmode)
+  call init_params(norb, 2, 4, 3.5e6_dp, 16384, 1, 1.0d-13)
+  dtaumin = norb%dtaumin
+  ro0_bar = ro0/sqrt(2.0_dp)
+
   ! Precondition: the chartmap Jacobian must be in the documented convention. The
   ! field assembly and the Cartesian inverse Newton both rely on it; a transposed
   ! Jacobian flips the field while Boris still conserves energy, so check it here.
   call check_covariant_basis_convention(nfail)
-  call check_reference_fallback_field(nfail)
     call check_full_orbit_wrapper_success(nfail)
     call check_cpp_min_steps(nfail)
     call check_stellarator_asymmetry(nfail)
@@ -94,10 +105,6 @@ program test_fo_boris
                               'passing', nfail)
     call run_fo_rkng_adaptive([0.5_dp, 0.5_dp, 0.2_dp, 1.0_dp, 0.2_dp], ro0_bar, &
                               'trapped', nfail)
-
-  ! A marker exiting the boundary must be located (so the guiding-centre loss test
-  ! runs), never turned into a confined fault.
-  call test_accept_classification(nfail)
 
   if (nfail == 0) then
     print *, 'ALL FO-BORIS TESTS PASSED'
@@ -159,36 +166,6 @@ contains
     call check('generic fallback field derivatives match VMEC', &
       relative_derivative_error < 1.0e-4_dp, nfail)
   end subroutine check_reference_fallback_field
-
-  ! accept_or_fail must LOCATE (FO_OK) a marker that clamped to the edge while its warm
-  ! guess was already near the edge -- a genuine LCFS exit, so fo_to_gc can flag the
-  ! guiding-centre loss -- while a mid-radius seam glitch and a near-axis stall stay
-  ! faults (FO_LOCATE_FAIL), never spurious losses. This pins the exiting-boundary fix.
-  subroutine test_accept_classification(nfail)
-    integer, intent(inout) :: nfail
-    real(dp), parameter :: tol = 1.0e-6_dp, edge = 1.0_dp, scale = 1.0_dp
-    real(dp), parameter :: big = 1.0_dp     ! residual well above EDGE_FRAC*scale
-    call expect_status(accept_or_fail(0.5_dp, 1.0e-9_dp, scale, tol, edge, 0.5_dp), &
-                       FO_OK, 'converged interior located', nfail)
-    call expect_status(accept_or_fail(0.01_dp, big, scale, tol, edge, 0.01_dp), &
-                       FO_LOCATE_FAIL, 'near-axis stall stays fault', nfail)
-    call expect_status(accept_or_fail(edge, big, scale, tol, edge, 0.5_dp), &
-                       FO_LOCATE_FAIL, 'mid-radius glitch stays fault', nfail)
-    call expect_status(accept_or_fail(edge, big, scale, tol, edge, 0.98_dp), &
-                       FO_OK, 'edge exit located for GC loss test', nfail)
-  end subroutine test_accept_classification
-
-  subroutine expect_status(got, want, tag, nfail)
-    integer, intent(in) :: got, want
-    character(*), intent(in) :: tag
-    integer, intent(inout) :: nfail
-    if (got /= want) then
-      print *, 'FAIL accept_or_fail: ', tag, ' got', got, ' want', want
-      nfail = nfail + 1
-    else
-      print *, 'ok: ', tag
-    end if
-  end subroutine expect_status
 
     ! RKNG on the same orbits, gated on ORDER rather than on an energy bound.
     !
