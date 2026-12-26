@@ -68,6 +68,8 @@ logical :: batch_splines_initialized = .false.
 ! For splining lambda (difference between canonical and toroidal cylinder angle)
 ! and chi (gauge transformation)
 real(dp), dimension(:,:,:), allocatable :: lam_phi, chi_gauge
+!> d lambda/d theta, d chi/d theta, d lambda/d phi_c, d chi/d phi_c on the grid
+    real(dp), allocatable :: gradient(:, :, :, :)
 ! Batch spline for transformation components (2 components: lam_phi, chi_gauge)
 type(BatchSplineData3D) :: spl_transform_batch
 logical :: transform_splines_initialized = .false.
@@ -151,7 +153,7 @@ subroutine rh_can_wrapper(r_c, z, dz, context)
         i_phi = context%i_phi
     end select
 
-    call rh_can(r_c, z, dz, i_th, i_phi)
+        call transformation_rates(r_c, z, dz, i_th, i_phi)
 end subroutine rh_can_wrapper
 
 subroutine init_meiss(field_noncan_, n_r_, n_th_, n_phi_, rmin, rmax, thmin, thmax, &
@@ -409,7 +411,9 @@ end subroutine init_transformation
         if (allocated(lam_phi)) deallocate (lam_phi)
         if (allocated(chi_gauge)) deallocate (chi_gauge)
         if (allocated(r_cut)) deallocate (r_cut)
+        if (allocated(gradient)) deallocate (gradient)
         allocate (lam_phi(n_r, n_th, n_phi), chi_gauge(n_r, n_th, n_phi))
+        allocate (gradient(4, n_r, n_th, n_phi), source=0.0_dp)
         allocate (r_cut(n_th, n_phi), source=xmax(1))
         any_line_cut = .false.
 
@@ -437,10 +441,10 @@ end subroutine compute_transformation
 
 subroutine compute_phi_slice(i_phi, ierr)
 !> Compute transformation for single phi slice
-    integer, intent(in) :: i_phi
-    integer, intent(out) :: ierr
-    real(dp) :: y(2)
-    integer :: i_th
+        integer, intent(in) :: i_phi
+        integer, intent(out) :: ierr
+        real(dp) :: y(6)
+        integer :: i_th
 
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
     call print_progress(i_phi)
@@ -452,30 +456,15 @@ subroutine compute_phi_slice(i_phi, ierr)
         chi_gauge(1, i_th, i_phi) = 0d0
         y = 0d0
 
-        if (is_hr_zero_on_slice(i_th, i_phi)) then
-            call set_identity_slice(i_th, i_phi)
-        else
             call integrate_radial_slice(i_th, i_phi, y, ierr)
             if (ierr /= 0) return
-        endif
-    enddo
-end subroutine compute_phi_slice
-
-subroutine set_identity_slice(i_th, i_phi)
-!> Set identity transformation for radial slice where hr ≈ 0
-    integer, intent(in) :: i_th, i_phi
-    integer :: i_r
-
-    do i_r = 2, n_r
-        lam_phi(i_r, i_th, i_phi) = 0d0
-        chi_gauge(i_r, i_th, i_phi) = 0d0
-    enddo
-end subroutine set_identity_slice
+        end do
+    end subroutine compute_phi_slice
 
     subroutine integrate_radial_slice(i_th, i_phi, y, ierr)
 !> Integrate along radial direction for given (i_th, i_phi)
         integer, intent(in) :: i_th, i_phi
-        real(dp), intent(inout) :: y(2)
+        real(dp), intent(inout) :: y(6)
         integer, intent(out) :: ierr
 
         real(dp) :: phi_c, hp_first
@@ -512,7 +501,7 @@ end subroutine set_identity_slice
         integer, intent(in) :: i_th
         real(dp) :: Ar, Ap, hr
 
-        call ah_cov_on_slice(r, phi, i_th, Ar, Ap, hr, hp)
+        call ah_cov_on_slice(r, phi, xmin(2) + h_th*(i_th - 1), Ar, Ap, hr, hp)
     end function hp_on_line
 
 !> Hold lambda and chi from node i_r - 1 outwards (see r_cut).
@@ -522,6 +511,8 @@ end subroutine set_identity_slice
         r_cut(i_th, i_phi) = xmin(1) + h_r*(i_r - 2)
         lam_phi(i_r:, i_th, i_phi) = lam_phi(i_r - 1, i_th, i_phi)
         chi_gauge(i_r:, i_th, i_phi) = chi_gauge(i_r - 1, i_th, i_phi)
+        gradient(:, i_r:, i_th, i_phi) = spread(gradient(:, i_r - 1, i_th, i_phi), 2, &
+                                                n_r - i_r + 1)
     end subroutine cut_line
 
 !> True if Meiss integration coordinates x lie beyond the cut of a radial line
@@ -599,48 +590,73 @@ end subroutine print_progress
 subroutine integrate(i_r, i_th, i_phi, y, ierr)
     use odeint_allroutines_sub, only: odeint_allroutines
 
-    integer, intent(in) :: i_r, i_th, i_phi
-    real(dp), dimension(2), intent(inout) :: y
-    integer, intent(out) :: ierr
+        integer, intent(in) :: i_r, i_th, i_phi
+        real(dp), intent(inout) :: y(6)
+        integer, intent(out) :: ierr
 
-    integer, parameter :: ndim = 2
-    real(dp) :: r1, r2
-        real(dp) :: dz_end(2), floor_abs(2)
-    type(grid_indices_t) :: context
+        real(dp), parameter :: DERIVATIVE = 100.0_dp
+        real(dp) :: r1, r2, dy_end(6), floor_abs(6), Ar, Ap, hr, hp
+        type(grid_indices_t) :: context
 
     r1 = xmin(1) + h_r*(i_r-2)
     r2 = xmin(1) + h_r*(i_r-1)
 
-    context = grid_indices_t(i_th, i_phi)
-        ! On the line through the node where A was gauged to zero, chi and its
-        ! derivative start at zero; without an absolute floor the step shrinks to
-        ! roundoff there. The floor is 1e-6 of the change over one grid interval.
-        call rh_can(r2, y, dz_end, i_th, i_phi)
-        floor_abs = 1d-6*max(h_r*abs(dz_end), tiny(1d0))
-        call odeint_allroutines(y, ndim, context, r1, r2, transformation_relerr, &
+        context = grid_indices_t(i_th, i_phi)
+        ! lambda and chi vanish on the symmetry lines. Without an absolute floor the step
+        ! shrinks to roundoff there. The floor is 1e-6 of the change over one grid interval,
+        ! and at least 1e-4 radian and the change of chi from such an angle.
+        call transformation_rates(r2, y, dy_end, i_th, i_phi)
+        call ah_cov_on_slice(r2, xmin(3) + h_phi*(i_phi - 1), &
+                             xmin(2) + h_th*(i_th - 1), Ar, Ap, hr, hp)
+        ! The derivatives, which only enter the field components, are accurate to
+        ! transformation_relerr relative to DERIVATIVE.
+        floor_abs(1:2) = 1.0e-4_dp
+        floor_abs(3:) = DERIVATIVE
+        floor_abs(2::2) = floor_abs(2::2)*max(abs(Ar), abs(Ap), tiny(1.0_dp))
+        floor_abs = max(floor_abs, 1.0e-6_dp*h_r*abs(dy_end))
+        call odeint_allroutines(y, 6, context, r1, r2, transformation_relerr, &
                                 rh_can_wrapper, step_limit=ode_step_limit, ierr=ierr, &
                                 scale_floor=floor_abs)
-    if (ierr /= 0) return
+        if (ierr /= 0) return
 
-    lam_phi(i_r, i_th, i_phi) = y(1)
-    chi_gauge(i_r, i_th, i_phi) = y(2)
+        lam_phi(i_r, i_th, i_phi) = y(1)
+        chi_gauge(i_r, i_th, i_phi) = y(2)
+        gradient(:, i_r, i_th, i_phi) = y(3:6)
 
 end subroutine integrate
 
-    subroutine rh_can(r_c, z, dz, i_th, i_phi)
-        real(dp), intent(in) :: r_c
-        real(dp), dimension(2), intent(in) :: z  ! lam_phi, chi_gauge
-        real(dp), dimension(2), intent(out) :: dz
+    !> Derivatives over r of lambda and chi and of their derivatives over theta and
+    !> phi_c. Differences of lambda and chi between the grid points would leave a rest of
+    !> A_theta + A_phi dlambda/dtheta - dchi/dtheta where these have peaks narrower than
+    !> the grid, which acts as a parallel current that does not exist.
+    subroutine transformation_rates(r_c, y, dy, i_th, i_phi)
+        real(dp), intent(in) :: r_c, y(:)
+        real(dp), intent(out) :: dy(:)
         integer, intent(in) :: i_th, i_phi
-        real(dp) :: phi_c
+        !> The differences have an error of STEP/2 times the second derivative, a relative
+        !> error of 2e-5 for poloidal mode 20.
+        real(dp), parameter :: STEP = 1.0e-7_dp
+        real(dp) :: th, phi, over_th(2), over_phi(2)
+
+        th = xmin(2) + h_th*(i_th - 1)
+        phi = xmin(3) + h_phi*(i_phi - 1) + y(1)
+        dy(1:2) = line_rates(r_c, th, phi)
+        over_th = (line_rates(r_c, th + STEP, phi) - dy(1:2))/STEP
+        over_phi = (line_rates(r_c, th, phi + STEP) - dy(1:2))/STEP
+        dy(3:4) = over_th + over_phi*y(3)
+        dy(5:6) = over_phi*(1.0_dp + y(5))
+    end subroutine transformation_rates
+
+    !> d lambda/dr and d chi/dr at the angles th, phi of the source field.
+    function line_rates(r, th, phi) result(rate)
+        real(dp), intent(in) :: r, th, phi
+        real(dp) :: rate(2)
         real(dp) :: Ar, Ap, hr, hp
 
-        phi_c = xmin(3) + h_phi*(i_phi - 1)
-        call ah_cov_on_slice(r_c, modulo(phi_c + z(1), twopi), i_th, Ar, Ap, hr, hp)
-
-        dz(1) = -hr/floored_hph(hp)
-        dz(2) = Ar + Ap*dz(1)
-    end subroutine rh_can
+        call ah_cov_on_slice(r, modulo(phi, twopi), th, Ar, Ap, hr, hp)
+        rate(1) = -hr/floored_hph(hp)
+        rate(2) = Ar + Ap*rate(1)
+    end function line_rates
 
 !> h_phi bounded away from zero with its sign kept, so the angle shift
 !> lambda' = -h_r/h_phi keeps its direction.
@@ -667,17 +683,12 @@ end subroutine integrate
         transform_splines_initialized = .true.
     end subroutine spline_transformation
 
-
-subroutine ah_cov_on_slice(r, phi, i_th, Ar, Ap, hr, hp)
-    real(dp), intent(in) :: r, phi
-    integer, intent(in) :: i_th
-    real(dp), intent(out) :: Ar, Ap, hr, hp
+    subroutine ah_cov_on_slice(r, phi, th, Ar, Ap, hr, hp)
+        real(dp), intent(in) :: r, phi, th
+        real(dp), intent(out) :: Ar, Ap, hr, hp
 
         real(dp), dimension(3) :: Acov, hcov, x_integ
     real(dp) :: Bmod
-    real(dp) :: th
-
-    th = xmin(2) + h_th*(i_th-1)
     x_integ = [r, th, phi]
 
         call source_field(x_integ, Acov, hcov, Bmod)
@@ -712,81 +723,34 @@ end subroutine ah_cov_on_slice
         end select
     end subroutine source_field
 
-logical function is_hr_zero_on_slice(i_th, i_phi) result(is_zero)
-!> Check if hr ≈ 0 along the entire radial direction for given (i_th, i_phi)
-!> Sample hr at several radial points to make this determination
-    integer, intent(in) :: i_th, i_phi
-
-    real(dp), parameter :: hr_slice_threshold = 1d-9
-    integer, parameter :: n_sample_points = 32
-    real(dp) :: r_sample, phi_c, Ar, Ap, hr, hp
-    integer :: i_sample
-    logical :: all_zero
-
-    phi_c = xmin(3) + h_phi*(i_phi-1)
-    all_zero = .true.
-
-    ! Sample hr at several radial points
-    do i_sample = 1, n_sample_points
-        ! Distribute sample points across radial range
-        r_sample = xmin(1) + (xmax(1) - xmin(1)) * real(i_sample-1, dp) / real(n_sample_points-1, dp)
-
-        ! Evaluate field at this point (using lam_phi=0 for sampling)
-        call ah_cov_on_slice(r_sample, phi_c, i_th, Ar, Ap, hr, hp)
-
-        if (abs(hr) >= hr_slice_threshold) then
-            all_zero = .false.
-            exit  ! Found non-zero hr, no need to check further
-        endif
-    enddo
-
-    is_zero = all_zero
-end function is_hr_zero_on_slice
-
-
     subroutine init_canonical_field_components
-        real(dp) :: xcan(3)
-        real(dp), dimension(:, :, :, :), allocatable :: y_batch
-        real(dp) :: xref(3), Acov(3), hcov(3), Bmod, lam, dlam(3), chi, dchi(3)
+        real(dp), allocatable :: y_batch(:, :, :, :)
+        real(dp) :: x(3), Acov(3), hcov(3), Bmod
         integer :: i_r, i_th, i_phi
 
-        if (allocated(lam_phi)) deallocate (lam_phi)
-        if (allocated(chi_gauge)) deallocate (chi_gauge)
         allocate (y_batch(n_r, n_th, n_phi, 5))
-
         do i_phi = 1, n_phi
             do i_th = 1, n_th
                 do i_r = 1, n_r
-                    xcan = get_grid_point(i_r, i_th, i_phi)
-
-                    ! Use batch evaluation for both transformation components
-                    block
-                        real(dp) :: y_trans(2), dy_trans(3, 2)
-        call evaluate_batch_splines_3d_der(spl_transform_batch, xcan, y_trans, dy_trans)
-                        lam = y_trans(1)    ! lam_phi
-                        chi = y_trans(2)    ! chi_gauge
-                        dlam = dy_trans(:, 1)  ! derivatives of lam_phi
-                        dchi = dy_trans(:, 2)  ! derivatives of chi_gauge
-                    end block
-
-                    ! xcan is in integrator coords (r, th, phi)
-                    ! xref here is the non-canonical angle coords (th, phi + lam)
-                  xref = [xcan(1), modulo(xcan(2), twopi), modulo(xcan(3) + lam, twopi)]
-
-                    call source_field(xref, Acov, hcov, Bmod)
-
-                    ! Note: We only use theta/phi components of Acov/hcov below
-
-                    y_batch(i_r, i_th, i_phi, 1) = &
-                        Acov(2) + Acov(3)*dlam(2) - dchi(2)
-                    y_batch(i_r, i_th, i_phi, 2) = &
-                        Acov(3)*(1.0d0 + dlam(3)) - dchi(3)
-                    y_batch(i_r, i_th, i_phi, 3) = hcov(2) + hcov(3)*dlam(2)
-                    y_batch(i_r, i_th, i_phi, 4) = hcov(3)*(1.0d0 + dlam(3))
-                    y_batch(i_r, i_th, i_phi, 5) = Bmod
+                    x = get_grid_point(i_r, i_th, i_phi)
+                    x(3) = x(3) + lam_phi(i_r, i_th, i_phi)
+                    x(2:3) = modulo(x(2:3), twopi)
+                    call source_field(x, Acov, hcov, Bmod)
+                    associate (over => gradient(:, i_r, i_th, i_phi))
+                        y_batch(i_r, i_th, i_phi, :) = [ &
+                                                  Acov(2) + Acov(3)*over(1) - over(2), &
+                                                 Acov(3)*(1.0_dp + over(3)) - over(4), &
+                                                       hcov(2) + hcov(3)*over(1), &
+                                                       hcov(3)*(1.0_dp + over(3)), Bmod]
+                    end associate
                 end do
             end do
         end do
+        deallocate (lam_phi, chi_gauge, gradient)
+        ! The first and last points in both angles differ by rounding, which would be a jump
+        ! of the periodic spline.
+        y_batch(:, n_th, :, :) = y_batch(:, 1, :, :)
+        y_batch(:, :, n_phi, :) = y_batch(:, :, 1, :)
 
   call construct_batch_splines_3d(xmin, xmax, y_batch, order, periodic, spl_field_batch)
         batch_splines_initialized = .true.
