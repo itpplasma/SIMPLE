@@ -604,6 +604,11 @@ if (ENABLE_OPENMP)
         LABELS "integration"
         TIMEOUT 120)
 
+    add_executable(test_recovery_step.x test_recovery_step.f90)
+    target_link_libraries(test_recovery_step.x simple)
+    add_test(NAME test_recovery_step COMMAND test_recovery_step.x)
+    set_tests_properties(test_recovery_step PROPERTIES LABELS "unit" TIMEOUT 60)
+
     # Full-orbit (FO) Boris pusher: energy bound, near-axis crossing, no spurious
     # loss, on the reactor-scale Boozer field (wout.nc symlinked above).
     add_executable(test_fo_boris.x test_fo_boris.f90)
@@ -1281,7 +1286,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
     add_test(NAME test_loss_error
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_loss_error.py
-            $<TARGET_FILE:simple.x> ${WOUT_NCSX_FILE})
+            $<TARGET_FILE:simple.x> ${WOUT_FILE} ${WOUT_NCSX_FILE})
     set_tests_properties(test_loss_error PROPERTIES
         LABELS "integration;python"
         PROCESSORS 4

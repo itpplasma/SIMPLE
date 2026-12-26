@@ -2,8 +2,8 @@ module orbit_fo_boris
   ! Full-orbit (FO) Boris pusher: a gyro-resolved classical charged particle in
   ! Cartesian (x, v), the full-orbit counterpart to SIMPLE's guiding-center (GC)
   ! model and the ASCOT-style reference for it. The particle advances by the
-  ! explicit Boris drift-rotate-drift: the magnetic rotation is exact for constant
-  ! B over a step, the kinetic metric is the identity, the geodesic terms vanish,
+    ! explicit Boris drift-rotate-drift: the magnetic rotation keeps |v| exactly and turns
+    ! v by the gyro-angle up to its third order, the kinetic metric is the identity, the geodesic terms vanish,
   ! and the magnetic axis is an ordinary point.
   !
   ! Field and geometry come from the chartmap (the Cartesian-side representation):
@@ -548,7 +548,7 @@ contains
         ! the rotation, the Boris form of a static force (Xiao and Qin 2021, BAP2).
         if (st%cpp) v = v - 0.5_dp*st%dt*(st%mu/st%mass)*gradB
 
-    ! exact magnetic rotation (constant B over the step).
+        ! Magnetic rotation with the field of the midpoint. It keeps |v| exactly.
     tvec = qcm*Bvec*0.5_dp*st%dt
     tmag2 = tvec(1)**2 + tvec(2)**2 + tvec(3)**2
     svec = 2.0_dp*tvec/(1.0_dp + tmag2)

@@ -26,52 +26,16 @@ program test_collision_substeps
     enrat = 35.0_dp
     call fill_grid()
 
+    call check_pitch([0.5_dp, 0.2_dp, 0.3_dp, 0.015_dp, 0.8_dp])
+    ! A fast particle, which slows down much faster than it is scattered.
+    velrat = 3.0_dp
+    call fill_grid()
+    call check_pitch([0.5_dp, 0.2_dp, 0.3_dp, 1.0_dp, 0.8_dp])
+    velrat = 0.0_dp
+    call fill_grid()
+
     initial = [0.5_dp, 0.2_dp, 0.3_dp, 0.015_dp, 0.8_dp]
     call coleff(initial(4), dpp, dhh, drag)
-    duration = 0.3_dp/dhh
-    exact1 = initial(5)*exp(-2.0_dp*dhh*duration)
-    exact2 = legendre2(initial(5))*exp(-6.0_dp*dhh*duration)
-    do k = 1, size(resolutions)
-        ! The finite-angle kernel has exact conditional Legendre eigenvalues
-        ! P_l(cos(angle)); their product independently predicts this algorithm.
-        target1 = initial(5)
-        target2 = legendre2(initial(5))
-        target4 = legendre4(initial(5))
-        remaining = duration
-        do
-            h = min(remaining, resolutions(k)**2/dhh)
-            angle_cos = cos(sqrt(4.0_dp*dhh*h))
-            target1 = target1*angle_cos
-            target2 = target2*legendre2(angle_cos)
-            target4 = target4*legendre4(angle_cos)
-            remaining = remaining - h
-            if (remaining == 0.0_dp) exit
-        end do
-        weak_error(k) = max(abs(target1 - exact1), abs(target2 - exact2))
-        seed = 541
-        call random_seed(put=seed)
-        average1 = 0.0_dp
-        average2 = 0.0_dp
-        do i = 1, npart
-            z = initial
-            call stost(z, duration, 4, ierr, resolutions(k))
-            if (ierr /= 0) error stop 'Low-momentum pitch integration failed'
-            if (z(4) /= initial(4) .or. abs(z(5)) > 1.0_dp) &
-                error stop 'Pitch update left the velocity sphere'
-            average1 = average1 + z(5)/npart
-            average2 = average2 + legendre2(z(5))/npart
-        end do
-        variance1 = (1.0_dp + 2.0_dp*target2)/3.0_dp - target1**2
-        variance2 = 0.2_dp + 2.0_dp*target2/7.0_dp + &
-                    18.0_dp*target4/35.0_dp - target2**2
-        write (*, '(a,f6.3,a,4es13.5)') 'pitch fraction=', resolutions(k), &
-            ' measured/target P1,P2: ', average1, target1, average2, target2
-        if (abs(average1 - target1) > 5.0_dp*sqrt(variance1/npart) .or. &
-            abs(average2 - target2) > 5.0_dp*sqrt(variance2/npart)) &
-            error stop 'Pitch weak moments disagree with finite-angle kernel'
-    end do
-    if (weak_error(3) > 0.1_dp*weak_error(1)) &
-        error stop 'Finite-angle moments do not converge to heat kernel'
 
     enr = enrat(1)
     sigma = 1.0_dp/sqrt(2.0_dp*enr)
@@ -171,4 +135,57 @@ contains
     subroutine fill_grid()
         call set_uniform_coeffs(efcolf, velrat, enrat, clog_ref, clog_bratio)
     end subroutine fill_grid
+
+    !> Scattering at fixed speed from the state `initial`.
+    subroutine check_pitch(initial)
+        real(dp), intent(in) :: initial(5)
+        real(dp) :: z(5), dpp, dhh, drag, duration
+        integer :: i, k
+
+        call coleff(initial(4), dpp, dhh, drag)
+        duration = 0.3_dp/dhh
+        exact1 = initial(5)*exp(-2.0_dp*dhh*duration)
+        exact2 = legendre2(initial(5))*exp(-6.0_dp*dhh*duration)
+        do k = 1, size(resolutions)
+            ! The finite-angle kernel has exact conditional Legendre eigenvalues
+            ! P_l(cos(angle)); their product independently predicts this algorithm.
+            target1 = initial(5)
+            target2 = legendre2(initial(5))
+            target4 = legendre4(initial(5))
+            remaining = duration
+            do
+                h = min(remaining, resolutions(k)**2/dhh)
+                angle_cos = cos(sqrt(4.0_dp*dhh*h))
+                target1 = target1*angle_cos
+                target2 = target2*legendre2(angle_cos)
+                target4 = target4*legendre4(angle_cos)
+                remaining = remaining - h
+                if (remaining == 0.0_dp) exit
+            end do
+            weak_error(k) = max(abs(target1 - exact1), abs(target2 - exact2))
+            seed = 541
+            call random_seed(put=seed)
+            average1 = 0.0_dp
+            average2 = 0.0_dp
+            do i = 1, npart
+                z = initial
+                call stost(z, duration, 4, ierr, resolutions(k))
+                if (ierr /= 0) error stop 'Low-momentum pitch integration failed'
+                if (z(4) /= initial(4) .or. abs(z(5)) > 1.0_dp) &
+                    error stop 'Pitch update left the velocity sphere'
+                average1 = average1 + z(5)/npart
+                average2 = average2 + legendre2(z(5))/npart
+            end do
+            variance1 = (1.0_dp + 2.0_dp*target2)/3.0_dp - target1**2
+            variance2 = 0.2_dp + 2.0_dp*target2/7.0_dp + &
+                        18.0_dp*target4/35.0_dp - target2**2
+            write (*, '(a,f6.3,a,4es13.5)') 'pitch fraction=', resolutions(k), &
+                ' measured/target P1,P2: ', average1, target1, average2, target2
+            if (abs(average1 - target1) > 5.0_dp*sqrt(variance1/npart) .or. &
+                abs(average2 - target2) > 5.0_dp*sqrt(variance2/npart)) &
+                error stop 'Pitch weak moments disagree with finite-angle kernel'
+        end do
+        if (weak_error(3) > 0.1_dp*weak_error(1)) &
+            error stop 'Finite-angle moments do not converge to heat kernel'
+    end subroutine check_pitch
 end program test_collision_substeps

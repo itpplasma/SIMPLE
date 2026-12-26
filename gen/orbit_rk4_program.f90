@@ -20,8 +20,8 @@ module orbit_rk4_program
     !> velocity. rates are dz/dt, vpar the parallel velocity, hph its share in z(4), bmod |B|
     !> and radius the one that decides losses and collisions, all at z.
     type :: rk4_state_t
-        real(dp) :: z(4), mu
-        real(sp) :: rates(4), vpar, hph, bmod, radius, energy
+        real(dp) :: z(4), mu, energy
+        real(sp) :: rates(4), vpar, hph, bmod, radius
         real(sp) :: mu_sp, dt_sp, ro0, inv_ro0
         integer(i8) :: id
     end type rk4_state_t
@@ -149,16 +149,16 @@ contains
         end if
         square = vpar*vpar
         if (restore) then
-            restored = 2.0_sp*(s%energy - s%mu_sp*bmod)
+            restored = 2.0_sp*(real(s%energy, sp) - s%mu_sp*bmod)
             change = sqrt(max(restored, 0.0_sp)) - abs(vpar)
             change = merge(-change, change, vpar < 0.0_sp)
             change = merge(0.0_sp, change, restored < 0.0_sp .or. &
-                           square < 0.01_sp*s%energy)
+                           square < 0.01_sp*real(s%energy, sp))
             vpar = vpar + change
             p%pph = p%pph + change*hph
             s%z(4) = s%z(4) + real(change*hph, dp)
         else
-            s%energy = 0.5_sp*square + s%mu_sp*bmod
+            s%energy = real(0.5_sp*square + s%mu_sp*bmod, dp)
         end if
         s%vpar = vpar
         s%hph = hph
@@ -259,7 +259,8 @@ contains
     end subroutine rk4_step
 
     !> Collisions as in gc_kick. They change mu and the momentum at the position of the
-    !> marker.
+    !> marker, and the energy by the change of the speed. The energy of the new state
+    !> would add the error of the field and of the rounding there after every collision.
     pure subroutine rk4_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
@@ -290,8 +291,9 @@ contains
                               change_par*(2.0_sp*par + change_par))/s%bmod, dp), 0.0_dp)
             s%mu_sp = real(s%mu, sp)
             s%z(4) = s%z(4) + real(s%hph*(s%ro0*SQRT2*change_par), dp)
+            s%energy = s%energy + real(s%ro0*s%ro0*(change*(2.0_sp*speed + change)), dp)
             call field_at(kind, nq, np, f, s, s%z, p)
-            call settle(kind, .false., f, p, s)
+            call settle(kind, .true., f, p, s)
         end if
     end subroutine rk4_kick
 
