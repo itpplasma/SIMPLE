@@ -150,6 +150,9 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     real(dp), parameter :: MOMENTUM_SANITY_FRACTION = 0.005_dp
     ! Wide enough for the energy oscillation of the first-order methods.
     real(dp), parameter :: SYMPLECTIC_JUMP_FRACTION = 0.2_dp
+    ! Of a midpoint step next to the axis. Two of them add up to
+    ! MOMENTUM_SANITY_FRACTION.
+    real(dp), parameter :: AXIS_JUMP_FRACTION = 0.0025_dp
 
     type :: rk_recovery_state_t
         logical :: active = .false.
@@ -3232,8 +3235,9 @@ contains
         ! oscillate by more.
         if (integmode >= MIDPOINT .and. radial_electric_potential_slope == 0.0_dp) then
             call integ_to_ref(z_start(1:3), x_reference)
-            if (x_reference(1) < RK_AXIS_ENTER) call validate_rk_state(z_start, &
-                                                  z_physical, momentum_ierr, z_start(4))
+            if (x_reference(1) < RK_AXIS_ENTER) &
+                call validate_rk_state(z_start, z_physical, momentum_ierr, z_start(4), &
+                                       AXIS_JUMP_FRACTION)
         end if
         if (momentum_ierr /= 0) then
             z = z_start
