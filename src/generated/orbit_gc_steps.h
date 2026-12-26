@@ -137,7 +137,7 @@ FG_DEVICE void bspline5_weights_dp(const fg_double t, FG_LOCAL fg_double *w, FG_
 }
 
 FG_OUTLINE void double_step_boozer_look_up_1(const bool on, const FG_LOCAL gc_field_t
-    &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, const fg_double z__1, const
+    &f, const fg_double inv_ro0_dp_, const fg_double pth_, const fg_double z__1, const
     fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL fg_double &p_y__1,
     FG_LOCAL fg_double &p_dy__1_1, FG_LOCAL fg_double &p_dy__2_1, FG_LOCAL fg_double
     &p_dy__3_1, FG_LOCAL fg_double &p_da__1_1, FG_LOCAL fg_double &p_da__2_1, FG_LOCAL
@@ -270,11 +270,11 @@ FG_OUTLINE void double_step_boozer_look_up_1(const bool on, const FG_LOCAL gc_fi
     p_db__3_2 = tc3_six_3 + at_4 * (FG_DP(24.0, 24.0f, 0.0f) * c_4_2b +
         FG_DP(60.0, 60.0f, 0.0f) * tc5_x_3);
     // look_up
-    const fg_double t4 = f.torflux * s.inv_ro0;
+    const fg_double t4 = f.torflux * inv_ro0_dp_;
     p_gap_ = radius * t4 - pth_;
     const fg_double t5 = t1 ? (FG_DP(-1.0, -1.0f, 0.0f)) : FG_DP(1.0, 1.0f, 0.0f);
     p_dgap__1 = t5 * t4;
-    const fg_double p_pph_b = z__4 - s.inv_ro0 *
+    const fg_double p_pph_b = z__4 - inv_ro0_dp_ *
         (at * (c_1 + at * (c_2 + at * (c_3 + at * (c_4 + tc5_x)))) + f.aphi[t2]);
     p_pph_ = p_pph_b;
     p_r_ = z__1;
@@ -295,10 +295,10 @@ FG_OUTLINE void double_step_boozer_settle_radius_1(const bool on, const FG_LOCAL
     found_ = false;
     const fg_double tinv_ro0 = FG_DP(1.0, 1.0f, 0.0f) /
         (FG_DP(1.0, 1.0f, 0.0f) / s.inv_ro0);
-    for (int turn = 1; turn <= 32; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 32; ++kit_2) {
       {
-        double_step_boozer_look_up_1(true, f, s, pth_, z__1, z__2, z__3, z__4, p_y_1,
-            p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, p_da_3_1, p_b_1, p_b_2,
+        double_step_boozer_look_up_1(true, f, s.inv_ro0, pth_, z__1, z__2, z__3, z__4,
+            p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, p_da_3_1, p_b_1, p_b_2,
             p_db_1_1, p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1,
             p_pph, p_r, p_rho, p_sigma, p_label);
       }
@@ -435,7 +435,7 @@ FG_OUTLINE void double_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
       const fg_double t102 = f.inv_h_step[1] * f.inv_h_step[2];
       const fg_double t111 = f.inv_h_step[2] * f.inv_h_step[2];
       const fg_double t114 = (fg_double)s.scale;
-      for (int turn = 1; turn <= 16; ++turn) {
+      for (int kit_2 = 1; kit_2 <= 16; ++kit_2) {
         // look_up
         const fg_double radius = fabs(r);
         const fg_double x_1 = sqrt(radius);
@@ -841,7 +841,7 @@ FG_OUTLINE void double_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_2)),
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_3)), fabs(fv_4)
             * t114);
-        if (turn > 1) {
+        if (kit_2 > 1) {
           rate = norm / last;
         }
         // double_step
@@ -878,10 +878,10 @@ FG_OUTLINE void double_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
         z_1 = -z_1;
         z_2 = z_2 + FG_DP(3.14159265358979, 3.1415927f, -8.7422783e-8f);
         {
-          double_step_boozer_look_up_1(true, f, s, pth, z_1, z_2, z_3, z_4, p_y_1,
-              p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, p_da_3_1, p_b_1, p_b_2,
-              p_db_1_1, p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1,
-              p_pph, p_r, p_rho, p_sigma, p_label);
+          double_step_boozer_look_up_1(true, f, s.inv_ro0, pth, z_1, z_2, z_3, z_4,
+              p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, p_da_3_1, p_b_1,
+              p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap,
+              p_dgap_1, p_pph, p_r, p_rho, p_sigma, p_label);
         }
         const fg_double tinv_bmod_2 = FG_DP(1.0, 1.0f, 0.0f) / p_y_1;
         pth = pth + (p_gap + p_b_1 * tinv_bmod_2 *
@@ -1180,7 +1180,7 @@ FG_DEVICE void midpoint_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
     const float t24 = torflux * tinv_ro0;
     const float t75 = s.mu_sp * s.dt_sp;
     const float t123 = (float)f.reach;
-    for (int turn = 1; turn <= 8; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 8; ++kit_2) {
       if (refresh) {
         r = r + (fg_double)move_1;
         // look_up
@@ -1634,7 +1634,7 @@ FG_DEVICE void midpoint_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
       move_2 = move_2 - 0.5f * fv_2;
       move_3 = move_3 - 0.5f * fv_3;
       move_4 = move_4 - 0.5f * fv_4;
-      const bool t121 = turn > 1;
+      const bool t121 = kit_2 > 1;
       const float t122 = t121 ? norm / last : 1.0f;
       if (norm < 9.9999994e-11f || (t122 < 1.0f && norm * t122 < 1.0e-8f *
           (1.0f - t122))) {
@@ -1689,7 +1689,7 @@ FG_DEVICE void gc_advance_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -1708,7 +1708,7 @@ FG_DEVICE void gc_advance_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -1733,7 +1733,7 @@ FG_DEVICE void gc_advance_boozer_collide(const FG_LOCAL gc_field_t &f, const FG_
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -1752,8 +1752,8 @@ FG_DEVICE void gc_advance_boozer_collide(const FG_LOCAL gc_field_t &f, const FG_
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -1794,7 +1794,7 @@ FG_DEVICE void gc_advance_boozer_single(const FG_LOCAL gc_field_t &f, const FG_L
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -1805,7 +1805,7 @@ FG_DEVICE void gc_advance_boozer_single(const FG_LOCAL gc_field_t &f, const FG_L
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -1830,7 +1830,7 @@ FG_DEVICE void gc_advance_boozer_single_collide(const FG_LOCAL gc_field_t &f, co
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -1841,8 +1841,8 @@ FG_DEVICE void gc_advance_boozer_single_collide(const FG_LOCAL gc_field_t &f, co
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -1871,7 +1871,7 @@ FG_DEVICE void gc_advance_boozer_single_collide(const FG_LOCAL gc_field_t &f, co
 }
 
 FG_OUTLINE void double_step_flux_look_up_1(const bool on, const FG_LOCAL gc_field_t &f,
-    const FG_LOCAL gc_state_t &s, const fg_double pth_, const fg_double z__1, const
+    const fg_double inv_ro0_dp_, const fg_double pth_, const fg_double z__1, const
     fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL fg_double &p_y__1,
     FG_LOCAL fg_double &p_y__2, FG_LOCAL fg_double &p_y__3, FG_LOCAL fg_double &p_dy__1_1,
     FG_LOCAL fg_double &p_dy__2_1, FG_LOCAL fg_double &p_dy__3_1, FG_LOCAL fg_double
@@ -1988,11 +1988,11 @@ FG_OUTLINE void double_step_flux_look_up_1(const bool on, const FG_LOCAL gc_fiel
     p_da__3_1 = tc3_six + at * (FG_DP(24.0, 24.0f, 0.0f) * c_4 +
         FG_DP(60.0, 60.0f, 0.0f) * tc5_x);
     // look_up
-    const fg_double t3 = f.torflux * s.inv_ro0;
+    const fg_double t3 = f.torflux * inv_ro0_dp_;
     p_gap_ = radius * t3 - pth_;
     const fg_double t4 = t1 ? (FG_DP(-1.0, -1.0f, 0.0f)) : FG_DP(1.0, 1.0f, 0.0f);
     p_dgap__1 = t4 * t3;
-    const fg_double p_pph_b = z__4 - s.inv_ro0 *
+    const fg_double p_pph_b = z__4 - inv_ro0_dp_ *
         (at * (c_1 + at * (c_2 + at * (c_3 + at * (c_4 + tc5_x)))) + f.aphi[t2]);
     p_pph_ = p_pph_b;
     p_r_ = z__1;
@@ -2013,10 +2013,10 @@ FG_OUTLINE void double_step_flux_settle_radius_1(const bool on, const FG_LOCAL
     found_ = false;
     const fg_double tinv_ro0 = FG_DP(1.0, 1.0f, 0.0f) /
         (FG_DP(1.0, 1.0f, 0.0f) / s.inv_ro0);
-    for (int turn = 1; turn <= 32; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 32; ++kit_2) {
       {
-        double_step_flux_look_up_1(true, f, s, pth_, z__1, z__2, z__3, z__4, p_y_1,
-            p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2,
+        double_step_flux_look_up_1(true, f, s.inv_ro0, pth_, z__1, z__2, z__3, z__4,
+            p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2,
             p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1,
             p_pph, p_r, p_rho, p_sigma, p_label);
       }
@@ -2100,7 +2100,7 @@ FG_OUTLINE void double_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state
       const fg_double t131 = f.inv_h_step[1] * f.inv_h_step[2];
       const fg_double t142 = f.inv_h_step[2] * f.inv_h_step[2];
       const fg_double t149 = (fg_double)s.scale;
-      for (int turn = 1; turn <= 16; ++turn) {
+      for (int kit_2 = 1; kit_2 <= 16; ++kit_2) {
         const fg_double radius = fabs(r);
         const fg_double x_1 = sqrt(radius);
         // locate
@@ -2567,7 +2567,7 @@ FG_OUTLINE void double_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_2)),
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_3)), fabs(fv_4)
             * t149);
-        if (turn > 1) {
+        if (kit_2 > 1) {
           rate = norm / last;
         }
         // double_step
@@ -2604,10 +2604,10 @@ FG_OUTLINE void double_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state
         z_1 = -z_1;
         z_2 = z_2 + FG_DP(3.14159265358979, 3.1415927f, -8.7422783e-8f);
         {
-          double_step_flux_look_up_1(true, f, s, pth, z_1, z_2, z_3, z_4, p_y_1, p_y_2,
-              p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3,
-              p_dy_2_3, p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r,
-              p_rho, p_sigma, p_label);
+          double_step_flux_look_up_1(true, f, s.inv_ro0, pth, z_1, z_2, z_3, z_4, p_y_1,
+              p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2,
+              p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1,
+              p_pph, p_r, p_rho, p_sigma, p_label);
         }
         const fg_double t150 = FG_DP(1.0, 1.0f, 0.0f) /
             sqrt(FG_DP(1.0, 1.0f, 0.0f) / p_y_1 * (f.torflux * p_y_3 - p_y_2 * p_da_1_1));
@@ -2842,7 +2842,7 @@ FG_DEVICE void midpoint_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
     const float tinv_ro0 = 1.0f / s.ro0_sp;
     const float t30 = torflux * tinv_ro0;
     const float t163 = (float)f.reach;
-    for (int turn = 1; turn <= 8; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 8; ++kit_2) {
       if (refresh) {
         r = r + (fg_double)move_1;
         p_r = (float)r;
@@ -3375,7 +3375,7 @@ FG_DEVICE void midpoint_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
       move_2 = move_2 - 0.5f * fv_2;
       move_3 = move_3 - 0.5f * fv_3;
       move_4 = move_4 - 0.5f * fv_4;
-      const bool t161 = turn > 1;
+      const bool t161 = kit_2 > 1;
       const float t162 = t161 ? norm / last : 1.0f;
       if (norm < 9.9999994e-11f || (t162 < 1.0f && norm * t162 < 1.0e-8f *
           (1.0f - t162))) {
@@ -3430,7 +3430,7 @@ FG_DEVICE void gc_advance_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -3449,7 +3449,7 @@ FG_DEVICE void gc_advance_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -3474,7 +3474,7 @@ FG_DEVICE void gc_advance_flux_collide(const FG_LOCAL gc_field_t &f, const FG_LO
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -3493,8 +3493,8 @@ FG_DEVICE void gc_advance_flux_collide(const FG_LOCAL gc_field_t &f, const FG_LO
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -3535,7 +3535,7 @@ FG_DEVICE void gc_advance_flux_single(const FG_LOCAL gc_field_t &f, const FG_LOC
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -3546,7 +3546,7 @@ FG_DEVICE void gc_advance_flux_single(const FG_LOCAL gc_field_t &f, const FG_LOC
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -3571,7 +3571,7 @@ FG_DEVICE void gc_advance_flux_single_collide(const FG_LOCAL gc_field_t &f, cons
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -3582,8 +3582,8 @@ FG_DEVICE void gc_advance_flux_single_collide(const FG_LOCAL gc_field_t &f, cons
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -3643,30 +3643,32 @@ FG_DEVICE void bspline5_values_dp(const fg_double t, FG_LOCAL fg_double *w) {
 }
 
 FG_OUTLINE void double_step_meiss_look_up_1(const bool on, const FG_LOCAL gc_field_t &f,
-    const FG_LOCAL gc_state_t &s, const fg_double pth_, const fg_double z__1, const
+    const fg_double inv_ro0_dp_, const fg_double pth_, const fg_double z__1, const
     fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL fg_double &p_y__1,
     FG_LOCAL fg_double &p_y__2, FG_LOCAL fg_double &p_y__3, FG_LOCAL fg_double &p_y__4,
-    FG_LOCAL fg_double &p_y__5, FG_LOCAL fg_double &p_dy__1_1, FG_LOCAL fg_double
-    &p_dy__2_1, FG_LOCAL fg_double &p_dy__3_1, FG_LOCAL fg_double &p_dy__1_2, FG_LOCAL
-    fg_double &p_dy__2_2, FG_LOCAL fg_double &p_dy__3_2, FG_LOCAL fg_double &p_dy__1_3,
-    FG_LOCAL fg_double &p_dy__2_3, FG_LOCAL fg_double &p_dy__3_3, FG_LOCAL fg_double
-    &p_dy__1_4, FG_LOCAL fg_double &p_dy__2_4, FG_LOCAL fg_double &p_dy__3_4, FG_LOCAL
-    fg_double &p_dy__1_5, FG_LOCAL fg_double &p_dy__2_5, FG_LOCAL fg_double &p_dy__3_5,
-    FG_LOCAL fg_double &p_d2y__1_1, FG_LOCAL fg_double &p_d2y__2_1, FG_LOCAL fg_double
-    &p_d2y__3_1, FG_LOCAL fg_double &p_d2y__4_1, FG_LOCAL fg_double &p_d2y__5_1, FG_LOCAL
-    fg_double &p_d2y__6_1, FG_LOCAL fg_double &p_d2y__1_2, FG_LOCAL fg_double &p_d2y__2_2,
-    FG_LOCAL fg_double &p_d2y__3_2, FG_LOCAL fg_double &p_d2y__4_2, FG_LOCAL fg_double
-    &p_d2y__5_2, FG_LOCAL fg_double &p_d2y__6_2, FG_LOCAL fg_double &p_d2y__1_3, FG_LOCAL
-    fg_double &p_d2y__2_3, FG_LOCAL fg_double &p_d2y__3_3, FG_LOCAL fg_double &p_d2y__4_3,
-    FG_LOCAL fg_double &p_d2y__5_3, FG_LOCAL fg_double &p_d2y__6_3, FG_LOCAL fg_double
-    &p_d2y__1_4, FG_LOCAL fg_double &p_d2y__2_4, FG_LOCAL fg_double &p_d2y__3_4, FG_LOCAL
-    fg_double &p_d2y__4_4, FG_LOCAL fg_double &p_d2y__5_4, FG_LOCAL fg_double &p_d2y__6_4,
-    FG_LOCAL fg_double &p_d2y__1_5, FG_LOCAL fg_double &p_d2y__2_5, FG_LOCAL fg_double
-    &p_d2y__3_5, FG_LOCAL fg_double &p_d2y__4_5, FG_LOCAL fg_double &p_d2y__5_5, FG_LOCAL
-    fg_double &p_d2y__6_5, FG_LOCAL fg_double &p_gap_, FG_LOCAL fg_double &p_dgap__1,
-    FG_LOCAL fg_double &p_dgap__2, FG_LOCAL fg_double &p_dgap__3, FG_LOCAL fg_double
-    &p_pph_, FG_LOCAL fg_double &p_r_, FG_LOCAL fg_double &p_sigma_, FG_LOCAL fg_double
-    &p_label_) {
+    FG_LOCAL fg_double &p_y__5, FG_LOCAL fg_double &p_y__6, FG_LOCAL fg_double &p_y__7,
+    FG_LOCAL fg_double &p_dy__1_1, FG_LOCAL fg_double &p_dy__2_1, FG_LOCAL fg_double
+    &p_dy__3_1, FG_LOCAL fg_double &p_dy__1_2, FG_LOCAL fg_double &p_dy__2_2, FG_LOCAL
+    fg_double &p_dy__3_2, FG_LOCAL fg_double &p_dy__1_3, FG_LOCAL fg_double &p_dy__2_3,
+    FG_LOCAL fg_double &p_dy__3_3, FG_LOCAL fg_double &p_dy__1_4, FG_LOCAL fg_double
+    &p_dy__2_4, FG_LOCAL fg_double &p_dy__3_4, FG_LOCAL fg_double &p_dy__1_5, FG_LOCAL
+    fg_double &p_dy__2_5, FG_LOCAL fg_double &p_dy__3_5, FG_LOCAL fg_double &p_dy__1_6,
+    FG_LOCAL fg_double &p_dy__2_6, FG_LOCAL fg_double &p_dy__3_6, FG_LOCAL fg_double
+    &p_dy__1_7, FG_LOCAL fg_double &p_dy__2_7, FG_LOCAL fg_double &p_dy__3_7, FG_LOCAL
+    fg_double &p_d2y__1_1, FG_LOCAL fg_double &p_d2y__2_1, FG_LOCAL fg_double &p_d2y__3_1,
+    FG_LOCAL fg_double &p_d2y__4_1, FG_LOCAL fg_double &p_d2y__5_1, FG_LOCAL fg_double
+    &p_d2y__6_1, FG_LOCAL fg_double &p_d2y__1_2, FG_LOCAL fg_double &p_d2y__2_2, FG_LOCAL
+    fg_double &p_d2y__3_2, FG_LOCAL fg_double &p_d2y__4_2, FG_LOCAL fg_double &p_d2y__5_2,
+    FG_LOCAL fg_double &p_d2y__6_2, FG_LOCAL fg_double &p_d2y__1_3, FG_LOCAL fg_double
+    &p_d2y__2_3, FG_LOCAL fg_double &p_d2y__3_3, FG_LOCAL fg_double &p_d2y__4_3, FG_LOCAL
+    fg_double &p_d2y__5_3, FG_LOCAL fg_double &p_d2y__6_3, FG_LOCAL fg_double &p_d2y__1_4,
+    FG_LOCAL fg_double &p_d2y__2_4, FG_LOCAL fg_double &p_d2y__3_4, FG_LOCAL fg_double
+    &p_d2y__4_4, FG_LOCAL fg_double &p_d2y__5_4, FG_LOCAL fg_double &p_d2y__6_4, FG_LOCAL
+    fg_double &p_d2y__1_5, FG_LOCAL fg_double &p_d2y__2_5, FG_LOCAL fg_double &p_d2y__3_5,
+    FG_LOCAL fg_double &p_d2y__4_5, FG_LOCAL fg_double &p_d2y__5_5, FG_LOCAL fg_double
+    &p_d2y__6_5, FG_LOCAL fg_double &p_gap_, FG_LOCAL fg_double &p_dgap__1, FG_LOCAL
+    fg_double &p_dgap__2, FG_LOCAL fg_double &p_dgap__3, FG_LOCAL fg_double &p_pph_,
+    FG_LOCAL fg_double &p_r_, FG_LOCAL fg_double &p_sigma_, FG_LOCAL fg_double &p_label_) {
   fg_double sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_5_1, sums_1_2, sums_2_2;
   fg_double sums_3_2, sums_4_2, sums_5_2, sums_1_3, sums_2_3, sums_3_3, sums_4_3;
   fg_double sums_5_3, sums_1_4, sums_2_4, sums_3_4, sums_4_4, sums_5_4;
@@ -3751,6 +3753,8 @@ FG_OUTLINE void double_step_meiss_look_up_1(const bool on, const FG_LOCAL gc_fie
     p_y__3 = sums_3_1 + (fg_double)f.mean[2];
     p_y__4 = sums_4_1 + (fg_double)f.mean[3];
     p_y__5 = sums_5_1 + (fg_double)f.mean[4];
+    p_y__6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_y__7 = FG_DP(0.0, 0.0f, 0.0f);
     // add_profiles
     const fg_double first = f.profiles[at_1];
     const fg_double rest_2 = f.profiles[at_1 + 1] - first;
@@ -3791,6 +3795,12 @@ FG_OUTLINE void double_step_meiss_look_up_1(const bool on, const FG_LOCAL gc_fie
     p_dy__2_5 = f.inv_h_step[1] * sums_5_3;
     p_dy__3_5 = f.inv_h_step[2] * sums_5_4;
     // look_up
+    p_dy__1_6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__2_6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__3_6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__1_7 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__2_7 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__3_7 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__1_1 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__2_1 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__3_1 = FG_DP(0.0, 0.0f, 0.0f);
@@ -3821,14 +3831,14 @@ FG_OUTLINE void double_step_meiss_look_up_1(const bool on, const FG_LOCAL gc_fie
     p_d2y__4_5 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__5_5 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__6_5 = FG_DP(0.0, 0.0f, 0.0f);
-    const fg_double p_gap_b = s.inv_ro0 * (sums_1_1 +
+    const fg_double p_gap_b = inv_ro0_dp_ * (sums_1_1 +
         (first + (weight[1] * rest_2 + weight[2] * rest_3 + weight[3] * rest_4 + weight[4]
         * rest_5 + weight[5] * rest_6))) - pth_;
     p_gap_ = p_gap_b;
-    p_dgap__1 = s.inv_ro0 * p_dy__1_1b;
-    p_dgap__2 = s.inv_ro0 * p_dy__2_1b;
-    p_dgap__3 = s.inv_ro0 * p_dy__3_1b;
-    const fg_double p_pph_b = z__4 - s.inv_ro0 *
+    p_dgap__1 = inv_ro0_dp_ * p_dy__1_1b;
+    p_dgap__2 = inv_ro0_dp_ * p_dy__2_1b;
+    p_dgap__3 = inv_ro0_dp_ * p_dy__3_1b;
+    const fg_double p_pph_b = z__4 - inv_ro0_dp_ *
         (sums_2_1 + (firstb + (weight[1] * rest_2b + weight[2] * rest_3b + weight[3] *
         rest_4b + weight[4] * rest_5b + weight[5] * rest_6b)));
     p_pph_ = p_pph_b;
@@ -3842,9 +3852,10 @@ FG_OUTLINE void double_step_meiss_settle_radius_1(const bool on, const FG_LOCAL
     gc_field_t &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, FG_LOCAL fg_double
     &z__1, const fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL bool
     &found_) {
-  fg_double p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1;
-  fg_double p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4;
-  fg_double p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1;
+  fg_double p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1;
+  fg_double p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3;
+  fg_double p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6;
+  fg_double p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1;
   fg_double p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2;
   fg_double p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3;
   fg_double p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4;
@@ -3855,12 +3866,13 @@ FG_OUTLINE void double_step_meiss_settle_radius_1(const bool on, const FG_LOCAL
     found_ = false;
     const fg_double tinv_ro0 = FG_DP(1.0, 1.0f, 0.0f) /
         (FG_DP(1.0, 1.0f, 0.0f) / s.inv_ro0);
-    for (int turn = 1; turn <= 32; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 32; ++kit_2) {
       {
-        double_step_meiss_look_up_1(true, f, s, pth_, z__1, z__2, z__3, z__4, p_y_1,
-            p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2,
-            p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5,
-            p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1,
+        double_step_meiss_look_up_1(true, f, s.inv_ro0, pth_, z__1, z__2, z__3, z__4,
+            p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1,
+            p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4,
+            p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7,
+            p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1,
             p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2,
             p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4,
             p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5,
@@ -3888,9 +3900,10 @@ FG_OUTLINE void double_step_meiss_settle_radius_1(const bool on, const FG_LOCAL
 FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
     const bool take, FG_LOCAL bool &good) {
   fg_double start_1, z_1, z_2, z_3, z_4, r, pth, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5;
-  fg_double p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3;
-  fg_double p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5;
-  fg_double p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1;
+  fg_double p_y_6, p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2;
+  fg_double p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5;
+  fg_double p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7;
+  fg_double p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1;
   fg_double p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2;
   fg_double p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3;
   fg_double p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4;
@@ -3940,7 +3953,7 @@ FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
       const fg_double t51 = f.inv_h_step[1] * f.inv_h_step[2];
       const fg_double t60 = f.inv_h_step[2] * f.inv_h_step[2];
       const fg_double t63 = (fg_double)s.scale;
-      for (int turn = 1; turn <= 16; ++turn) {
+      for (int kit_2 = 1; kit_2 <= 16; ++kit_2) {
         // locate
         const fg_double t = f.inv_h_step[0] * (r - f.x_min[0]);
         const int at_1 = max(0, min(t1, (int)t));
@@ -4321,7 +4334,7 @@ FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_2)),
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_3)), fabs(fv_4)
             * t63);
-        if (turn > 1) {
+        if (kit_2 > 1) {
           rate = norm / last;
         }
         // double_step
@@ -4358,15 +4371,16 @@ FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
         z_1 = -z_1;
         z_2 = z_2 + FG_DP(3.14159265358979, 3.1415927f, -8.7422783e-8f);
         {
-          double_step_meiss_look_up_1(true, f, s, pth, z_1, z_2, z_3, z_4, p_y_1, p_y_2,
-              p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2,
-              p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4,
-              p_dy_1_5, p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1,
-              p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2,
-              p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3,
-              p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5,
-              p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1,
-              p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label);
+          double_step_meiss_look_up_1(true, f, s.inv_ro0, pth, z_1, z_2, z_3, z_4,
+              p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1,
+              p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4,
+              p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6,
+              p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1,
+              p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2,
+              p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3,
+              p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4,
+              p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap,
+              p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label);
         }
         pth = pth + (p_gap + p_y_3 * (p_pph * (FG_DP(1.0, 1.0f, 0.0f) / p_y_4)));
       }
@@ -4621,7 +4635,7 @@ FG_DEVICE void midpoint_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
     const float t11 = h_3 * h_3;
     const float tinv_ro0 = 1.0f / s.ro0_sp;
     const float t74 = (float)f.reach;
-    for (int turn = 1; turn <= 8; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 8; ++kit_2) {
       if (refresh) {
         r = r + (fg_double)move_1;
         // locate
@@ -5135,7 +5149,7 @@ FG_DEVICE void midpoint_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
       move_2 = move_2 - 0.5f * fv_2;
       move_3 = move_3 - 0.5f * fv_3;
       move_4 = move_4 - 0.5f * fv_4;
-      const bool t72 = turn > 1;
+      const bool t72 = kit_2 > 1;
       const float t73 = t72 ? norm / last : 1.0f;
       if (norm < 9.9999994e-11f || (t73 < 1.0f && norm * t73 < 1.0e-8f * (1.0f - t73)))
           {
@@ -5190,7 +5204,7 @@ FG_DEVICE void gc_advance_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -5209,7 +5223,7 @@ FG_DEVICE void gc_advance_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -5234,7 +5248,7 @@ FG_DEVICE void gc_advance_meiss_collide(const FG_LOCAL gc_field_t &f, const FG_L
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -5253,8 +5267,8 @@ FG_DEVICE void gc_advance_meiss_collide(const FG_LOCAL gc_field_t &f, const FG_L
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -5295,7 +5309,7 @@ FG_DEVICE void gc_advance_meiss_single(const FG_LOCAL gc_field_t &f, const FG_LO
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -5306,7 +5320,7 @@ FG_DEVICE void gc_advance_meiss_single(const FG_LOCAL gc_field_t &f, const FG_LO
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -5331,7 +5345,7 @@ FG_DEVICE void gc_advance_meiss_single_collide(const FG_LOCAL gc_field_t &f, con
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -5342,8 +5356,8 @@ FG_DEVICE void gc_advance_meiss_single_collide(const FG_LOCAL gc_field_t &f, con
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -5372,31 +5386,34 @@ FG_DEVICE void gc_advance_meiss_single_collide(const FG_LOCAL gc_field_t &f, con
 }
 
 FG_OUTLINE void double_step_albert_look_up_1(const bool on, const FG_LOCAL gc_field_t
-    &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, const fg_double z__1, const
+    &f, const fg_double inv_ro0_dp_, const fg_double pth_, const fg_double z__1, const
     fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL fg_double &p_y__1,
     FG_LOCAL fg_double &p_y__2, FG_LOCAL fg_double &p_y__3, FG_LOCAL fg_double &p_y__4,
-    FG_LOCAL fg_double &p_y__5, FG_LOCAL fg_double &p_dy__1_1, FG_LOCAL fg_double
-    &p_dy__2_1, FG_LOCAL fg_double &p_dy__3_1, FG_LOCAL fg_double &p_dy__1_2, FG_LOCAL
-    fg_double &p_dy__2_2, FG_LOCAL fg_double &p_dy__3_2, FG_LOCAL fg_double &p_dy__1_3,
-    FG_LOCAL fg_double &p_dy__2_3, FG_LOCAL fg_double &p_dy__3_3, FG_LOCAL fg_double
-    &p_dy__1_4, FG_LOCAL fg_double &p_dy__2_4, FG_LOCAL fg_double &p_dy__3_4, FG_LOCAL
-    fg_double &p_dy__1_5, FG_LOCAL fg_double &p_dy__2_5, FG_LOCAL fg_double &p_dy__3_5,
-    FG_LOCAL fg_double &p_d2y__1_1, FG_LOCAL fg_double &p_d2y__2_1, FG_LOCAL fg_double
-    &p_d2y__3_1, FG_LOCAL fg_double &p_d2y__4_1, FG_LOCAL fg_double &p_d2y__5_1, FG_LOCAL
-    fg_double &p_d2y__6_1, FG_LOCAL fg_double &p_d2y__1_2, FG_LOCAL fg_double &p_d2y__2_2,
-    FG_LOCAL fg_double &p_d2y__3_2, FG_LOCAL fg_double &p_d2y__4_2, FG_LOCAL fg_double
-    &p_d2y__5_2, FG_LOCAL fg_double &p_d2y__6_2, FG_LOCAL fg_double &p_d2y__1_3, FG_LOCAL
-    fg_double &p_d2y__2_3, FG_LOCAL fg_double &p_d2y__3_3, FG_LOCAL fg_double &p_d2y__4_3,
-    FG_LOCAL fg_double &p_d2y__5_3, FG_LOCAL fg_double &p_d2y__6_3, FG_LOCAL fg_double
-    &p_d2y__1_4, FG_LOCAL fg_double &p_d2y__2_4, FG_LOCAL fg_double &p_d2y__3_4, FG_LOCAL
-    fg_double &p_d2y__4_4, FG_LOCAL fg_double &p_d2y__5_4, FG_LOCAL fg_double &p_d2y__6_4,
-    FG_LOCAL fg_double &p_d2y__1_5, FG_LOCAL fg_double &p_d2y__2_5, FG_LOCAL fg_double
-    &p_d2y__3_5, FG_LOCAL fg_double &p_d2y__4_5, FG_LOCAL fg_double &p_d2y__5_5, FG_LOCAL
-    fg_double &p_d2y__6_5, FG_LOCAL fg_double &p_gap_, FG_LOCAL fg_double &p_dgap__1,
-    FG_LOCAL fg_double &p_dgap__2, FG_LOCAL fg_double &p_dgap__3, FG_LOCAL fg_double
-    &p_pph_, FG_LOCAL fg_double &p_r_, FG_LOCAL fg_double &p_sigma_, FG_LOCAL fg_double
-    &p_label_, FG_LOCAL fg_double &p_dlabel__1, FG_LOCAL fg_double &p_dlabel__2, FG_LOCAL
-    fg_double &p_dlabel__3) {
+    FG_LOCAL fg_double &p_y__5, FG_LOCAL fg_double &p_y__6, FG_LOCAL fg_double &p_y__7,
+    FG_LOCAL fg_double &p_dy__1_1, FG_LOCAL fg_double &p_dy__2_1, FG_LOCAL fg_double
+    &p_dy__3_1, FG_LOCAL fg_double &p_dy__1_2, FG_LOCAL fg_double &p_dy__2_2, FG_LOCAL
+    fg_double &p_dy__3_2, FG_LOCAL fg_double &p_dy__1_3, FG_LOCAL fg_double &p_dy__2_3,
+    FG_LOCAL fg_double &p_dy__3_3, FG_LOCAL fg_double &p_dy__1_4, FG_LOCAL fg_double
+    &p_dy__2_4, FG_LOCAL fg_double &p_dy__3_4, FG_LOCAL fg_double &p_dy__1_5, FG_LOCAL
+    fg_double &p_dy__2_5, FG_LOCAL fg_double &p_dy__3_5, FG_LOCAL fg_double &p_dy__1_6,
+    FG_LOCAL fg_double &p_dy__2_6, FG_LOCAL fg_double &p_dy__3_6, FG_LOCAL fg_double
+    &p_dy__1_7, FG_LOCAL fg_double &p_dy__2_7, FG_LOCAL fg_double &p_dy__3_7, FG_LOCAL
+    fg_double &p_d2y__1_1, FG_LOCAL fg_double &p_d2y__2_1, FG_LOCAL fg_double &p_d2y__3_1,
+    FG_LOCAL fg_double &p_d2y__4_1, FG_LOCAL fg_double &p_d2y__5_1, FG_LOCAL fg_double
+    &p_d2y__6_1, FG_LOCAL fg_double &p_d2y__1_2, FG_LOCAL fg_double &p_d2y__2_2, FG_LOCAL
+    fg_double &p_d2y__3_2, FG_LOCAL fg_double &p_d2y__4_2, FG_LOCAL fg_double &p_d2y__5_2,
+    FG_LOCAL fg_double &p_d2y__6_2, FG_LOCAL fg_double &p_d2y__1_3, FG_LOCAL fg_double
+    &p_d2y__2_3, FG_LOCAL fg_double &p_d2y__3_3, FG_LOCAL fg_double &p_d2y__4_3, FG_LOCAL
+    fg_double &p_d2y__5_3, FG_LOCAL fg_double &p_d2y__6_3, FG_LOCAL fg_double &p_d2y__1_4,
+    FG_LOCAL fg_double &p_d2y__2_4, FG_LOCAL fg_double &p_d2y__3_4, FG_LOCAL fg_double
+    &p_d2y__4_4, FG_LOCAL fg_double &p_d2y__5_4, FG_LOCAL fg_double &p_d2y__6_4, FG_LOCAL
+    fg_double &p_d2y__1_5, FG_LOCAL fg_double &p_d2y__2_5, FG_LOCAL fg_double &p_d2y__3_5,
+    FG_LOCAL fg_double &p_d2y__4_5, FG_LOCAL fg_double &p_d2y__5_5, FG_LOCAL fg_double
+    &p_d2y__6_5, FG_LOCAL fg_double &p_gap_, FG_LOCAL fg_double &p_dgap__1, FG_LOCAL
+    fg_double &p_dgap__2, FG_LOCAL fg_double &p_dgap__3, FG_LOCAL fg_double &p_pph_,
+    FG_LOCAL fg_double &p_r_, FG_LOCAL fg_double &p_sigma_, FG_LOCAL fg_double &p_label_,
+    FG_LOCAL fg_double &p_dlabel__1, FG_LOCAL fg_double &p_dlabel__2, FG_LOCAL fg_double
+    &p_dlabel__3) {
   fg_double sums_1_1, sums_2_1, sums_3_1, sums_4_1, sums_5_1, sums_1_2, sums_2_2;
   fg_double sums_3_2, sums_4_2, sums_5_2, sums_1_3, sums_2_3, sums_3_3, sums_4_3;
   fg_double sums_5_3, sums_1_4, sums_2_4, sums_3_4, sums_4_4, sums_5_4;
@@ -5483,6 +5500,8 @@ FG_OUTLINE void double_step_albert_look_up_1(const bool on, const FG_LOCAL gc_fi
     p_y__3 = sums_2_1 + (fg_double)f.mean[1];
     p_y__4 = sums_3_1 + (fg_double)f.mean[2];
     p_y__5 = sums_4_1 + (fg_double)f.mean[3];
+    p_y__6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_y__7 = FG_DP(0.0, 0.0f, 0.0f);
     p_dy__1_1 = f.potential_slope;
     p_dy__2_1 = FG_DP(0.0, 0.0f, 0.0f);
     p_dy__3_1 = FG_DP(0.0, 0.0f, 0.0f);
@@ -5509,6 +5528,12 @@ FG_OUTLINE void double_step_albert_look_up_1(const bool on, const FG_LOCAL gc_fi
     p_dy__2_5 = f.inv_h_step[1] * sums_4_3;
     p_dy__3_5 = f.inv_h_step[2] * sums_4_4;
     // look_up
+    p_dy__1_6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__2_6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__3_6 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__1_7 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__2_7 = FG_DP(0.0, 0.0f, 0.0f);
+    p_dy__3_7 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__1_1 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__2_1 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__3_1 = FG_DP(0.0, 0.0f, 0.0f);
@@ -5539,12 +5564,12 @@ FG_OUTLINE void double_step_albert_look_up_1(const bool on, const FG_LOCAL gc_fi
     p_d2y__4_5 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__5_5 = FG_DP(0.0, 0.0f, 0.0f);
     p_d2y__6_5 = FG_DP(0.0, 0.0f, 0.0f);
-    const fg_double p_dgap__1b = f.potential_slope * s.inv_ro0;
+    const fg_double p_dgap__1b = f.potential_slope * inv_ro0_dp_;
     p_gap_ = z__1 * p_dgap__1b - pth_;
     p_dgap__1 = p_dgap__1b;
     p_dgap__2 = FG_DP(0.0, 0.0f, 0.0f);
     p_dgap__3 = FG_DP(0.0, 0.0f, 0.0f);
-    const fg_double p_pph_b = z__4 - s.inv_ro0 *
+    const fg_double p_pph_b = z__4 - inv_ro0_dp_ *
         (sums_1_1 + (first + (weight[1] * rest_2 + weight[2] * rest_3 + weight[3] * rest_4
         + weight[4] * rest_5 + weight[5] * rest_6)));
     p_pph_ = p_pph_b;
@@ -5562,9 +5587,10 @@ FG_OUTLINE void double_step_albert_settle_radius_1(const bool on, const FG_LOCAL
     gc_field_t &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, FG_LOCAL fg_double
     &z__1, const fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL bool
     &found_) {
-  fg_double p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1;
-  fg_double p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4;
-  fg_double p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1;
+  fg_double p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1;
+  fg_double p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3;
+  fg_double p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6;
+  fg_double p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1;
   fg_double p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2;
   fg_double p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3;
   fg_double p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4;
@@ -5576,12 +5602,13 @@ FG_OUTLINE void double_step_albert_settle_radius_1(const bool on, const FG_LOCAL
     found_ = false;
     const fg_double tinv_ro0 = FG_DP(1.0, 1.0f, 0.0f) /
         (FG_DP(1.0, 1.0f, 0.0f) / s.inv_ro0);
-    for (int turn = 1; turn <= 32; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 32; ++kit_2) {
       {
-        double_step_albert_look_up_1(true, f, s, pth_, z__1, z__2, z__3, z__4, p_y_1,
-            p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2,
-            p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5,
-            p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1,
+        double_step_albert_look_up_1(true, f, s.inv_ro0, pth_, z__1, z__2, z__3, z__4,
+            p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1,
+            p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4,
+            p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7,
+            p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1,
             p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2,
             p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4,
             p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5,
@@ -5609,9 +5636,10 @@ FG_OUTLINE void double_step_albert_settle_radius_1(const bool on, const FG_LOCAL
 FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state_t &s,
     const bool take, FG_LOCAL bool &good) {
   fg_double start_1, z_1, z_2, z_3, z_4, r, pth, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5;
-  fg_double p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3;
-  fg_double p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5;
-  fg_double p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1;
+  fg_double p_y_6, p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2;
+  fg_double p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5;
+  fg_double p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, p_dy_2_7;
+  fg_double p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, p_d2y_5_1;
   fg_double p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2;
   fg_double p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3;
   fg_double p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4;
@@ -5662,7 +5690,7 @@ FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
       const fg_double t50 = f.inv_h_step[1] * f.inv_h_step[2];
       const fg_double t59 = f.inv_h_step[2] * f.inv_h_step[2];
       const fg_double t62 = (fg_double)s.scale;
-      for (int turn = 1; turn <= 16; ++turn) {
+      for (int kit_2 = 1; kit_2 <= 16; ++kit_2) {
         // locate
         const fg_double t = f.inv_h_step[0] * (r - f.x_min[0]);
         const int at_1 = max(0, min(t1, (int)t));
@@ -6006,7 +6034,7 @@ FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_2)),
             FG_DP(0.1591549430918955, 0.15915494f, 6.4206385e-9f) * fabs(fv_3)), fabs(fv_4)
             * t62);
-        if (turn > 1) {
+        if (kit_2 > 1) {
           rate = norm / last;
         }
         // double_step
@@ -6043,16 +6071,17 @@ FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
         z_1 = -z_1;
         z_2 = z_2 + FG_DP(3.14159265358979, 3.1415927f, -8.7422783e-8f);
         {
-          double_step_albert_look_up_1(true, f, s, pth, z_1, z_2, z_3, z_4, p_y_1,
-              p_y_2, p_y_3, p_y_4, p_y_5, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2,
-              p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4,
-              p_dy_1_5, p_dy_2_5, p_dy_3_5, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1,
-              p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2,
-              p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3,
-              p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5,
-              p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1,
-              p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label, p_dlabel_1, p_dlabel_2,
-              p_dlabel_3);
+          double_step_albert_look_up_1(true, f, s.inv_ro0, pth, z_1, z_2, z_3, z_4,
+              p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1,
+              p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4,
+              p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6,
+              p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1,
+              p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2,
+              p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3,
+              p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, p_d2y_6_4,
+              p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap,
+              p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label, p_dlabel_1,
+              p_dlabel_2, p_dlabel_3);
         }
         pth = pth + (p_gap + p_y_3 * (p_pph * (FG_DP(1.0, 1.0f, 0.0f) / p_y_4)));
       }
@@ -6298,7 +6327,7 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
     const float tinv_ro0 = 1.0f / s.ro0_sp;
     const float tath_r_inv_ro0 = p_dy_1_1b * tinv_ro0;
     const float t76 = (float)f.reach;
-    for (int turn = 1; turn <= 8; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 8; ++kit_2) {
       if (refresh) {
         r = r + (fg_double)move_1;
         // locate
@@ -6783,7 +6812,7 @@ FG_DEVICE void midpoint_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_st
       move_2 = move_2 - 0.5f * fv_2;
       move_3 = move_3 - 0.5f * fv_3;
       move_4 = move_4 - 0.5f * fv_4;
-      const bool t74 = turn > 1;
+      const bool t74 = kit_2 > 1;
       const float t75 = t74 ? norm / last : 1.0f;
       if (norm < 9.9999994e-11f || (t75 < 1.0f && norm * t75 < 1.0e-8f * (1.0f - t75)))
           {
@@ -6838,7 +6867,7 @@ FG_DEVICE void gc_advance_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -6857,7 +6886,7 @@ FG_DEVICE void gc_advance_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -6882,7 +6911,7 @@ FG_DEVICE void gc_advance_albert_collide(const FG_LOCAL gc_field_t &f, const FG_
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -6901,8 +6930,8 @@ FG_DEVICE void gc_advance_albert_collide(const FG_LOCAL gc_field_t &f, const FG_
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -6943,7 +6972,7 @@ FG_DEVICE void gc_advance_albert_single(const FG_LOCAL gc_field_t &f, const FG_L
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -6954,7 +6983,7 @@ FG_DEVICE void gc_advance_albert_single(const FG_LOCAL gc_field_t &f, const FG_L
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.z[0] = s.z[0];
   m.z[1] = s.z[1];
@@ -6979,7 +7008,7 @@ FG_DEVICE void gc_advance_albert_single_collide(const FG_LOCAL gc_field_t &f, co
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       gc_state_t s_copy = s;
@@ -6990,8 +7019,8 @@ FG_DEVICE void gc_advance_albert_single_collide(const FG_LOCAL gc_field_t &f, co
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +

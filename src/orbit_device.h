@@ -12,10 +12,12 @@ struct collisions_t;
 struct trace_range_t;
 struct simple_device;
 
-/* Load a field, a gc_field_t of a kind or an fo_field_t (kind 1 for Pauli particles), with
-   the given sizes of its arrays, and room for the states of `markers` markers. *steps is the
-   largest number of steps in a call. */
-struct simple_device *simple_device_open(int full_orbit, int kind, const void *field,
+enum { SIMPLE_MIDPOINT = 0, SIMPLE_FULL_ORBIT = 1, SIMPLE_RK4 = 2 };
+
+/* Load the field of a method, a gc_field_t of a kind or for full orbits an fo_field_t (kind 1
+   for Pauli particles), with the given sizes of its arrays, and room for the states of
+   `markers` markers. *steps is the largest number of steps in a call. */
+struct simple_device *simple_device_open(int method, int kind, const void *field,
                                          size_t nodes, size_t profiles,
                                          const struct collisions_t *collisions, int markers,
                                          int *steps, int *error);

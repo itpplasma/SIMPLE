@@ -91,7 +91,6 @@
     progress_monitor.f90
     timing.f90
     simple_mpi.F90
-    simple_gpu.f90
     spline_field.f90
     spline_nodes.f90
     orbit_tracer.f90
@@ -111,7 +110,7 @@
     endif()
 
     if(SIMPLE_ENABLE_CUDA)
-        list(APPEND SOURCES simple_cuda_native.f90 simple_cuda_euler.f90)
+        list(APPEND SOURCES simple_cuda_native.f90)
     endif()
     if(SIMPLE_ENABLE_METAL)
         if(NOT CMAKE_OBJCXX_COMPILER)
@@ -120,12 +119,13 @@
         enable_language(OBJCXX)
         set(SIMPLE_METAL_DIR ${CMAKE_CURRENT_BINARY_DIR}/metal)
         file(MAKE_DIRECTORY ${SIMPLE_METAL_DIR})
-        foreach(program IN ITEMS gc fo)
+        foreach(program IN ITEMS gc rk4 fo)
             set(output ${SIMPLE_METAL_DIR}/orbit_${program}.metal.i)
             set(source ${CMAKE_CURRENT_SOURCE_DIR}/orbit_kernels.metal)
             add_custom_command(OUTPUT ${output}
                 COMMAND ${CMAKE_OBJCXX_COMPILER} -E -P -nostdinc -x c++
                     -D__METAL_VERSION__=400 $<$<STREQUAL:${program},fo>:-DORBIT_FULL>
+                    $<$<STREQUAL:${program},rk4>:-DORBIT_RK4>
                     -MD -MF ${output}.d -MT ${output} -o ${output} ${source}
                 DEPENDS ${source} DEPFILE ${output}.d VERBATIM COMMAND_EXPAND_LISTS)
             list(APPEND SIMPLE_METAL_PROGRAMS ${output})
@@ -197,8 +197,7 @@ list(APPEND SOURCES
     if(SIMPLE_ENABLE_CUDA)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_CUDA_NATIVE
             SIMPLE_ENABLE_GPU)
-        target_link_libraries(simple PUBLIC simple_cuda_native_rk54 simple_cuda_euler
-            orbit_cuda)
+        target_link_libraries(simple PUBLIC simple_cuda_native_rk54 orbit_cuda)
     endif()
     if(SIMPLE_ENABLE_METAL)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_METAL SIMPLE_ENABLE_GPU)

@@ -1,8 +1,7 @@
 module orbit_newton
-    ! Damped Newton iteration of the implicit symplectic steps, shared by the CPU
-    ! and the OpenACC steppers. The driver asks its caller for the residual and
-    ! Jacobian at each iterate (reverse communication), so it needs no procedure
-    ! argument and runs on the device; the caller evaluates the field there.
+    ! Damped Newton iteration of the implicit symplectic steps. The driver asks its
+    ! caller for the residual and Jacobian at each iterate (reverse communication),
+    ! so it needs no procedure argument.
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
     use util, only: twopi
     use field_can_base, only: field_can_t
@@ -56,7 +55,6 @@ contains
                             flux_scale, aphi)
         ! flux_scale = 10 torflux/ro0 and aphi = A_phi at the start set the
         ! tolerance reference of the canonical momentum.
-        !$acc routine seq
         type(newton_state_t), intent(out) :: state
         integer, intent(in) :: system, n, s, maxit
         real(dp), intent(in) :: atol, rtol, warning_factor, radius_start
@@ -117,7 +115,6 @@ contains
         ! Call once after newton_begin and then after each evaluation of the
         ! residual fvec and Jacobian fjac at x, while need_system is true. On
         ! return with need_system false, state%status holds the result.
-        !$acc routine seq
         type(newton_state_t), intent(inout) :: state
         real(dp), intent(inout) :: x(state%n)
         real(dp), intent(inout) :: xlast(state%n)
@@ -149,7 +146,6 @@ contains
 
     subroutine newton_correct(state, x, xlast, fvec, fjac)
         ! One Newton correction from the residual and Jacobian at x.
-        !$acc routine seq
         type(newton_state_t), intent(inout) :: state
         real(dp), intent(inout) :: x(state%n)
         real(dp), intent(out) :: xlast(state%n)
@@ -261,7 +257,6 @@ contains
 
     subroutine newton_finish(state, x, xlast)
         ! Status after maxit iterations without convergence.
-        !$acc routine seq
         type(newton_state_t), intent(inout) :: state
         real(dp), intent(in) :: x(state%n), xlast(state%n)
 
@@ -298,7 +293,6 @@ contains
     pure real(dp) function midpoint_end_pth(si, f, x, xlast) result(pth)
         ! p_theta at the end of a midpoint step: the field f at the last iterate
         ! xlast, carried to the solution x by its gradient.
-        !$acc routine seq
         type(symplectic_integrator_t), intent(in) :: si
         type(field_can_t), intent(in) :: f
         real(dp), intent(in) :: x(4), xlast(4)
@@ -313,7 +307,6 @@ contains
         ! p_theta(r) = pth, with the field values and gradients f at r. status
         ! stays SYMPLECTIC_STEP_MAXITER until r is found. p_theta grows with r, so
         ! a larger pth than on the outer boundary means a step that ends outside.
-        !$acc routine seq
         type(field_can_t), intent(inout) :: f
         real(dp), intent(inout) :: r
         real(dp), intent(in) :: pth
@@ -345,7 +338,6 @@ contains
     logical function accept_by_rate(xabs, tol, n, step_limited, dnorm_prev)
         ! Rate-based acceptance of the current Newton iterate; dnorm_prev carries
         ! the scaled norm of the previous correction between iterations.
-        !$acc routine seq
         integer, intent(in) :: n
         real(dp), intent(in) :: xabs(n), tol(n)
         logical, intent(in) :: step_limited
@@ -364,7 +356,6 @@ contains
     end function accept_by_rate
 
     pure logical function radius_beyond(x, radial_indices, absolute)
-        !$acc routine seq
         real(dp), intent(in) :: x(:)
         integer, intent(in) :: radial_indices(:)
         logical, intent(in) :: absolute
@@ -384,7 +375,6 @@ contains
 
     pure subroutine limit_radial_newton_step(x, correction, radial_indices, &
                                              step_scale, limited)
-        !$acc routine seq
         real(dp), intent(in) :: x(:), correction(:)
         integer, intent(in) :: radial_indices(:)
         real(dp), intent(out) :: step_scale
@@ -411,7 +401,6 @@ contains
     end subroutine limit_radial_newton_step
 
     pure logical function radial_boundary_reached(x, radial_indices, rtol)
-        !$acc routine seq
         real(dp), intent(in) :: x(:), rtol
         integer, intent(in) :: radial_indices(:)
 
@@ -427,7 +416,6 @@ contains
     end function radial_boundary_reached
 
     pure logical function finite_newton_iterate(x)
-        !$acc routine seq
         real(dp), intent(in) :: x(:)
 
         integer(int64), parameter :: exponent_mask = &
@@ -448,7 +436,6 @@ contains
         ! Warning mode continues only when the final Newton correction is finite
         ! and inside this integrator's tolerance-scaled guard. Other iterates
         ! enter retry recovery.
-        !$acc routine seq
         logical, intent(in) :: warning_mode
         real(dp), intent(in) :: x(:), xlast(:), tolref(:), rtol, warning_factor
         real(dp) :: correction_ratio
@@ -482,7 +469,6 @@ contains
         ! its angular/momentum components have converged. Accept only that local chart crossing; the caller
         ! immediately maps the negative endpoint to the equivalent positive-radius
         ! chart.
-        !$acc routine seq
         logical, intent(in) :: warning_mode
         real(dp), intent(in) :: radius_start, x(4), xlast(4), tolref(4)
         real(dp), intent(in) :: rtol, warning_factor
@@ -501,7 +487,6 @@ contains
     end function axis_crossing_converged
 
     pure subroutine solve_euler2_system(fjac, fvec, correction, failed)
-        !$acc routine seq
         real(dp), intent(in) :: fjac(3, 3), fvec(3)
         real(dp), intent(out) :: correction(3)
         logical, intent(out) :: failed
@@ -533,7 +518,6 @@ contains
     end subroutine solve_euler2_system
 
     pure logical function matrix3_near_singular(matrix, determinant)
-        !$acc routine seq
         real(dp), intent(in) :: matrix(3, 3), determinant
         real(dp) :: matrix_scale
 

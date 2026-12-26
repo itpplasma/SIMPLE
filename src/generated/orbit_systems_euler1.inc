@@ -4,7 +4,6 @@
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine euler1_residual(dt, pthold, z, x, f, fvec)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt
@@ -28,7 +27,6 @@ end subroutine euler1_residual
 ! Regenerate with: generate_orbit_systems src/generated b9ea95c5
 
 subroutine euler1_jacobian(dt, pthold, z, x, f, jac)
-    !$acc routine seq
     use, intrinsic :: iso_fortran_env, only: dp => real64
     implicit none
     real(dp), intent(in) :: dt

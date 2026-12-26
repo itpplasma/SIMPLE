@@ -82,10 +82,8 @@ The same generator CMake project builds `generate_orbit_systems`. Run it with
 `src/generated/orbit_systems_midpoint.inc`, all others to
 `src/generated/orbit_systems_kernels.inc`, and the module
 `orbit_systems_generated` that includes all three to
-`src/generated/orbit_systems_generated.f90`. `orbit_symplectic_euler1.f90` and
-`simple_gpu.f90` include the `euler1` and midpoint kernels in their own scope:
-called across modules, they made the OpenACC steps slower than the hand-written
-systems with nvfortran 26.9, compiled in place they are as fast.
+`src/generated/orbit_systems_generated.f90`. `orbit_symplectic_euler1.f90` includes the
+`euler1` kernels in its own scope.
 
 Each implicit symplectic scheme (`euler1`, `euler2`, `midpoint`, `gauss1` to
 `gauss4`, `lobatto3`) is stated once as a residual in the canonical field
@@ -95,8 +93,7 @@ the stage states. Their partial derivatives bind to the members of
 `<scheme>_jacobian` is the symbolic derivative of `<scheme>_residual` with
 respect to the Newton unknowns. `gc_rates_canonical` gives the guiding-centre
 rates from the same field quantities; `gc_rates_canonical_jacobian` differentiates
-those rates for the two-derivative integrators. All kernels carry `!$acc routine seq`, so
-the CPU build and the OpenACC device code share them. The Runge-Kutta
+those rates for the two-derivative integrators. The Runge-Kutta
 coefficients stay arguments, supplied by `coeff_rk_gauss` and
 `coeff_rk_lobatto`.
 
@@ -111,26 +108,13 @@ gfortran -I/path/to/fortsym/build/include \
 /scratch/generate_orbit_systems src/generated <fortsym revision>
 ```
 
-The same run writes two OpenACC kernels. `gpu_radial_mixed_second_derivatives`
-(`src/generated/gpu_derivatives2_radial_mixed.inc`, included in
-`simple_gpu.f90`) states v_par = (p_phi - A_phi/ro0)/h_phi,
-H = v_par^2/2 + mu B + Phi_e and p_theta = h_theta v_par + A_theta/ro0 once and
-gives the second derivatives with a radial or p_phi index, which the Euler
-Newton system reads, from the values and gradients that `get_derivatives`
-stored in `field_can_t`. v_par is a named intermediate of `fortsym_chain`, so
-its derivatives reuse v_par and its lower derivatives. d2Phi_e is dropped
-because the electric potential is linear in s. `gc_rates_boozer`
-(`gc_rates_boozer.inc`, called by `gpu_rhs_canonical`) applies the
-guiding-centre rates of `gc_rates_canonical` to a Boozer field; p_phi -
-A_phi/ro0 stays a named difference, so no rewrite expands it where v_par is
-close to zero. The CUDA rates in `simple_cuda_native_rk54.cu` stay
-hand-written: the same kernel emitted for CUDA ran about 2 % slower there.
-The same statement of v_par, H and p_theta, emitted in full and with divisions
-instead of reciprocal temporaries, gives `get_val`, `get_derivatives` and
-`get_derivatives2` (`src/generated/field_can_derivatives.inc`, included in
-`field_can_mod`) for the CPU and every OpenACC path that calls them.
+The program states v_par = (p_phi - A_phi/ro0)/h_phi, H = v_par^2/2 + mu B + Phi_e and
+p_theta = h_theta v_par + A_theta/ro0 once and derives `get_val`, `get_derivatives` and
+`get_derivatives2` (`src/generated/field_can_derivatives.inc`, included in `field_can_mod`).
+v_par is a named intermediate of `fortsym_chain`, so its derivatives reuse v_par and its
+lower derivatives.
 
-`boozer_h_first`, `boozer_h_rr`, `boozer_h_rmix` and `boozer_h_all`
+`boozer_h_first`, `boozer_h_rr` and `boozer_h_all`
 (`src/generated/boozer_h_derivatives.inc`) state h_theta = B_theta/B and
 h_phi = B_phi/B once, with B_theta(r) and B_phi(r) passed as arguments and
 B read from `field_can_t`, and give their gradients and no, the rr, the
@@ -140,24 +124,7 @@ the hand-written chain they replaced: they enter the Newton residuals, and a
 different rounding there changes chaotic orbits of the golden-record
 classifier cases. The Hessian entries, which enter only the Newton Jacobians,
 are folded.
-`field_can_boozer` includes them for `eval_field_booz` and
-`eval_field_booz_device`, and `simple_gpu` includes them again for
-`gpu_eval_field_rmix`, because nvfortran inlines device routines only within
-one file.
-
-The same run writes `src/generated/cuda_euler1_boozer.cuh`, the device code
-of the direct-CUDA Euler step (`simple_cuda_euler.cu`). FortGen's Horner
-emitter gives the quintic spline cell kernels in libneo's coefficient layout.
-`euler1_boozer_system` takes the raw spline values of A_phi(s),
-B_vartheta(rho), B_varphi(rho) and |B|(rho, vartheta, varphi) with
-s = sigma r and rho = sqrt(s), where sigma = -1 is the axis continuation, and
-returns the Euler residual, its Jacobian and the field quantities of the angle
-advance. h = B/|B|, v_par, H and p_theta are chain intermediates, the residual
-is the statement shared with `euler1_residual`, and its Jacobian is the chain
-derivative. `euler1_boozer_advance` moves p_theta and the field quantities of
-the last Newton evaluation to the converged point to first order and advances
-the angles, as `sympl_euler1_extrapolate_field` and
-`sympl_euler1_advance_angles` do on the CPU.
+`field_can_boozer` includes them.
 
 The orbit steps come from kernel programs, procedures in a subset of Fortran that
 fortgen describes in its reference under "Kernel programs":
@@ -166,6 +133,7 @@ fortgen describes in its reference under "Kernel programs":
 |---|---|
 | `gen/orbit_shared_program.f90` | B-spline sums, random numbers and collisions |
 | `gen/orbit_gc_program.f90` | midpoint step of the guiding centre in single precision, and its version in double precision near the axis and the edge |
+| `gen/orbit_rk4_program.f90` | RK4 step of the guiding centre in single precision |
 | `gen/orbit_fo_program.f90` | steps of the full orbit and of the Pauli particle |
 
 They call formulas that the generator derives with FortSym: the midpoint system and its
@@ -179,22 +147,15 @@ Jacobian, the B-spline weights and the collision rates. Each program is written 
 
 The generator reads the programs from `gen/`, so it runs in the root of the repository.
 
-The device RK4 step reads three single-precision files. `cuda_rates_boozer.cuh` and
-`cuda_rates_flux.cuh` hold the guiding-centre rates of `gc_rates_canonical` with the field
-quantities of the two charts substituted. `cuda_quintic.cuh` holds the six weights of a quintic
-B-spline and their derivatives, and the value and two derivatives of a quintic polynomial.
-
-Every CUDA kernel `f` has the structs `f_in` and `f_out` and the overload `f_out f(const f_in&)`,
-and `simple_cuda_euler.cu` calls only this overload. A member that the caller forgets is NaN.
-
 `gc_geometry_gradient_transport` transports the gradients of A_theta,
 A_phi, h_theta, h_phi and B to the corrected Newton stage using the packed
 Hessians already stored in `field_can_t`. Gauss endpoint Hermite extrapolation
 uses those transported gradients, without another field evaluation.
 
 The optional second argument records the FortSym revision in the banner of
-every kernel. The CUDA files need FortSym ce1bd3ee or later, which pairs kernel outputs by name.
-The other files are from b9ea95c5, because a new emitter changes their rounding and with it the
+every kernel. The `orbit_*_lanes.inc` and `orbit_*_steps.h` files need FortSym ce1bd3ee or later.
+The `orbit_systems_*.inc`, `field_can_derivatives.inc` and `boozer_h_derivatives.inc` files are
+from b9ea95c5, because a new emitter changes their rounding and with it the
 golden records. The emitted files are committed unformatted, so regenerating into
 an empty directory with that FortSym revision reproduces it byte for byte.
 `test_orbit_systems_generated` compares the kernels with the hand-derived

@@ -21,7 +21,7 @@ module orbit_kernels
 
 contains
 
-    !> The steps for the kind of field (0 to 3 as in spline_field), and for a Pauli
+    !> The steps for the kind of field (0 to 4 as in spline_field), and for a Pauli
     !> particle instead of a full orbit if `pauli`.
     function best_kernels(kind, pauli) result(k)
         integer, intent(in) :: kind

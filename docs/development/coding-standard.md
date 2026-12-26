@@ -12,8 +12,7 @@ unchanged).
 ### Language and files
 
 - Modern free-form Fortran with lower-case keywords, compiled with GNU
-  Fortran. Code on the OpenACC paths must also build with NVIDIA Fortran
-  (`make nvfortran`, `make nvfortran-acc`). Native CUDA requires the CUDA
+  Fortran, and with NVIDIA Fortran (`make nvfortran`). Native CUDA requires the CUDA
   toolkit and either GNU or NVIDIA Fortran; see
   [the GPU build instructions](../user-guide/gpu.rst).
 - All Fortran sources pass through the preprocessor (`-cpp`), whatever the
@@ -106,10 +105,8 @@ unchanged).
   and other non-numerical serialisation.
 - Results must not depend on the thread count beyond floating-point rounding.
   Seeded runs with `deterministic = .True.` must be reproducible.
-- Procedures called from OpenACC kernels carry `!$acc routine seq` and must
-  not use procedure pointers or `class()` polymorphism in the hot path
-  (see `orbit_rk_core`). The CPU path must stay unchanged when acceleration is
-  disabled.
+- Orbit steps for the vector registers and the GPUs are written once, as a program in
+  `gen/`, and generated for each target.
 
 ### Formatting
 

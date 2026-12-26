@@ -196,7 +196,7 @@ FG_DEVICE void collide(const FG_LOCAL collisions_t &c, const float x, const floa
     const float t24 = 0.16666667f * (fraction * fraction);
     const bool t26 = c.mode == 3;
     const bool t31 = t26 || c.mode == 2;
-    for (int turn = 0; turn <= 99999; ++turn) {
+    for (int substep_2 = 0; substep_2 <= 99999; ++substep_2) {
       if (!(left > 0.0f)) {
         status = 0;
         break;
@@ -356,7 +356,7 @@ FG_DEVICE void collide(const FG_LOCAL collisions_t &c, const float x, const floa
         drift = 2.0f * t23;
       }
       // mix
-      const FG_LONG z_4 = (FG_LONG)((FG_ULONG)(FG_LONG)turn +
+      const FG_LONG z_4 = (FG_LONG)((FG_ULONG)(FG_LONG)substep_2 +
           (FG_ULONG)((FG_LONG)-7046029250091385835l));
       const FG_LONG z_4b = (FG_LONG)((FG_ULONG)(z_4 ^ (FG_LONG)((FG_ULONG)z_4 >> 30)) *
           (FG_ULONG)((FG_LONG)-4658895280553007687l));
@@ -501,7 +501,7 @@ FG_DEVICE void collide_velocity(const FG_LOCAL collisions_t &c, const float x, c
     const float t24 = 0.16666667f * (fraction * fraction);
     const bool t26 = c.mode == 3;
     const bool t28 = t26 || c.mode == 2;
-    for (int turn = 0; turn <= 99999; ++turn) {
+    for (int substep_2 = 0; substep_2 <= 99999; ++substep_2) {
       if (!(left > 0.0f)) {
         status = 0;
         break;
@@ -660,7 +660,7 @@ FG_DEVICE void collide_velocity(const FG_LOCAL collisions_t &c, const float x, c
         drift = 2.0f * t23;
       }
       // mix
-      const FG_LONG z_4 = (FG_LONG)((FG_ULONG)(FG_LONG)turn +
+      const FG_LONG z_4 = (FG_LONG)((FG_ULONG)(FG_LONG)substep_2 +
           (FG_ULONG)((FG_LONG)-7046029250091385835l));
       const FG_LONG z_4b = (FG_LONG)((FG_ULONG)(z_4 ^ (FG_LONG)((FG_ULONG)z_4 >> 30)) *
           (FG_ULONG)((FG_LONG)-4658895280553007687l));

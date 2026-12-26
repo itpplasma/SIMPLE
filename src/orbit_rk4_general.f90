@@ -277,7 +277,9 @@ contains
         real(dp) :: square
 
         square = 1.0_dp - 2.0_dp*mu*bmod/z(4)**2
-        if (square < 0.0_dp .or. z(5)**2 < 0.01_dp) return
+        ! The threshold of restore_energy in orbit_rk4, vpar**2 < 0.01 H = 0.01 v**2/v0**2
+        ! with vpar = sqrt(2) v_par/v0.
+        if (square < 0.0_dp .or. z(5)**2 < 0.005_dp) return
         z(5) = sign(sqrt(square), z(5))
     end subroutine restore_magnetic_moment
 

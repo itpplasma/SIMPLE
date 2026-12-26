@@ -166,7 +166,7 @@ FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     const float h_1 = (float)f.inv_h_step[0];
     const float t12 = (float)(x_3 - f.origin[2]);
     const float t14 = (float)f.pitch_grid[1];
-    for (int turn = 1; turn <= 6; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 6; ++kit_2) {
       if (!(u_1 > FG_DP(0.03, 0.03f, 6.705523e-10f) && u_1 <
           FG_DP(0.999, 0.999f, -1.28746033e-8f))) {
         break;
@@ -426,7 +426,7 @@ FG_DEVICE void fo_advance_boris(const FG_LOCAL fo_field_t &f, const FG_LOCAL
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       fo_state_t s_copy = s;
@@ -437,7 +437,7 @@ FG_DEVICE void fo_advance_boris(const FG_LOCAL fo_field_t &f, const FG_LOCAL
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.x[0] = s.x[0];
   m.x[1] = s.x[1];
@@ -472,7 +472,7 @@ FG_DEVICE void fo_advance_boris_collide(const FG_LOCAL fo_field_t &f, const FG_L
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       fo_state_t s_copy = s;
@@ -483,8 +483,8 @@ FG_DEVICE void fo_advance_boris_collide(const FG_LOCAL fo_field_t &f, const FG_L
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
@@ -586,7 +586,7 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     const float t11 = (float)f.origin[0];
     const float t12 = (float)(x_3 - f.origin[2]);
     const float t14 = (float)f.pitch_grid[1];
-    for (int turn = 1; turn <= 6; ++turn) {
+    for (int kit_2 = 1; kit_2 <= 6; ++kit_2) {
       if (!(u_1 > FG_DP(0.03, 0.03f, 6.705523e-10f) && u_1 <
           FG_DP(0.999, 0.999f, -1.28746033e-8f))) {
         break;
@@ -1046,7 +1046,7 @@ FG_DEVICE void fo_advance_pauli(const FG_LOCAL fo_field_t &f, const FG_LOCAL
   }
   range.stopped = 0;
   taken = 0;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       fo_state_t s_copy = s;
@@ -1057,7 +1057,7 @@ FG_DEVICE void fo_advance_pauli(const FG_LOCAL fo_field_t &f, const FG_LOCAL
       range.stopped = 1;
       break;
     }
-    taken = turn;
+    taken = k_2;
   }
   m.x[0] = s.x[0];
   m.x[1] = s.x[1];
@@ -1092,7 +1092,7 @@ FG_DEVICE void fo_advance_pauli_collide(const FG_LOCAL fo_field_t &f, const FG_L
   range.stopped = 0;
   taken = 0;
   const FG_LONG interval = (FG_LONG)c.interval;
-  for (int turn = 1; turn <= range.steps; ++turn) {
+  for (int k_2 = 1; k_2 <= range.steps; ++k_2) {
     const bool t1 = true;
     {
       fo_state_t s_copy = s;
@@ -1103,8 +1103,8 @@ FG_DEVICE void fo_advance_pauli_collide(const FG_LOCAL fo_field_t &f, const FG_L
       range.stopped = 1;
       break;
     }
-    taken = turn;
-    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)turn);
+    taken = k_2;
+    const FG_LONG done = (FG_LONG)((FG_ULONG)range.done + (FG_ULONG)(FG_LONG)k_2);
     const FG_LONG index = (FG_LONG)((FG_ULONG)done + (FG_ULONG)((FG_LONG)-1l)) /
         interval;
     if (done == (FG_LONG)((FG_ULONG)interval * (FG_ULONG)(FG_LONG)((FG_ULONG)index +
