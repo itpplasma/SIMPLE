@@ -153,11 +153,9 @@ Hessians already stored in `field_can_t`. Gauss endpoint Hermite extrapolation
 uses those transported gradients, without another field evaluation.
 
 The optional second argument records the FortSym revision in the banner of
-every kernel. The `orbit_*_lanes.inc` and `orbit_*_steps.h` files need FortSym ce1bd3ee or later.
-The `orbit_systems_*.inc`, `field_can_derivatives.inc` and `boozer_h_derivatives.inc` files are
-from b9ea95c5, because a new emitter changes their rounding and with it the
-golden records. The emitted files are committed unformatted, so regenerating into
-an empty directory with that FortSym revision reproduces it byte for byte.
+every kernel. All files in `src/generated` come from FortSym 64b3c97c with
+FortGen b4ae22e1. The emitted files are committed unformatted, except the
+`.f90` files, so regenerating with that revision reproduces them byte for byte.
 `test_orbit_systems_generated` compares the kernels with the hand-derived
 formulas they replaced on random field values.
 
