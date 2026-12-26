@@ -2,6 +2,7 @@
 #include <cuda_runtime.h>
 
 #include <algorithm>
+#include <future>
 #include <vector>
 
 #include "generated/orbit_gc_steps.h"
@@ -126,6 +127,11 @@ struct simple_device {
     return e;
   }
 };
+
+// Runs the task next to the caller. The end of the program waits for it.
+extern "C" void simple_run_aside(void (*task)(int), int argument) {
+  static const std::future<void> started = std::async(std::launch::async, task, argument);
+}
 
 extern "C" simple_device *simple_device_open(int method, int kind, const void *field,
                                              size_t nodes, size_t profiles,
