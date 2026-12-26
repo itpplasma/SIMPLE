@@ -20,7 +20,8 @@ program test_canflux_theta_root
     steepest = 0.0_dp
     do i = 1, NT
         do j = 1, NP
-            call vmec_lambda_interpolate(S, TWOPI*i/NT, field_period*j/NP, lambda, slope)
+            call vmec_lambda_interpolate(S, TWOPI*i/NT, field_period*j/NP, &
+                                         lambda, slope)
             steepest = min(steepest, slope)
         end do
     end do
