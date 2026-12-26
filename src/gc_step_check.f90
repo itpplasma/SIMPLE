@@ -17,7 +17,7 @@ module gc_step_check
     public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
     public :: LARGEST_BOUNCE_STEP
   public :: max_step_rate_rk4, max_bounce_rate, mean_bounce_rate, max_separation_rate, &
-              step_margin, max_mean_step_rate
+              max_mean_step_rate
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
     ! (DOC/config.md).
@@ -40,20 +40,11 @@ module gc_step_check
 
 contains
 
-    !> Factor above the step limit at which the midpoint rule changes the frequency omega of
-    !> an oscillation by at most the fraction error. One step turns its phase by exactly
-    !> 2 atan(h omega/2) in a well and stretches it by 2 atanh(h omega/2) at a maximum, so
-    !> the relative change is at most x**2/12/(1 - x**2/4) for x = h omega < 2.
-    elemental real(dp) function step_margin(error)
-        real(dp), intent(in) :: error
-
-        step_margin = max(1.0_dp, MAX_STEP_RATE*sqrt((1.0_dp + 3.0_dp*error) &
-                                                     /(12.0_dp*error)))
-    end function step_margin
-
     !> Largest root mean square of h omega over the markers whose bounce frequencies then are
-    !> wrong by at most the fraction error in the mean. The error of one of them is at most
-    !> x**2/12/(1 - x**2/4) <= x**2/9 for x = h omega <= LARGEST_BOUNCE_STEP.
+    !> wrong by at most the fraction error in the mean. One step turns the phase of an
+    !> oscillation by 2 atan(x/2) in a well and stretches it by 2 atanh(x/2) at a maximum
+    !> instead of x = h omega, a relative change of at most x**2/12/(1 - x**2/4) <= x**2/9
+    !> for x <= LARGEST_BOUNCE_STEP.
     elemental real(dp) function max_mean_step_rate(error)
         real(dp), intent(in) :: error
 

@@ -120,7 +120,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``0``
-     - Steps per path length 2 pi R0 at full speed, 0 = chosen from the field and step_error
+     - Steps per path length 2 pi R0 at full speed, 0 = fewest steps within step_error
    * - ``step_error``
      - ``real``
      - ``dp``

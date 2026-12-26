@@ -201,7 +201,7 @@ module params
     real(dp) :: particle_energy_eV_effective = 3.5d6
     real(dp) :: trace_time = 1d-1
     integer :: ntimstep = 10000, npoiper = 100, n_e = 2
-    !> Steps per path length 2 pi R0 at full speed, 0 = chosen from the field and step_error
+    !> Steps per path length 2 pi R0 at full speed, 0 = fewest steps within step_error
     integer :: npoiper2 = 0
     !> Accepted relative error of bounce frequency and energy if npoiper2 = 0. 0 = half the largest
     !> statistical error of a loss fraction, 1/(4 sqrt(ntestpart))

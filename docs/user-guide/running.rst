@@ -36,7 +36,7 @@ Key                           Default         Meaning
 ``macrostep_time_grid``       ``'linear'``    ``'log'``: logarithmic spacing (last/first
                                               interval 10), resolves early losses
 ``npoiper2``                  0               steps per path length :math:`2\pi R_0` at
-                                              speed :math:`v_0`, 0 = chosen from the field
+                                              speed :math:`v_0`, 0 = automatic
 ``step_error``                0               accepted relative error of bounce frequency
                                               and energy for ``npoiper2 = 0``,
                                               0 = :math:`1/(4\sqrt{N})` for :math:`N` markers
