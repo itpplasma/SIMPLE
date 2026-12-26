@@ -23,7 +23,7 @@ module orbit_fo_boris
   use reference_coordinates, only: ref_coords
     use orbit_fo_field, only: fo_eval_field
     use orbit_fo_coils, only: fo_coils_field, fo_coils_cart, fo_coils_locate
-  use libneo_coordinates, only: chartmap_coordinate_system_t, CHARTMAP_NO_ROOT
+    use libneo_coordinates, only: chartmap_coordinate_system_t, CHARTMAP_NO_ROOT
   implicit none
   private
 
@@ -73,29 +73,29 @@ module orbit_fo_boris
 
 contains
 
-  ! Cartesian (wedge) -> logical chart (rho, theta_B, phi_B), from the guess of the last
-  ! step. A point beyond the edge is found on it, at rho = 1. status: FO_OK or
-  ! FO_LOCATE_FAIL (no root, a numerical fault and never itself a loss).
-  subroutine invert_cart_warm(x, u_guess, u, status)
-    real(dp), intent(in) :: x(3), u_guess(3)
-    real(dp), intent(out) :: u(3)
-    integer, intent(out) :: status
-    real(dp) :: ug(3), period
-    integer :: geom_status
+    ! Cartesian (wedge) -> logical chart (rho, theta_B, phi_B), from the guess of the last
+    ! step. A point beyond the edge is found on it, at rho = 1. status: FO_OK or
+    ! FO_LOCATE_FAIL (no root, a numerical fault and never itself a loss).
+    subroutine invert_cart_warm(x, u_guess, u, status)
+        real(dp), intent(in) :: x(3), u_guess(3)
+        real(dp), intent(out) :: u(3)
+        integer, intent(out) :: status
+        real(dp) :: ug(3), period
+        integer :: geom_status
 
-    u = u_guess
-    status = FO_LOCATE_FAIL
-    select type (cs => ref_coords)
-    class is (chartmap_coordinate_system_t)
-        ! x is in the first wedge, but the carried phi can be a field period off
-        ! after a seam crossing. Seed from the period nearest the geometric angle.
-        period = field_period()
-        ug = u_guess
-        ug(3) = u_guess(3) - period*nint((u_guess(3) - atan2(x(2), x(1)))/period)
-        call cs%invert_cart(x, ug, u, geom_status)
-        if (geom_status /= CHARTMAP_NO_ROOT) status = FO_OK
-    end select
-  end subroutine invert_cart_warm
+        u = u_guess
+        status = FO_LOCATE_FAIL
+        select type (cs => ref_coords)
+        class is (chartmap_coordinate_system_t)
+            ! x is in the first wedge, but the carried phi can be a field period off
+            ! after a seam crossing. Seed from the period nearest the geometric angle.
+            period = field_period()
+            ug = u_guess
+            ug(3) = u_guess(3) - period*nint((u_guess(3) - atan2(x(2), x(1)))/period)
+            call cs%invert_cart(x, ug, u, geom_status)
+            if (geom_status /= CHARTMAP_NO_ROOT) status = FO_OK
+        end select
+    end subroutine invert_cart_warm
 
   ! Geometric field period 2*pi/nfp; the device is exactly nfp-fold symmetric about
   ! Z, so a rotation by this angle maps one field period onto the next.

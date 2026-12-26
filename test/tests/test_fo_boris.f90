@@ -34,7 +34,7 @@ program test_fo_boris
   use simple_main, only: init_field
     use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_step_rkng, &
                               fo_step_rkng_adaptive, &
-                    fo_energy, fo_mu, fo_to_gc, FO_OK, &
+                              fo_energy, fo_mu, fo_to_gc, FO_OK, &
                               FO_PARASITIC, cpp_restart
   use orbit_fo_field, only: fo_eval_field
   use reference_coordinates, only: ref_coords
@@ -45,11 +45,11 @@ program test_fo_boris
   use field_can_mod, only: integ_to_ref, ref_to_integ
   use boozer_coordinates_mod, only: use_B_r, use_del_tp_B
   use boozer_sub, only: get_boozer_coordinates
-  use boozer_chartmap, only: export_boozer_chartmap
+    use boozer_chartmap, only: export_boozer_chartmap
   implicit none
 
   integer, parameter :: ans_s = 5, ans_tp = 5, amultharm = 5
-  character(*), parameter :: CHART = 'fo_boris.chartmap.nc'
+    character(*), parameter :: CHART = 'fo_boris.chartmap.nc'
   type(tracer_t) :: norb
   real(dp) :: ro0_bar
   integer :: nfail
@@ -65,15 +65,15 @@ program test_fo_boris
   dtaumin = norb%dtaumin
   ro0_bar = ro0/sqrt(2.0_dp)
 
-  call check_reference_fallback_field(nfail)
+    call check_reference_fallback_field(nfail)
 
-  ! Full orbits take the geometry from a chart map in the same Boozer angles.
-  call export_boozer_chartmap(CHART)
-  field_input = CHART; coord_input = CHART
-  call init_field(norb, CHART, ans_s, ans_tp, amultharm, integmode)
-  call init_params(norb, 2, 4, 3.5e6_dp, 16384, 1, 1.0d-13)
-  dtaumin = norb%dtaumin
-  ro0_bar = ro0/sqrt(2.0_dp)
+    ! Full orbits take the geometry from a chart map in the same Boozer angles.
+    call export_boozer_chartmap(CHART)
+    field_input = CHART; coord_input = CHART
+    call init_field(norb, CHART, ans_s, ans_tp, amultharm, integmode)
+    call init_params(norb, 2, 4, 3.5e6_dp, 16384, 1, 1.0d-13)
+    dtaumin = norb%dtaumin
+    ro0_bar = ro0/sqrt(2.0_dp)
 
   ! Precondition: the chartmap Jacobian must be in the documented convention. The
   ! field assembly and the Cartesian inverse Newton both rely on it; a transposed
