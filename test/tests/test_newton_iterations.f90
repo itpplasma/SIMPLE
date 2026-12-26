@@ -152,7 +152,8 @@ contains
         ! and moved three rate-stop counts by one or two, libneo#557 changed the
         ! VMEC harmonics next to the axis and moved one by one. Midpoint evaluates
         ! second derivatives only at the midpoint, not at the end point, which
-        ! halves its counts (1676 and 3200 before).
+        ! halves its counts (1676 and 3200 before). The derivatives of the flux angle from
+        ! their own equation moved three rate-stop counts by one or two.
         integer, intent(inout) :: nfail
         integer, parameter :: nschemes = 8
         character(8), parameter :: names(nschemes) = [character(8) :: 'euler1', &
@@ -160,7 +161,7 @@ contains
         integer, parameter :: modes(nschemes) = [EXPL_IMPL_EULER, IMPL_EXPL_EULER, &
                                      MIDPOINT, GAUSS1, GAUSS2, GAUSS3, GAUSS4, LOBATTO3]
         integer, parameter :: rate_counts(nschemes) = &
-                              [802, 964, 838, 825, 1602, 2403, 3204, 2403]
+                              [802, 962, 839, 826, 1602, 2403, 3204, 2403]
         integer, parameter :: correction_counts(nschemes) = &
                               [1332, 1698, 1600, 1600, 3200, 4800, 6400, 4800]
         real(dp) :: z(4), cost
