@@ -1,5 +1,5 @@
 module simple
-  use util, only: c, e_charge, p_mass, ev, twopi
+    use util, only: c, e_charge, p_mass, ev, ion_mass, twopi
   use new_vmec_stuff_mod, only : netcdffile, multharm, ns_s, ns_tp, &
                                  vmec_B_scale, vmec_RZ_scale
 
@@ -118,6 +118,7 @@ contains
 
     integer, intent(in), optional :: store_step       ! Store every X timesteps
     real(dp), intent(in), optional :: relerr  ! Relative error
+        real(dp) :: mass
 
     if (present(Z_charge)) self%n_e = Z_charge
     if (present(m_mass)) self%n_d = m_mass
@@ -127,14 +128,15 @@ contains
     rmu=1d8
 
     ! Reference velocity and normalized Larmor radius
+        mass = ion_mass(real(self%n_d, dp), self%n_e)*p_mass
     if (present(E_kin)) then
-      self%v0 = sqrt(2.d0*E_kin*ev/(self%n_d*p_mass))
+            self%v0 = sqrt(2.d0*E_kin*ev/mass)
     else
-      self%v0 = sqrt(2.d0*3.5d6*ev/(self%n_d*p_mass))
+            self%v0 = sqrt(2.d0*3.5d6*ev/mass)
     end if
 
     ! Larmor radius times magnetic field:
-    ro0=self%v0*self%n_d*p_mass*c/(self%n_e*e_charge)
+        ro0 = self%v0*mass*c/(self%n_e*e_charge)
 
     if (present(npoints)) then
       self%dtaumin=twopi*rmajor*1.0d2/npoints
@@ -364,28 +366,27 @@ contains
     !> Stop if the spurious gyration of Pauli particles runs away at the step of the run,
     !> and name a step count at which it does not.
     subroutine check_pauli_step(z, dtaumin)
-        use new_vmec_stuff_mod, only: rmajor
+        use params, only: npoiper2, step_length
         real(dp), intent(in) :: z(:, :)
         real(dp), intent(in) :: dtaumin
         real(dp), parameter :: REFINE = 1.1_dp
         integer, parameter :: MAX_REFINE = 20
-        real(dp) :: dtau
-        integer :: k, n_runaway, n_first
+        integer :: k, n_runaway, n_first, steps
         character(200) :: message
 
         n_first = pauli_runaways(z, dtaumin)
         if (n_first == 0) return
-        dtau = dtaumin
+        steps = npoiper2
         do k = 1, MAX_REFINE
-            dtau = dtau/REFINE
-            n_runaway = pauli_runaways(z, dtau)
+            steps = ceiling(REFINE*steps)
+            n_runaway = pauli_runaways(z, step_length(steps))
             if (n_runaway == 0) exit
         end do
         if (n_runaway > 0) error stop 'orbit_model=8: v_perp exceeds 0.1 v at every &
          &tested step, the field varies too fast for the Pauli particle (DOC/config.md)'
        write (message, '(a,i0,a,i0,a)') 'orbit_model=8 is unstable at this step for ', &
             n_first, ' test particles, set npoiper2 >= ', &
-            ceiling(twopi*1d2*rmajor/dtau), ' (DOC/config.md)'
+            steps, ' (DOC/config.md)'
         error stop trim(message)
     end subroutine check_pauli_step
 

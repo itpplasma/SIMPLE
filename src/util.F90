@@ -22,6 +22,21 @@
 
   contains
 
+      pure function ion_mass(mass_number, charge_number) result(mass)
+          !> Mass of an ion in proton masses. Whole mass numbers 1 to 4 are the
+          !> nuclei p, d, t, 3He and 4He (CODATA 2018), 4 m_p being 0.69 % above
+          !> the alpha mass. Any other value is taken in proton masses.
+          double precision, intent(in) :: mass_number
+          integer, intent(in) :: charge_number
+          double precision :: mass
+
+          mass = mass_number
+          if (mass_number == 2d0) mass = 1.99900750139d0
+          if (mass_number == 3d0) mass = 2.99371703414d0
+          if (mass_number == 3d0 .and. charge_number == 2) mass = 2.99315267167d0
+          if (mass_number == 4d0) mass = 3.97259969009d0
+      end function ion_mass
+
 ! From: http://fortranwiki.org/fortran/show/newunit
 ! This is a simple function to search for an available unit.
 ! LUN_MIN and LUN_MAX define the range of possible LUNs to check.

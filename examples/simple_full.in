@@ -5,7 +5,7 @@
 ! Particles and sampling
 ntestpart = 1024                 ! number of test particles (markers)
 n_e = 2                          ! test particle charge number Z
-n_d = 4d0                        ! test particle mass number A (proton masses)
+n_d = 4d0                        ! test particle mass number A
 facE_al = 1d0                    ! energy divisor: particle energy = 3.5 MeV / facE_al
 particle_energy_eV = -1d0        ! > 0: particle energy in eV (facE_al must then be 1 or consistent)
 startmode = 1                    ! initial conditions, see the list below

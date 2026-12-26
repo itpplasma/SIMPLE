@@ -11,7 +11,7 @@ Scope and splitting
 
 A test ion scatters on a Maxwellian background of electrons and
 two ion species with densities :math:`n_a` and temperatures :math:`T_a` from
-the ``&profiles`` namelist. The test mass is ``n_d`` times the proton mass
+the ``&profiles`` namelist. The test mass is that of the ion with mass number ``n_d``
 and its charge number is ``n_e``. Defaults remain alpha particles (4, 2).
 For 55 keV hydrogen use ``n_d = 1``, ``n_e = 1`` and
 ``particle_energy_eV = 55000``; for deuterium use ``n_d = 2``.

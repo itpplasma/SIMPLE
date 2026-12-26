@@ -1,7 +1,7 @@
 module params
     use, intrinsic :: iso_fortran_env, only: int8, int64, error_unit
     use neo_random, only: random_number, random_seed
-    use util, only: pi, c, e_charge, p_mass, ev
+    use util, only: pi, c, e_charge, p_mass, ev, ion_mass
     use parmot_mod, only: ro0, rmu
     use new_vmec_stuff_mod, only: old_axis_healing, old_axis_healing_boundary, &
                                   axis_healing_power_law, rho_axis_heal, &
@@ -202,6 +202,7 @@ module params
     real(dp) :: trace_time = 1d-1
     integer :: ntimstep = 10000, npoiper = 100, npoiper2 = 256, n_e = 2
     real(dp) :: n_d = 4
+    real(dp) :: m_ion = 3.97259969009d0 !< test-ion mass in proton masses
 
     real(dp) :: v0
 
@@ -363,6 +364,13 @@ module params
     real(dp), allocatable :: wall_hit_angle_rad(:)
 
 contains
+
+    !> Step of a run with the given steps per 2 pi R, a whole fraction of the output interval.
+    real(dp) function step_length(steps)
+        integer, intent(in) :: steps
+
+        step_length = dtau/ceiling(dtau/(2.d0*pi*rbig/steps))
+    end function step_length
 
     subroutine read_config(config_file)
         character(*), intent(in) :: config_file
@@ -695,14 +703,14 @@ contains
             L1i = 1             ! One field period (full torus)
             rbig = 1.0d0        ! Major radius R0=1
             dphi = 2.d0*pi/(L1i*npoiper)
-            dtaumin = 2.d0*pi*rbig/npoiper2
-            ntau = ceiling(dtau/dtaumin)
-            dtaumin = dtau/ntau
+            dtaumin = step_length(npoiper2)
+            ntau = nint(dtau/dtaumin)
             fper = 2d0*pi       ! Full torus
         else
             ! set alpha energy, velocity, and Larmor radius
-            v0 = sqrt(2.d0*E_alpha*ev/(n_d*p_mass))
-            rlarm = v0*n_d*p_mass*c/(n_e*e_charge)
+            m_ion = ion_mass(n_d, n_e)
+            v0 = sqrt(2.d0*E_alpha*ev/(m_ion*p_mass))
+            rlarm = v0*m_ion*p_mass*c/(n_e*e_charge)
             ro0 = rlarm
             ! Neglect relativistic effects by large inverse relativistic temperature
             rmu = 1d8
@@ -716,9 +724,8 @@ contains
             ! field line integration step step over phi (to check chamber wall crossing)
             dphi = 2.d0*pi/(L1i*npoiper)
             ! orbit integration time step (to check chamber wall crossing)
-            dtaumin = 2.d0*pi*rbig/npoiper2
-            ntau = ceiling(dtau/dtaumin)
-            dtaumin = dtau/ntau
+            dtaumin = step_length(npoiper2)
+            ntau = nint(dtau/dtaumin)
             fper = 2d0*pi/dble(L1i)
         end if
 

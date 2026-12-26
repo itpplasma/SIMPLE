@@ -110,6 +110,13 @@ main() {
         echo "Using current build at: $CURRENT_BUILD_DIR/simple.x"
     fi
 
+    # Versions before ion_mass took n_d in proton masses. The reference then runs with
+    # the mass that n_d = 4 stands for now, so the outputs still have to be the same.
+    if ! grep -q "function ion_mass" "$PROJECT_ROOT_REF/src/util.F90"; then
+        find "$PROJECT_ROOT_REF/test/golden_record" -name simple.in -exec sed -i \
+            -e '/^ *n_d *=/d' -e 's/^ *&config.*/&\nn_d = 3.97259969009d0/' {} +
+    fi
+
     # Use the new scripts to run tests and compare
     "$SCRIPT_DIR/run_golden_tests.sh" "$PROJECT_ROOT_REF" "$RUN_DIR_REF" "$TEST_DATA_DIR" "$SINGLE_CASE" || handle_failure $?
     "$SCRIPT_DIR/run_golden_tests.sh" "$PROJECT_ROOT_CUR" "$RUN_DIR_CUR" "$TEST_DATA_DIR" "$SINGLE_CASE" \
