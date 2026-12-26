@@ -5,12 +5,12 @@
 struct rk4_state_t {
   fg_double z[4];
   fg_double mu;
+  fg_double energy;
   float rates[4];
   float vpar;
   float hph;
   float bmod;
   float radius;
-  float energy;
   float mu_sp;
   float dt_sp;
   float ro0;
@@ -113,6 +113,9 @@ FG_DEVICE void rk4_start_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const float hph = p_b_2 * tinv_bmod;
     const float t4 = 1.0f / hph;
     const float vpar = (float)t2 * t4;
+    const float square = vpar * vpar;
+    const float s_mu_sp = (float)m.mu;
+    s.energy = (fg_double)(0.5f * square + s_mu_sp * bmod);
     const float t5 = 1.0f / (2.0f * root);
     const float t6 = tinv_bmod * t5;
     // evaluate_profiles
@@ -137,9 +140,7 @@ FG_DEVICE void rk4_start_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const float t9 = t4 * (p_da_1_1 + vpar * (t8 * t6));
     const float t10 = 1.0f / ((float)f.torflux +
         (vpar * (t6 * t7) - tbth_inv_bmod * t9));
-    const float s_mu_sp = (float)m.mu;
     const float p_dy_2_1 = sums_1_3 * (float)f.inv_h_step[1];
-    const float square = vpar * vpar;
     const float p_dy_3_1 = sums_1_4 * (float)f.inv_h_step[2];
     const float t11 = tinv_bmod * (p_dy_3_1 * hph);
     const float t12 = t4 * (tbth_inv_bmod * t11) - tinv_bmod *
@@ -158,7 +159,6 @@ FG_DEVICE void rk4_start_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     s.hph = hph;
     s.bmod = bmod;
     s.radius = p_r;
-    s.energy = 0.5f * square + s_mu_sp * bmod;
     // rk4_start
     s.mu_sp = s_mu_sp;
     s.dt_sp = (float)m.dt;
@@ -394,39 +394,40 @@ FG_DEVICE void rk4_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
     s.z[2] = z_3;
     const float tinv_bmod_2 = 1.0f / p_y_1;
     const float hph = p_b_2 * tinv_bmod_2;
-    const float restored = 2.0f * (s.energy - s.mu_sp * p_y_1);
-    const float t25 = 1.0f / hph;
-    const float vpar = p_pph * t25;
+    const float t25 = (float)s.energy;
+    const float restored = 2.0f * (t25 - s.mu_sp * p_y_1);
+    const float t26 = 1.0f / hph;
+    const float vpar = p_pph * t26;
     // settle
-    const float t26 = fabs(vpar);
-    const float t27 = sqrt(fmax(restored, 0.0f));
-    const float change_3 = (restored < 0.0f || vpar * vpar < 0.01f * s.energy) ? 0.0f :
-        ((vpar < 0.0f) ? t26 - t27 : t27 - t26);
-    const float t28 = hph * change_3;
-    s.z[3] = z_4 + (fg_double)t28;
+    const float t27 = fabs(vpar);
+    const float t28 = sqrt(fmax(restored, 0.0f));
+    const float change_3 = (restored < 0.0f || vpar * vpar < 0.01f * t25) ? 0.0f :
+        ((vpar < 0.0f) ? t27 - t28 : t28 - t27);
+    const float t29 = hph * change_3;
+    s.z[3] = z_4 + (fg_double)t29;
     const float torfluxb = (float)f.torflux;
     // explicit_boozer_rates
-    const float t29 = t25 * (p_pph + t28);
-    const float t30 = 1.0f / (2.0f * sqrt(p_r));
-    const float t31 = tinv_bmod_2 * t30;
+    const float t30 = t26 * (p_pph + t29);
+    const float t31 = 1.0f / (2.0f * sqrt(p_r));
+    const float t32 = tinv_bmod_2 * t31;
     const float tbth_inv_bmod_2 = p_b_1 * tinv_bmod_2;
-    const float t32 = t25 * (p_da_1_1 + t29 * ((p_db_1_2 - p_dy_1_1 * hph) * t31));
-    const float t33 = 1.0f / (torfluxb + (t29 *
-        (t31 * (p_db_1_1 - p_dy_1_1 * tbth_inv_bmod_2)) - tbth_inv_bmod_2 * t32));
-    const float t34 = t29 * t29;
-    const float t35 = tinv_bmod_2 * (p_dy_3_1 * hph);
-    const float t36 = t25 * (tbth_inv_bmod_2 * t35) - tinv_bmod_2 *
+    const float t33 = t26 * (p_da_1_1 + t30 * ((p_db_1_2 - p_dy_1_1 * hph) * t32));
+    const float t34 = 1.0f / (torfluxb + (t30 *
+        (t32 * (p_db_1_1 - p_dy_1_1 * tbth_inv_bmod_2)) - tbth_inv_bmod_2 * t33));
+    const float t35 = t30 * t30;
+    const float t36 = tinv_bmod_2 * (p_dy_3_1 * hph);
+    const float t37 = t26 * (tbth_inv_bmod_2 * t36) - tinv_bmod_2 *
         (p_dy_3_1 * tbth_inv_bmod_2);
     const float tbmod_p_mu_2 = s.mu_sp * p_dy_3_1;
-    const float t37 = t34 * (t25 * t35);
-    const float t38 = t33 * (s.mu_sp * p_dy_2_1 + t34 *
-        (t25 * (tinv_bmod_2 * (p_dy_2_1 * hph))) + t25 *
-        (t34 * t36 - tbth_inv_bmod_2 * (tbmod_p_mu_2 + t37)));
-    s.rates[0] = -t38;
-    const float s_rates_2 = t33 * (t30 * (s.mu_sp * p_dy_1_1) - t29 * t32);
+    const float t38 = t35 * (t26 * t36);
+    const float t39 = t34 * (s.mu_sp * p_dy_2_1 + t35 *
+        (t26 * (tinv_bmod_2 * (p_dy_2_1 * hph))) + t26 *
+        (t35 * t37 - tbth_inv_bmod_2 * (tbmod_p_mu_2 + t38)));
+    s.rates[0] = -t39;
+    const float s_rates_2 = t34 * (t31 * (s.mu_sp * p_dy_1_1) - t30 * t33);
     s.rates[1] = s_rates_2;
-    s.rates[2] = t25 * (t29 - tbth_inv_bmod_2 * s_rates_2);
-    s.rates[3] = t36 * (t29 * s_rates_2) - t37 - tbmod_p_mu_2;
+    s.rates[2] = t26 * (t30 - tbth_inv_bmod_2 * s_rates_2);
+    s.rates[3] = t37 * (t30 * s_rates_2) - t38 - tbmod_p_mu_2;
     s.vpar = vpar + change_3;
     s.hph = hph;
     s.bmod = p_y_1;
@@ -527,39 +528,41 @@ FG_DEVICE void rk4_kick_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     // rk4_kick
     const float t3 = s.ro0 * s.ro0;
     const float t4 = change * (change + 2.0f * speed);
-    const float s_energy = s.energy + t3 * t4;
+    const fg_double s_energy = s.energy + (fg_double)(t3 * t4);
+    const float t5 = (float)s_energy;
     const fg_double s_mu = fmax(s.mu + (fg_double)(t3 *
         (t4 - change_par * (change_par + 1.4142135f * t1)) / s.bmod),
         FG_DP(0.0, 0.0f, 0.0f));
     const float s_mu_sp = (float)s_mu;
-    const float restored = 2.0f * (s_energy - s_mu_sp * bmod);
+    const float restored = 2.0f * (t5 - s_mu_sp * bmod);
     const fg_double t_5 = f.aphi_grid[1] * (s.z[0] - f.aphi_grid[0]);
     const int cell_3 = max(0, min(f.aphi_points - 2, (int)t_5));
     // evaluate_profiles
-    const int t5 = cell_3 * 6;
+    const int t6 = cell_3 * 6;
     const float x = (float)(t_5 - (fg_double)cell_3);
-    const float c_1 = (float)f.aphi[t5 + 1];
-    const float c_2 = (float)f.aphi[t5 + 2];
-    const float c_3 = (float)f.aphi[t5 + 3];
-    const float c_4 = (float)f.aphi[t5 + 4];
-    const float tc5_x = (float)f.aphi[t5 + 5] * x;
-    const fg_double t6 = s_z_4 - (f.aphi[t5] + (fg_double)(x *
+    const float c_1 = (float)f.aphi[t6 + 1];
+    const float c_2 = (float)f.aphi[t6 + 2];
+    const float c_3 = (float)f.aphi[t6 + 3];
+    const float c_4 = (float)f.aphi[t6 + 4];
+    const float tc5_x = (float)f.aphi[t6 + 5] * x;
+    const fg_double t7 = s_z_4 - (f.aphi[t6] + (fg_double)(x *
         (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x))))));
-    const float p_pph = (float)t6;
-    const float t7 = 1.0f / hph;
-    const float vpar = p_pph * t7;
+    const float p_pph = (float)t7;
+    const float t8 = 1.0f / hph;
+    const float vpar = p_pph * t8;
     // settle
-    const float t8 = fabs(vpar);
-    const float t9 = sqrt(fmax(restored, 0.0f));
-    const float change_4 = (restored < 0.0f || vpar * vpar < 0.01f * s_energy) ? 0.0f :
-        ((vpar < 0.0f) ? t8 - t9 : t9 - t8);
-    const float t10 = hph * change_4;
-    s.z[3] = s_z_4 + (fg_double)t10;
+    const float t9 = fabs(vpar);
+    const float t10 = sqrt(fmax(restored, 0.0f));
+    const float change_4 = (restored < 0.0f || vpar * vpar < 0.01f * t5) ? 0.0f :
+        ((vpar < 0.0f) ? t9 - t10 : t10 - t9);
+    const float t11 = hph * change_4;
+    s.z[3] = s_z_4 + (fg_double)t11;
     s.mu = s_mu;
+    s.energy = s_energy;
     // explicit_boozer_rates
-    const float t11 = t7 * (p_pph + t10);
-    const float t12 = 1.0f / (2.0f * root);
-    const float t13 = tinv_bmod * t12;
+    const float t12 = t8 * (p_pph + t11);
+    const float t13 = 1.0f / (2.0f * root);
+    const float t14 = tinv_bmod * t13;
     // evaluate_profiles
     const float slope_2 = (float)f.bcov_grid[1];
     const float c_1_2b = (float)f.bcov[t2 + 2];
@@ -571,39 +574,37 @@ FG_DEVICE void rk4_kick_boozer(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const float p_b_1 = (float)(f.bcov[t2] + (fg_double)(x_4 *
         (c_1_2b + x_4 * (c_2_2b + x_4 * (c_3_2b + x_4 * (c_4_2b + tc5_x_2))))));
     const float tbth_inv_bmod = p_b_1 * tinv_bmod;
-    const float t14 = slope_2 * (c_1_2b + x_4 *
+    const float t15 = slope_2 * (c_1_2b + x_4 *
         (2.0f * c_2_2b + x_4 * (3.0f * c_3_2b + x_4 * (4.0f * c_4_2b + 5.0f * tc5_x_2)))) -
         p_dy_1_1 * tbth_inv_bmod;
     const float p_da_1_1 = (float)f.aphi_grid[1] *
         (c_1 + x * (2.0f * c_2 + x * (3.0f * c_3 + x * (4.0f * c_4 + 5.0f * tc5_x))));
     // explicit_boozer_rates
-    const float t15 = slope_2 * (c_1_2 + x_4 * (2.0f * c_2_2 + x_4 *
+    const float t16 = slope_2 * (c_1_2 + x_4 * (2.0f * c_2_2 + x_4 *
         (3.0f * c_3_2 + x_4 * (4.0f * c_4_2 + 5.0f * tc5_x_3)))) - p_dy_1_1 * hph;
-    const float t16 = t7 * (p_da_1_1 + t11 * (t15 * t13));
-    const float t17 = 1.0f / ((float)f.torflux +
-        (t11 * (t13 * t14) - tbth_inv_bmod * t16));
+    const float t17 = t8 * (p_da_1_1 + t12 * (t16 * t14));
+    const float t18 = 1.0f / ((float)f.torflux +
+        (t12 * (t14 * t15) - tbth_inv_bmod * t17));
     const float p_dy_2_1 = sums_1_3 * (float)f.inv_h_step[1];
-    const float t18 = t11 * t11;
+    const float t19 = t12 * t12;
     const float p_dy_3_1 = sums_1_4 * (float)f.inv_h_step[2];
-    const float t19 = tinv_bmod * (p_dy_3_1 * hph);
-    const float t20 = t7 * (tbth_inv_bmod * t19) - tinv_bmod *
+    const float t20 = tinv_bmod * (p_dy_3_1 * hph);
+    const float t21 = t8 * (tbth_inv_bmod * t20) - tinv_bmod *
         (p_dy_3_1 * tbth_inv_bmod);
     const float tbmod_p_mu = s_mu_sp * p_dy_3_1;
-    const float t21 = t18 * (t7 * t19);
-    const float t22 = t17 * (s_mu_sp * p_dy_2_1 + t18 *
-        (t7 * (tinv_bmod * (p_dy_2_1 * hph))) + t7 *
-        (t18 * t20 - tbth_inv_bmod * (tbmod_p_mu + t21)));
-    s.rates[0] = -t22;
-    const float s_rates_2 = t17 * (t12 * (s_mu_sp * p_dy_1_1) - t11 * t16);
+    const float t22 = t19 * (t8 * t20);
+    const float t23 = t18 * (s_mu_sp * p_dy_2_1 + t19 *
+        (t8 * (tinv_bmod * (p_dy_2_1 * hph))) + t8 *
+        (t19 * t21 - tbth_inv_bmod * (tbmod_p_mu + t22)));
+    s.rates[0] = -t23;
+    const float s_rates_2 = t18 * (t13 * (s_mu_sp * p_dy_1_1) - t12 * t17);
     s.rates[1] = s_rates_2;
-    s.rates[2] = t7 * (t11 - tbth_inv_bmod * s_rates_2);
-    s.rates[3] = t20 * (t11 * s_rates_2) - t21 - tbmod_p_mu;
+    s.rates[2] = t8 * (t12 - tbth_inv_bmod * s_rates_2);
+    s.rates[3] = t21 * (t12 * s_rates_2) - t22 - tbmod_p_mu;
     s.vpar = vpar + change_4;
     s.hph = hph;
     s.bmod = bmod;
     s.radius = p_r;
-    // rk4_kick
-    s.energy = s_energy;
     s.mu_sp = s_mu_sp;
     good = fast && status == 0;
   }
@@ -777,7 +778,6 @@ FG_DEVICE void rk4_start_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_ma
     s.z[2] = m.z[2];
     s.z[3] = m.z[3];
     s.mu = m.mu;
-    const float torflux = (float)f.torflux;
     const fg_double t_5 = f.aphi_grid[1] * (m.z[0] - f.aphi_grid[0]);
     const int cell_3 = max(0, min(f.aphi_points - 2, (int)t_5));
     // evaluate_profiles
@@ -792,6 +792,7 @@ FG_DEVICE void rk4_start_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_ma
         (fg_double)(x * (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x))))));
     const float p_y_3 = f.mean[2] + sums_3_1;
     const float tinv_sqg = 1.0f / (f.mean[0] + sums_1_1);
+    const float torflux = (float)f.torflux;
     const float p_y_2 = f.mean[1] + sums_2_1;
     const float slope = (float)f.aphi_grid[1];
     const float tc2_two = 2.0f * c_2;
@@ -804,6 +805,9 @@ FG_DEVICE void rk4_start_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_ma
     const float hph = p_y_3 * t4;
     const float t5 = 1.0f / hph;
     const float vpar = (float)t2 * t5;
+    const float square = vpar * vpar;
+    const float s_mu_sp = (float)m.mu;
+    s.energy = (fg_double)(0.5f * square + s_mu_sp * bmod);
     const float h_1 = (float)f.inv_h_step[0];
     const float p_dy_1_2 = sums_2_2 * h_1;
     const float t6 = 1.0f / (2.0f * root);
@@ -819,12 +823,10 @@ FG_DEVICE void rk4_start_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_ma
     const float t11 = t5 * (p_da_1_1 + vpar * (t4 * (p_dy_1_3 * t6 - hph * t10)));
     const float t12 = 1.0f / (torflux + (vpar * (t4 * (p_dy_1_2 * t6 - t7 * t10)) - t7
         * t11));
-    const float s_mu_sp = (float)m.mu;
     const float h_2 = (float)f.inv_h_step[1];
     const float p_dy_2_3 = sums_3_3 * h_2;
     const float t13 = t9 * (p_dy_2_3 * torflux -
         (sums_2_3 * h_2 * p_da_1_1 + sums_1_3 * h_2 * t3));
-    const float square = vpar * vpar;
     // evaluate_field
     const float h_3 = (float)f.inv_h_step[2];
     const float p_dy_3_2 = sums_2_4 * h_3;
@@ -848,7 +850,6 @@ FG_DEVICE void rk4_start_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_ma
     s.hph = hph;
     s.bmod = bmod;
     s.radius = p_r;
-    s.energy = 0.5f * square + s_mu_sp * bmod;
     // rk4_start
     s.mu_sp = s_mu_sp;
     s.dt_sp = (float)m.dt;
@@ -1099,42 +1100,43 @@ FG_DEVICE void rk4_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_t 
     const float bmod = sqrt(t33);
     const float t34 = 1.0f / bmod;
     const float hph = p_y_3 * t34;
-    const float restored = 2.0f * (s.energy - s.mu_sp * bmod);
-    const float t35 = 1.0f / hph;
-    const float vpar = p_pph * t35;
+    const float t35 = (float)s.energy;
+    const float restored = 2.0f * (t35 - s.mu_sp * bmod);
+    const float t36 = 1.0f / hph;
+    const float vpar = p_pph * t36;
     // settle
-    const float t36 = fabs(vpar);
-    const float t37 = sqrt(fmax(restored, 0.0f));
-    const float change_2 = (restored < 0.0f || vpar * vpar < 0.01f * s.energy) ? 0.0f :
-        ((vpar < 0.0f) ? t36 - t37 : t37 - t36);
-    const float t38 = hph * change_2;
-    s.z[3] = z_4 + (fg_double)t38;
+    const float t37 = fabs(vpar);
+    const float t38 = sqrt(fmax(restored, 0.0f));
+    const float change_2 = (restored < 0.0f || vpar * vpar < 0.01f * t35) ? 0.0f :
+        ((vpar < 0.0f) ? t37 - t38 : t38 - t37);
+    const float t39 = hph * change_2;
+    s.z[3] = z_4 + (fg_double)t39;
     // explicit_flux_rates
-    const float t39 = t35 * (p_pph + t38);
-    const float t40 = 1.0f / (2.0f * sqrt(p_r));
-    const float t41 = p_y_2 * t34;
-    const float t42 = tinv_sqg_2 * (1.0f / (2.0f * bmod));
-    const float t43 = (t40 * (torfluxb * p_dy_1_3 -
-        (p_dy_1_2 * p_da_1_1 + p_dy_1_1 * t33)) - p_y_2 * p_da_2_1) * t42;
-    const float t44 = t35 * (p_da_1_1 + t39 * (t34 * (p_dy_1_3 * t40 - hph * t43)));
-    const float t45 = 1.0f / (torfluxb + (t39 * (t34 * (p_dy_1_2 * t40 - t41 * t43)) -
-        t41 * t44));
-    const float t46 = t42 * (torfluxb * p_dy_2_3 -
+    const float t40 = t36 * (p_pph + t39);
+    const float t41 = 1.0f / (2.0f * sqrt(p_r));
+    const float t42 = p_y_2 * t34;
+    const float t43 = tinv_sqg_2 * (1.0f / (2.0f * bmod));
+    const float t44 = (t41 * (torfluxb * p_dy_1_3 -
+        (p_dy_1_2 * p_da_1_1 + p_dy_1_1 * t33)) - p_y_2 * p_da_2_1) * t43;
+    const float t45 = t36 * (p_da_1_1 + t40 * (t34 * (p_dy_1_3 * t41 - hph * t44)));
+    const float t46 = 1.0f / (torfluxb + (t40 * (t34 * (p_dy_1_2 * t41 - t42 * t44)) -
+        t42 * t45));
+    const float t47 = t43 * (torfluxb * p_dy_2_3 -
         (p_dy_2_2 * p_da_1_1 + p_dy_2_1 * t33));
-    const float t47 = t39 * t39;
-    const float t48 = t42 * (torfluxb * p_dy_3_3 -
+    const float t48 = t40 * t40;
+    const float t49 = t43 * (torfluxb * p_dy_3_3 -
         (p_dy_3_2 * p_da_1_1 + p_dy_3_1 * t33));
-    const float t49 = t34 * (p_dy_3_3 - hph * t48);
-    const float t50 = t34 * (p_dy_3_2 - t41 * t48) - t35 * (t41 * t49);
-    const float t51 = s.mu_sp * t48;
-    const float t52 = t47 * (t35 * t49);
-    const float t53 = s.mu_sp * t46 - t47 * (t35 * (t34 * (p_dy_2_3 - hph * t46))) +
-        t35 * (t47 * t50 - t41 * (t51 - t52));
-    s.rates[0] = -t45 * t53;
-    const float s_rates_2 = t45 * (s.mu_sp * t43 - t39 * t44);
+    const float t50 = t34 * (p_dy_3_3 - hph * t49);
+    const float t51 = t34 * (p_dy_3_2 - t42 * t49) - t36 * (t42 * t50);
+    const float t52 = s.mu_sp * t49;
+    const float t53 = t48 * (t36 * t50);
+    const float t54 = s.mu_sp * t47 - t48 * (t36 * (t34 * (p_dy_2_3 - hph * t47))) +
+        t36 * (t48 * t51 - t42 * (t52 - t53));
+    s.rates[0] = -t46 * t54;
+    const float s_rates_2 = t46 * (s.mu_sp * t44 - t40 * t45);
     s.rates[1] = s_rates_2;
-    s.rates[2] = t35 * (t39 - t41 * s_rates_2);
-    s.rates[3] = t52 + t50 * (t39 * s_rates_2) - t51;
+    s.rates[2] = t36 * (t40 - t42 * s_rates_2);
+    s.rates[3] = t53 + t51 * (t40 * s_rates_2) - t52;
     s.vpar = vpar + change_2;
     s.hph = hph;
     s.bmod = bmod;
@@ -1258,70 +1260,70 @@ FG_DEVICE void rk4_kick_flux(const FG_LOCAL gc_field_t &f, const FG_LOCAL collis
     // rk4_kick
     const float t5 = s.ro0 * s.ro0;
     const float t6 = change * (change + 2.0f * speed);
-    const float s_energy = s.energy + t5 * t6;
+    const fg_double s_energy = s.energy + (fg_double)(t5 * t6);
+    const float t7 = (float)s_energy;
     const fg_double s_mu = fmax(s.mu + (fg_double)(t5 *
         (t6 - change_par * (change_par + 1.4142135f * t1)) / s.bmod),
         FG_DP(0.0, 0.0f, 0.0f));
     const float s_mu_sp = (float)s_mu;
-    const float restored = 2.0f * (s_energy - s_mu_sp * bmod);
-    const fg_double t7 = s_z_4 - (f.aphi[t2] + (fg_double)(x *
+    const float restored = 2.0f * (t7 - s_mu_sp * bmod);
+    const fg_double t8 = s_z_4 - (f.aphi[t2] + (fg_double)(x *
         (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x))))));
-    const float p_pph = (float)t7;
-    const float t8 = 1.0f / hph;
-    const float vpar = p_pph * t8;
+    const float p_pph = (float)t8;
+    const float t9 = 1.0f / hph;
+    const float vpar = p_pph * t9;
     // settle
-    const float t9 = fabs(vpar);
-    const float t10 = sqrt(fmax(restored, 0.0f));
-    const float change_3 = (restored < 0.0f || vpar * vpar < 0.01f * s_energy) ? 0.0f :
-        ((vpar < 0.0f) ? t9 - t10 : t10 - t9);
-    const float t11 = hph * change_3;
-    s.z[3] = s_z_4 + (fg_double)t11;
+    const float t10 = fabs(vpar);
+    const float t11 = sqrt(fmax(restored, 0.0f));
+    const float change_3 = (restored < 0.0f || vpar * vpar < 0.01f * t7) ? 0.0f :
+        ((vpar < 0.0f) ? t10 - t11 : t11 - t10);
+    const float t12 = hph * change_3;
+    s.z[3] = s_z_4 + (fg_double)t12;
     s.mu = s_mu;
-    const float t12 = t8 * (p_pph + t11);
+    s.energy = s_energy;
+    const float t13 = t9 * (p_pph + t12);
     const float h_1 = (float)f.inv_h_step[0];
     const float p_dy_1_2 = sums_2_2 * h_1;
-    const float t13 = 1.0f / (2.0f * root);
-    const float t14 = p_y_2 * t4;
+    const float t14 = 1.0f / (2.0f * root);
+    const float t15 = p_y_2 * t4;
     const float p_dy_1_3 = sums_3_2 * h_1;
     // explicit_flux_rates
-    const float t15 = t13 * (p_dy_1_3 * torflux -
+    const float t16 = t14 * (p_dy_1_3 * torflux -
         (p_dy_1_2 * p_da_1_1 + sums_1_2 * h_1 * t3)) - p_y_2 *
         ((tc2_two + x * (6.0f * c_3 + x * (12.0f * c_4 + 20.0f * tc5_x))) *
         (slope * slope));
-    const float t16 = tinv_sqg * (1.0f / (2.0f * bmod));
-    const float t17 = t15 * t16;
-    const float t18 = t8 * (p_da_1_1 + t12 * (t4 * (p_dy_1_3 * t13 - hph * t17)));
-    const float t19 = 1.0f / (torflux + (t12 * (t4 * (p_dy_1_2 * t13 - t14 * t17)) -
-        t14 * t18));
+    const float t17 = tinv_sqg * (1.0f / (2.0f * bmod));
+    const float t18 = t16 * t17;
+    const float t19 = t9 * (p_da_1_1 + t13 * (t4 * (p_dy_1_3 * t14 - hph * t18)));
+    const float t20 = 1.0f / (torflux + (t13 * (t4 * (p_dy_1_2 * t14 - t15 * t18)) -
+        t15 * t19));
     const float h_2 = (float)f.inv_h_step[1];
     const float p_dy_2_3 = sums_3_3 * h_2;
-    const float t20 = t16 * (p_dy_2_3 * torflux -
+    const float t21 = t17 * (p_dy_2_3 * torflux -
         (sums_2_3 * h_2 * p_da_1_1 + sums_1_3 * h_2 * t3));
-    const float t21 = t12 * t12;
+    const float t22 = t13 * t13;
     // evaluate_field
     const float h_3 = (float)f.inv_h_step[2];
     const float p_dy_3_2 = sums_2_4 * h_3;
     const float p_dy_3_3 = sums_3_4 * h_3;
     // explicit_flux_rates
-    const float t22 = t16 * (p_dy_3_3 * torflux -
+    const float t23 = t17 * (p_dy_3_3 * torflux -
         (p_dy_3_2 * p_da_1_1 + sums_1_4 * h_3 * t3));
-    const float t23 = t4 * (p_dy_3_3 - hph * t22);
-    const float t24 = t4 * (p_dy_3_2 - t14 * t22) - t8 * (t14 * t23);
-    const float t25 = s_mu_sp * t22;
-    const float t26 = t21 * (t8 * t23);
-    const float t27 = s_mu_sp * t20 - t21 * (t8 * (t4 * (p_dy_2_3 - hph * t20))) + t8 *
-        (t21 * t24 - t14 * (t25 - t26));
-    s.rates[0] = -t19 * t27;
-    const float s_rates_2 = t19 * (s_mu_sp * t17 - t12 * t18);
+    const float t24 = t4 * (p_dy_3_3 - hph * t23);
+    const float t25 = t4 * (p_dy_3_2 - t15 * t23) - t9 * (t15 * t24);
+    const float t26 = s_mu_sp * t23;
+    const float t27 = t22 * (t9 * t24);
+    const float t28 = s_mu_sp * t21 - t22 * (t9 * (t4 * (p_dy_2_3 - hph * t21))) + t9 *
+        (t22 * t25 - t15 * (t26 - t27));
+    s.rates[0] = -t20 * t28;
+    const float s_rates_2 = t20 * (s_mu_sp * t18 - t13 * t19);
     s.rates[1] = s_rates_2;
-    s.rates[2] = t8 * (t12 - t14 * s_rates_2);
-    s.rates[3] = t26 + t24 * (t12 * s_rates_2) - t25;
+    s.rates[2] = t9 * (t13 - t15 * s_rates_2);
+    s.rates[3] = t27 + t25 * (t13 * s_rates_2) - t26;
     s.vpar = vpar + change_3;
     s.hph = hph;
     s.bmod = bmod;
     s.radius = p_r;
-    // rk4_kick
-    s.energy = s_energy;
     s.mu_sp = s_mu_sp;
     good = fast && status == 0;
   }
@@ -1490,6 +1492,10 @@ FG_DEVICE void rk4_start_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_m
     s.z[2] = m.z[2];
     s.z[3] = m.z[3];
     s.mu = m.mu;
+    const float vpar = (float)m.z[3];
+    const float s_mu_sp = (float)m.mu;
+    const float v_5 = f.mean[4] + sums_5_1;
+    s.energy = (fg_double)(0.5f * (vpar * vpar) + s_mu_sp * v_5);
     const float v_4 = f.mean[3] + sums_4_1;
     const float h_1 = (float)f.inv_h_step[0];
     // add_profiles
@@ -1499,7 +1505,6 @@ FG_DEVICE void rk4_start_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_m
         (float)(f.profiles[at_1 + 3] - first);
     const float t2 = h_1 * (t1 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
         w_2_1[5] * (float)(f.profiles[at_1 + 5] - first));
-    const float vpar = (float)m.z[3];
     const float t3 = sums_1_2 * h_1 + t2 + sums_3_2 * h_1 * vpar;
     const float v_3 = f.mean[2] + sums_3_1;
     const int t4 = f.node_count[0] + at_1;
@@ -1511,7 +1516,6 @@ FG_DEVICE void rk4_start_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_m
         w_2_1[5] * (float)(f.profiles[t4 + 5] - firstb));
     const float t7 = sums_2_2 * h_1 + t6 + sums_4_2 * h_1 * vpar;
     const float t8 = 1.0f / (v_4 * t3 - v_3 * t7);
-    const float s_mu_sp = (float)m.mu;
     // evaluate_field
     const float h_3 = (float)f.inv_h_step[2];
     const float dv_3_5 = sums_5_4 * h_3;
@@ -1527,10 +1531,8 @@ FG_DEVICE void rk4_start_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL gc_m
     s.rates[3] = -(dv_1_5 * t9 - dv_2_5 * t7 + dv_3_5 * t3) * (s_mu_sp * t8);
     s.vpar = vpar;
     s.hph = 1.0f;
-    const float v_5 = f.mean[4] + sums_5_1;
     s.bmod = v_5;
     s.radius = (float)m.z[0];
-    s.energy = 0.5f * (vpar * vpar) + s_mu_sp * v_5;
     // rk4_start
     s.mu_sp = s_mu_sp;
     s.dt_sp = (float)m.dt;
@@ -1746,22 +1748,23 @@ FG_DEVICE void rk4_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_t
     s.z[1] = z_2;
     s.z[2] = z_3;
     // settle
-    const float restored = 2.0f * (s.energy - s.mu_sp * p_y_7);
-    const float t18 = fabs(p_pph);
-    const float t19 = sqrt(fmax(restored, 0.0f));
-    const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * s.energy) ? 0.0f :
-        ((p_pph < 0.0f) ? t18 - t19 : t19 - t18);
+    const float t18 = (float)s.energy;
+    const float restored = 2.0f * (t18 - s.mu_sp * p_y_7);
+    const float t19 = fabs(p_pph);
+    const float t20 = sqrt(fmax(restored, 0.0f));
+    const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * t18) ? 0.0f :
+        ((p_pph < 0.0f) ? t19 - t20 : t20 - t19);
     s.z[3] = z_4 + (fg_double)change;
     const float vpar = p_pph + change;
     // explicit_covariant_rates
-    const float t20 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
-    const float t21 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
-    const float t22 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
-    const float t23 = 1.0f / (p_y_4 * t20 + p_y_5 * t21 + p_y_6 * t22);
-    s.rates[0] = t23 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t20);
-    s.rates[1] = t23 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t21);
-    s.rates[2] = t23 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t22);
-    s.rates[3] = -(p_dy_1_7 * t20 + p_dy_2_7 * t21 + p_dy_3_7 * t22) * (s.mu_sp * t23);
+    const float t21 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
+    const float t22 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
+    const float t23 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
+    const float t24 = 1.0f / (p_y_4 * t21 + p_y_5 * t22 + p_y_6 * t23);
+    s.rates[0] = t24 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t21);
+    s.rates[1] = t24 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t22);
+    s.rates[2] = t24 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t23);
+    s.rates[3] = -(p_dy_1_7 * t21 + p_dy_2_7 * t22 + p_dy_3_7 * t23) * (s.mu_sp * t24);
     s.vpar = vpar;
     // rk4_step
     s.hph = 1.0f;
@@ -1859,61 +1862,61 @@ FG_DEVICE void rk4_kick_meiss(const FG_LOCAL gc_field_t &f, const FG_LOCAL colli
         (change_par * (1.4142135f * s.ro0)));
     const float t2 = s.ro0 * s.ro0;
     const float t3 = change * (change + 2.0f * speed);
-    const float s_energy = s.energy + t2 * t3;
+    const fg_double s_energy = s.energy + (fg_double)(t2 * t3);
+    const float t4 = (float)s_energy;
     const fg_double s_mu = fmax(s.mu + (fg_double)(t2 *
         (t3 - change_par * (change_par + 1.4142135f * t1)) / s.bmod),
         FG_DP(0.0, 0.0f, 0.0f));
     const float s_mu_sp = (float)s_mu;
     const float v_5 = f.mean[4] + sums_5_1;
-    const float restored = 2.0f * (s_energy - s_mu_sp * v_5);
+    const float restored = 2.0f * (t4 - s_mu_sp * v_5);
     const float vpar = (float)s_z_4;
     // settle
-    const float t4 = fabs(vpar);
-    const float t5 = sqrt(fmax(restored, 0.0f));
-    const float change_7 = (restored < 0.0f || vpar * vpar < 0.01f * s_energy) ? 0.0f :
-        ((vpar < 0.0f) ? t4 - t5 : t5 - t4);
+    const float t5 = fabs(vpar);
+    const float t6 = sqrt(fmax(restored, 0.0f));
+    const float change_7 = (restored < 0.0f || vpar * vpar < 0.01f * t4) ? 0.0f :
+        ((vpar < 0.0f) ? t5 - t6 : t6 - t5);
     s.z[3] = s_z_4 + (fg_double)change_7;
     s.mu = s_mu;
+    s.energy = s_energy;
     const float v_4 = f.mean[3] + sums_4_1;
     const float h_1 = (float)f.inv_h_step[0];
     // add_profiles
     const fg_double first = f.profiles[at_1];
-    const float t6 = w_2_1[1] * (float)(f.profiles[at_1 + 1] - first) + w_2_1[2] *
+    const float t7 = w_2_1[1] * (float)(f.profiles[at_1 + 1] - first) + w_2_1[2] *
         (float)(f.profiles[at_1 + 2] - first) + w_2_1[3] *
         (float)(f.profiles[at_1 + 3] - first);
-    const float t7 = h_1 * (t6 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
+    const float t8 = h_1 * (t7 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
         w_2_1[5] * (float)(f.profiles[at_1 + 5] - first));
     const float vparb = vpar + change_7;
-    const float t8 = sums_1_2 * h_1 + t7 + sums_3_2 * h_1 * vparb;
+    const float t9 = sums_1_2 * h_1 + t8 + sums_3_2 * h_1 * vparb;
     const float v_3 = f.mean[2] + sums_3_1;
-    const int t9 = f.node_count[0] + at_1;
-    const fg_double firstb = f.profiles[t9];
-    const float t10 = w_2_1[1] * (float)(f.profiles[t9 + 1] - firstb) + w_2_1[2] *
-        (float)(f.profiles[t9 + 2] - firstb) + w_2_1[3] *
-        (float)(f.profiles[t9 + 3] - firstb);
-    const float t11 = h_1 * (t10 + w_2_1[4] * (float)(f.profiles[t9 + 4] - firstb) +
-        w_2_1[5] * (float)(f.profiles[t9 + 5] - firstb));
-    const float t12 = sums_2_2 * h_1 + t11 + sums_4_2 * h_1 * vparb;
-    const float t13 = 1.0f / (v_4 * t8 - v_3 * t12);
+    const int t10 = f.node_count[0] + at_1;
+    const fg_double firstb = f.profiles[t10];
+    const float t11 = w_2_1[1] * (float)(f.profiles[t10 + 1] - firstb) + w_2_1[2] *
+        (float)(f.profiles[t10 + 2] - firstb) + w_2_1[3] *
+        (float)(f.profiles[t10 + 3] - firstb);
+    const float t12 = h_1 * (t11 + w_2_1[4] * (float)(f.profiles[t10 + 4] - firstb) +
+        w_2_1[5] * (float)(f.profiles[t10 + 5] - firstb));
+    const float t13 = sums_2_2 * h_1 + t12 + sums_4_2 * h_1 * vparb;
+    const float t14 = 1.0f / (v_4 * t9 - v_3 * t13);
     // evaluate_field
     const float h_3 = (float)f.inv_h_step[2];
     const float dv_3_5 = sums_5_4 * h_3;
     const float h_2 = (float)f.inv_h_step[1];
     const float dv_2_5 = sums_5_3 * h_2;
-    const float t14 = sums_2_3 * h_2 - sums_1_4 * h_3 + vparb *
+    const float t15 = sums_2_3 * h_2 - sums_1_4 * h_3 + vparb *
         (sums_4_3 * h_2 - sums_3_4 * h_3);
-    s.rates[0] = t13 * (s_mu_sp * (v_3 * dv_3_5 - v_4 * dv_2_5) + vparb * t14);
+    s.rates[0] = t14 * (s_mu_sp * (v_3 * dv_3_5 - v_4 * dv_2_5) + vparb * t15);
     const float dv_1_5 = sums_5_2 * h_1;
     // explicit_covariant_rates
-    s.rates[1] = t13 * (s_mu_sp * (v_4 * dv_1_5) - vparb * t12);
-    s.rates[2] = t13 * (vparb * t8 - s_mu_sp * (v_3 * dv_1_5));
-    s.rates[3] = -(dv_1_5 * t14 - dv_2_5 * t12 + dv_3_5 * t8) * (s_mu_sp * t13);
+    s.rates[1] = t14 * (s_mu_sp * (v_4 * dv_1_5) - vparb * t13);
+    s.rates[2] = t14 * (vparb * t9 - s_mu_sp * (v_3 * dv_1_5));
+    s.rates[3] = -(dv_1_5 * t15 - dv_2_5 * t13 + dv_3_5 * t9) * (s_mu_sp * t14);
     s.vpar = vparb;
     s.hph = 1.0f;
     s.bmod = v_5;
     s.radius = (float)s.z[0];
-    // rk4_kick
-    s.energy = s_energy;
     s.mu_sp = s_mu_sp;
     good = fast && status == 0;
   }
@@ -2081,9 +2084,12 @@ FG_DEVICE void rk4_start_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     s.z[2] = m.z[2];
     s.z[3] = m.z[3];
     s.mu = m.mu;
+    const float vpar = (float)m.z[3];
+    const float s_mu_sp = (float)m.mu;
+    const float v_4 = f.mean[3] + sums_4_1;
+    s.energy = (fg_double)(0.5f * (vpar * vpar) + s_mu_sp * v_4);
     const float v_3 = f.mean[2] + sums_3_1;
     const float h_1 = (float)f.inv_h_step[0];
-    const float vpar = (float)m.z[3];
     const float t1 = 2.0f * ((float)m.z[0] * (float)f.potential_slope) + sums_2_2 * h_1
         * vpar;
     const float v_2 = f.mean[1] + sums_2_1;
@@ -2096,7 +2102,6 @@ FG_DEVICE void rk4_start_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
         w_2_1[5] * (float)(f.profiles[at_1 + 5] - first));
     const float t4 = sums_1_2 * h_1 + t3 + sums_3_2 * h_1 * vpar;
     const float t5 = 1.0f / (v_3 * t1 - v_2 * t4);
-    const float s_mu_sp = (float)m.mu;
     // evaluate_field
     const float h_3 = (float)f.inv_h_step[2];
     const float dv_3_4 = sums_4_4 * h_3;
@@ -2111,11 +2116,8 @@ FG_DEVICE void rk4_start_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     s.rates[3] = -(dv_1_4 * t6 - dv_2_4 * t4 + dv_3_4 * t1) * (s_mu_sp * t5);
     s.vpar = vpar;
     s.hph = 1.0f;
-    // evaluate_field
-    const float v_4 = f.mean[3] + sums_4_1;
     s.bmod = v_4;
     s.radius = f.mean[4] + sums_5_1;
-    s.energy = 0.5f * (vpar * vpar) + s_mu_sp * v_4;
     // rk4_start
     s.mu_sp = s_mu_sp;
     s.dt_sp = (float)m.dt;
@@ -2324,22 +2326,23 @@ FG_DEVICE void rk4_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_state_
     s.z[1] = z_2;
     s.z[2] = z_3;
     // settle
-    const float restored = 2.0f * (s.energy - s.mu_sp * p_y_7);
-    const float t16 = fabs(p_pph);
-    const float t17 = sqrt(fmax(restored, 0.0f));
-    const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * s.energy) ? 0.0f :
-        ((p_pph < 0.0f) ? t16 - t17 : t17 - t16);
+    const float t16 = (float)s.energy;
+    const float restored = 2.0f * (t16 - s.mu_sp * p_y_7);
+    const float t17 = fabs(p_pph);
+    const float t18 = sqrt(fmax(restored, 0.0f));
+    const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * t16) ? 0.0f :
+        ((p_pph < 0.0f) ? t17 - t18 : t18 - t17);
     s.z[3] = z_4 + (fg_double)change;
     const float vpar = p_pph + change;
     // explicit_covariant_rates
-    const float t18 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
-    const float t19 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
-    const float t20 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
-    const float t21 = 1.0f / (p_y_4 * t18 + p_y_5 * t19 + p_y_6 * t20);
-    s.rates[0] = t21 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t18);
-    s.rates[1] = t21 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t19);
-    s.rates[2] = t21 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t20);
-    s.rates[3] = -(p_dy_1_7 * t18 + p_dy_2_7 * t19 + p_dy_3_7 * t20) * (s.mu_sp * t21);
+    const float t19 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
+    const float t20 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
+    const float t21 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
+    const float t22 = 1.0f / (p_y_4 * t19 + p_y_5 * t20 + p_y_6 * t21);
+    s.rates[0] = t22 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t19);
+    s.rates[1] = t22 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t20);
+    s.rates[2] = t22 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t21);
+    s.rates[3] = -(p_dy_1_7 * t19 + p_dy_2_7 * t20 + p_dy_3_7 * t21) * (s.mu_sp * t22);
     s.vpar = vpar;
     // rk4_step
     s.hph = 1.0f;
@@ -2436,54 +2439,54 @@ FG_DEVICE void rk4_kick_albert(const FG_LOCAL gc_field_t &f, const FG_LOCAL
         (change_par * (1.4142135f * s.ro0)));
     const float t2 = s.ro0 * s.ro0;
     const float t3 = change * (change + 2.0f * speed);
-    const float s_energy = s.energy + t2 * t3;
+    const fg_double s_energy = s.energy + (fg_double)(t2 * t3);
+    const float t4 = (float)s_energy;
     const fg_double s_mu = fmax(s.mu + (fg_double)(t2 *
         (t3 - change_par * (change_par + 1.4142135f * t1)) / s.bmod),
         FG_DP(0.0, 0.0f, 0.0f));
     const float s_mu_sp = (float)s_mu;
     const float v_4 = f.mean[3] + sums_4_1;
-    const float restored = 2.0f * (s_energy - s_mu_sp * v_4);
+    const float restored = 2.0f * (t4 - s_mu_sp * v_4);
     const float vpar = (float)s_z_4;
     // settle
-    const float t4 = fabs(vpar);
-    const float t5 = sqrt(fmax(restored, 0.0f));
-    const float change_7 = (restored < 0.0f || vpar * vpar < 0.01f * s_energy) ? 0.0f :
-        ((vpar < 0.0f) ? t4 - t5 : t5 - t4);
+    const float t5 = fabs(vpar);
+    const float t6 = sqrt(fmax(restored, 0.0f));
+    const float change_7 = (restored < 0.0f || vpar * vpar < 0.01f * t4) ? 0.0f :
+        ((vpar < 0.0f) ? t5 - t6 : t6 - t5);
     s.z[3] = s_z_4 + (fg_double)change_7;
     s.mu = s_mu;
+    s.energy = s_energy;
     const float v_3 = f.mean[2] + sums_3_1;
     const float h_1 = (float)f.inv_h_step[0];
     const float vparb = vpar + change_7;
-    const float t6 = 2.0f * ((float)s.z[0] * (float)f.potential_slope) + sums_2_2 * h_1
+    const float t7 = 2.0f * ((float)s.z[0] * (float)f.potential_slope) + sums_2_2 * h_1
         * vparb;
     const float v_2 = f.mean[1] + sums_2_1;
     // add_profiles
     const fg_double first = f.profiles[at_1];
-    const float t7 = w_2_1[1] * (float)(f.profiles[at_1 + 1] - first) + w_2_1[2] *
+    const float t8 = w_2_1[1] * (float)(f.profiles[at_1 + 1] - first) + w_2_1[2] *
         (float)(f.profiles[at_1 + 2] - first) + w_2_1[3] *
         (float)(f.profiles[at_1 + 3] - first);
-    const float t8 = h_1 * (t7 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
+    const float t9 = h_1 * (t8 + w_2_1[4] * (float)(f.profiles[at_1 + 4] - first) +
         w_2_1[5] * (float)(f.profiles[at_1 + 5] - first));
-    const float t9 = sums_1_2 * h_1 + t8 + sums_3_2 * h_1 * vparb;
-    const float t10 = 1.0f / (v_3 * t6 - v_2 * t9);
+    const float t10 = sums_1_2 * h_1 + t9 + sums_3_2 * h_1 * vparb;
+    const float t11 = 1.0f / (v_3 * t7 - v_2 * t10);
     // evaluate_field
     const float h_3 = (float)f.inv_h_step[2];
     const float dv_3_4 = sums_4_4 * h_3;
     const float h_2 = (float)f.inv_h_step[1];
     const float dv_2_4 = sums_4_3 * h_2;
-    const float t11 = sums_1_3 * h_2 + vparb * (sums_3_3 * h_2 - sums_2_4 * h_3);
-    s.rates[0] = t10 * (s_mu_sp * (v_2 * dv_3_4 - v_3 * dv_2_4) + vparb * t11);
+    const float t12 = sums_1_3 * h_2 + vparb * (sums_3_3 * h_2 - sums_2_4 * h_3);
+    s.rates[0] = t11 * (s_mu_sp * (v_2 * dv_3_4 - v_3 * dv_2_4) + vparb * t12);
     const float dv_1_4 = sums_4_2 * h_1;
     // explicit_covariant_rates
-    s.rates[1] = t10 * (s_mu_sp * (v_3 * dv_1_4) - vparb * t9);
-    s.rates[2] = t10 * (vparb * t6 - s_mu_sp * (v_2 * dv_1_4));
-    s.rates[3] = -(dv_1_4 * t11 - dv_2_4 * t9 + dv_3_4 * t6) * (s_mu_sp * t10);
+    s.rates[1] = t11 * (s_mu_sp * (v_3 * dv_1_4) - vparb * t10);
+    s.rates[2] = t11 * (vparb * t7 - s_mu_sp * (v_2 * dv_1_4));
+    s.rates[3] = -(dv_1_4 * t12 - dv_2_4 * t10 + dv_3_4 * t7) * (s_mu_sp * t11);
     s.vpar = vparb;
     s.hph = 1.0f;
     s.bmod = v_4;
     s.radius = f.mean[4] + sums_5_1;
-    // rk4_kick
-    s.energy = s_energy;
     s.mu_sp = s_mu_sp;
     good = fast && status == 0;
   }
@@ -2658,11 +2661,14 @@ FG_DEVICE void rk4_start_reference(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     s.z[2] = m.z[2];
     s.z[3] = m.z[3];
     s.mu = m.mu;
+    const float vpar = (float)m.z[3];
+    const float s_mu_sp = (float)m.mu;
+    const float v_7 = f.mean[6] + sums_7_1;
+    s.energy = (fg_double)(0.5f * (vpar * vpar) + s_mu_sp * v_7);
     // evaluate_field
     const float v_4 = f.mean[3] + sums_4_1;
     const float h_2 = (float)f.inv_h_step[1];
     const float h_3 = (float)f.inv_h_step[2];
-    const float vpar = (float)m.z[3];
     const float t1 = sums_3_3 * h_2 - sums_2_4 * h_3 + vpar *
         (sums_6_3 * h_2 - sums_5_4 * h_3);
     const float v_5 = f.mean[4] + sums_5_1;
@@ -2688,7 +2694,6 @@ FG_DEVICE void rk4_start_reference(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     const float t9 = sums_2_2 * h_1 + t8 - sums_1_3 * h_2 + vpar *
         (sums_5_2 * h_1 - sums_4_3 * h_2);
     const float t10 = 1.0f / (v_4 * t1 + v_5 * t5 + v_6 * t9);
-    const float s_mu_sp = (float)m.mu;
     const float dv_3_7 = sums_7_4 * h_3;
     const float dv_2_7 = sums_7_3 * h_2;
     s.rates[0] = t10 * (s_mu_sp * (v_5 * dv_3_7 - v_6 * dv_2_7) + vpar * t1);
@@ -2699,10 +2704,8 @@ FG_DEVICE void rk4_start_reference(const FG_LOCAL gc_field_t &f, const FG_LOCAL
     s.rates[3] = -(dv_1_7 * t1 + dv_2_7 * t5 + dv_3_7 * t9) * (s_mu_sp * t10);
     s.vpar = vpar;
     s.hph = 1.0f;
-    const float v_7 = f.mean[6] + sums_7_1;
     s.bmod = v_7;
     s.radius = (float)m.z[0];
-    s.energy = 0.5f * (vpar * vpar) + s_mu_sp * v_7;
     // rk4_start
     s.mu_sp = s_mu_sp;
     s.dt_sp = (float)m.dt;
@@ -2929,22 +2932,23 @@ FG_DEVICE void rk4_step_reference(const FG_LOCAL gc_field_t &f, FG_LOCAL rk4_sta
     s.z[1] = z_2;
     s.z[2] = z_3;
     // settle
-    const float restored = 2.0f * (s.energy - s.mu_sp * p_y_7);
-    const float t20 = fabs(p_pph);
-    const float t21 = sqrt(fmax(restored, 0.0f));
-    const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * s.energy) ? 0.0f :
-        ((p_pph < 0.0f) ? t20 - t21 : t21 - t20);
+    const float t20 = (float)s.energy;
+    const float restored = 2.0f * (t20 - s.mu_sp * p_y_7);
+    const float t21 = fabs(p_pph);
+    const float t22 = sqrt(fmax(restored, 0.0f));
+    const float change = (restored < 0.0f || p_pph * p_pph < 0.01f * t20) ? 0.0f :
+        ((p_pph < 0.0f) ? t21 - t22 : t22 - t21);
     s.z[3] = z_4 + (fg_double)change;
     const float vpar = p_pph + change;
     // explicit_covariant_rates
-    const float t22 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
-    const float t23 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
-    const float t24 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
-    const float t25 = 1.0f / (p_y_4 * t22 + p_y_5 * t23 + p_y_6 * t24);
-    s.rates[0] = t25 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t22);
-    s.rates[1] = t25 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t23);
-    s.rates[2] = t25 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t24);
-    s.rates[3] = -(p_dy_1_7 * t22 + p_dy_2_7 * t23 + p_dy_3_7 * t24) * (s.mu_sp * t25);
+    const float t23 = p_dy_2_3 - p_dy_3_2 + vpar * (p_dy_2_6 - p_dy_3_5);
+    const float t24 = p_dy_3_1 - p_dy_1_3 + vpar * (p_dy_3_4 - p_dy_1_6);
+    const float t25 = p_dy_1_2 - p_dy_2_1 + vpar * (p_dy_1_5 - p_dy_2_4);
+    const float t26 = 1.0f / (p_y_4 * t23 + p_y_5 * t24 + p_y_6 * t25);
+    s.rates[0] = t26 * (s.mu_sp * (p_y_5 * p_dy_3_7 - p_y_6 * p_dy_2_7) + vpar * t23);
+    s.rates[1] = t26 * (s.mu_sp * (p_y_6 * p_dy_1_7 - p_y_4 * p_dy_3_7) + vpar * t24);
+    s.rates[2] = t26 * (s.mu_sp * (p_y_4 * p_dy_2_7 - p_y_5 * p_dy_1_7) + vpar * t25);
+    s.rates[3] = -(p_dy_1_7 * t23 + p_dy_2_7 * t24 + p_dy_3_7 * t25) * (s.mu_sp * t26);
     s.vpar = vpar;
     // rk4_step
     s.hph = 1.0f;
@@ -3047,65 +3051,65 @@ FG_DEVICE void rk4_kick_reference(const FG_LOCAL gc_field_t &f, const FG_LOCAL
         (change_par * (1.4142135f * s.ro0)));
     const float t2 = s.ro0 * s.ro0;
     const float t3 = change * (change + 2.0f * speed);
-    const float s_energy = s.energy + t2 * t3;
+    const fg_double s_energy = s.energy + (fg_double)(t2 * t3);
+    const float t4 = (float)s_energy;
     const fg_double s_mu = fmax(s.mu + (fg_double)(t2 *
         (t3 - change_par * (change_par + 1.4142135f * t1)) / s.bmod),
         FG_DP(0.0, 0.0f, 0.0f));
     const float s_mu_sp = (float)s_mu;
     const float v_7 = f.mean[6] + sums_7_1;
-    const float restored = 2.0f * (s_energy - s_mu_sp * v_7);
+    const float restored = 2.0f * (t4 - s_mu_sp * v_7);
     const float vpar = (float)s_z_4;
     // settle
-    const float t4 = fabs(vpar);
-    const float t5 = sqrt(fmax(restored, 0.0f));
-    const float change_7 = (restored < 0.0f || vpar * vpar < 0.01f * s_energy) ? 0.0f :
-        ((vpar < 0.0f) ? t4 - t5 : t5 - t4);
+    const float t5 = fabs(vpar);
+    const float t6 = sqrt(fmax(restored, 0.0f));
+    const float change_7 = (restored < 0.0f || vpar * vpar < 0.01f * t4) ? 0.0f :
+        ((vpar < 0.0f) ? t5 - t6 : t6 - t5);
     s.z[3] = s_z_4 + (fg_double)change_7;
     s.mu = s_mu;
+    s.energy = s_energy;
     // evaluate_field
     const float v_4 = f.mean[3] + sums_4_1;
     const float h_2 = (float)f.inv_h_step[1];
     const float h_3 = (float)f.inv_h_step[2];
     const float vparb = vpar + change_7;
-    const float t6 = sums_3_3 * h_2 - sums_2_4 * h_3 + vparb *
+    const float t7 = sums_3_3 * h_2 - sums_2_4 * h_3 + vparb *
         (sums_6_3 * h_2 - sums_5_4 * h_3);
     const float v_5 = f.mean[4] + sums_5_1;
     const float h_1 = (float)f.inv_h_step[0];
     // add_profiles
-    const int t7 = at_1 + 2 * f.node_count[0];
-    const fg_double first = f.profiles[t7];
-    const float t8 = w_2_1[1] * (float)(f.profiles[t7 + 1] - first) + w_2_1[2] *
-        (float)(f.profiles[t7 + 2] - first) + w_2_1[3] *
-        (float)(f.profiles[t7 + 3] - first);
-    const float t9 = h_1 * (t8 + w_2_1[4] * (float)(f.profiles[t7 + 4] - first) +
-        w_2_1[5] * (float)(f.profiles[t7 + 5] - first));
-    const float t10 = sums_1_4 * h_3 - (sums_3_2 * h_1 + t9) + vparb *
+    const int t8 = at_1 + 2 * f.node_count[0];
+    const fg_double first = f.profiles[t8];
+    const float t9 = w_2_1[1] * (float)(f.profiles[t8 + 1] - first) + w_2_1[2] *
+        (float)(f.profiles[t8 + 2] - first) + w_2_1[3] *
+        (float)(f.profiles[t8 + 3] - first);
+    const float t10 = h_1 * (t9 + w_2_1[4] * (float)(f.profiles[t8 + 4] - first) +
+        w_2_1[5] * (float)(f.profiles[t8 + 5] - first));
+    const float t11 = sums_1_4 * h_3 - (sums_3_2 * h_1 + t10) + vparb *
         (sums_4_4 * h_3 - sums_6_2 * h_1);
     const float v_6 = f.mean[5] + sums_6_1;
-    const int t11 = f.node_count[0] + at_1;
-    const fg_double firstb = f.profiles[t11];
-    const float t12 = w_2_1[1] * (float)(f.profiles[t11 + 1] - firstb) + w_2_1[2] *
-        (float)(f.profiles[t11 + 2] - firstb) + w_2_1[3] *
-        (float)(f.profiles[t11 + 3] - firstb);
-    const float t13 = h_1 * (t12 + w_2_1[4] * (float)(f.profiles[t11 + 4] - firstb) +
-        w_2_1[5] * (float)(f.profiles[t11 + 5] - firstb));
-    const float t14 = sums_2_2 * h_1 + t13 - sums_1_3 * h_2 + vparb *
+    const int t12 = f.node_count[0] + at_1;
+    const fg_double firstb = f.profiles[t12];
+    const float t13 = w_2_1[1] * (float)(f.profiles[t12 + 1] - firstb) + w_2_1[2] *
+        (float)(f.profiles[t12 + 2] - firstb) + w_2_1[3] *
+        (float)(f.profiles[t12 + 3] - firstb);
+    const float t14 = h_1 * (t13 + w_2_1[4] * (float)(f.profiles[t12 + 4] - firstb) +
+        w_2_1[5] * (float)(f.profiles[t12 + 5] - firstb));
+    const float t15 = sums_2_2 * h_1 + t14 - sums_1_3 * h_2 + vparb *
         (sums_5_2 * h_1 - sums_4_3 * h_2);
-    const float t15 = 1.0f / (v_4 * t6 + v_5 * t10 + v_6 * t14);
+    const float t16 = 1.0f / (v_4 * t7 + v_5 * t11 + v_6 * t15);
     const float dv_3_7 = sums_7_4 * h_3;
     const float dv_2_7 = sums_7_3 * h_2;
-    s.rates[0] = t15 * (s_mu_sp * (v_5 * dv_3_7 - v_6 * dv_2_7) + vparb * t6);
+    s.rates[0] = t16 * (s_mu_sp * (v_5 * dv_3_7 - v_6 * dv_2_7) + vparb * t7);
     const float dv_1_7 = sums_7_2 * h_1;
     // explicit_covariant_rates
-    s.rates[1] = t15 * (s_mu_sp * (v_6 * dv_1_7 - v_4 * dv_3_7) + vparb * t10);
-    s.rates[2] = t15 * (s_mu_sp * (v_4 * dv_2_7 - v_5 * dv_1_7) + vparb * t14);
-    s.rates[3] = -(dv_1_7 * t6 + dv_2_7 * t10 + dv_3_7 * t14) * (s_mu_sp * t15);
+    s.rates[1] = t16 * (s_mu_sp * (v_6 * dv_1_7 - v_4 * dv_3_7) + vparb * t11);
+    s.rates[2] = t16 * (s_mu_sp * (v_4 * dv_2_7 - v_5 * dv_1_7) + vparb * t15);
+    s.rates[3] = -(dv_1_7 * t7 + dv_2_7 * t11 + dv_3_7 * t15) * (s_mu_sp * t16);
     s.vpar = vparb;
     s.hph = 1.0f;
     s.bmod = v_7;
     s.radius = (float)s.z[0];
-    // rk4_kick
-    s.energy = s_energy;
     s.mu_sp = s_mu_sp;
     good = fast && status == 0;
   }

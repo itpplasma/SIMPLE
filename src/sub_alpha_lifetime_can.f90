@@ -513,23 +513,21 @@ contains
                 z(2) = z(2) + two_pi*anint((z_start(2) - z(2))/two_pi)
         end subroutine integrate_axis_segment
 
-        !> velo_can with the field of the edge outside of it. The splines grow without bound
-        !> there, and an orbit that leaves would follow them to the end of its step.
-        subroutine velo_can_context(tau,z,vz,context)
-            implicit none
-            class(*), intent(in) :: context
-            real(dp), intent(in) :: tau,z(:)
-            real(dp), intent(out) :: vz(:)
+    !> velo_can with the field of the edge outside of it. The splines grow without bound
+    !> there, and an orbit that leaves would follow them to the end of its step.
+    subroutine velo_can_context(tau, z, vz, context)
+        real(dp), intent(in) :: tau, z(:)
+        real(dp), intent(out) :: vz(:)
+        class(*), intent(in) :: context
+        real(dp) :: z_inside(5)
 
-            real(dp) :: z_inside(5)
-
-            select type(context)
-                type is(integer)
-            end select
-            z_inside = z
-            z_inside(1) = min(z(1), 1.0_dp)
-            call velo_can(tau, z_inside, vz)
-        end subroutine velo_can_context
+        select type (context)
+        type is (integer)
+        end select
+        z_inside = z
+        z_inside(1) = min(z(1), 1.0_dp)
+        call velo_can(tau, z_inside, vz)
+    end subroutine velo_can_context
 
         subroutine velo_axis_context(tau,z,vz,context)
             implicit none
