@@ -145,9 +145,7 @@ contains
                     call coords%evaluate_cart(u, x)
                     call coords%covariant_basis(u, e)
                     call source%field_jacobian(x, b, db)
-                    call guiding_centre_quantities(e, b, db, q)
-                    q(GC_HCTR:GC_HCTR + 2) = q(GC_SQRTG)*q(GC_HCTR:GC_HCTR + 2)
-                    q(GC_HCURL:GC_HCURL + 2) = q(GC_SQRTG)*q(GC_HCURL:GC_HCURL + 2)
+                    call regular_quantities(e, b, db, q)
                     y(i, j, k, :) = q
                 end do
             end do
@@ -156,6 +154,33 @@ contains
         call construct_batch_splines_3d(xmin, xmax, y, spread(gc_tables_order, 1, 3), &
                                         [.false., .true., .true.], spl)
     end subroutine tabulate
+
+    !> guiding_centre_quantities with sqrt(g) h^j and sqrt(g) (curl h)^j in place of h^j
+    !> and (curl h)^j. These are finite on the axis, where sqrt(g) = 0.
+    pure subroutine regular_quantities(e, b, db, q)
+        real(dp), intent(in) :: e(3, 3), b(3), db(3, 3)
+        real(dp), intent(out) :: q(GC_COUNT)
+        real(dp), parameter :: cartesian(3, 3) = &
+                               reshape([1, 0, 0, 0, 1, 0, 0, 0, 1], [3, 3])
+        real(dp) :: area(3, 3)
+
+        area(:, 1) = cross_product(e(:, 2), e(:, 3))
+        area(:, 2) = cross_product(e(:, 3), e(:, 1))
+        area(:, 3) = cross_product(e(:, 1), e(:, 2))
+        call guiding_centre_quantities(cartesian, b, db, q)
+        q(GC_SQRTG) = dot_product(e(:, 1), area(:, 1))
+        q(GC_BDER:GC_BDER + 2) = matmul(q(GC_BDER:GC_BDER + 2), e)
+        q(GC_HCOV:GC_HCOV + 2) = matmul(q(GC_HCOV:GC_HCOV + 2), e)
+        q(GC_HCTR:GC_HCTR + 2) = matmul(q(GC_HCTR:GC_HCTR + 2), area)
+        q(GC_HCURL:GC_HCURL + 2) = matmul(q(GC_HCURL:GC_HCURL + 2), area)
+    end subroutine regular_quantities
+
+    pure function cross_product(a, b) result(c)
+        real(dp), intent(in) :: a(3), b(3)
+        real(dp) :: c(3)
+
+        c = [a(2)*b(3) - a(3)*b(2), a(3)*b(1) - a(1)*b(3), a(1)*b(2) - a(2)*b(1)]
+    end function cross_product
 
     !> magfie outputs at x = (rho, theta, zeta) of the chart.
     subroutine evaluate_gc_tables(tab, x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
@@ -167,9 +192,7 @@ contains
         if (x(1) < tab%axis_rho) then
             call evaluate_batch_splines_3d(tab%axis_spl, x, y)
             call tab%coords%covariant_basis(x, e)
-            y(GC_SQRTG) = dot_product(e(:, 1), [e(2, 2)*e(3, 3) - e(3, 2)*e(2, 3), &
-                                                e(3, 2)*e(1, 3) - e(1, 2)*e(3, 3), &
-                                                e(1, 2)*e(2, 3) - e(2, 2)*e(1, 3)])
+            y(GC_SQRTG) = dot_product(e(:, 1), cross_product(e(:, 2), e(:, 3)))
         else
             call evaluate_batch_splines_3d(tab%spl, x, y)
         end if
