@@ -115,17 +115,6 @@ Function                                     Self share Source
 Field evaluation by spline derivatives dominates: the two batch spline
 kernels take 52.93 % of the cycles.
 
-CUDA
-----
-
-No GPU throughput is reported for this case. With the VMEC file as field,
-native CUDA stops before the first kernel with ``native CUDA RK requires
-initialized compact Boozer tables`` (``src/simple_cuda_native.f90``): the
-device tables are built only from a Boozer chartmap. The attempted run used
-one NVIDIA RTX 5060 Ti (CUDA 13.4, architecture ``120``,
-``gpu_method = 'dopri'``); configuration in :download:`gpu-metadata.json
-<gpu-metadata.json>`.
-
 Reproduce
 ---------
 

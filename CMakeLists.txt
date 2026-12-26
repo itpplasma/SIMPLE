@@ -199,27 +199,6 @@ if(SIMPLE_ENABLE_CUDA)
     enable_language(CUDA)
     find_package(CUDAToolkit REQUIRED)
 
-    # Create this target before project-wide Fortran link dependencies are
-    # introduced below. The standalone C ABI is intentionally usable by the
-    # Landreman Python harness without pulling NetCDF/HDF5 or SIMPLE itself;
-    # the related loss-threshold protocol is described at
-    # https://arxiv.org/abs/2606.19523.
-    add_library(simple_cuda_firm_rk54 SHARED
-        src/simple_cuda_firm_rk54.cu
-        src/simple_cuda_firm_rk54.h)
-    target_include_directories(simple_cuda_firm_rk54 PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(simple_cuda_firm_rk54 PUBLIC CUDA::cudart)
-    # nvcc's host compiler builds and links this library, not the C++ compiler.
-    target_link_options(simple_cuda_firm_rk54 PRIVATE -fopenmp)
-    target_compile_options(simple_cuda_firm_rk54 PRIVATE
-        $<$<COMPILE_LANGUAGE:CUDA>:-O3;--generate-line-info;--extra-device-vectorization;-Xptxas=-v;-Xcompiler=-fopenmp>)
-    set_target_properties(simple_cuda_firm_rk54 PROPERTIES
-        CUDA_STANDARD 17
-        CUDA_STANDARD_REQUIRED ON
-        CUDA_SEPARABLE_COMPILATION OFF
-        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-
     add_library(orbit_cuda STATIC
         src/orbit_cuda.cu
         src/orbit_device.h
@@ -234,20 +213,6 @@ if(SIMPLE_ENABLE_CUDA)
         CUDA_STANDARD_REQUIRED ON
         CUDA_SEPARABLE_COMPILATION OFF
         POSITION_INDEPENDENT_CODE ON)
-
-    add_library(simple_cuda_native_rk54 SHARED
-        src/simple_cuda_native_rk54.cu
-        src/simple_cuda_native_rk54.h)
-    target_include_directories(simple_cuda_native_rk54 PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(simple_cuda_native_rk54 PUBLIC CUDA::cudart)
-    target_compile_options(simple_cuda_native_rk54 PRIVATE
-        $<$<COMPILE_LANGUAGE:CUDA>:-O3;--generate-line-info;--extra-device-vectorization;-Xptxas=-v>)
-    set_target_properties(simple_cuda_native_rk54 PROPERTIES
-        CUDA_STANDARD 17
-        CUDA_STANDARD_REQUIRED ON
-        CUDA_SEPARABLE_COMPILATION OFF
-        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 endif()
 
 if(SIMPLE_DETERMINISTIC_FP)

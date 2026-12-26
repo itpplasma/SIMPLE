@@ -61,5 +61,4 @@ and [CITATION.cff](CITATION.cff).
 
 ## License
 
-[MIT](LICENSE). The FIRM3D-compatible tracing path has separate
-[provenance and license information](LICENSES/FIRM3D-MIT.txt).
+[MIT](LICENSE).

@@ -20,8 +20,8 @@ Run sequence
    ``startmode`` (``src/samplers.f90``).
 4. ``init_tracing_field`` selects the integration field.
 5. ``trace_parallel`` runs ``trace_orbit`` for each marker in an OpenMP loop
-   (``schedule(dynamic, 1)``); with ``gpu_mode = 'production'``,
-   ``trace_gpu_production`` replaces it.
+   (``schedule(dynamic, 1)``). Loss runs take ``trace_parallel_simd``, which traces
+   many markers at once on the CPU or the GPU.
 6. ``write_output`` writes the text files and ``results.nc``.
 
 ``simple_api`` (``src/simple_api.f90``) exposes the same steps as separate
@@ -81,8 +81,8 @@ Module map
      - ``results.nc``, ``orbits.nc``
    * - ``orbit_tracer``, ``orbit_cuda.cu``, ``orbit_metal.mm``
      - generated orbit steps on the vector registers of the CPU, on CUDA and on Metal
-   * - ``simple_cuda_native``, ``simple_cuda_native_rk54.cu``
-     - adaptive Runge-Kutta loss objective in Boozer coordinates on CUDA
+   * - ``cuda_devices``
+     - number and choice of the CUDA devices of a process
    * - ``python/pysimple/``
      - Python layer over ``simple_api`` and ``params``
 

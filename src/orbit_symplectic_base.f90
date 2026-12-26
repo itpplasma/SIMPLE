@@ -17,7 +17,7 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     ! Integration methods
     integer, parameter :: RK45 = 0, EXPL_IMPL_EULER = 1, IMPL_EXPL_EULER = 2, &
              MIDPOINT = 3, GAUSS1 = 4, GAUSS2 = 5, GAUSS3 = 6, GAUSS4 = 7, &
-             CASH_KARP = 8, DORMAND_PRINCE = 9, LOBATTO3 = 15
+                          LOBATTO3 = 15
 
     ! High-order explicit methods on the 4D canonical chart, for benchmarking
     ! against the symplectic schemes above. They integrate the same canonical
@@ -41,10 +41,7 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
     ! integmode = 0 also runs a Cash-Karp, but on the 5D drift-kinetic form with
     ! a different right-hand side and coordinates, so its accuracy and cost are
     ! not commensurable with anything here. RK4 is the classical method with fixed steps
-    ! (orbit_rk4), for short traces. CASH_KARP = 8 and DORMAND_PRINCE = 9
-    ! above are a different thing again: they select the RK5(4) kernels of the
-    ! GPU path simple_cuda_native. CASHKARP45 is the CPU
-    ! method on the canonical chart and does not dispatch to them.
+    ! (orbit_rk4), for short traces.
     integer, parameter :: RADAU15 = 20, GBS16 = 21, CASHKARP45 = 22, &
                           RK4 = 23, TDRK24 = 24, TDRK24A = 25
     integer, parameter :: SYMPLECTIC_STEP_OK = 0

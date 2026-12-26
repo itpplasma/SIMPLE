@@ -59,12 +59,6 @@ contains
                          associated(evaluate, evaluate_flux)
     end function radius_is_flux
 
-    subroutine init_field_can_boozer_chartmap_compact()
-        call field_can_from_name("boozer")
-        integ_to_ref => integ_to_ref_boozer_chartmap
-        ref_to_integ => ref_to_integ_boozer_chartmap
-    end subroutine init_field_can_boozer_chartmap_compact
-
     !> Integration chart of REFCOORDS: rho = sqrt(s) for a field splined on VMEC
     !> reference coordinates, otherwise the reference coordinates themselves.
     subroutine set_refcoords_transform(sqrt_s_chart)

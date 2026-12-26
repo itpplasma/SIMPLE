@@ -642,65 +642,9 @@
             "choices": [
               "auto",
               "midpoint",
-              "rk4",
-              "cash-karp",
-              "dopri"
+              "rk4"
             ]
           }
-        },
-        {
-          "name": "gpu_start_coordinates",
-          "type": "character",
-          "kind": "",
-          "length": "16",
-          "shape": [],
-          "extent": [],
-          "default": "'reference'",
-          "default_value": "'reference'",
-          "documentation": "",
-          "source": "src/params.f90",
-          "validation": {
-            "choices": [
-              "reference",
-              "boozer"
-            ]
-          }
-        },
-        {
-          "name": "gpu_landreman",
-          "type": "logical",
-          "kind": "",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": ".false.",
-          "default_value": ".false.",
-          "documentation": "",
-          "source": "src/params.f90"
-        },
-        {
-          "name": "gpu_compact_init",
-          "type": "logical",
-          "kind": "",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": ".false.",
-          "default_value": ".false.",
-          "documentation": "",
-          "source": "src/params.f90"
-        },
-        {
-          "name": "gpu_work_order",
-          "type": "logical",
-          "kind": "",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": ".true.",
-          "default_value": ".true.",
-          "documentation": "",
-          "source": "src/params.f90"
         },
         {
           "name": "gpu_num_devices",
@@ -718,22 +662,7 @@
           }
         },
         {
-          "name": "gpu_t_block",
-          "type": "real",
-          "kind": "dp",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": "1.0d-3",
-          "default_value": "1.0d-3",
-          "documentation": "",
-          "source": "src/params.f90",
-          "validation": {
-            "positive": true
-          }
-        },
-        {
-          "name": "gpu_loss_tau",
+          "name": "loss_tau",
           "type": "real",
           "kind": "dp",
           "length": "",
@@ -741,69 +670,26 @@
           "extent": [],
           "default": "0.1d0",
           "default_value": "0.1d0",
-          "documentation": "",
+          "documentation": "The trace stops once the sum of exp(-t/loss_tau) over the losses, divided by the number of markers, exceeds max_weighted_loss (arXiv:2606.19523). It never does for 1.",
           "source": "src/params.f90",
           "validation": {
             "positive": true
           }
         },
         {
-          "name": "gpu_maxloss",
+          "name": "max_weighted_loss",
           "type": "real",
           "kind": "dp",
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "0.02d0",
-          "default_value": "0.02d0",
-          "documentation": "",
+          "default": "1.0d0",
+          "default_value": "1.0d0",
+          "documentation": "The trace stops once the sum of exp(-t/loss_tau) over the losses, divided by the number of markers, exceeds max_weighted_loss (arXiv:2606.19523). It never does for 1.",
           "source": "src/params.f90",
           "validation": {
             "nonnegative": true
           }
-        },
-        {
-          "name": "gpu_min_timestep",
-          "type": "real",
-          "kind": "dp",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": "1.0d-10",
-          "default_value": "1.0d-10",
-          "documentation": "",
-          "source": "src/params.f90",
-          "validation": {
-            "nonnegative": true
-          }
-        },
-        {
-          "name": "gpu_pilot_fraction",
-          "type": "real",
-          "kind": "dp",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": "0.04d0",
-          "default_value": "0.04d0",
-          "documentation": "",
-          "source": "src/params.f90",
-          "validation": {
-            "min": 0,
-            "max": 0.25
-          }
-        },
-        {
-          "name": "gpu_particle_profile",
-          "type": "character",
-          "kind": "",
-          "length": "1000",
-          "shape": [],
-          "extent": [],
-          "default": "''",
-          "default_value": "''",
-          "documentation": "",
-          "source": "src/params.f90"
         },
         {
           "name": "symplectic_newton_warning_mode",

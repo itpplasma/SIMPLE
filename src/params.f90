@@ -17,7 +17,6 @@ module params
     use field_can_base, only: set_radial_electric_potential_slope
     use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
                                      MIDPOINT, &
-                                     CASH_KARP, DORMAND_PRINCE, &
                                      boundary_event_fraction_tolerance, &
                                      boundary_event_radial_tolerance, &
                                      symplectic_newton_warning_mode
@@ -63,9 +62,8 @@ module params
     ! thermal_stop_factor times the local main-ion temperature. It has joined
     ! the thermal population and is counted confined, not lost.
     integer, parameter :: ORBIT_EXIT_THERMALIZED = 5
-    ! A GPU production marker still inside when the weighted-loss threshold
-    ! gpu_maxloss ended the trace before trace_time: confined until the stop,
-    ! unresolved afterwards.
+    ! A marker still inside when the weighted losses exceeded max_weighted_loss, which
+    ! ended the trace: confined until then, unresolved afterwards.
     integer, parameter :: ORBIT_EXIT_STOPPED = 6
     integer, parameter :: ORBIT_EXIT_NUMERICAL_DOMAIN = 101
     integer, parameter :: ORBIT_EXIT_NUMERICAL_MAXITER = 102
@@ -118,21 +116,14 @@ module params
     character(16) :: gpu_mode = 'off'
     character(16) :: gpu_backend = 'auto'
     character(16) :: gpu_method = 'auto'
-    character(16) :: gpu_start_coordinates = 'reference'
-    logical :: gpu_landreman = .false.
-    logical :: gpu_compact_init = .false.
     !> Trace VMEC files that fail libneo's Boozer equilibrium checks. The
     !> required reason is logged with the override.
     logical :: allow_poor_equilibrium = .false.
     character(256) :: poor_equilibrium_reason = ''
-    logical :: gpu_work_order = .true.
     integer :: gpu_num_devices = 1  ! GPUs per process; 0 = every visible GPU
-    real(dp) :: gpu_t_block = 1.0d-3
-    real(dp) :: gpu_loss_tau = 0.1d0
-    real(dp) :: gpu_maxloss = 0.02d0
-    real(dp) :: gpu_min_timestep = 1.0d-10
-    real(dp) :: gpu_pilot_fraction = 0.04d0
-    character(1000) :: gpu_particle_profile = ''
+    !> The trace stops once the sum of exp(-t/loss_tau) over the losses, divided by the
+    !> number of markers, exceeds max_weighted_loss (arXiv:2606.19523). It never does for 1.
+    real(dp) :: loss_tau = 0.1d0, max_weighted_loss = 1.0d0
 
     ! Orbit model selector. 0 = guiding-center (GC), the default symplectic
     ! gyro-averaged path. 7 = full orbit (FO), the gyro-resolved Boris pusher in
@@ -331,10 +322,8 @@ module params
         ntv_tally, ntv_drive, ntv_temperature_eV, ntv_bin, ntv_window_start, &
         ntv_flux_drive, &
         special_ants_file, integmode, orbit_model, orbit_coord, relerr, &
-        cpu_method, gpu_mode, gpu_backend, gpu_method, gpu_start_coordinates, &
-        gpu_landreman, gpu_compact_init, gpu_work_order, gpu_num_devices, &
-        gpu_t_block, gpu_loss_tau, gpu_maxloss, gpu_min_timestep, &
-        gpu_pilot_fraction, gpu_particle_profile, &
+        cpu_method, gpu_mode, gpu_backend, gpu_method, gpu_num_devices, &
+        loss_tau, max_weighted_loss, &
         symplectic_newton_warning_mode, max_rk_recoveries, &
         boundary_event_fraction_tolerance, boundary_event_radial_tolerance, &
         canonical_grid_nr, canonical_grid_ntheta, canonical_grid_nphi, &
@@ -447,7 +436,6 @@ contains
         gpu_backend = to_lower(trim(gpu_backend))
         cpu_method = to_lower(trim(cpu_method))
         gpu_method = to_lower(trim(gpu_method))
-        gpu_start_coordinates = to_lower(trim(gpu_start_coordinates))
         collision_model = to_lower(trim(collision_model))
         collision_scheme = to_lower(trim(collision_scheme))
         collision_noise = to_lower(trim(collision_noise))
@@ -643,26 +631,14 @@ contains
             error stop 'cpu_method must be midpoint or midpoint64'
 
         select case (trim(gpu_method))
-        case ('auto', 'midpoint', 'rk4', 'cash-karp', 'dopri')
+        case ('auto', 'midpoint', 'rk4')
         case default
-            error stop 'gpu_method must be auto, midpoint, rk4, '// &
-                'cash-karp, or dopri'
-        end select
-
-        select case (trim(gpu_start_coordinates))
-        case ('reference', 'boozer')
-        case default
-            error stop 'gpu_start_coordinates must be reference or boozer'
+            error stop 'gpu_method must be auto, midpoint or rk4'
         end select
 
         if (gpu_num_devices < 0) error stop 'gpu_num_devices must be nonnegative'
-        if (gpu_t_block <= 0.0d0) error stop 'gpu_t_block must be positive'
-        if (gpu_loss_tau <= 0.0d0) error stop 'gpu_loss_tau must be positive'
-        if (gpu_maxloss < 0.0d0) error stop 'gpu_maxloss must be nonnegative'
-        if (gpu_min_timestep < 0.0d0) &
-            error stop 'gpu_min_timestep must be nonnegative'
-        if (gpu_pilot_fraction < 0.0d0 .or. gpu_pilot_fraction > 0.25d0) &
-            error stop 'gpu_pilot_fraction must be in [0, 0.25]'
+        if (loss_tau <= 0.0d0) error stop 'loss_tau must be positive'
+       if (max_weighted_loss < 0.0d0) error stop 'max_weighted_loss must be nonnegative'
     end subroutine validate_gpu_config
 
     subroutine validate_chart_boundary_kind

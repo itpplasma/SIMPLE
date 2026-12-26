@@ -14,6 +14,7 @@ Three layers, all against independent references:
 
 from __future__ import annotations
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -30,7 +31,7 @@ from boozer_chartmap_artifacts import (
 )
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-BUILD_DIR = SCRIPT_DIR.parent.parent / "build"
+BUILD_DIR = Path(os.environ.get("SIMPLE_BUILD_DIR", SCRIPT_DIR.parent.parent / "build"))
 SIMPLE_X = BUILD_DIR / "simple.x"
 TOOL_X = BUILD_DIR / "test" / "tests" / "export_boozer_chartmap_tool.x"
 TOOLS_DIR = SCRIPT_DIR.parent.parent / "tools"

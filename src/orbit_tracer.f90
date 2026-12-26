@@ -47,6 +47,8 @@ module orbit_tracer
         procedure(step_i), deferred :: step
         !> Take the marker back after `steps` steps.
         procedure(finish_i), deferred :: finish
+        !> True if the traces of all markers end now.
+        procedure(stopped_i), deferred :: stopped
     end type marker_source_t
 
     abstract interface
@@ -68,6 +70,11 @@ module orbit_tracer
             integer, intent(in) :: lane
             integer(i8), intent(in) :: steps
         end subroutine finish_i
+
+        logical function stopped_i(self)
+            import :: marker_source_t
+            class(marker_source_t), intent(in) :: self
+        end function stopped_i
     end interface
 
 #ifdef SIMPLE_ENABLE_GPU
@@ -339,10 +346,13 @@ contains
         type(orbit_tracer_t), intent(in) :: t
         class(marker_source_t), intent(inout) :: source
         type(block_t) :: b
+        !> Steps between two looks at source%stopped().
+        integer(i8), parameter :: STOP_INTERVAL = 4096
         integer(i8), dimension(lanes) :: left, done, index
         integer(i8) :: phase, run, until, interval
         integer(int32), dimension(lanes) :: moving, good, due, steps, status
         logical, dimension(lanes) :: waiting, over
+        logical :: stopped, ended
         integer :: l
 
         interval = t%collisions%interval
@@ -360,7 +370,7 @@ contains
             moving = merge(LANE_ON, LANE_OFF, left > 0 .and. .not. waiting)
             until = huge(until)
             if (interval > 0) until = interval - phase
-            until = min(until, minval(left, mask=moving /= 0))
+            until = min(until, minval(left, mask=moving /= 0), STOP_INTERVAL)
             good = moving
             run = 0
             do while (run < until .and. all(good == moving))
@@ -394,8 +404,10 @@ contains
                     over = over .or. (due /= 0 .and. good == 0)
                 end if
             end if
+            stopped = source%stopped()
             do l = 1, lanes
-                if (moving(l) == 0 .or. .not. (over(l) .or. left(l) == 0)) cycle
+                ended = moving(l) /= 0 .and. (over(l) .or. left(l) == 0)
+                if (.not. (ended .or. (stopped .and. left(l) > 0))) cycle
                 call store(t, b, l, source, l)
                 call source%finish(l, done(l))
                 call refill(l)
@@ -605,6 +617,7 @@ contains
         integer(i8) :: interval
         integer(c_int) :: device_steps
         integer :: first(size(sources) + 1), i, l, n, threads
+        logical :: stopped
 
         threads = size(sources)
         interval = t%collisions%interval
@@ -645,6 +658,7 @@ contains
             !$omp end parallel do
             ierr = simple_device_run(device, n, markers, range)
             if (ierr /= 0) exit
+            stopped = sources(1)%stopped()
             !$omp parallel do num_threads(threads) schedule(static, 1)
             do i = 1, threads
                 call unpack_markers(i, first(i) + 1, first(i + 1))
@@ -707,7 +721,7 @@ contains
                 fresh(l, i) = range(k)%stopped == STEP_REJECTED
                 if (fresh(l, i)) call take_over(i, l)
                 if (range(k)%stopped == TRACE_ENDED) left(l, i) = 0
-                if (left(l, i) > 0) cycle
+                if (left(l, i) > 0 .and. .not. stopped) cycle
                 call sources(i)%finish(l, done(l, i))
                 call refill(i, l)
             end do

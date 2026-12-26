@@ -73,9 +73,8 @@ Code    Meaning
 3       not traced (``contr_pp``, ``notrace_passing``); counted confined
 4       all recovery methods failed for a collisionless marker in the core
         (:math:`s < 0.01`); counted confined
-6       GPU production: still inside when the weighted loss exceeded
-        ``gpu_maxloss`` and tracing stopped; confined until the stop,
-        unresolved afterwards
+6       still inside when the weighted losses exceeded ``max_weighted_loss`` and
+        the trace stopped; confined until the stop, unresolved afterwards
 101     unresolved: left the coordinate domain (``chart_boundary_kind = 'domain'``)
 102     unresolved: Newton iteration did not converge
 103     unresolved: linear solve failed

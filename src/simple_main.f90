@@ -42,9 +42,8 @@ module simple_main
                      wall_hit_normal_cart, wall_hit_cos_incidence, wall_hit_angle_rad, &
                   ntau_macro, kt_macro, checkpoint_interval, orbit_model, orbit_coord, &
                       gc_rk4_general, &
-                      gpu_mode, gpu_backend, gpu_method, gpu_start_coordinates, &
-                      gpu_landreman, gpu_compact_init, gpu_t_block, gpu_loss_tau, &
-                      gpu_maxloss, gpu_min_timestep, gpu_particle_profile, &
+                      gpu_mode, gpu_backend, gpu_method, &
+                      loss_tau, max_weighted_loss, &
    ORBIT_GC, ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS, ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, &
                    ORBIT_EXIT_WALL, ORBIT_EXIT_SKIPPED, ORBIT_EXIT_NUMERICAL_CONFINED, &
                       ORBIT_EXIT_STOPPED, &
@@ -103,7 +102,10 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
         procedure :: next => next_marker
         procedure :: step => double_step
         procedure :: finish => finish_marker
+        procedure :: stopped => loss_limit_reached
     end type worker_t
+    !> Sum of exp(-t/loss_tau) over the losses so far, divided by the number of markers.
+    real(dp), save :: weighted_loss = 0.0_dp
     !> Last marker given to a lane.
     integer, save :: last_started = 0
     integer, save :: map_boundary_exit_code = ORBIT_EXIT_LCFS
@@ -398,19 +400,14 @@ contains
                 call sympl_landing_stats_reset
             end block
         end if
-        if (trim(gpu_mode) == 'production' .and. orbit_model == ORBIT_GC .and. &
-            all(gpu_method /= ['midpoint', 'rk4     '])) then
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-            call trace_gpu_production(norb)
-#endif
-        else
-            if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
-                ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
-            call progress_init(checkpoint_interval, &
-                               mpi_owned_count(mpi_rank, ntestpart))
-            call trace_parallel(norb)
-            call progress_finalize
-        end if
+        if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
+            ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
+        call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
+        call trace_parallel(norb)
+        call progress_finalize
+        if (max_weighted_loss < 1.0_dp) print '(a,f0.4,a,es11.4,a,i0,a)', &
+            ' Losses weighted with exp(-t/', loss_tau, ' s): ', weighted_loss, ', ', &
+            count(orbit_exit_code == ORBIT_EXIT_STOPPED), ' markers stopped early'
         call print_phase_time('Particle tracing completed')
         if (isw_field_type == SPECTRE) call print_fo_switch_stats
 
@@ -448,6 +445,7 @@ contains
         call validate_skipped_physics
         call validate_restart_starts
         call validate_gpu_production_config
+        call validate_loss_limit
         call print_phase_time('Configuration reading completed')
         call read_profiles_config(config_file)
         call print_phase_time('Profiles configuration reading completed')
@@ -513,8 +511,6 @@ contains
                 error stop 'fusion births require VMEC or a Boozer chartmap'
             if (run_input_kind() == INPUT_CHARTMAP .and. isw_field_type /= BOOZER) &
                 error stop 'fusion births on a chartmap require Boozer coordinates'
-            if (gpu_compact_init) &
-                error stop 'fusion births require gpu_compact_init=.false.'
         end if
         select case (run_input_kind())
         case (INPUT_TEST)
@@ -522,10 +518,8 @@ contains
         case (INPUT_SPECTRE)
             call init_magfie(SPECTRE)
         case (INPUT_CHARTMAP)
-            if (.not. gpu_compact_init) then
-                call init_magfie(isw_field_type)
-                call init_starting_surf
-            end if
+            call init_magfie(isw_field_type)
+            call init_starting_surf
         case (INPUT_VMECPP)
 #ifdef SIMPLE_ENABLE_VMECPP
             call init_magfie(VMECPP)
@@ -586,11 +580,7 @@ contains
             call init_magfie(isw_field_type)
             call print_phase_time('Field type initialization completed')
         end if
-        ! The compact initializer loads no magfie field; trace_gpu_production
-        ! takes the surface extrema from the compact table instead.
-        if (gpu_compact_init) then
-            continue
-        else if ((isw_field_type /= TEST) .and. needs_bminmax_cache()) then
+        if ((isw_field_type /= TEST) .and. needs_bminmax_cache()) then
             call init_bminmax
             call print_phase_time('Bmin/Bmax initialization completed')
         else if (isw_field_type /= TEST) then
@@ -600,13 +590,13 @@ contains
             call ref_to_integ(zstart(1:3, 1), x_start)
             call find_bminmax(x_start(1), bmin, bmax)
         end if
-        if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
-            .not. gpu_compact_init) call report_radial_component(ro0)
+        if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC) &
+            call report_radial_component(ro0)
         call set_gc_rk4(merge(merge(GC_RK4_CARTESIAN, GC_RK4_FIELD, &
                                     orbit_coord == ORBIT_COORD_CARTESIAN), &
                               GC_RK45, gc_rk4_general))
         ! The surfaces of the excluded fields are not labelled by 0 < s < 1.
-        if (orbit_model == ORBIT_GC .and. .not. gpu_compact_init .and. &
+        if (orbit_model == ORBIT_GC .and. &
             isw_field_type /= TEST .and. isw_field_type /= SPECTRE) &
             call check_guiding_centre_step
         if (orbit_model == ORBIT_CPP_BORIS) call warn_pauli_asymmetry
@@ -620,14 +610,10 @@ contains
         if (gc_rk4_general) method = RK4
         if (trim(gpu_mode) == 'production') then
             select case (trim(gpu_method))
-            case ('euler')
-                method = EXPL_IMPL_EULER
             case ('midpoint')
                 method = MIDPOINT
             case ('rk4')
                 method = RK4
-            case default
-                method = RK45
             end select
         end if
     end function fixed_step_method
@@ -639,7 +625,6 @@ contains
 
         method = 'midpoint'
         if (isw_field_type == REFCOORDS) method = 'rk4'
-        if (gpu_landreman) method = 'dopri'
     end function automatic_gpu_method
 
     subroutine check_guiding_centre_step
@@ -763,14 +748,18 @@ contains
             'restart with random start points needs deterministic=.true.'
     end subroutine validate_restart_starts
 
+    !> trace_orbit counts the weighted losses.
+    subroutine validate_loss_limit
+        if (max_weighted_loss < 1.0_dp .and. (classification_enabled() .or. &
+                                              run_input_kind() == INPUT_SPECTRE)) &
+        error stop 'max_weighted_loss needs a run without classifiers and SPECTRE field'
+    end subroutine validate_loss_limit
+
     !> Reject unsupported gpu_mode='production' runs before any field setup.
     subroutine validate_gpu_production_config
-        use field_boozer_chartmap, only: has_boozer_rk_tables
         use magfie_sub, only: BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS
         use orbit_symplectic_base, only: MIDPOINT
         use params, only: field_input, select_rk4_equations
-
-        logical :: adaptive
 
         if (trim(gpu_mode) /= 'production') return
         call resolve_gpu_backend
@@ -784,40 +773,19 @@ contains
         end if
         if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
         if (all(isw_field_type /= [BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS]) .or. &
-            (swcoll .and. all(gpu_method /= ['midpoint', 'rk4     '])) .or. &
             len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
             error stop 'gpu_mode=production requires GC loss tracing in Boozer, '// &
             'canonical flux, Meiss, Albert or reference coordinates without '// &
-            'wall, orbit output or classifiers, and with collisions '// &
-            "gpu_method='midpoint' or 'rk4'"
-        adaptive = any(gpu_method == ['dopri    ', 'cash-karp'])
-        if (adaptive .neqv. gpu_landreman) error stop &
-            "gpu_method='dopri' and 'cash-karp' compute the objective of gpu_landreman"
-        if (adaptive .and. isw_field_type /= BOOZER) error stop &
-            'gpu_landreman needs Boozer coordinates (integ_coords = 2)'
-        if (.not. adaptive .and. (gpu_start_coordinates /= 'reference' .or. &
-                                  len_trim(gpu_particle_profile) > 0)) &
-            error stop "gpu_method='midpoint' and 'rk4' support neither "// &
-            "gpu_start_coordinates='boozer' nor gpu_particle_profile"
+            'wall, orbit output or classifiers'
         if (gpu_method == 'midpoint' .and. isw_field_type == REFCOORDS) error stop &
             "gpu_mode=production needs gpu_method='rk4' in reference coordinates"
-        if (gpu_compact_init .and. .not. adaptive) &
-            error stop "gpu_compact_init needs gpu_method='dopri' or 'cash-karp'"
         call require_gpu_build
-        if (gpu_backend == 'metal' .and. adaptive) &
-            error stop "gpu_backend='metal' needs gpu_method='midpoint' or 'rk4'"
         ! The double-precision path takes over single steps with the same method.
         if (gpu_method == 'midpoint') integmode = MIDPOINT
         if (gpu_method == 'rk4') integmode = RK4
         call select_rk4_equations
-        if (run_input_kind() == INPUT_VMEC) return
-        if (run_input_kind() == INPUT_CHARTMAP) then
-            if (.not. gpu_compact_init) return
-            if (has_boozer_rk_tables(field_input)) return
-            error stop 'gpu_compact_init needs a Boozer chartmap with RK tables '// &
-                '(libneo booz_xform_to_boozer_chartmap)'
-        end if
+        if (any(run_input_kind() == [INPUT_VMEC, INPUT_CHARTMAP])) return
         print *, 'gpu_mode=production: field_input = ', trim(field_input)
         error stop 'gpu_mode=production needs a VMEC file or a Boozer chartmap; '// &
             'coil, SPECTRE and chartmap-coordinate fields are unsupported'
@@ -866,8 +834,7 @@ contains
         use params, only: coord_input, field_input, wall_input, wall_units, &
                           ORBIT_COORD_COILS
         use orbit_fo_coils, only: fo_coils_init
-        use field_can_mod, only: init_field_can_boozer_chartmap_compact, &
-                                 set_refcoords_transform
+        use field_can_mod, only: set_refcoords_transform
         use libneo_coordinates, only: vmec_coordinate_system_t
         use new_vmec_stuff_mod, only: nper
         use orbit_symplectic_base, only: sympl_rmax
@@ -904,13 +871,6 @@ contains
             if (.not. use_spectre) use_boozer_chartmap = is_boozer_chartmap(field_input)
         end if
 
-        if (gpu_compact_init) then
-            if (trim(gpu_backend) /= 'cuda-native' .or. &
-                trim(gpu_start_coordinates) /= 'boozer' .or. &
-                .not. use_boozer_chartmap .or. len_trim(wall_input) > 0) &
-               error stop 'compact init requires native CUDA Boozer starts without wall'
-        end if
-
         ! TEST field is analytic - no VMEC or field files needed
         if (isw_field_type == TEST) then
             invariant_edge_radius = 0.5_dp
@@ -937,34 +897,27 @@ contains
             call print_phase_time('SPECTRE field loading completed')
         else if (use_boozer_chartmap) then
             call set_boozer_chartmap_spline_orders(ans_s, ans_tp)
-            if (gpu_compact_init) then
-                call load_boozer_from_chartmap(field_input, .true.)
-                call init_field_can_boozer_chartmap_compact
-                self%fper = twopi/real(nper, dp)
-                call print_phase_time('Compact Boozer RK table loading completed')
-            else
-                ! Boozer chartmap: file-based, no VMEC initialization needed
-                call init_reference_coordinates(coord_input)
-                call print_phase_time('Reference coordinate system '// &
-                                      'initialization completed')
+            ! Boozer chartmap: file-based, no VMEC initialization needed
+            call init_reference_coordinates(coord_input)
+            call print_phase_time('Reference coordinate system '// &
+                                  'initialization completed')
 
-                block
-                    use libneo_coordinates, only: chartmap_coordinate_system_t
-                    select type (cs => ref_coords)
-                    class is (chartmap_coordinate_system_t)
-                        self%fper = twopi/real(cs%num_field_periods, dp)
-                    class default
-                        self%fper = twopi
-                    end select
-                end block
+            block
+                use libneo_coordinates, only: chartmap_coordinate_system_t
+                select type (cs => ref_coords)
+                class is (chartmap_coordinate_system_t)
+                    self%fper = twopi/real(cs%num_field_periods, dp)
+                class default
+                    self%fper = twopi
+                end select
+            end block
 
-                call init_stl_wall_if_enabled(coord_input)
-                call print_phase_time('STL wall initialization completed')
+            call init_stl_wall_if_enabled(coord_input)
+            call print_phase_time('STL wall initialization completed')
 
-                if (self%integmode >= 0) then
-                    call field_from_file(field_input, field_temp)
-                    call print_phase_time('Boozer chartmap field loading completed')
-                end if
+            if (self%integmode >= 0) then
+                call field_from_file(field_input, field_temp)
+                call print_phase_time('Boozer chartmap field loading completed')
             end if
         else
             vmec_equilibrium_file = select_vmec_equilibrium_file(vmec_file, &
@@ -1074,7 +1027,6 @@ contains
             call print_phase_time('Canonical field initialization completed')
         else if (isw_field_type == CANFLUX .or. isw_field_type == BOOZER .or. &
                  isw_field_type == MEISS .or. isw_field_type == ALBERT) then
-            if (gpu_compact_init) return
             call set_meiss_line_cut(wall_enabled .and. (isw_field_type == MEISS .or. &
                                                         isw_field_type == ALBERT))
             call init_field_can(isw_field_type, field_temp, canonical_grid_nr, &
@@ -1524,7 +1476,7 @@ contains
         use orbit_tracer, only: trace_on_device
 #endif
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-       use simple_cuda_native, only: cuda_native_select_device, cuda_native_device_count
+        use cuda_devices, only: device_count, select_device
 #endif
         type(orbit_tracer_t), target, intent(in) :: tracer
         type(tracer_t), intent(in) :: norb
@@ -1536,7 +1488,7 @@ contains
         markers = mpi_owned_count(mpi_rank, ntestpart)
         ndev = 1
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-        ndev = cuda_native_device_count(markers, huge(1.0_dp))
+        ndev = device_count(markers)
 #endif
         threads = 1
 !$      threads = max(1, omp_get_max_threads()/ndev)
@@ -1555,7 +1507,7 @@ contains
                 call allocate_worker(worker(i), norb, slots)
             end do
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
-            call cuda_native_select_device(dev, ndev)
+            call select_device(dev, ndev)
 #endif
             call trace_on_device(tracer, worker, slots, ierr)
             if (ierr /= 0) then
@@ -1606,7 +1558,8 @@ contains
                     call init_fo(orbit%fo, z, dtaumin)
                 end if
                 call compute_pitch_angle_params(z, passing, trap_par(i), perp_inv(i))
-                if (nsteps > 0 .and. .not. (passing .and. should_skip(i))) exit
+                if (nsteps > 0 .and. .not. (passing .and. should_skip(i)) .and. &
+                    .not. self%stopped()) exit
                 call trace_orbit(orbit, i, self%traj, self%times)
                 call progress_tick
             end do
@@ -1783,6 +1736,17 @@ contains
         call count_event(EVT_SYMPLECTIC_RK_RECOVERY)
     end subroutine recover_step
 
+    !> True once the weighted losses end the trace of all markers.
+    logical function loss_limit_reached(self) result(reached)
+        class(worker_t), intent(in) :: self
+        reached = weighted_losses() > max_weighted_loss
+    end function loss_limit_reached
+
+    real(dp) function weighted_losses()
+        !$omp atomic read
+        weighted_losses = weighted_loss
+    end function weighted_losses
+
     !> Record a marker, whose last step, if it was rejected, trace_orbit repeats.
     subroutine finish_marker(self, lane, steps)
         use orbit_fo_tracer, only: state_of_marker
@@ -1806,19 +1770,17 @@ contains
     subroutine validate_mpi_config
         ! Several ranks write no per-particle files while tracing; rank 0
         ! writes all results once they are gathered.
-        use params, only: restart, gpu_particle_profile
+        use params, only: restart
 
         if (mpi_ranks == 1) return
         if (ntestpart < mpi_ranks) &
             error stop 'MPI: ntestpart must be at least the number of ranks'
-        if (output_orbits_macrostep .or. class_plot .or. restart .or. &
-            len_trim(gpu_particle_profile) > 0) &
+        if (output_orbits_macrostep .or. class_plot .or. restart) &
             error stop 'MPI with several ranks does not support orbit output, '// &
-            'class_plot, restart or gpu_particle_profile'
-        ! Each rank stops on the loss threshold of its own particles.
-        if (trim(gpu_mode) == 'production' .and. gpu_landreman .and. &
-            gpu_maxloss < 1.0_dp) &
-            error stop 'MPI with several ranks needs gpu_maxloss >= 1'
+            'class_plot or restart'
+        ! Each rank would stop on the losses of its own particles.
+        if (max_weighted_loss < 1.0_dp) &
+            error stop 'MPI with several ranks needs max_weighted_loss >= 1'
     end subroutine validate_mpi_config
 
     subroutine gather_results
@@ -1870,254 +1832,6 @@ contains
             a = b /= 0
         end subroutine gather_logical
     end subroutine gather_results
-
-#ifdef SIMPLE_ENABLE_CUDA_NATIVE
-    !> The segmented loss objective of https://arxiv.org/abs/2606.19523 with an adaptive
-    !> Runge-Kutta method on the GPU.
-    subroutine trace_gpu_production(norb)
-        use simple, only: init_sympl
-        use field_can_mod, only: get_val, evaluate
-        use boozer_sub, only: boozer_rk_device_supported, sync_boozer_state, &
-                              build_rk_tables_from_boozer
-        use boozer_rk_tables, only: rk_tables_ready
-        use orbit_symplectic_base, only: EXPL_IMPL_EULER, CASH_KARP, DORMAND_PRINCE
-        use simple_cuda_native, only: trace_orbits_cuda_native_landreman, &
-                                      cuda_native_device_count, &
-                          initialize_cuda_native_particle, evaluate_cuda_native_particle
-
-        type(tracer_t), intent(inout) :: norb
-        type(symplectic_integrator_t), allocatable :: si_gpu(:)
-        type(field_can_t), allocatable :: f_gpu(:)
-        integer, allocatable :: loss_step(:), nfev(:)
-        real(dp), allocatable :: loss_time_normalized(:), zcanonical(:, :)
-        logical, allocatable :: passing(:)
-        integer :: method, i, k, nloc, particle_profile_unit
-        integer(8) :: nfev_total, warp_nfev_slots
-        real(dp) :: z(5), total_time_normalized, t0, t_init, t_trace, t_finish
-        real(dp) :: gpu_relerr
-        real(dp), parameter :: GPU_TABLE_RELERR = 1.0d-6
-        real(dp) :: time_scale, observed_duration, energy_loss_fraction
-        real(dp) :: cuda_profile_ms(5), surf_s, surf_bmin, surf_bmax
-
-       if (gpu_t_block > trace_time) error stop 'gpu_t_block must be in (0, trace_time]'
-        method = merge(CASH_KARP, DORMAND_PRINCE, gpu_method == 'cash-karp')
-        ! A VMEC field has no chartmap rk_* tables; sample its Boozer splines.
-        ! 97 x 49 x 97 refines the chartmap default 50 x 49 x 97 in s.
-        if (.not. rk_tables_ready) call build_rk_tables_from_boozer(97, 49, 97)
-        ! The RK kernels read single-precision tables; a tolerance below their
-        ! resolution collapses the step size (1d-13 traced 4e3 times slower).
-        gpu_relerr = max(relerr, GPU_TABLE_RELERR)
-        if (relerr < GPU_TABLE_RELERR) print '(a,es9.2,a,es9.2)', &
-            ' gpu_mode=production: relerr = ', relerr, &
-            ' is below the single-precision field tables; using ', GPU_TABLE_RELERR
-        ! This rank traces particles i = mpi_rank + 1 + (k - 1)*mpi_ranks.
-        nloc = mpi_owned_count(mpi_rank, ntestpart)
-        allocate (si_gpu(nloc), f_gpu(nloc), loss_step(nloc), &
-                  nfev(nloc), loss_time_normalized(nloc), &
-                  zcanonical(4, nloc), passing(nloc))
-
-        surf_s = -huge(1.0_dp)
-        t0 = get_wtime()
-        do k = 1, nloc
-            i = mpi_rank + 1 + (k - 1)*mpi_ranks
-            if (gpu_start_coordinates == 'boozer') then
-                z(1:3) = zstart(1:3, i)
-            else
-                call ref_to_integ(zstart(1:3, i), z(1:3))
-            end if
-            z(4:5) = zstart(4:5, i)
-            if (gpu_compact_init) then
-                call initialize_cuda_native_particle(si_gpu(k), f_gpu(k), z, &
-                                                     dtaumin, gpu_relerr)
-                ! Markers usually share their start surface.
-                if (z(1) /= surf_s) then
-                    call compact_surface_bminmax(z(1), surf_bmin, surf_bmax)
-                    surf_s = z(1)
-                end if
-                passing(k) = z(5)**2 > 1.0_dp - f_gpu(k)%Bmod/surf_bmax
-                trap_par(i) = ((1.0_dp - z(5)**2)*surf_bmax/f_gpu(k)%Bmod - &
-                               1.0_dp)*surf_bmin/(surf_bmax - surf_bmin)
-                perp_inv(i) = z(4)**2*(1.0_dp - z(5)**2)/f_gpu(k)%Bmod
-            else
-                call init_sympl(si_gpu(k), f_gpu(k), z, dtaumin, dtaumin, &
-                                gpu_relerr, EXPL_IMPL_EULER)
-                call compute_pitch_angle_params(z, passing(k), trap_par(i), &
-                                                perp_inv(i))
-            end if
-        end do
-        call sync_boozer_state
-        if (.not. boozer_rk_device_supported()) &
-            error stop 'GPU RK requires scalar cubic or quintic Boozer splines'
-        t_init = get_wtime() - t0
-
-        t0 = get_wtime()
-        warp_nfev_slots = 0_8
-        cuda_profile_ms = 0.0_dp
-        time_scale = sqrt2/v0
-        total_time_normalized = real(sum(ntau_macro(2:ntimstep)), dp)*si_gpu(1)%dt
-        call trace_orbits_cuda_native_landreman(si_gpu, f_gpu, nloc, method, &
-                            total_time_normalized, gpu_t_block/time_scale, time_scale, &
-                               gpu_loss_tau, gpu_maxloss, gpu_min_timestep/time_scale, &
-                                    loss_step, loss_time_normalized, zcanonical, nfev, &
-                             observed_duration, energy_loss_fraction, warp_nfev_slots, &
-                                                cuda_profile_ms)
-        if (mpi_ranks > 1) &
-            energy_loss_fraction = mpi_sum_r64(energy_loss_fraction*nloc)/ntestpart
-        t_trace = get_wtime() - t0
-
-        confpart_pass = 0.0_dp
-        confpart_trap = 0.0_dp
-        unresolved_orbits = 0
-        nfev_total = 0_8
-        t0 = get_wtime()
-        do k = 1, nloc
-            i = mpi_rank + 1 + (k - 1)*mpi_ranks
-            nfev_total = nfev_total + int(nfev(k), 8)
-            si_gpu(k)%z = zcanonical(:, k)
-            if (gpu_compact_init) then
-                call evaluate_cuda_native_particle(f_gpu(k), zcanonical(1, k), &
-                                                   zcanonical(2, k), zcanonical(3, k))
-            else
-                call evaluate(f_gpu(k), zcanonical(1, k), zcanonical(2, k), &
-                              zcanonical(3, k), 0)
-            end if
-            call get_val(f_gpu(k), zcanonical(4, k))
-            call integ_to_ref(zcanonical(1:3, k), zend(1:3, i))
-            zend(4, i) = si_gpu(k)%pabs
-            zend(5, i) = f_gpu(k)%vpar/(si_gpu(k)%pabs*sqrt2)
-            call record_gpu_marker_outcome(i, passing(k), loss_step(k), &
-                                           loss_time_normalized(k), &
-                                           observed_duration, total_time_normalized)
-        end do
-        t_finish = get_wtime() - t0
-
-        print *, '==================== GPU production trace ==================='
-        print '(a,i0)', ' integrator mode = ', method
-        print '(a,a)', ' backend = ', trim(gpu_backend)
-        print '(a,i0)', ' particles = ', ntestpart
-        print '(a,i0)', ' GPU devices = ', cuda_native_device_count(nloc, gpu_maxloss)
-        if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
-            ', particles on this rank = ', nloc
-        print '(a,a)', ' start coordinates = ', trim(gpu_start_coordinates)
-        print '(a,f12.6,a)', ' initialization = ', t_init, ' s'
-        print '(a,f12.6,a)', ' tracing        = ', t_trace, ' s'
-        print '(a,f12.6,a)', ' finalization   = ', t_finish, ' s'
-        print '(a,f12.6,a)', ' end-to-end     = ', t_init + t_trace + t_finish, ' s'
-        print '(a,i0)', ' field evaluations = ', nfev_total
-        if (warp_nfev_slots > 0_8) then
-            print '(a,i0)', ' warp RHS slots = ', warp_nfev_slots
-            print '(a,f8.4)', ' warp RHS utilization = ', &
-                real(nfev_total, dp)/real(warp_nfev_slots, dp)
-        end if
-        print '(a,i0)', ' physical losses = ', count(orbit_exit_code == ORBIT_EXIT_LCFS)
-        print '(a,i0)', ' numerical failures = ', &
-            count(orbit_exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN)
-        print '(a,i0)', ' stopped before trace_time = ', &
-            count(orbit_exit_code == ORBIT_EXIT_STOPPED)
-        print '(a,f12.6,a)', ' observed until = ', observed_duration*sqrt2/v0, ' s'
-        print '(a,es12.4)', ' energy loss fraction = ', energy_loss_fraction
-        print '(a,f12.6,a)', ' CUDA allocation = ', cuda_profile_ms(1)/1.0e3_dp, ' s'
-        print '(a,f12.6,a)', ' CUDA upload     = ', cuda_profile_ms(2)/1.0e3_dp, ' s'
-        print '(a,f12.6,a)', ' CUDA kernel     = ', cuda_profile_ms(3)/1.0e3_dp, ' s'
-        print '(a,f12.6,a)', ' CUDA download   = ', cuda_profile_ms(4)/1.0e3_dp, ' s'
-        print '(a,f12.6,a)', ' CUDA C-ABI total= ', cuda_profile_ms(5)/1.0e3_dp, ' s'
-        print *, '============================================================'
-
-        if (len_trim(gpu_particle_profile) > 0) then
-            open (newunit=particle_profile_unit, &
-                  file=trim(gpu_particle_profile), &
-                  status='replace', action='write')
-            write (particle_profile_unit, '(a)') &
-                'particle,s_start,theta_start,zeta_start,speed_start,'// &
-                'pitch_start,s_end,theta_end,zeta_end,speed_end,pitch_end,'// &
-                'nfev,loss_step,loss_time'
-            do i = 1, ntestpart
-                write (particle_profile_unit, &
-                       '(i0,10(",",es24.16),2(",",i0),",",es24.16)') &
-                    i, zstart(:, i), zend(:, i), nfev(i), loss_step(i), &
-                    loss_time_normalized(i)*time_scale
-            end do
-            close (particle_profile_unit)
-        end if
-    end subroutine trace_gpu_production
-
-    !> Extrema of |B| on flux surface s from the compact Boozer RK table, which
-    !> is the only field the compact initializer loads, sampled at twice the
-    !> table resolution in both angles.
-    subroutine compact_surface_bminmax(s, bmin, bmax)
-        use boozer_rk_tables, only: rk_num_points, rk_x_min, rk_period, &
-                                    splint_boozer_rk_table_device
-
-        real(dp), intent(in) :: s
-        real(dp), intent(out) :: bmin, bmax
-
-        real(dp) :: theta, phi, aphi, daphi, btheta, dbtheta, bphi, dbphi
-        real(dp) :: bmod, dbmod(3)
-        integer :: j, l, ntheta, nphi
-
-        ntheta = 2*rk_num_points(2)
-        nphi = 2*rk_num_points(3)
-        bmin = huge(1.0_dp)
-        bmax = -huge(1.0_dp)
-        do l = 0, nphi - 1
-            phi = rk_x_min(3) + rk_period(3)*real(l, dp)/real(nphi, dp)
-            do j = 0, ntheta - 1
-                theta = rk_x_min(2) + rk_period(2)*real(j, dp)/real(ntheta, dp)
-                call splint_boozer_rk_table_device(s, theta, phi, aphi, daphi, &
-                                                   btheta, dbtheta, bphi, dbphi, &
-                                                   bmod, dbmod)
-                bmin = min(bmin, bmod)
-                bmax = max(bmax, bmod)
-            end do
-        end do
-    end subroutine compact_surface_bminmax
-#endif
-
-    !> Exit code, loss time and confined or unresolved counts of GPU marker i.
-    !> Normalized times: t_event is the loss time, or for a failed trace
-    !> (loss_step < 0) the time of its last accepted state, after which the
-    !> marker is unresolved. All markers are observed until t_observed, which
-    !> is below t_total when the weighted-loss threshold stopped the trace;
-    !> after that every marker is unresolved, so the confined fractions are
-    !> undefined rather than biased towards the markers lost before the stop.
-    subroutine record_gpu_marker_outcome(i, passing, loss_step, t_event, &
-                                         t_observed, t_total)
-        use finite_check, only: quiet_nan
-
-        integer, intent(in) :: i, loss_step
-        logical, intent(in) :: passing
-        real(dp), intent(in) :: t_event, t_observed, t_total
-
-        integer :: it
-        real(dp) :: tolerance, t_valid, t_macro
-
-        tolerance = 16.0_dp*epsilon(1.0_dp)*max(t_total, 1.0_dp)
-        t_valid = min(t_observed, t_total)
-        if (loss_step < 0) then
-            orbit_exit_code(i) = ORBIT_EXIT_NUMERICAL_EVENT
-            times_lost(i) = quiet_nan()
-            t_valid = min(t_event, t_valid)
-        else if (t_event < t_total - tolerance) then
-            orbit_exit_code(i) = ORBIT_EXIT_LCFS
-            times_lost(i) = t_event*sqrt2/v0
-        else if (t_observed < t_total - tolerance) then
-            orbit_exit_code(i) = ORBIT_EXIT_STOPPED
-            times_lost(i) = quiet_nan()
-        else
-            orbit_exit_code(i) = ORBIT_EXIT_COMPLETED
-            times_lost(i) = trace_time
-        end if
-        do it = 1, ntimstep
-            ! Macrostep time in normalized units, as t_event and t_observed.
-            t_macro = real(kt_macro(it), dp)*dtaumin/sqrt2
-            if (t_macro > t_valid + tolerance) then
-                unresolved_orbits(it) = unresolved_orbits(it) + 1
-            else if (orbit_exit_code(i) /= ORBIT_EXIT_LCFS .or. &
-                     times_lost(i) >= real(kt_macro(it), dp)*dtaumin/v0) then
-                call increase_confined_count(it, passing)
-            end if
-        end do
-    end subroutine record_gpu_marker_outcome
 
     subroutine classify_parallel(norb)
         use classification, only: trace_orbit_with_classifiers, classification_result_t
@@ -2485,6 +2199,7 @@ contains
         confpart_trap = 0.d0
         confpart_pass = 0.d0
         unresolved_orbits = 0
+        weighted_loss = 0.0_dp
 
         ! initialize lost times when particles get lost
         times_lost = -1.d0
@@ -2831,7 +2546,7 @@ contains
         integer :: first_unresolved_it, hold_streak
         integer(8) :: kt, kt_end
         logical :: passing, faulted, numerical_hold, physical_exit
-        logical :: numerically_confined, thermalized_exit, recovery_storm
+        logical :: numerically_confined, thermalized_exit, recovery_storm, stopped
         type(rk_recovery_state_t) :: rk_recovery
         type(classification_result_t) :: class_result
 
@@ -2841,6 +2556,7 @@ contains
         numerically_confined = .false.
         thermalized_exit = .false.
         recovery_storm = .false.
+        stopped = .false.
         first_unresolved_it = 0
         hold_streak = 0
         rk_recovery = rk_recovery_state_t()
@@ -2924,6 +2640,11 @@ contains
         do it = 1, ntimstep
             if (it >= 2) kt_end = kt_end + ntau_macro(it)
             if (kt < kt_end) then
+                stopped = weighted_losses() > max_weighted_loss
+                if (stopped) then
+                    first_unresolved_it = it
+                    exit
+                end if
                 if (wall_enabled) then
                     ! Use microstep-level wall checking for STL walls
                     call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
@@ -3011,6 +2732,7 @@ contains
             if (orbit_exit_code(ipart) < ORBIT_EXIT_NUMERICAL_DOMAIN) &
                 orbit_exit_code(ipart) = ORBIT_EXIT_NUMERICAL_EVENT
             if (recovery_storm) orbit_exit_code(ipart) = ORBIT_EXIT_RECOVERY_STORM
+            if (stopped) orbit_exit_code(ipart) = ORBIT_EXIT_STOPPED
         end if
 
         ! Fill remaining timesteps with NaN if particle left domain early
@@ -3032,6 +2754,9 @@ contains
         zend(4:5, ipart) = z(4:5)
         if (physical_exit) then
             times_lost(ipart) = exit_step*dtaumin/v0
+            !$omp atomic update
+            weighted_loss = weighted_loss + &
+                            exp(-times_lost(ipart)/loss_tau)/ntestpart
         else if (numerically_confined .or. thermalized_exit) then
             times_lost(ipart) = trace_time
         else if (faulted) then

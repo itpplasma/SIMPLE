@@ -91,13 +91,7 @@ def run(args):
             if args.gpu:
                 config += f""" gpu_mode = 'production'
  gpu_backend = 'cuda-native'
- gpu_method = 'dopri'
- gpu_landreman = .true.
  gpu_num_devices = 1
- gpu_t_block = {args.trace_time:.12e}
- gpu_loss_tau = 1d0
- gpu_maxloss = 1d0
- gpu_min_timestep = 0d0
 """
             (directory / "simple.in").write_text(config + "/\n")
             env = dict(
