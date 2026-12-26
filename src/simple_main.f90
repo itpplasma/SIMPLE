@@ -764,7 +764,8 @@ contains
     !> stands for 1/CONFINED_PART markers, which makes the sum unbiased.
     subroutine report_step_effect(norb)
         use orbit_symplectic_base, only: RK45
-        use params, only: ORBIT_EXIT_NUMERICAL_DOMAIN, restart, set_steps, steps_per_turn
+        use params, only: ORBIT_EXIT_NUMERICAL_DOMAIN, restart, set_steps, &
+                          steps_per_turn
         type(tracer_t), intent(inout) :: norb
         real(dp), parameter :: CONFINED_PART = 0.125_dp
         !> Fewer markers have a statistical error above 5 %.
@@ -798,7 +799,8 @@ contains
                                         orbit_exit_code /= ORBIT_EXIT_LCFS), dp))
         change = (gained/CONFINED_PART - missed)/ntestpart
         ! Counts of rare changes are Poisson distributed. At least one stands for none.
-        error = sqrt(max(gained, 1.0_dp)/CONFINED_PART**2 + max(missed, 1.0_dp))/ntestpart
+        error = sqrt(max(gained, 1.0_dp)/CONFINED_PART**2 + max(missed, 1.0_dp))
+        error = error/ntestpart
         if (.not. mpi_is_root()) return
         print '(2(a,f0.4))', ' Half the steps change the lost fraction by ', change, &
             ' +- ', error
