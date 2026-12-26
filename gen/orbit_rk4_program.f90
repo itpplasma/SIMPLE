@@ -259,7 +259,8 @@ contains
     end subroutine rk4_step
 
     !> Collisions as in gc_kick. They change mu and the momentum at the position of the
-    !> marker.
+    !> marker, and the energy by the change of the speed. The energy of the new state
+    !> would add the error of the field and of the rounding there after every collision.
     pure subroutine rk4_kick(kind, nq, np, f, c, s, steps, index, take, good, status)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
@@ -290,8 +291,9 @@ contains
                               change_par*(2.0_sp*par + change_par))/s%bmod, dp), 0.0_dp)
             s%mu_sp = real(s%mu, sp)
             s%z(4) = s%z(4) + real(s%hph*(s%ro0*SQRT2*change_par), dp)
+            s%energy = s%energy + s%ro0*s%ro0*(change*(2.0_sp*speed + change))
             call field_at(kind, nq, np, f, s, s%z, p)
-            call settle(kind, .false., f, p, s)
+            call settle(kind, .true., f, p, s)
         end if
     end subroutine rk4_kick
 
