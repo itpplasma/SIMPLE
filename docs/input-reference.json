@@ -219,6 +219,18 @@
           "source": "src/params.f90"
         },
         {
+          "name": "check_step_effect",
+          "type": "logical",
+          "kind": "",
+          "length": "",
+          "shape": [],
+          "extent": [],
+          "default": ".true.",
+          "default_value": ".true.",
+          "documentation": "Trace some markers again with twice the steps and write loss_error.dat.",
+          "source": "src/params.f90"
+        },
+        {
           "name": "n_e",
           "type": "integer",
           "kind": "",

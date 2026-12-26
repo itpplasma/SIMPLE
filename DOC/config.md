@@ -11,6 +11,7 @@ setting at a time and compare loss statistics, not single trajectories.
 |---|---|---|
 | `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
 | `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
+| `check_step_effect` | `.true.` | trace some markers again with $2N$ steps and write the effect on the losses to `loss_error.dat` |
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
 
 ### Automatic step
@@ -52,6 +53,17 @@ the pilot is repeated.
 markers, the lost ones included. While the mean of one exceeds $\varepsilon$, the markers whose own error exceeds
 $\varepsilon$ are traced again with twice as many steps, as long as each repetition halves the mean. If the mean stays
 above $\varepsilon$, SIMPLE prints a warning. With a given `npoiper2` it prints the warning at once.
+
+**Effect on the losses.** After the output is written, SIMPLE traces all lost markers and a random part $q = 1/5$ of
+the confined ones again with $2N$ steps. With $a$ lost markers that are now confined, $b$ sampled confined markers
+that are now lost and $n$ markers in total, twice the steps change the lost fraction by
+
+$$\Delta = \frac{b/q - a}{n} \pm \frac{\sqrt{a + b/q^2}}{n}.$$
+
+The sample is random, so the mean of $\Delta$ is the difference between the two steps for any field and trace time,
+without an assumption on the relation between energy and losses. Orbits are chaotic: at 100 ms about 1.5 % of the
+markers change their fate at any refinement, as many in one direction as in the other. The step has an effect only if
+$\Delta$ exceeds its error.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
 resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,

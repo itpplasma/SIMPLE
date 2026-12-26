@@ -206,6 +206,8 @@ module params
     !> Accepted relative error of bounce frequency and energy if npoiper2 = 0. 0 = half the largest
     !> statistical error of a loss fraction, 1/(4 sqrt(ntestpart))
     real(dp) :: step_error = 0d0
+    !> Trace some markers again with twice the steps and write loss_error.dat.
+    logical :: check_step_effect = .true.
     integer, parameter :: DEFAULT_STEPS = 256
     integer, protected :: steps_per_turn = DEFAULT_STEPS !< npoiper2 or the chosen number
     real(dp) :: n_d = 4
@@ -322,7 +324,7 @@ module params
 
     namelist /config/ notrace_passing, nper, npoiper, ntimstep, ntestpart, &
         trace_time, num_surf, sbeg, phibeg, thetabeg, contr_pp, &
-        facE_al, particle_energy_eV, npoiper2, step_error, n_e, n_d, netcdffile, &
+        facE_al, particle_energy_eV, npoiper2, step_error, check_step_effect, n_e, n_d, netcdffile, &
         ns_s, ns_tp, multharm, &
         isw_field_type, generate_start_only, startmode, fusion_grid, grid_density, &
         nbi_file, nbi_path_step, nbi_path_length, nbi_torque_bins, &

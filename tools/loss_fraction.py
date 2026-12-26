@@ -57,7 +57,8 @@ def run(simple_x, source, work, text, start=None):
 
 
 def trace(simple_x, source, work, text, start):
-    code, output = run(simple_x, source, work, set_keys(text, startmode=2), start)
+    text = set_keys(text, startmode=2, check_step_effect=".false.")
+    code, output = run(simple_x, source, work, text, start)
     if code != 0:
         raise SystemExit(f"SIMPLE failed in {work}:\n{output[-1500:]}")
     return work / "times_lost.dat"

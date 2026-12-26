@@ -79,6 +79,7 @@ trace_time = {time}
 ntimstep = 2
 npoiper2 = {steps}
 step_error = {error}
+check_step_effect = .false.
 notrace_passing = 0
 contr_pp = -1d10
 deterministic = .true.

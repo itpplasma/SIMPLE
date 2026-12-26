@@ -28,6 +28,14 @@ Text files
    fractions are divided by the resolved markers at that time; the loss
    fraction is :math:`1 - f_\text{pass} - f_\text{trap}`. Passing means
    :math:`\kappa < 0` at the start.
+``loss_error.dat``
+   One row per macrostep: time, lost fraction, its lower and upper 95 %
+   statistical limit (Wilson), change of the lost fraction with twice the
+   steps and the standard error of this change. For the change SIMPLE traces
+   all lost markers and a random fifth of the confined ones again, which
+   takes about a third of the tracing time. Written for guiding centres
+   without collisions, walls, tallies or classification and at least 100
+   markers, unless ``check_step_effect = .false.``.
 ``unresolved_fraction.dat``
    One row per macrostep: time, fraction of unresolved markers, ``ntestpart``.
 ``times_lost.dat``

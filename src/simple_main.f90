@@ -755,56 +755,137 @@ contains
             ', tracing the wrong markers again with npoiper2 = ', 2*steps
     end function markers_to_repeat
 
-    !> Traces markers again with half the steps, after the output is written, and prints by how
-    !> much this changes the lost fraction. No model of the error enters, only the assumption
-    !> that the error falls at least fourfold with twice the steps.
+    !> Traces markers again with twice the steps, after the output is written, and writes by
+    !> how much this changes the lost fraction to loss_error.dat. No model of the error enters.
+    !> Half the steps would be cheaper, but the losses can grow by 20 % there while the
+    !> error of the run is 0.1 %.
     !>
     !> All lost markers are traced again, since they take little time and most changes are
     !> among the late losses, but only a random part of the confined ones. Each of these
     !> stands for 1/CONFINED_PART markers, which makes the sum unbiased.
     subroutine report_step_effect(norb)
         use orbit_symplectic_base, only: RK45
-        use params, only: ORBIT_EXIT_NUMERICAL_DOMAIN, restart, set_steps, &
-                          steps_per_turn
+        use params, only: check_step_effect, ORBIT_EXIT_NUMERICAL_DOMAIN, restart, &
+                          set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
-        real(dp), parameter :: CONFINED_PART = 0.125_dp
+        real(dp), parameter :: CONFINED_PART = 0.2_dp
         !> Fewer markers have a statistical error above 5 %.
         integer, parameter :: FEWEST_MARKERS = 100
         logical, allocatable :: lost(:), chosen(:), usable(:)
-        real(dp), allocatable :: draw(:)
-        real(dp) :: gained, missed, change, error
-        integer :: i
+        real(dp), allocatable :: draw(:), before(:), time(:)
+        real(dp), dimension(ntimstep + 1) :: all_lost, shifted, changed, gained
+        real(dp), dimension(ntimstep + 1) :: change, variance
+        integer :: i, old, new
 
         if (ntestpart < FEWEST_MARKERS .or. orbit_model /= ORBIT_GC) return
         if (swcoll .or. radial_electric_potential_slope /= 0.0_dp .or. restart) return
         if (.not. whole_traces_suffice() .or. max_weighted_loss < 1.0_dp) return
-        if (fixed_step_method() == RK45 .or. steps_per_turn < 2) return
+        if (fixed_step_method() == RK45 .or. .not. check_step_effect) return
 
         usable = [(modulo(i - 1, mpi_ranks) == mpi_rank, i=1, ntestpart)] .and. &
                  orbit_exit_code /= ORBIT_EXIT_SKIPPED .and. &
                  orbit_exit_code < ORBIT_EXIT_NUMERICAL_DOMAIN
-        lost = orbit_exit_code == ORBIT_EXIT_LCFS
+        lost = usable .and. orbit_exit_code == ORBIT_EXIT_LCFS
+        before = merge(times_lost, huge(1.0_dp), lost)
+        time = kt_macro*dtaumin/v0
         allocate (draw(ntestpart))
         call random_number(draw)
         chosen = usable .and. (lost .or. draw < CONFINED_PART)
         particle_done = .not. chosen
-        call set_steps(steps_per_turn/2)
+        call set_steps(2*steps_per_turn)
         call forget_unfinished_markers
         call trace_parallel(norb)
 
-        chosen = chosen .and. orbit_exit_code < ORBIT_EXIT_NUMERICAL_DOMAIN
-        gained = mpi_sum_r64(real(count(chosen .and. .not. lost .and. &
-                                        orbit_exit_code == ORBIT_EXIT_LCFS), dp))
-        missed = mpi_sum_r64(real(count(chosen .and. lost .and. &
-                                        orbit_exit_code /= ORBIT_EXIT_LCFS), dp))
-        change = (gained/CONFINED_PART - missed)/ntestpart
+        ! Counts per macrostep of the loss, summed over time below. A marker with another
+        ! loss time counts as changed in between, a lasting change to the end.
+        all_lost = 0.0_dp
+        shifted = 0.0_dp
+        changed = 0.0_dp
+        gained = 0.0_dp
+        do i = 1, ntestpart
+            old = ntimstep + 1
+            if (lost(i)) old = first_not_before(before(i))
+            all_lost(old) = all_lost(old) + 1.0_dp
+            if (.not. chosen(i)) cycle
+            if (orbit_exit_code(i) >= ORBIT_EXIT_NUMERICAL_DOMAIN) cycle
+            new = ntimstep + 1
+            if (orbit_exit_code(i) == ORBIT_EXIT_LCFS) &
+                new = first_not_before(times_lost(i))
+            if (lost(i)) then
+                shifted(new) = shifted(new) + 1.0_dp
+                shifted(old) = shifted(old) - 1.0_dp
+                changed(min(old, new)) = changed(min(old, new)) + 1.0_dp
+                changed(max(old, new)) = changed(max(old, new)) - 1.0_dp
+            else
+                gained(new) = gained(new) + 1.0_dp
+            end if
+        end do
+        call sum_over_time(all_lost)
+        call sum_over_time(shifted)
+        call sum_over_time(changed)
+        call sum_over_time(gained)
         ! Counts of rare changes are Poisson distributed. At least one stands for none.
-        error = sqrt(max(gained, 1.0_dp)/CONFINED_PART**2 + max(missed, 1.0_dp))
-        error = error/ntestpart
-        if (.not. mpi_is_root()) return
-        print '(2(a,f0.4))', ' Half the steps change the lost fraction by ', change, &
-            ' +- ', error
+        change = shifted + gained/CONFINED_PART
+        variance = changed + max(gained, 1.0_dp)/CONFINED_PART**2
+        if (mpi_is_root()) call write_loss_error(time, all_lost, change, variance)
+
+    contains
+
+        !> First macrostep at or after the time t, which lies within the run.
+        pure integer function first_not_before(t) result(high)
+            real(dp), intent(in) :: t
+            integer :: low, middle
+
+            low = 0
+            high = ntimstep
+            do while (high - low > 1)
+                middle = (low + high)/2
+                if (time(middle) >= t) then
+                    high = middle
+                else
+                    low = middle
+                end if
+            end do
+        end function first_not_before
+
+        subroutine sum_over_time(count)
+            real(dp), intent(inout) :: count(:)
+            integer :: k
+
+            do k = 2, size(count)
+                count(k) = count(k) + count(k - 1)
+            end do
+            call mpi_reduce_sum_r64(count, size(count))
+        end subroutine sum_over_time
     end subroutine report_step_effect
+
+    !> Statistical error of the lost fraction and the effect of the step over time. change is
+    !> the number of losses that twice the steps add, variance its Poisson variance.
+    subroutine write_loss_error(time, lost, change, variance)
+        real(dp), intent(in) :: time(:)
+        !> The last element belongs to losses after the run and is not used.
+        real(dp), dimension(size(time) + 1), intent(in) :: lost, change, variance
+        !> Two-sided 95 % of the normal distribution.
+        real(dp), parameter :: Z = 1.959963984540054_dp
+        real(dp) :: n, middle, width
+        integer :: i, unit
+
+        n = real(ntestpart, dp)
+        open (newunit=unit, file='loss_error.dat', status='replace', action='write')
+        write (unit, '(a)') '# time (s), lost fraction, its lower and upper 95 % '// &
+            'limit, change with twice the steps, standard error of the change'
+        do i = 1, size(time)
+            ! Wilson interval, which holds for few losses as well.
+            middle = (lost(i) + 0.5_dp*Z**2)/(n + Z**2)
+            width = Z*sqrt(lost(i)*(1.0_dp - lost(i)/n) + 0.25_dp*Z**2)/(n + Z**2)
+            write (unit, '(6es15.6)') time(i), lost(i)/n, middle - width, &
+                middle + width, change(i)/n, sqrt(variance(i))/n
+        end do
+        close (unit)
+        i = size(time)
+        print '(3(a,f0.4))', ' Lost fraction ', lost(i)/n, &
+            ', twice the steps change it by ', change(i)/n, ' +- ', sqrt(variance(i))/n
+    end subroutine write_loss_error
 
     !> Counters as they are when only the markers of particle_done have been traced.
     subroutine forget_unfinished_markers
