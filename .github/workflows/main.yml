@@ -1,3 +1,5 @@
+# Merges land at once, without a required check. After each merge to main this
+# workflow builds and tests that commit. The full suite runs at night (nightly.yml).
 name: CI
 
 on:
@@ -7,7 +9,6 @@ on:
       - synchronize
       - reopened
       - labeled
-  merge_group:
   workflow_dispatch:
     inputs:
       libneo_ref:
@@ -63,14 +64,14 @@ jobs:
       - self-hosted
       - itp-ubuntu24
     if: >-
-      github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')
+      github.event_name != 'pull_request'
 
 
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       # The runner's Python 3.12 (Ubuntu 24.04); setup-python would download one
       # from GitHub on every run of this ephemeral runner.
@@ -92,10 +93,10 @@ jobs:
 
       - name: Check changed lines
         run: >-
-          python tools/check_changed_lines.py --base "${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || format('{0}^', github.sha) }}"
+          python tools/check_changed_lines.py --base "${{ github.event.before || format('{0}^', github.sha) }}"
 
   # Ordinary PR events skip without allocating a runner. Explicit PR validation
-  # uses the isolated owned Ubuntu runner. The merge queue runs the fast suite
+  # uses the isolated owned Ubuntu runner. Every merge runs the fast suite
   # on sCluster, the nightly the full one; dispatch selects either owned capacity.
   test:
     name: Build and Test
@@ -126,12 +127,11 @@ jobs:
           SCI_LIBNEO_REF: ${{ inputs.libneo_ref }}
           SCI_OUT: ${{ runner.temp }}/sci-out
         run: |
-          # The merge queue runs the fast tier; nightly.yml runs the full tier.
-          case $EVENT in
-          workflow_dispatch) [ "$FULL_INPUT" = true ] && tier=full || tier=smoke ;;
-          merge_group) tier=fast ;;
-          *) tier=full ;;
-          esac
+          # Every merge runs the fast tier; nightly.yml runs the full tier.
+          if [ "$EVENT" = push ]; then tier=fast
+          elif [ "$FULL_INPUT" = true ]; then tier=full
+          else tier=smoke
+          fi
           echo "tier: $tier"
           export TMPDIR=$RUNNER_TEMP
           if [ "$tier" = full ]; then rm -f "$SCI_OUT/full-status.txt"; fi
@@ -262,7 +262,7 @@ jobs:
           fi
 
       # libneo-gate dispatch (no full) runs only the sub-minute smoke set;
-      # PRs, the merge queue and full=true run the suites below.
+      # PRs, merges and full=true run the suites below.
       - name: Run Smoke Tests (libneo gate)
         if: env.CI_HOSTED == 'true' && (github.event_name == 'workflow_dispatch' && inputs.full != 'true')
         run: make test-smoke CONFIG=Release
@@ -285,7 +285,7 @@ jobs:
         if: env.CI_HOSTED == 'true' && inputs.full == 'true'
         run: python -m pip install -e '.[imas]' --no-build-isolation -Ccmake.define.SIMPLE_DETERMINISTIC_FP=ON
 
-      # Full hosted dispatch is opt-in; the merge queue runs full on sCluster.
+      # Full hosted dispatch is opt-in; the nightly runs full on sCluster.
       - name: Run Slow Tests (Python)
         if: env.CI_HOSTED == 'true' && inputs.full == 'true'
         env:
@@ -309,7 +309,7 @@ jobs:
             build/test/tests/golden_record/runs/**/orbit_exit_code.dat
 
     if: >-
-      github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')
+      github.event_name != 'pull_request'
   gcc-matrix:
     permissions:
       contents: read
@@ -320,7 +320,7 @@ jobs:
       - itp-mem16
     timeout-minutes: 45
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && ((github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full == 'true') || (github.event_name == 'pull_request' && github.event.pull_request.draft == false)) && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci')))
+      github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.full == 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -374,7 +374,7 @@ jobs:
       - itp-ubuntu24
       - itp-mem16
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (github.event_name == 'workflow_dispatch' && inputs.experimental_compilers)
+      github.event_name == 'workflow_dispatch' && inputs.experimental_compilers
     continue-on-error: true
     timeout-minutes: 30
     container:
@@ -420,7 +420,7 @@ jobs:
       - itp-ubuntu24
       - itp-mem16
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (github.event_name == 'workflow_dispatch' && inputs.experimental_compilers)
+      github.event_name == 'workflow_dispatch' && inputs.experimental_compilers
     continue-on-error: true
     timeout-minutes: 30
 
@@ -459,7 +459,7 @@ jobs:
       - itp-ubuntu24
       - itp-mem16
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
+      github.event_name != 'pull_request'
 
     timeout-minutes: 20
     env:
@@ -529,7 +529,7 @@ jobs:
       - self-hosted
       - itp-ubuntu24
       - itp-mem16
-    # About 16 minutes, so it runs nightly (nightly.yml), not in the merge queue.
+    # About 16 minutes, so it runs nightly (nightly.yml), not after every merge.
     if: >-
       github.event_name == 'workflow_dispatch'
 
@@ -559,7 +559,7 @@ jobs:
   build-docs:
     name: Build Documentation
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (github.event_name == 'workflow_dispatch')
+      github.event_name == 'workflow_dispatch'
     runs-on:
 
       - self-hosted
@@ -601,7 +601,7 @@ jobs:
     permissions:
       contents: read
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (github.event_name == 'workflow_dispatch' && inputs.verification_report == 'true')
+      github.event_name == 'workflow_dispatch' && inputs.verification_report == 'true'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -642,8 +642,6 @@ jobs:
           name: verification-report
           path: build/output/verification-report/
 
-  # Matrix job names gain a shard suffix. Preserve the branch rule's exact
-  # Build and Test context and require every shard to succeed.
   performance:
     permissions:
       contents: read
@@ -652,10 +650,10 @@ jobs:
     # run side by side in every repetition and see the same load.
     runs-on: ubuntu-24.04
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch')
+      github.event_name != 'pull_request'
     timeout-minutes: 75
     env:
-      BASE_SHA: ${{ github.event.merge_group.base_sha }}
+      BASE_SHA: ${{ github.event.before }}
       FLAGS: >-
         -DCMAKE_BUILD_TYPE=Release -DENABLE_COVERAGE=OFF
         -DENABLE_PYTHON_INTERFACE=OFF -DSIMPLE_ENABLE_PYTHON_TOOLS=OFF
@@ -678,7 +676,7 @@ jobs:
 
       - name: Build base and candidate
         run: |
-          base=${BASE_SHA:-$(git merge-base HEAD origin/main)}
+          base=${BASE_SHA:-$(git rev-parse HEAD^)}
           echo "base $base"
           git worktree add "$RUNNER_TEMP/base" "$base"
           for tree in "$PWD" "$RUNNER_TEMP/base"; do
@@ -699,29 +697,13 @@ jobs:
           path: performance-runs/benchmark.json
           if-no-files-found: ignore
 
-  build-and-test-result:
-    permissions: {}
-    name: Build and Test
-    if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (always())
-    needs: [test]
-    runs-on:
-      - self-hosted
-      - itp-light
-    steps:
-      - name: Require successful test shards
-        env:
-          TEST_RESULT: ${{ needs.test.result }}
-        run: test "$TEST_RESULT" = success
-
-  # Single required check for the merge queue: fails if any gating job failed
-  # or was cancelled; full-tier jobs skipped on pull requests count as passed.
+  # One result per merged commit: fails if any job failed or was cancelled.
   ci-result:
     permissions: {}
     name: CI result
     if: >-
-      (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')) && (always())
-    needs: [build-and-test-result, gcc-matrix, cgal-wall, vmecpp, performance]
+      always() && github.event_name != 'pull_request'
+    needs: [changed-line-lint, test, gcc-matrix, cgal-wall, vmecpp, performance]
     runs-on:
       - self-hosted
       - itp-light

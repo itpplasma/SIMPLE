@@ -6,7 +6,6 @@ on:
       - synchronize
       - reopened
       - labeled
-  merge_group:
   push:
     branches:
       - main

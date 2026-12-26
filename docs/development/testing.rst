@@ -37,19 +37,20 @@ GitHub-hosted Ubuntu 24.04 using GCC 14, ``make test-fast CONFIG=Fast`` and the
 GCC matrix's ``ENABLE_PYTHON_INTERFACE=OFF`` / ``SIMPLE_ENABLE_PYTHON_TOOLS=OFF``
 build mode. Two PR shards partition CTest by odd/even test indices; CTest
 fixtures add required producers to either shard. Each shard builds separately
-and uses all runner cores and its own memory resource budget. Full queue and
+and uses all runner cores and its own memory resource budget. Full
 dispatch runs remain unsharded. Standalone Python drivers still run;
-Python-interface and frontend tests remain in the full queue build. CTest uses all
+Python-interface and frontend tests remain in the full build. CTest uses all
 runner cores and the generated cgroup-aware memory resource spec. OpenMP
 defaults to two threads for field setup and one for the FO stepper;
 OpenBLAS uses one. The loss and SPECTRE orbit checks reserve two CTest
 processors for their existing parallel particle/process work.
 
-The merge queue runs the full suite on ``itp-slurm``. Manual dispatch preserves
+Pull requests merge at once, without a required check. After each merge the fast
+suite, the CGAL and GCC 13 builds and the timing comparison test that commit, and
+the full suite runs at night on ``itp-slurm``. Manual dispatch preserves
 its runner choice (``itp-slurm`` or ``hosted``) and smoke/full selection. The
 ``full-ci`` PR label adds compiler and VMEC++ checks, while ``Build and Test``
-continues to run the hosted fast tier. Use full dispatch or the merge queue
-for full testing: the 13--15 GiB golden-record reservations exceed the usable
+continues to run the hosted fast tier. Use full dispatch for full testing: the 13--15 GiB golden-record reservations exceed the usable
 memory budget of the standard hosted runner. GCC 13 smoke remains in the
 compiler matrix; coverage runs on sCluster with GCC 12 instead of hosted GCC 14.
 

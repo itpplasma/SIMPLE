@@ -66,7 +66,7 @@ Before marking a PR ready, compare the final diff with the issue and PR
 contract. Remove unrelated work, redundant tests/docs, transient generated data
 and accidental large result sets. Squash fixups or reorganize commits into a few
 meaningful steps; preserve rejected scientific approaches only when their
-history is useful evidence. Do not rewrite shared, stacked or queued branches
+history is useful evidence. Do not rewrite shared or stacked branches
 without coordinating with their users.
 
 Each pull request carries one risk tier, set by its highest-risk part. The
@@ -98,19 +98,20 @@ reference output without that explanation.
 
 ## Merging
 
-- Pull requests, including every layer of a stacked PR, run the fast CI tier.
-  Label a PR `full-ci` to run the full tier on it before queueing.
+- Pull requests merge at once with `gh pr merge --squash`, without a required
+  check. After each merge CI builds and tests that commit, and the full suite
+  runs at night and files an issue if it fails. Whoever merges reads the result
+  and fixes a failure at once.
+- Run the affected tests before merging. The golden records compare with `main`,
+  so they can show a change only before the merge.
 - Review and land a stack bottom-up, one squashed commit per layer. Keep each
   layer's independent diff and its own pull request.
-- Use "Merge when ready" (or `gh pr merge --squash --auto`). The squash merge
-  queue runs the full CI tier on the exact merge result. `main` itself is not
-  re-tested on push.
 - Record `<old-lower-head>` before the bottom layer squashes. Fetch `main`,
   then rebase the next layer with
   `git rebase --onto origin/main <old-lower-head>` and retarget it to `main`.
-  Recheck that layer's final diff and affected tests before queueing it.
+  Recheck that layer's final diff and affected tests before merging it.
 - Merge current `main` into an independent PR before its final validation.
-  Coordinate before rewriting a shared or queued branch.
+  Coordinate before rewriting a shared branch.
 
 The required repository-hygiene workflow scans the PR commit range for secrets,
 files over 1 MiB, data/archive types and aggregate additions over 5 MiB. The

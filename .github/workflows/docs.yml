@@ -63,25 +63,25 @@ jobs:
           </html>
           EOF
 
-      - name: Find coverage for the deployed commit
+      - name: Find the latest coverage of main
         id: coverage-run
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/main.yml/runs" \
-            -f event=merge_group -f status=success -f head_sha="$GITHUB_SHA" \
-            -f per_page=100 --jq '.workflow_runs[].id')
+            -f event=push -f branch=main -f status=success \
+            -f per_page=10 --jq '.workflow_runs[].id')
           for run_id in $runs; do
             artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" \
               --jq '.artifacts[] | select(.name == "fast-suite-coverage" and .expired == false) | .id')
             if [ -n "$artifact" ]; then
               echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
-              echo "Using coverage from merge-group run $run_id for $GITHUB_SHA"
+              echo "Using coverage from run $run_id"
               exit 0
             fi
           done
-          echo "No retained merge-group coverage for $GITHUB_SHA; omitting coverage."
+          echo "No retained coverage; omitting it."
 
       - name: Download coverage
         id: coverage-download
