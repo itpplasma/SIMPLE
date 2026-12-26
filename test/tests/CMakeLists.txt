@@ -1286,7 +1286,7 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
     add_test(NAME test_loss_error
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_loss_error.py
-            $<TARGET_FILE:simple.x> ${WOUT_NCSX_FILE})
+            $<TARGET_FILE:simple.x> ${WOUT_FILE} ${WOUT_NCSX_FILE})
     set_tests_properties(test_loss_error PROPERTIES
         LABELS "integration;python"
         PROCESSORS 4

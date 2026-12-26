@@ -402,9 +402,10 @@ FG_DEVICE void collide(const FG_LOCAL collisions_t &c, const float x, const floa
           (FG_LONG)2097151l) - 1048575.5f) * t27;
       const float t29 = 1.6518123e-6f * ((float)(int)((FG_LONG)((FG_ULONG)z_8d >> 42) &
           (FG_LONG)2097151l) - 1048575.5f) * t27;
-      const float t30 = hb * (t26 ? drift + 2.0f * dperp / p : drift) + 1.6518123e-6f *
-          ((float)(int)((FG_LONG)((FG_ULONG)z_8d >> 0) & (FG_LONG)2097151l) - 1048575.5f) *
-          sqrt(2.0f * (hb * (t26 ? 0.0f : dpar)));
+      const float driftb = speed_kept ? 0.0f : drift;
+      const float t30 = hb * (t26 ? driftb + 2.0f * dperp / p : driftb) + 1.6518123e-6f
+          * ((float)(int)((FG_LONG)((FG_ULONG)z_8d >> 0) & (FG_LONG)2097151l) - 1048575.5f)
+          * sqrt(2.0f * (hb * (t26 ? 0.0f : (speed_kept ? 0.0f : dpar))));
       const float dp2 = t28 * t28 + t29 * t29 + t30 * (t30 + 2.0f * p);
       const float stepb = dp2 / (p + sqrt(fmax(dp2 + p * p, 0.0f)));
       step = stepb;
@@ -706,9 +707,10 @@ FG_DEVICE void collide_velocity(const FG_LOCAL collisions_t &c, const float x, c
           21) & (FG_LONG)2097151l) - 1048575.5f) * t27;
       const float across2 = 1.6518123e-6f * ((float)(int)((FG_LONG)((FG_ULONG)z_8d >>
           42) & (FG_LONG)2097151l) - 1048575.5f) * t27;
-      const float along = hb * (t26 ? drift + 2.0f * dperp / p : drift) + 1.6518123e-6f
-          * ((float)(int)((FG_LONG)((FG_ULONG)z_8d >> 0) & (FG_LONG)2097151l) - 1048575.5f)
-          * sqrt(2.0f * (hb * (t26 ? 0.0f : dpar)));
+      const float driftb = speed_kept ? 0.0f : drift;
+      const float along = hb * (t26 ? driftb + 2.0f * dperp / p : driftb) +
+          1.6518123e-6f * ((float)(int)((FG_LONG)((FG_ULONG)z_8d >> 0) & (FG_LONG)2097151l)
+          - 1048575.5f) * sqrt(2.0f * (hb * (t26 ? 0.0f : (speed_kept ? 0.0f : dpar))));
       const float dp2 = across1 * across1 + across2 * across2 + along *
           (along + 2.0f * p);
       const float stepb = dp2 / (p + sqrt(fmax(dp2 + p * p, 0.0f)));

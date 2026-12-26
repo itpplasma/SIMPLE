@@ -408,8 +408,8 @@ contains
                 do lane = 1, lanes
                     block
                         real(sp) :: step, step_par, size, h, t29, hb, t31, t32, t33
-                        real(sp) :: t34, dp2, stepb, lam, leftb, changeb, change_parb
-                        real(sp) :: end_par, pb
+                        real(sp) :: driftb, t34, dp2, stepb, lam, leftb, changeb
+                        real(sp) :: change_parb, end_par, pb
                         integer(i8) :: z_5, z_5b, z_5c, z_6, z_6b, z_6c, z_7, z_7b
                         integer(i8) :: z_7c, z_8, z_8b, z_8c, z_8d
                         integer(int32) :: valid, on_3, on_4
@@ -443,11 +443,13 @@ contains
                             2097151_i8), int32), sp) - 1048575.5_sp) * t31
                         t33 = 1.6518123e-6_sp * (real(int(iand(shiftr(z_8d, 42), &
                             2097151_i8), int32), sp) - 1048575.5_sp) * t31
-                        t34 = hb * pick(drift(lane) + 2.0_sp * dperp(lane) / p(lane), &
-                            drift(lane), t30) + 1.6518123e-6_sp * &
+                        driftb = pick(0.0_sp, drift(lane), speed_kept)
+                        t34 = hb * pick(driftb + 2.0_sp * dperp(lane) / p(lane), &
+                            driftb, t30) + 1.6518123e-6_sp * &
                             (real(int(iand(shiftr(z_8d, 0), 2097151_i8), int32), sp) &
                             - 1048575.5_sp) * sqrt(2.0_sp * &
-                            (hb * pick(0.0_sp, dpar(lane), t30)))
+                            (hb * pick(0.0_sp, pick(0.0_sp, dpar(lane), speed_kept), &
+                            t30)))
                         dp2 = t32 * t32 + t33 * t33 + t34 * (t34 + 2.0_sp * p(lane))
                         stepb = dp2 / (p(lane) + sqrt(max(dp2 + p(lane) * p(lane), &
                             0.0_sp)))
@@ -853,10 +855,10 @@ contains
                 do lane = 1, lanes
                     block
                         real(sp) :: step, shrink, size, h, t29, hb, t31, across1
-                        real(sp) :: across2, along, dp2, stepb, leftb, t33, t34, t35
-                        real(sp) :: n_1, t36, t37, n_2, t38, n_3, axis_3, t39, axis_1
-                        real(sp) :: e1_2, e1_3, t40, t41, t42, e1_3b, e1_2b, t43, dv_1
-                        real(sp) :: dv_2, dv_3
+                        real(sp) :: across2, driftb, along, dp2, stepb, leftb, t33, t34
+                        real(sp) :: t35, n_1, t36, t37, n_2, t38, n_3, axis_3, t39
+                        real(sp) :: axis_1, e1_2, e1_3, t40, t41, t42, e1_3b, e1_2b
+                        real(sp) :: t43, dv_1, dv_2, dv_3
                         integer(i8) :: z_5, z_5b, z_5c, z_6, z_6b, z_6c, z_7, z_7b
                         integer(i8) :: z_7c, z_8, z_8b, z_8c, z_8d
                         integer(int32) :: valid, upright, on_3, on_4
@@ -890,11 +892,13 @@ contains
                             2097151_i8), int32), sp) - 1048575.5_sp) * t31
                         across2 = 1.6518123e-6_sp * (real(int(iand(shiftr(z_8d, 42), &
                             2097151_i8), int32), sp) - 1048575.5_sp) * t31
-                        along = hb * pick(drift(lane) + 2.0_sp * dperp(lane) / &
-                            p(lane), drift(lane), t30) + 1.6518123e-6_sp * &
+                        driftb = pick(0.0_sp, drift(lane), speed_kept)
+                        along = hb * pick(driftb + 2.0_sp * dperp(lane) / p(lane), &
+                            driftb, t30) + 1.6518123e-6_sp * &
                             (real(int(iand(shiftr(z_8d, 0), 2097151_i8), int32), sp) &
                             - 1048575.5_sp) * sqrt(2.0_sp * &
-                            (hb * pick(0.0_sp, dpar(lane), t30)))
+                            (hb * pick(0.0_sp, pick(0.0_sp, dpar(lane), speed_kept), &
+                            t30)))
                         dp2 = across1 * across1 + across2 * across2 + along * &
                             (along + 2.0_sp * p(lane))
                         stepb = dp2 / (p(lane) + sqrt(max(dp2 + p(lane) * p(lane), &

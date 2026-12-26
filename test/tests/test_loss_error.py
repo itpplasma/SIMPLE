@@ -6,7 +6,9 @@ It has to agree with the difference of the complete runs within its own standard
 exactly in the lost markers, which are all traced again. The change in
 loss_error_radial.dat has to agree with a complete run in canonical flux coordinates.
 
-Usage: test_loss_error.py SIMPLE_X WOUT_NC
+The second equilibrium has a radial field component.
+
+Usage: test_loss_error.py SIMPLE_X WOUT_NC WOUT_FINITE_BETA_NC
 """
 import subprocess
 import sys
@@ -16,14 +18,14 @@ from pathlib import Path
 import netCDF4
 import numpy as np
 
-STEPS = 16
+STEPS = 4
 MARKERS = 2048
 CONFIG = """&config
 netcdffile = '{wout}'
 isw_field_type = {kind}
 ntestpart = {markers}
-sbeg = 0.6d0
-trace_time = 1d-3
+sbeg = 0.5d0
+trace_time = 1d-2
 ntimstep = 50
 {steps}
 deterministic = .true.
@@ -84,9 +86,9 @@ def check_radial_component(simple_x, wout):
 
 
 def main():
-    simple_x, wout = (str(Path(a).resolve()) for a in sys.argv[1:3])
+    simple_x, wout, finite_beta = (str(Path(a).resolve()) for a in sys.argv[1:4])
     check_steps(simple_x, wout)
-    check_radial_component(simple_x, wout)
+    check_radial_component(simple_x, finite_beta)
 
 
 if __name__ == "__main__":

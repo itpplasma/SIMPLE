@@ -32,7 +32,9 @@ Guiding centres in all canonical coordinates, full orbits and Pauli particles
 use one kernel, ``src/generated/collisions.h``, in double precision on the
 scalar path, in the vector registers of the CPU and on the GPU. For the same
 marker and seed all paths draw the same random numbers. ``simple.x`` with
-``collision_scheme = 'euler'`` keeps the scalar path.
+``collision_scheme = 'euler'`` keeps the scalar path. It reflects the pitch at
+:math:`|\lambda| = 1`, which shifts the mean pitch there by an amount of the order of the
+step, and serves for comparison with ASCOT5 only.
 
 Coefficients
 ------------

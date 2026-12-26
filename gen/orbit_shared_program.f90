@@ -239,6 +239,9 @@ contains
         fastest = merge(dperp, max(dpar, dperp), speed_kept)
         h = min(left, fraction*fraction*(1.0_sp/6.0_sp)*size*size/(fastest + TINY))
         h = merge(h, min(h, fraction*size/(abs(drift) + TINY)), speed_kept)
+        ! At fixed speed the changes along the velocity would only enter the scattering angle.
+        dpar = merge(0.0_sp, dpar, speed_kept)
+        drift = merge(0.0_sp, drift, speed_kept)
         call noise(c%seed, id, index, substep, n)
         if (c%mode == 3) then
             drift = drift + 2.0_sp*dperp/p
