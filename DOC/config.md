@@ -62,6 +62,14 @@ The default $\varepsilon = 1/(4\sqrt n)$ is half the largest statistical error o
 At a given cost $nN$ the total error is smallest there, because the statistical variance falls as $1/n$ and the
 squared error of the step as $1/N^4$.
 
+**Field table.** Every orbit follows the spline table of its canonical field, and conserves its energy also in a wrong
+table. At the start of a run from a VMEC file SIMPLE compares the table with the file at 4096 points of the plasma. It
+prints the mean error of $|B|$, relative, and that of the parallel drift $\rho\,\mathbf h\cdot\nabla\times\mathbf h$
+with the gyroradius $\rho$ of the full speed and $\mathbf h = \mathbf B/B$. It warns when one exceeds $\varepsilon$.
+Increase `multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the
+warning is gone. Boozer coordinates leave out the radial covariant component of $\mathbf B$ on purpose, so only
+$|B|$ is compared there.
+
 These estimates are proved in [simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the
 linearized motion and the energy to first order in $a$.
 
