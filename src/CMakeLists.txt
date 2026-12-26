@@ -164,6 +164,13 @@ list(APPEND SOURCES
         set_source_files_properties(orbit_kernels.f90 PROPERTIES
             COMPILE_DEFINITIONS SIMPLE_SIMD_X86)
     endif()
+    # CMake does not follow the include statement of Fortran.
+    file(GLOB ORBIT_LANE_FILES CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/orbit_*_lanes.inc)
+    file(GLOB ORBIT_TYPE_FILES CONFIGURE_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/orbit_*_types.inc)
+    set_source_files_properties(orbit_kernel_types.f90 PROPERTIES
+        OBJECT_DEPENDS "${ORBIT_TYPE_FILES}")
     foreach(set IN LISTS ORBIT_LANES)
         list(POP_FRONT set ISA)
         set(source ${CMAKE_CURRENT_BINARY_DIR}/orbit_lanes_${ISA}.f90)
@@ -172,9 +179,15 @@ list(APPEND SOURCES
         # the scalar step.
         set_source_files_properties(${source} PROPERTIES
             INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}
+            OBJECT_DEPENDS "${ORBIT_LANE_FILES}"
             COMPILE_OPTIONS "-O3;-fno-math-errno;-fno-trapping-math;-ffp-contract=fast;-fopenmp-simd;-fstack-arrays;-fwrapv;-fcheck=no-all;${set}")
         list(APPEND SOURCES ${source})
     endforeach()
+
+    set_source_files_properties(orbit_symplectic_euler1.f90 PROPERTIES OBJECT_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/orbit_systems_euler1.inc)
+    set_source_files_properties(field_can.f90 PROPERTIES OBJECT_DEPENDS
+        ${CMAKE_CURRENT_SOURCE_DIR}/generated/field_can_derivatives.inc)
 
     add_library (simple STATIC ${SOURCES})
 

@@ -7,7 +7,7 @@ struct fo_field_t {
   FG_TABLE const fg_double *pitch;
   fg_double x_min[3];
   fg_double inv_h_step[3];
-  fg_double pitch_grid[3];
+  fg_double pitch_grid[2];
   fg_double origin[3];
   fg_double phi_period;
   fg_double inv_phi_period;
@@ -90,17 +90,17 @@ FG_DEVICE void fo_start(const FG_LOCAL fo_marker_t &m, const bool take, FG_LOCAL
 
 FG_DEVICE void bspline3_weights_sp(const float t, FG_LOCAL float *w, FG_LOCAL float *d)
     {
-  w[0] = t * (t * (0.5f - 0.16666667f * t) - 0.5f) + 0.16666667f;
+  w[0] = t * (t * (3.0f - t) - 3.0f) + 1.0f;
   const float tt_sq = t * t;
-  const float t1 = 0.5f * t;
-  w[1] = tt_sq * (t1 - 1.0f) + 0.6666667f;
-  w[2] = t * (t * (0.5f - t1) + 0.5f) + 0.16666667f;
-  w[3] = 0.16666667f * (t * tt_sq);
-  d[0] = t * (1.0f - t1) - 0.5f;
-  const float t2 = 1.5f * t;
-  d[1] = t * (t2 - 2.0f);
-  d[2] = t * (1.0f - t2) + 0.5f;
-  d[3] = 0.5f * tt_sq;
+  const float t1 = 3.0f * t;
+  w[1] = tt_sq * (t1 - 6.0f) + 4.0f;
+  w[2] = t * (t * (3.0f - t1) + 3.0f) + 1.0f;
+  w[3] = t * tt_sq;
+  d[0] = t * (6.0f - t1) - 3.0f;
+  const float t2 = 9.0f * t;
+  d[1] = t * (t2 - 12.0f);
+  d[2] = t * (6.0f - t2) + 3.0f;
+  d[3] = 3.0f * tt_sq;
 }
 
 FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &s,
@@ -165,7 +165,6 @@ FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     const float t11 = (float)f.origin[0];
     const float h_1 = (float)f.inv_h_step[0];
     const float t12 = (float)(x_3 - f.origin[2]);
-    const float t14 = (float)f.pitch_grid[1];
     for (int kit_2 = 1; kit_2 <= 6; ++kit_2) {
       if (!(u_1 > FG_DP(0.03, 0.03f, 6.705523e-10f) && u_1 <
           FG_DP(0.999, 0.999f, -1.28746033e-8f))) {
@@ -275,18 +274,18 @@ FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
       g_inverse_1_3 = g_inverse_1_3b * volume;
       g_du_1 = r_1 * g_inverse_1_1 + r_2 * g_inverse_1_2 + r_3 * g_inverse_1_3;
       const fg_double x_4 = u_1 + (fg_double)g_du_1;
-      const fg_double t_7 = f.pitch_grid[2] * (x_4 - f.pitch_grid[0]);
+      const fg_double t_7 = f.pitch_grid[1] * (x_4 - f.pitch_grid[0]);
       const int cell = max(0, min(t6, (int)t_7));
       const int t13 = cell * 6;
-      const float at = (float)(t_7 - (fg_double)cell) * t14;
-      const float t15 = (float)f.pitch[t13 + 3] + at *
-          ((float)f.pitch[t13 + 4] + at * (float)f.pitch[t13 + 5]);
-      const fg_double pitch_1 = f.pitch[t13] + (fg_double)(at *
-          ((float)f.pitch[t13 + 1] + at * ((float)f.pitch[t13 + 2] + at * t15)));
-      const float t16 = (float)pitch_1;
-      g_along_1 = ep_1 + et_1 * t16;
-      g_along_2 = ep_2 + et_2 * t16;
-      g_along_3 = ep_3 + et_3 * t16;
+      const float x_5 = (float)(t_7 - (fg_double)cell);
+      const float t14 = (float)f.pitch[t13 + 3] + x_5 *
+          ((float)f.pitch[t13 + 4] + (float)f.pitch[t13 + 5] * x_5);
+      const fg_double pitch_1 = f.pitch[t13] + (fg_double)(x_5 *
+          ((float)f.pitch[t13 + 1] + x_5 * ((float)f.pitch[t13 + 2] + x_5 * t14)));
+      const float t15 = (float)pitch_1;
+      g_along_1 = ep_1 + et_1 * t15;
+      g_along_2 = ep_2 + et_2 * t15;
+      g_along_3 = ep_3 + et_3 * t15;
       g_inverse_2_1 = (er_3 * ep_2 - er_2 * ep_3) * volume;
       g_inverse_3_1 = (er_2 * et_3 - et_2 * er_3) * volume;
       g_inverse_2_2 = (er_1 * ep_3 - er_3 * ep_1) * volume;
@@ -312,18 +311,18 @@ FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
   }
   if (good) {
     const float gradrho_1 = g_inverse_1_1 * g_c - g_inverse_1_2 * g_s;
-    const fg_double t17 = s.qm * half_step;
-    const float t18 = (float)f.direction / sqrt(g_along_1 * g_along_1 + g_along_2 *
+    const fg_double t16 = s.qm * half_step;
+    const float t17 = (float)f.direction / sqrt(g_along_1 * g_along_1 + g_along_2 *
         g_along_2 + g_along_3 * g_along_3);
-    const float a_3 = g_along_3 * t18;
-    const fg_double t_3 = t17 * (fg_double)(g_bmod * a_3);
-    const float a = g_along_1 * t18;
-    const float a_2 = g_along_2 * t18;
+    const float a_3 = g_along_3 * t17;
+    const fg_double t_3 = t16 * (fg_double)(g_bmod * a_3);
+    const float a = g_along_1 * t17;
+    const float a_2 = g_along_2 * t17;
     const float b_1 = g_c * a - g_s * a_2;
-    const fg_double t_1 = t17 * (fg_double)(g_bmod * b_1);
+    const fg_double t_1 = t16 * (fg_double)(g_bmod * b_1);
     const float b_2 = g_s * a + g_c * a_2;
     // fo_step
-    const fg_double t_2 = t17 * (fg_double)(g_bmod * b_2);
+    const fg_double t_2 = t16 * (fg_double)(g_bmod * b_2);
     const fg_double factor = FG_DP(2.0, 2.0f, 0.0f) /
         (FG_DP(1.0, 1.0f, 0.0f) + (t_1 * t_1 + t_2 * t_2 + t_3 * t_3));
     const fg_double w_2 = factor * (s.v[1] + s.v[2] * t_1 - s.v[0] * t_3);
@@ -337,14 +336,14 @@ FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     v_3 = s.v[2] + (t_2 * w_1 - t_1 * w_2);
     const float vf_3 = (float)v_3;
     const float radius = 1.0f / (g_bmod * (float)s.qm);
-    const float t19 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 *
+    const float t18 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 *
         (a_3 * vf_1 - b_1 * vf_3) + g_inverse_1_3 * (b_1 * vf_2 - b_2 * vf_1);
     const float larmor2 = radius * (radius * ((gradrho_1 * gradrho_1 + gradrho_2 *
         gradrho_2 + g_inverse_1_3 * g_inverse_1_3) *
         (vf_1 * vf_1 + vf_2 * vf_2 + vf_3 * vf_3)));
-    const float t20 = g_du_1 + (float)u_1 + (gradrho_1 * vf_1 + gradrho_2 * vf_2 +
-        g_inverse_1_3 * vf_3) * (float)half_step - radius * t19 + 2.0f * larmor2;
-    good = good && t20 < 0.999f;
+    const float t19 = g_du_1 + (float)u_1 + (gradrho_1 * vf_1 + gradrho_2 * vf_2 +
+        g_inverse_1_3 * vf_3) * (float)half_step - radius * t18 + 2.0f * larmor2;
+    good = good && t19 < 0.999f;
   }
   if (good) {
     s.x[0] = x_1 + half_step * v_1;
@@ -373,14 +372,14 @@ FG_DEVICE void fo_step_boris(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     s.inverse[8] = g_inverse_3_3;
     s.c = g_c;
     s.s = g_s;
-    const bool t21 = s.history > 0;
-    s.correction[0] = t21 ? (float)(found - s_u_1) -
+    const bool t20 = s.history > 0;
+    s.correction[0] = t20 ? (float)(found - s_u_1) -
         (s_inverse_1_1 * turned_1 + s_inverse_1_2 * turned_2 + s_inverse_1_3 * turned_3) :
         0.0f;
-    s.correction[1] = t21 ? (float)(foundb - s_u_2) -
+    s.correction[1] = t20 ? (float)(foundb - s_u_2) -
         (s_inverse_2_1 * turned_1 + s_inverse_2_2 * turned_2 + s_inverse_2_3 * turned_3) :
         0.0f;
-    s.correction[2] = t21 ? (float)(foundc - s_u_3) -
+    s.correction[2] = t20 ? (float)(foundc - s_u_3) -
         (s_inverse_3_1 * turned_1 + s_inverse_3_2 * turned_2 + s_inverse_3_3 * turned_3) :
         0.0f;
     s.history = min(s.history + 1, 2);
@@ -585,7 +584,6 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     const int t6 = f.pitch_points - 2;
     const float t11 = (float)f.origin[0];
     const float t12 = (float)(x_3 - f.origin[2]);
-    const float t14 = (float)f.pitch_grid[1];
     for (int kit_2 = 1; kit_2 <= 6; ++kit_2) {
       if (!(u_1 > FG_DP(0.03, 0.03f, 6.705523e-10f) && u_1 <
           FG_DP(0.999, 0.999f, -1.28746033e-8f))) {
@@ -701,18 +699,18 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
       g_inverse_1_3 = g_inverse_1_3b * volume;
       g_du_1 = r_1 * g_inverse_1_1 + r_2 * g_inverse_1_2 + r_3 * g_inverse_1_3;
       const fg_double x_4 = u_1 + (fg_double)g_du_1;
-      const fg_double t_7 = f.pitch_grid[2] * (x_4 - f.pitch_grid[0]);
+      const fg_double t_7 = f.pitch_grid[1] * (x_4 - f.pitch_grid[0]);
       const int cell = max(0, min(t6, (int)t_7));
       const int t13 = cell * 6;
-      const float at = (float)(t_7 - (fg_double)cell) * t14;
-      const float t15 = (float)f.pitch[t13 + 3] + at *
-          ((float)f.pitch[t13 + 4] + at * (float)f.pitch[t13 + 5]);
-      const fg_double pitch_1 = f.pitch[t13] + (fg_double)(at *
-          ((float)f.pitch[t13 + 1] + at * ((float)f.pitch[t13 + 2] + at * t15)));
-      const float t16 = (float)pitch_1;
-      g_along_1 = ep_1 + et_1 * t16;
-      g_along_2 = ep_2 + et_2 * t16;
-      g_along_3 = ep_3 + et_3 * t16;
+      const float x_5 = (float)(t_7 - (fg_double)cell);
+      const float t14 = (float)f.pitch[t13 + 3] + x_5 *
+          ((float)f.pitch[t13 + 4] + (float)f.pitch[t13 + 5] * x_5);
+      const fg_double pitch_1 = f.pitch[t13] + (fg_double)(x_5 *
+          ((float)f.pitch[t13 + 1] + x_5 * ((float)f.pitch[t13 + 2] + x_5 * t14)));
+      const float t15 = (float)pitch_1;
+      g_along_1 = ep_1 + et_1 * t15;
+      g_along_2 = ep_2 + et_2 * t15;
+      g_along_3 = ep_3 + et_3 * t15;
       g_inverse_2_1 = (er_3 * ep_2 - er_2 * ep_3) * volume;
       g_inverse_3_1 = (er_2 * et_3 - et_2 * er_3) * volume;
       g_inverse_2_2 = (er_1 * ep_3 - er_3 * ep_1) * volume;
@@ -737,31 +735,31 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     half_step = FG_DP(0.5, 0.5f, 0.0f) * s.dt;
   }
   if (good) {
-    const float t17 = (float)f.direction / sqrt(g_along_1 * g_along_1 + g_along_2 *
+    const float t16 = (float)f.direction / sqrt(g_along_1 * g_along_1 + g_along_2 *
         g_along_2 + g_along_3 * g_along_3);
-    const float a_3 = g_along_3 * t17;
+    const float a_3 = g_along_3 * t16;
     // fo_step
-    const fg_double t18 = s.mu * half_step;
+    const fg_double t17 = s.mu * half_step;
     const float a_4 = g_dbmod_1 * g_inverse_1_1 + g_dbmod_2 * g_inverse_2_1 + g_dbmod_3
         * g_inverse_3_1;
     const float a_5 = g_dbmod_1 * g_inverse_1_2 + g_dbmod_2 * g_inverse_2_2 + g_dbmod_3
         * g_inverse_3_2;
-    const fg_double kick_2 = t18 * (fg_double)(g_s * a_4 + g_c * a_5);
+    const fg_double kick_2 = t17 * (fg_double)(g_s * a_4 + g_c * a_5);
     const fg_double v_2b = s.v[1] - kick_2;
-    const fg_double t19 = s.qm * half_step;
-    const float a = g_along_1 * t17;
-    const float a_2 = g_along_2 * t17;
+    const fg_double t18 = s.qm * half_step;
+    const float a = g_along_1 * t16;
+    const float a_2 = g_along_2 * t16;
     const float b_1 = g_c * a - g_s * a_2;
-    const fg_double t_1 = t19 * (fg_double)(g_bmod * b_1);
+    const fg_double t_1 = t18 * (fg_double)(g_bmod * b_1);
     const float b_2 = g_s * a + g_c * a_2;
-    const fg_double t_2 = t19 * (fg_double)(g_bmod * b_2);
-    const fg_double t_3 = t19 * (fg_double)(g_bmod * a_3);
+    const fg_double t_2 = t18 * (fg_double)(g_bmod * b_2);
+    const fg_double t_3 = t18 * (fg_double)(g_bmod * a_3);
     const fg_double factor = FG_DP(2.0, 2.0f, 0.0f) /
         (FG_DP(1.0, 1.0f, 0.0f) + (t_1 * t_1 + t_2 * t_2 + t_3 * t_3));
-    const fg_double kick_3 = t18 * (fg_double)(g_dbmod_1 * g_inverse_1_3 + g_dbmod_2 *
+    const fg_double kick_3 = t17 * (fg_double)(g_dbmod_1 * g_inverse_1_3 + g_dbmod_2 *
         g_inverse_2_3 + g_dbmod_3 * g_inverse_3_3);
     const fg_double v_3b = s.v[2] - kick_3;
-    const fg_double kick_1 = t18 * (fg_double)(g_c * a_4 - g_s * a_5);
+    const fg_double kick_1 = t17 * (fg_double)(g_c * a_4 - g_s * a_5);
     const fg_double v_1b = s.v[0] - kick_1;
     const fg_double w_3 = factor * (v_3b + v_1b * t_2 - v_2b * t_1);
     const fg_double w_1 = factor * (v_1b + v_2b * t_3 - v_3b * t_2);
@@ -779,9 +777,9 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
       const float jump_1 = (float)(dv_1 - s.dv[0]);
       const float across_2 = b_1 * jump_3 - a_3 * jump_1;
       const float across_3 = b_2 * jump_1 - b_1 * jump_2;
-      const float t20 = (float)s.vperp;
+      const float t19 = (float)s.vperp;
       good = across_1 * across_1 + across_2 * across_2 + across_3 * across_3 < 16.0f *
-          (t20 * t20);
+          (t19 * t19);
     }
     const float gradrho_1 = g_inverse_1_1 * g_c - g_inverse_1_2 * g_s;
     const float vf_1 = (float)v_1;
@@ -789,14 +787,14 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     const float vf_2 = (float)v_2;
     const float vf_3 = (float)v_3;
     const float radius = 1.0f / (g_bmod * (float)s.qm);
-    const float t21 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 *
+    const float t20 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 *
         (a_3 * vf_1 - b_1 * vf_3) + g_inverse_1_3 * (b_1 * vf_2 - b_2 * vf_1);
     const float larmor2 = radius * (radius * ((gradrho_1 * gradrho_1 + gradrho_2 *
         gradrho_2 + g_inverse_1_3 * g_inverse_1_3) *
         (vf_1 * vf_1 + vf_2 * vf_2 + vf_3 * vf_3)));
-    const float t22 = g_du_1 + (float)u_1 + (gradrho_1 * vf_1 + gradrho_2 * vf_2 +
-        g_inverse_1_3 * vf_3) * (float)half_step - radius * t21 + 2.0f * larmor2;
-    good = good && t22 < 0.999f;
+    const float t21 = g_du_1 + (float)u_1 + (gradrho_1 * vf_1 + gradrho_2 * vf_2 +
+        g_inverse_1_3 * vf_3) * (float)half_step - radius * t20 + 2.0f * larmor2;
+    good = good && t21 < 0.999f;
   }
   if (good) {
     s.x[0] = x_1 + half_step * v_1;
@@ -828,14 +826,14 @@ FG_DEVICE void fo_step_pauli(const FG_LOCAL fo_field_t &f, FG_LOCAL fo_state_t &
     s.inverse[8] = g_inverse_3_3;
     s.c = g_c;
     s.s = g_s;
-    const bool t23 = s.history > 0;
-    s.correction[0] = t23 ? (float)(found - s_u_1) -
+    const bool t22 = s.history > 0;
+    s.correction[0] = t22 ? (float)(found - s_u_1) -
         (s_inverse_1_1 * turned_1 + s_inverse_1_2 * turned_2 + s_inverse_1_3 * turned_3) :
         0.0f;
-    s.correction[1] = t23 ? (float)(foundb - s_u_2) -
+    s.correction[1] = t22 ? (float)(foundb - s_u_2) -
         (s_inverse_2_1 * turned_1 + s_inverse_2_2 * turned_2 + s_inverse_2_3 * turned_3) :
         0.0f;
-    s.correction[2] = t23 ? (float)(foundc - s_u_3) -
+    s.correction[2] = t22 ? (float)(foundc - s_u_3) -
         (s_inverse_3_1 * turned_1 + s_inverse_3_2 * turned_2 + s_inverse_3_3 * turned_3) :
         0.0f;
     s.history = min(s.history + 1, 2);
@@ -991,16 +989,16 @@ FG_DEVICE void fo_kick_pauli(const FG_LOCAL fo_field_t &f, const FG_LOCAL collis
     const float t6 = ((float)(s.x[0] * t4 + s.x[1] * t5 - f.origin[0]) - sums_1_1) *
         (g_inverse_1_1 * volume) + ((float)(s.x[1] * t4 - s.x[0] * t5 - f.origin[1]) -
         sums_2_1) * (g_inverse_1_2 * volume);
-    const fg_double t_5 = f.pitch_grid[2] * (u_1b +
+    const fg_double t_5 = f.pitch_grid[1] * (u_1b +
         (fg_double)(t6 + ((float)(s.x[2] - f.origin[2]) - sums_3_1) *
         (g_inverse_1_3 * volume)) - f.pitch_grid[0]);
     const int cell = max(0, min(f.pitch_points - 2, (int)t_5));
     const int t7 = cell * 6;
-    const float at = (float)(t_5 - (fg_double)cell) * (float)f.pitch_grid[1];
-    const float t8 = (float)f.pitch[t7 + 3] + at *
-        ((float)f.pitch[t7 + 4] + at * (float)f.pitch[t7 + 5]);
-    const fg_double pitch_1 = f.pitch[t7] + (fg_double)(at *
-        ((float)f.pitch[t7 + 1] + at * ((float)f.pitch[t7 + 2] + at * t8)));
+    const float x_4 = (float)(t_5 - (fg_double)cell);
+    const float t8 = (float)f.pitch[t7 + 3] + x_4 *
+        ((float)f.pitch[t7 + 4] + (float)f.pitch[t7 + 5] * x_4);
+    const fg_double pitch_1 = f.pitch[t7] + (fg_double)(x_4 *
+        ((float)f.pitch[t7 + 1] + x_4 * ((float)f.pitch[t7 + 2] + x_4 * t8)));
     const float t9 = (float)pitch_1;
     const float g_along_1 = ep_1 + et_1 * t9;
     const float g_along_2 = ep_2 + et_2 * t9;

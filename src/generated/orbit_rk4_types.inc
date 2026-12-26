@@ -3,7 +3,6 @@
     type, bind(c) :: rk4_state_t
         real(dp) :: z(4)
         real(dp) :: mu
-        real(dp) :: inv_ro0
         real(sp) :: rates(4)
         real(sp) :: vpar
         real(sp) :: hph
@@ -11,16 +10,15 @@
         real(sp) :: radius
         real(sp) :: energy
         real(sp) :: mu_sp
-        real(sp) :: ro0_sp
-        real(sp) :: inv_ro0_sp
         real(sp) :: dt_sp
+        real(sp) :: ro0
+        real(sp) :: inv_ro0
         integer(i8) :: id
     end type rk4_state_t
 
     type :: rk4_state_t_lanes
         real(dp) :: z(lanes, 4)
         real(dp) :: mu(lanes)
-        real(dp) :: inv_ro0(lanes)
         real(sp) :: rates(lanes, 4)
         real(sp) :: vpar(lanes)
         real(sp) :: hph(lanes)
@@ -28,8 +26,8 @@
         real(sp) :: radius(lanes)
         real(sp) :: energy(lanes)
         real(sp) :: mu_sp(lanes)
-        real(sp) :: ro0_sp(lanes)
-        real(sp) :: inv_ro0_sp(lanes)
         real(sp) :: dt_sp(lanes)
+        real(sp) :: ro0(lanes)
+        real(sp) :: inv_ro0(lanes)
         integer(i8) :: id(lanes)
     end type rk4_state_t_lanes

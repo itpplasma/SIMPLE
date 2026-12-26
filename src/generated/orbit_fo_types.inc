@@ -5,7 +5,7 @@
         type(c_ptr) :: pitch
         real(dp) :: x_min(3)
         real(dp) :: inv_h_step(3)
-        real(dp) :: pitch_grid(3)
+        real(dp) :: pitch_grid(2)
         real(dp) :: origin(3)
         real(dp) :: phi_period
         real(dp) :: inv_phi_period

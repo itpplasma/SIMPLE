@@ -116,19 +116,17 @@ contains
             block
                 real(sp) :: tt_sq, t1, t2
 
-                w(lane, 1) = t(lane) * (t(lane) * (0.5_sp - 0.16666667_sp * t(lane)) &
-                    - 0.5_sp) + 0.16666667_sp
+                w(lane, 1) = t(lane) * (t(lane) * (3.0_sp - t(lane)) - 3.0_sp) + 1.0_sp
                 tt_sq = t(lane) * t(lane)
-                t1 = 0.5_sp * t(lane)
-                w(lane, 2) = tt_sq * (t1 - 1.0_sp) + 0.6666667_sp
-                w(lane, 3) = t(lane) * (t(lane) * (0.5_sp - t1) + 0.5_sp) + &
-                    0.16666667_sp
-                w(lane, 4) = 0.16666667_sp * (t(lane) * tt_sq)
-                d(lane, 1) = t(lane) * (1.0_sp - t1) - 0.5_sp
-                t2 = 1.5_sp * t(lane)
-                d(lane, 2) = t(lane) * (t2 - 2.0_sp)
-                d(lane, 3) = t(lane) * (1.0_sp - t2) + 0.5_sp
-                d(lane, 4) = 0.5_sp * tt_sq
+                t1 = 3.0_sp * t(lane)
+                w(lane, 2) = tt_sq * (t1 - 6.0_sp) + 4.0_sp
+                w(lane, 3) = t(lane) * (t(lane) * (3.0_sp - t1) + 3.0_sp) + 1.0_sp
+                w(lane, 4) = t(lane) * tt_sq
+                d(lane, 1) = t(lane) * (6.0_sp - t1) - 3.0_sp
+                t2 = 9.0_sp * t(lane)
+                d(lane, 2) = t(lane) * (t2 - 12.0_sp)
+                d(lane, 3) = t(lane) * (6.0_sp - t2) + 3.0_sp
+                d(lane, 4) = 3.0_sp * tt_sq
             end block
         end do
     end subroutine bspline3_weights_sp
@@ -165,7 +163,7 @@ contains
         real(sp), dimension(lanes) :: s_inverse_3_1, s_inverse_1_2, s_inverse_2_2
         real(sp), dimension(lanes) :: s_inverse_3_2, s_inverse_1_3, s_inverse_2_3
         real(sp), dimension(lanes) :: s_inverse_3_3
-        real(sp) :: h_3, t7, h_2, t15, h_1, t18, t22
+        real(sp) :: h_3, t7, h_2, t15, h_1, t21
         real(dp), dimension(lanes) :: half_step, x_1, x_2, x_3, u_1, u_2, u_3, v_1, v_2
         real(dp), dimension(lanes) :: v_3, s_u_1, s_u_2, s_u_3
         integer(int32), dimension(lanes) :: cell_1, cell_2, cell_3, corner
@@ -208,7 +206,6 @@ contains
             t8 = f%pitch_points - 2
             t15 = real(f%origin(1), sp)
             h_1 = real(f%inv_h_step(1), sp)
-            t18 = real(f%pitch_grid(2), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -411,7 +408,7 @@ contains
                         real(sp) :: ep_1, et_1, x, y, sine, cosine, g_cb, g_sb, r_1
                         real(sp) :: et_2, ep_3, et_3, ep_2, g_inverse_1_1b, er_1, er_2
                         real(sp) :: g_inverse_1_2b, er_3, g_inverse_1_3b, volume, r_2
-                        real(sp) :: r_3, atb, t19, t20, size
+                        real(sp) :: r_3, x_5, t18, t19, size
                         real(dp) :: t9, turns, t10, t13, t14, x_4, t_7, pitch_1
                         integer(int32) :: quadrant, cell, t17, at
                         integer(int32) :: t11, t12, on_3, on_4
@@ -472,25 +469,25 @@ contains
                             g_inverse_1_2(lane) + r_3 * g_inverse_1_3(lane), &
                             g_du_1(lane), active(lane))
                         x_4 = u_1(lane) + real(g_du_1(lane), dp)
-                        t_7 = f%pitch_grid(3) * (x_4 - f%pitch_grid(1))
+                        t_7 = f%pitch_grid(2) * (x_4 - f%pitch_grid(1))
                         cell = max(0, min(t8, int(t_7, int32)))
                         ! evaluate_profiles
                         t17 = cell * 6
                         at = pick(t17, 0, active(lane))
-                        atb = real(t_7 - real(cell, dp), sp) * t18
-                        t19 = real(f_pitch(at + 4), sp) + atb * &
-                            (real(f_pitch(at + 5), sp) + atb * &
-                            real(f_pitch(at + 6), sp))
-                        pitch_1 = f_pitch(at + 1) + real(atb * &
-                            (real(f_pitch(at + 2), sp) + atb * &
-                            (real(f_pitch(at + 3), sp) + atb * t19)), dp)
+                        x_5 = real(t_7 - real(cell, dp), sp)
+                        t18 = real(f_pitch(at + 4), sp) + x_5 * &
+                            (real(f_pitch(at + 5), sp) + real(f_pitch(at + 6), sp) * &
+                            x_5)
+                        pitch_1 = f_pitch(at + 1) + real(x_5 * &
+                            (real(f_pitch(at + 2), sp) + x_5 * &
+                            (real(f_pitch(at + 3), sp) + x_5 * t18)), dp)
                         ! look_up_chart
-                        t20 = real(pitch_1, sp)
-                        g_along_1(lane) = pick(ep_1 + et_1 * t20, g_along_1(lane), &
+                        t19 = real(pitch_1, sp)
+                        g_along_1(lane) = pick(ep_1 + et_1 * t19, g_along_1(lane), &
                             active(lane))
-                        g_along_2(lane) = pick(ep_2 + et_2 * t20, g_along_2(lane), &
+                        g_along_2(lane) = pick(ep_2 + et_2 * t19, g_along_2(lane), &
                             active(lane))
-                        g_along_3(lane) = pick(ep_3 + et_3 * t20, g_along_3(lane), &
+                        g_along_3(lane) = pick(ep_3 + et_3 * t19, g_along_3(lane), &
                             active(lane))
                         g_inverse_2_1(lane) = pick((er_3 * ep_2 - er_2 * ep_3) * &
                             volume, g_inverse_2_1(lane), active(lane))
@@ -535,29 +532,29 @@ contains
             on_5(lane) = good(lane)
         end do
         if (any_lane(on_5)) then
-            t22 = real(f%direction, sp)
+            t21 = real(f%direction, sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: gradrho_1, t23, a_3, a, a_2, b_1, b_2, vf_1, gradrho_2
-                    real(sp) :: vf_2, vf_3, radius, t24, larmor2, t25
-                    real(dp) :: t21, t_3, t_1, t_2, factor, w_2, w_3, w_1
+                    real(sp) :: gradrho_1, t22, a_3, a, a_2, b_1, b_2, vf_1, gradrho_2
+                    real(sp) :: vf_2, vf_3, radius, t23, larmor2, t24
+                    real(dp) :: t20, t_3, t_1, t_2, factor, w_2, w_3, w_1
 
                     gradrho_1 = g_inverse_1_1(lane) * g_c(lane) - g_inverse_1_2(lane) &
                         * g_s(lane)
-                    t21 = s%qm(lane) * half_step(lane)
-                    t23 = t22 / sqrt(g_along_1(lane) * g_along_1(lane) + &
+                    t20 = s%qm(lane) * half_step(lane)
+                    t22 = t21 / sqrt(g_along_1(lane) * g_along_1(lane) + &
                         g_along_2(lane) * g_along_2(lane) + g_along_3(lane) * &
                         g_along_3(lane))
-                    a_3 = g_along_3(lane) * t23
-                    t_3 = t21 * real(g_bmod(lane) * a_3, dp)
-                    a = g_along_1(lane) * t23
-                    a_2 = g_along_2(lane) * t23
+                    a_3 = g_along_3(lane) * t22
+                    t_3 = t20 * real(g_bmod(lane) * a_3, dp)
+                    a = g_along_1(lane) * t22
+                    a_2 = g_along_2(lane) * t22
                     b_1 = g_c(lane) * a - g_s(lane) * a_2
-                    t_1 = t21 * real(g_bmod(lane) * b_1, dp)
+                    t_1 = t20 * real(g_bmod(lane) * b_1, dp)
                     b_2 = g_s(lane) * a + g_c(lane) * a_2
                     ! fo_step
-                    t_2 = t21 * real(g_bmod(lane) * b_2, dp)
+                    t_2 = t20 * real(g_bmod(lane) * b_2, dp)
                     factor = 2.0_dp / (1.0_dp + (t_1 * t_1 + t_2 * t_2 + t_3 * t_3))
                     w_2 = factor * (s%v(lane, 2) + s%v(lane, 3) * t_1 - s%v(lane, 1) &
                         * t_3)
@@ -577,17 +574,17 @@ contains
                         v_3(lane), on_5(lane))
                     vf_3 = real(v_3(lane), sp)
                     radius = 1.0_sp / (g_bmod(lane) * real(s%qm(lane), sp))
-                    t24 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 * &
+                    t23 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 * &
                         (a_3 * vf_1 - b_1 * vf_3) + g_inverse_1_3(lane) * &
                         (b_1 * vf_2 - b_2 * vf_1)
                     larmor2 = radius * (radius * ((gradrho_1 * gradrho_1 + gradrho_2 &
                         * gradrho_2 + g_inverse_1_3(lane) * g_inverse_1_3(lane)) * &
                         (vf_1 * vf_1 + vf_2 * vf_2 + vf_3 * vf_3)))
-                    t25 = g_du_1(lane) + real(u_1(lane), sp) + &
+                    t24 = g_du_1(lane) + real(u_1(lane), sp) + &
                         (gradrho_1 * vf_1 + gradrho_2 * vf_2 + g_inverse_1_3(lane) * &
-                        vf_3) * real(half_step(lane), sp) - radius * t24 + 2.0_sp * &
+                        vf_3) * real(half_step(lane), sp) - radius * t23 + 2.0_sp * &
                         larmor2
-                    good(lane) = pick(iand(good(lane), merge(-1, 0, t25 < 0.999_sp)), &
+                    good(lane) = pick(iand(good(lane), merge(-1, 0, t24 < 0.999_sp)), &
                         good(lane), on_5(lane))
                 end block
             end do
@@ -732,7 +729,7 @@ contains
         real(sp), dimension(lanes) :: s_inverse_2_1, s_inverse_3_1, s_inverse_1_2
         real(sp), dimension(lanes) :: s_inverse_2_2, s_inverse_3_2, s_inverse_1_3
         real(sp), dimension(lanes) :: s_inverse_2_3, s_inverse_3_3
-        real(sp) :: h_1, h_2, h_3, t7, t15, t18, t21
+        real(sp) :: h_1, h_2, h_3, t7, t15, t20
         real(dp), dimension(lanes) :: half_step, x_1, x_2, x_3, u_1, u_2, u_3, v_1, v_2
         real(dp), dimension(lanes) :: v_3, dv_1, dv_2, dv_3, s_u_1, s_u_2, s_u_3
         integer(int32), dimension(lanes) :: cell_1, cell_2, cell_3, corner
@@ -775,7 +772,6 @@ contains
             t7 = real(f%origin(2), sp)
             t8 = f%pitch_points - 2
             t15 = real(f%origin(1), sp)
-            t18 = real(f%pitch_grid(2), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
@@ -990,7 +986,7 @@ contains
                         real(sp) :: ep_1, et_1, x, y, sine, cosine, g_cb, g_sb, r_1
                         real(sp) :: et_2, ep_3, et_3, ep_2, g_inverse_1_1b, er_1, er_2
                         real(sp) :: g_inverse_1_2b, er_3, g_inverse_1_3b, volume, r_2
-                        real(sp) :: r_3, atb, t19, t20, size
+                        real(sp) :: r_3, x_5, t18, t19, size
                         real(dp) :: t9, turns, t10, t13, t14, x_4, t_7, pitch_1
                         integer(int32) :: quadrant, cell, t17, at
                         integer(int32) :: t11, t12, on_3, on_4
@@ -1057,25 +1053,25 @@ contains
                             g_inverse_1_2(lane) + r_3 * g_inverse_1_3(lane), &
                             g_du_1(lane), active(lane))
                         x_4 = u_1(lane) + real(g_du_1(lane), dp)
-                        t_7 = f%pitch_grid(3) * (x_4 - f%pitch_grid(1))
+                        t_7 = f%pitch_grid(2) * (x_4 - f%pitch_grid(1))
                         cell = max(0, min(t8, int(t_7, int32)))
                         ! evaluate_profiles
                         t17 = cell * 6
                         at = pick(t17, 0, active(lane))
-                        atb = real(t_7 - real(cell, dp), sp) * t18
-                        t19 = real(f_pitch(at + 4), sp) + atb * &
-                            (real(f_pitch(at + 5), sp) + atb * &
-                            real(f_pitch(at + 6), sp))
-                        pitch_1 = f_pitch(at + 1) + real(atb * &
-                            (real(f_pitch(at + 2), sp) + atb * &
-                            (real(f_pitch(at + 3), sp) + atb * t19)), dp)
+                        x_5 = real(t_7 - real(cell, dp), sp)
+                        t18 = real(f_pitch(at + 4), sp) + x_5 * &
+                            (real(f_pitch(at + 5), sp) + real(f_pitch(at + 6), sp) * &
+                            x_5)
+                        pitch_1 = f_pitch(at + 1) + real(x_5 * &
+                            (real(f_pitch(at + 2), sp) + x_5 * &
+                            (real(f_pitch(at + 3), sp) + x_5 * t18)), dp)
                         ! look_up_chart
-                        t20 = real(pitch_1, sp)
-                        g_along_1(lane) = pick(ep_1 + et_1 * t20, g_along_1(lane), &
+                        t19 = real(pitch_1, sp)
+                        g_along_1(lane) = pick(ep_1 + et_1 * t19, g_along_1(lane), &
                             active(lane))
-                        g_along_2(lane) = pick(ep_2 + et_2 * t20, g_along_2(lane), &
+                        g_along_2(lane) = pick(ep_2 + et_2 * t19, g_along_2(lane), &
                             active(lane))
-                        g_along_3(lane) = pick(ep_3 + et_3 * t20, g_along_3(lane), &
+                        g_along_3(lane) = pick(ep_3 + et_3 * t19, g_along_3(lane), &
                             active(lane))
                         g_inverse_2_1(lane) = pick((er_3 * ep_2 - er_2 * ep_3) * &
                             volume, g_inverse_2_1(lane), active(lane))
@@ -1120,42 +1116,42 @@ contains
             on_5(lane) = good(lane)
         end do
         if (any_lane(on_5)) then
-            t21 = real(f%direction, sp)
+            t20 = real(f%direction, sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t22, a_3, a_4, a_5, a, a_2, b_1, b_2, jump_2, jump_3
-                    real(sp) :: across_1, jump_1, across_2, across_3, t25, gradrho_1
-                    real(sp) :: vf_1, gradrho_2, vf_2, vf_3, radius, t26, larmor2, t27
-                    real(dp) :: t23, kick_2, v_2b, t24, t_1, t_2, t_3, factor, kick_3
+                    real(sp) :: t21, a_3, a_4, a_5, a, a_2, b_1, b_2, jump_2, jump_3
+                    real(sp) :: across_1, jump_1, across_2, across_3, t24, gradrho_1
+                    real(sp) :: vf_1, gradrho_2, vf_2, vf_3, radius, t25, larmor2, t26
+                    real(dp) :: t22, kick_2, v_2b, t23, t_1, t_2, t_3, factor, kick_3
                     real(dp) :: v_3b, kick_1, v_1b, w_3, w_1, w_2
 
-                    t22 = t21 / sqrt(g_along_1(lane) * g_along_1(lane) + &
+                    t21 = t20 / sqrt(g_along_1(lane) * g_along_1(lane) + &
                         g_along_2(lane) * g_along_2(lane) + g_along_3(lane) * &
                         g_along_3(lane))
-                    a_3 = g_along_3(lane) * t22
+                    a_3 = g_along_3(lane) * t21
                     ! fo_step
-                    t23 = s%mu(lane) * half_step(lane)
+                    t22 = s%mu(lane) * half_step(lane)
                     a_4 = g_dbmod_1(lane) * g_inverse_1_1(lane) + g_dbmod_2(lane) * &
                         g_inverse_2_1(lane) + g_dbmod_3(lane) * g_inverse_3_1(lane)
                     a_5 = g_dbmod_1(lane) * g_inverse_1_2(lane) + g_dbmod_2(lane) * &
                         g_inverse_2_2(lane) + g_dbmod_3(lane) * g_inverse_3_2(lane)
-                    kick_2 = t23 * real(g_s(lane) * a_4 + g_c(lane) * a_5, dp)
+                    kick_2 = t22 * real(g_s(lane) * a_4 + g_c(lane) * a_5, dp)
                     v_2b = s%v(lane, 2) - kick_2
-                    t24 = s%qm(lane) * half_step(lane)
-                    a = g_along_1(lane) * t22
-                    a_2 = g_along_2(lane) * t22
+                    t23 = s%qm(lane) * half_step(lane)
+                    a = g_along_1(lane) * t21
+                    a_2 = g_along_2(lane) * t21
                     b_1 = g_c(lane) * a - g_s(lane) * a_2
-                    t_1 = t24 * real(g_bmod(lane) * b_1, dp)
+                    t_1 = t23 * real(g_bmod(lane) * b_1, dp)
                     b_2 = g_s(lane) * a + g_c(lane) * a_2
-                    t_2 = t24 * real(g_bmod(lane) * b_2, dp)
-                    t_3 = t24 * real(g_bmod(lane) * a_3, dp)
+                    t_2 = t23 * real(g_bmod(lane) * b_2, dp)
+                    t_3 = t23 * real(g_bmod(lane) * a_3, dp)
                     factor = 2.0_dp / (1.0_dp + (t_1 * t_1 + t_2 * t_2 + t_3 * t_3))
-                    kick_3 = t23 * real(g_dbmod_1(lane) * g_inverse_1_3(lane) + &
+                    kick_3 = t22 * real(g_dbmod_1(lane) * g_inverse_1_3(lane) + &
                         g_dbmod_2(lane) * g_inverse_2_3(lane) + g_dbmod_3(lane) * &
                         g_inverse_3_3(lane), dp)
                     v_3b = s%v(lane, 3) - kick_3
-                    kick_1 = t23 * real(g_c(lane) * a_4 - g_s(lane) * a_5, dp)
+                    kick_1 = t22 * real(g_c(lane) * a_4 - g_s(lane) * a_5, dp)
                     v_1b = s%v(lane, 1) - kick_1
                     w_3 = factor * (v_3b + v_1b * t_2 - v_2b * t_1)
                     w_1 = factor * (v_1b + v_2b * t_3 - v_3b * t_2)
@@ -1175,7 +1171,7 @@ contains
                     jump_1 = real(dv_1(lane) - s%dv(lane, 1), sp)
                     across_2 = b_1 * jump_3 - a_3 * jump_1
                     across_3 = b_2 * jump_1 - b_1 * jump_2
-                    t25 = real(s%vperp(lane), sp)
+                    t24 = real(s%vperp(lane), sp)
                     gradrho_1 = g_inverse_1_1(lane) * g_c(lane) - g_inverse_1_2(lane) &
                         * g_s(lane)
                     vf_1 = real(v_1(lane), sp)
@@ -1184,20 +1180,20 @@ contains
                     vf_2 = real(v_2(lane), sp)
                     vf_3 = real(v_3(lane), sp)
                     radius = 1.0_sp / (g_bmod(lane) * real(s%qm(lane), sp))
-                    t26 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 * &
+                    t25 = gradrho_1 * (b_2 * vf_3 - a_3 * vf_2) + gradrho_2 * &
                         (a_3 * vf_1 - b_1 * vf_3) + g_inverse_1_3(lane) * &
                         (b_1 * vf_2 - b_2 * vf_1)
                     larmor2 = radius * (radius * ((gradrho_1 * gradrho_1 + gradrho_2 &
                         * gradrho_2 + g_inverse_1_3(lane) * g_inverse_1_3(lane)) * &
                         (vf_1 * vf_1 + vf_2 * vf_2 + vf_3 * vf_3)))
-                    t27 = g_du_1(lane) + real(u_1(lane), sp) + &
+                    t26 = g_du_1(lane) + real(u_1(lane), sp) + &
                         (gradrho_1 * vf_1 + gradrho_2 * vf_2 + g_inverse_1_3(lane) * &
-                        vf_3) * real(half_step(lane), sp) - radius * t26 + 2.0_sp * &
+                        vf_3) * real(half_step(lane), sp) - radius * t25 + 2.0_sp * &
                         larmor2
                     good(lane) = pick(iand(pick(merge(-1, 0, across_1 * across_1 + &
                         across_2 * across_2 + across_3 * across_3 < 16.0_sp * &
-                        (t25 * t25)), good(lane), merge(-1, 0, s%history(lane) > 1)), &
-                        merge(-1, 0, t27 < 0.999_sp)), good(lane), on_5(lane))
+                        (t24 * t24)), good(lane), merge(-1, 0, s%history(lane) > 1)), &
+                        merge(-1, 0, t26 < 0.999_sp)), good(lane), on_5(lane))
                 end block
             end do
         end if
@@ -1299,8 +1295,8 @@ contains
         real(sp), dimension(lanes) :: sums_4_1, sums_1_2, sums_2_2, sums_3_2, sums_1_3
         real(sp), dimension(lanes) :: sums_2_3, sums_3_3, sums_1_4, sums_2_4, sums_3_4
         real(sp), dimension(lanes) :: turned_1, turned_2, dx_3, t_2, t_3, t_4, x, tau
-        real(sp), dimension(lanes) :: g_bmod, b_1, b_2, a_3, t25, par, speed
-        real(sp) :: h_3, t13, h_2, t17, h_1, t20, t23
+        real(sp), dimension(lanes) :: g_bmod, b_1, b_2, a_3, t24, par, speed
+        real(sp) :: h_3, t13, h_2, t17, h_1, t22
         real(dp), dimension(lanes) :: u_1, t6
         integer(int32), dimension(lanes) :: cell_1, cell_2, cell_3, corner
         integer(int32) :: t2, t5, t8, row, corner_3, t14
@@ -1500,15 +1496,14 @@ contains
             t14 = f%pitch_points - 2
             t17 = real(f%origin(1), sp)
             h_1 = real(f%inv_h_step(1), sp)
-            t20 = real(f%pitch_grid(2), sp)
-            t23 = real(f%direction, sp)
+            t22 = real(f%direction, sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
                     real(sp) :: x_2, y, sine, cosine, g_c, g_cb, ep_1, et_1, g_s, g_sb
                     real(sp) :: et_2, ep_3, et_3, ep_2, g_inverse_1_1, g_inverse_1_2
-                    real(sp) :: g_inverse_1_3, volume, t18, atb, t21, t22, g_along_1
-                    real(sp) :: g_along_2, g_along_3, t24, a, a_2
+                    real(sp) :: g_inverse_1_3, volume, t18, x_4, t20, t21, g_along_1
+                    real(sp) :: g_along_2, g_along_3, t23, a, a_2
                     real(dp) :: t9, turns, t10, t15, t16, t_5, pitch_1
                     integer(int32) :: quadrant, cell, t19, at
                     integer(int32) :: t11, t12
@@ -1553,7 +1548,7 @@ contains
                         sp) - sums_1_1(lane)) * (g_inverse_1_1 * volume) + &
                         (real(s%x(lane, 2) * t15 - s%x(lane, 1) * t16 - f%origin(2), &
                         sp) - sums_2_1(lane)) * (g_inverse_1_2 * volume)
-                    t_5 = f%pitch_grid(3) * (u_1(lane) + &
+                    t_5 = f%pitch_grid(2) * (u_1(lane) + &
                         real(t18 + (real(s%x(lane, 3) - f%origin(3), sp) - &
                         sums_3_1(lane)) * (g_inverse_1_3 * volume), dp) - &
                         f%pitch_grid(1))
@@ -1561,29 +1556,29 @@ contains
                     ! evaluate_profiles
                     t19 = cell * 6
                     at = pick(t19, 0, on(lane))
-                    atb = real(t_5 - real(cell, dp), sp) * t20
-                    t21 = real(f_pitch(at + 4), sp) + atb * &
-                        (real(f_pitch(at + 5), sp) + atb * real(f_pitch(at + 6), sp))
-                    pitch_1 = f_pitch(at + 1) + real(atb * &
-                        (real(f_pitch(at + 2), sp) + atb * &
-                        (real(f_pitch(at + 3), sp) + atb * t21)), dp)
-                    t22 = real(pitch_1, sp)
-                    g_along_1 = ep_1 + et_1 * t22
-                    g_along_2 = ep_2 + et_2 * t22
-                    g_along_3 = ep_3 + et_3 * t22
+                    x_4 = real(t_5 - real(cell, dp), sp)
+                    t20 = real(f_pitch(at + 4), sp) + x_4 * &
+                        (real(f_pitch(at + 5), sp) + real(f_pitch(at + 6), sp) * x_4)
+                    pitch_1 = f_pitch(at + 1) + real(x_4 * &
+                        (real(f_pitch(at + 2), sp) + x_4 * &
+                        (real(f_pitch(at + 3), sp) + x_4 * t20)), dp)
+                    t21 = real(pitch_1, sp)
+                    g_along_1 = ep_1 + et_1 * t21
+                    g_along_2 = ep_2 + et_2 * t21
+                    g_along_3 = ep_3 + et_3 * t21
                     ! field_direction
-                    t24 = t23 / sqrt(g_along_1 * g_along_1 + g_along_2 * g_along_2 + &
+                    t23 = t22 / sqrt(g_along_1 * g_along_1 + g_along_2 * g_along_2 + &
                         g_along_3 * g_along_3)
-                    a = g_along_1 * t24
-                    a_2 = g_along_2 * t24
+                    a = g_along_1 * t23
+                    a_2 = g_along_2 * t23
                     b_1(lane) = g_cb * a - g_sb * a_2
                     b_2(lane) = g_sb * a + g_cb * a_2
-                    a_3(lane) = g_along_3 * t24
+                    a_3(lane) = g_along_3 * t23
                     ! fo_kick
-                    t25(lane) = real(s%v(lane, 1) * real(b_1(lane), dp) + &
+                    t24(lane) = real(s%v(lane, 1) * real(b_1(lane), dp) + &
                         s%v(lane, 2) * real(b_2(lane), dp) + s%v(lane, 3) * &
                         real(a_3(lane), dp), sp)
-                    par(lane) = 0.70710677_sp * t25(lane)
+                    par(lane) = 0.70710677_sp * t24(lane)
                     speed(lane) = sqrt(g_bmod(lane) * real(s%mu(lane), sp) + &
                         par(lane) * par(lane))
                 end block
@@ -1593,19 +1588,19 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t26
+                    real(sp) :: t25
 
-                    t26 = 1.4142135_sp * change_par(lane)
-                    s%v(lane, 1) = pick(s%v(lane, 1) + real(b_1(lane) * t26, dp), &
+                    t25 = 1.4142135_sp * change_par(lane)
+                    s%v(lane, 1) = pick(s%v(lane, 1) + real(b_1(lane) * t25, dp), &
                         s%v(lane, 1), on(lane))
-                    s%v(lane, 2) = pick(s%v(lane, 2) + real(b_2(lane) * t26, dp), &
+                    s%v(lane, 2) = pick(s%v(lane, 2) + real(b_2(lane) * t25, dp), &
                         s%v(lane, 2), on(lane))
-                    s%v(lane, 3) = pick(s%v(lane, 3) + real(a_3(lane) * t26, dp), &
+                    s%v(lane, 3) = pick(s%v(lane, 3) + real(a_3(lane) * t25, dp), &
                         s%v(lane, 3), on(lane))
                     s%mu(lane) = pick(max(s%mu(lane) + &
                         real((change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
                         change_par(lane) * (change_par(lane) + 1.4142135_sp * &
-                        t25(lane))) / g_bmod(lane), dp), 0.0_dp), s%mu(lane), on(lane))
+                        t24(lane))) / g_bmod(lane), dp), 0.0_dp), s%mu(lane), on(lane))
                     s%vperp(lane) = pick(s%vperp(lane) + s%vperp(lane) * &
                         real(change(lane) / speed(lane), dp), s%vperp(lane), on(lane))
                     good(lane) = pick(iand(fast(lane), &
