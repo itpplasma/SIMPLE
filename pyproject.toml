@@ -9,7 +9,7 @@ dependencies = ["numpy", "f90wrap==0.3.0"]
 optional-dependencies.plotting = ["matplotlib>=3.9", "netCDF4>=1.7"]
 optional-dependencies.imas = ["imas-python>=2.3,<3", "imas-data-dictionaries>=4.1.1",
                               "netCDF4>=1.7", "scipy>=1.15",
-                              "libneo @ git+https://github.com/itpplasma/libneo.git@bb51329c429b841dff19363919d995612ffedd0a"]
+                              "libneo @ git+https://github.com/itpplasma/libneo.git@81b21609c15f230339f73947fddcd04cec4cdbb1"]
 classifiers = [
     "License :: OSI Approved :: MIT License",
 ]
