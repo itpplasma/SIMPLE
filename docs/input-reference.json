@@ -219,7 +219,7 @@
           "source": "src/params.f90"
         },
         {
-          "name": "check_step_effect",
+          "name": "check_losses",
           "type": "logical",
           "kind": "",
           "length": "",

@@ -265,6 +265,7 @@ contains
             end if
             if (.not. finer_steps_taken(norb)) exit
         end do
+        call report_radial_effect(norb)
 
         call stl_wall_finalize(wall)
     end subroutine main
@@ -757,42 +758,133 @@ contains
             ', tracing the wrong markers again with npoiper2 = ', 2*steps
     end function markers_to_repeat
 
-    !> Traces markers again with twice the steps, after the output is written, and writes by
-    !> how much this changes the lost fraction to loss_error.dat. No model of the error enters.
-    !> Half the steps would be cheaper, but the losses can grow by 20 % there while the
-    !> error of the run is 0.1 %.
-    !>
-    !> All lost and unresolved markers are traced again, since they take little time and most
-    !> changes are among the late losses, but only a random part of the confined ones. Each
-    !> of these stands for 1/CONFINED_PART markers, which makes the sums unbiased.
+    !> Whether compare_losses describes the losses of this run.
+    logical function losses_comparable()
+        use orbit_symplectic_base, only: RK45
+        use params, only: check_losses, restart
+        !> Fewer markers have a statistical error above 5 %.
+        integer, parameter :: FEWEST_MARKERS = 100
+
+        losses_comparable = check_losses .and. ntestpart >= FEWEST_MARKERS .and. &
+                            orbit_model == ORBIT_GC .and. .not. swcoll .and. &
+                            radial_electric_potential_slope == 0.0_dp .and. &
+                            .not. restart .and. whole_traces_suffice() .and. &
+                            max_weighted_loss >= 1.0_dp .and. &
+                            fixed_step_method() /= RK45
+    end function losses_comparable
+
+    !> Doubles the steps, after the output is written, and writes by how much this changes the
+    !> lost fraction. No model of the error enters. Half the steps would be cheaper, but the
+    !> losses can grow by 20 % there while the error of the run is 0.1 %.
     !>
     !> A run that chose its steps itself takes the finer ones for all markers if the change
     !> exceeds both the accepted error and twice its own standard error. The result is then
     !> true, and the output has to be written again.
     logical function finer_steps_taken(norb) result(taken)
-        use orbit_symplectic_base, only: RK45
-        use params, only: check_step_effect, npoiper2, ORBIT_EXIT_NUMERICAL_DOMAIN, &
-                          restart, set_steps, steps_per_turn
+        use params, only: npoiper2, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
-        real(dp), parameter :: CONFINED_PART = 0.2_dp
-        !> Fewer markers have a statistical error above 5 %.
-        integer, parameter :: FEWEST_MARKERS = 100
         !> The error falls at least fourfold each time. More doublings do not help.
         integer, parameter :: MOST_DOUBLINGS = 3
         integer, save :: doublings = 0
+        logical, allocatable :: traced(:)
+        logical :: large
+        real(dp), allocatable :: time_kept(:), end_kept(:, :)
+        real(dp), dimension(ntimstep) :: passing_kept, trapped_kept
+        integer :: unresolved_kept(ntimstep)
+        integer, allocatable :: code_kept(:)
+
+        taken = .false.
+        if (.not. losses_comparable()) return
+        time_kept = times_lost
+        end_kept = zend
+        code_kept = orbit_exit_code
+        passing_kept = confpart_pass
+        trapped_kept = confpart_trap
+        unresolved_kept = unresolved_orbits
+        call set_steps(2*steps_per_turn)
+        call compare_losses(norb, 'loss_error.dat', 'twice the steps', traced, large)
+        if (large .and. (npoiper2 /= 0 .or. doublings == MOST_DOUBLINGS)) then
+            if (mpi_is_root()) print '(a)', &
+                ' WARNING: the steps change the losses by more than the accepted error'
+            large = .false.
+        end if
+        if (.not. large) then
+            times_lost = time_kept
+            zend = end_kept
+            orbit_exit_code = code_kept
+            confpart_pass = passing_kept
+            confpart_trap = trapped_kept
+            unresolved_orbits = unresolved_kept
+            call set_steps(steps_per_turn/2)
+            return
+        end if
+        doublings = doublings + 1
+        taken = .true.
+        if (mpi_is_root()) print '(a,i0)', &
+            ' This exceeds the accepted error, all markers take npoiper2 = ', &
+            steps_per_turn
+        particle_done = traced
+        call forget_unfinished_markers
+        call trace_parallel(norb)
+    end function finer_steps_taken
+
+    !> Writes by how much the radial covariant field component changes the lost fraction,
+    !> which Boozer coordinates leave out and canonical flux coordinates keep. The bound of
+    !> the drift tells where it can matter, but not how many markers change their fate.
+    subroutine report_radial_effect(norb)
+        use boozer_radial_bound, only: radial_drift_bound
+        use field_can_mod, only: init_field_can
+        use magfie_sub, only: BOOZER, CANFLUX
+        use params, only: coord_input, field_input, netcdffile, ro0, set_steps, &
+                          steps_per_turn
+        type(tracer_t), intent(inout) :: norb
+        !> Relative change of the radial drift that no loss fraction shows.
+        real(dp), parameter :: NEGLIGIBLE = 1.0e-3_dp
+        logical, allocatable :: traced(:)
+        logical :: large
+        integer :: steps
+
+        if (isw_field_type /= BOOZER .or. .not. losses_comparable()) return
+        if (run_input_kind() /= INPUT_VMEC) return
+        if (field_input /= '' .and. field_input /= netcdffile) return
+        if (coord_input /= '' .and. coord_input /= netcdffile) return
+        if (radial_drift_bound(ro0) < NEGLIGIBLE) return
+        steps = steps_per_turn
+        isw_field_type = CANFLUX
+        call init_field_can(CANFLUX)
+        call init_tracing_field
+        ! Twice the steps keep the error of the steps out of the comparison, since a few
+        ! markers may need more of them in this field.
+        call set_steps(2*max(steps, steps_per_turn))
+        call compare_losses(norb, 'loss_error_radial.dat', &
+                            'the radial field component', traced, large)
+        if (large .and. mpi_is_root()) print '(a)', &
+            ' WARNING: Boozer coordinates change the losses by more than the'// &
+            ' accepted error, use isw_field_type = 0'
+    end subroutine report_radial_effect
+
+    !> Traces markers again with other steps or another field, which the caller has set, and
+    !> writes the change of the lost fraction. It is large if it exceeds both the accepted
+    !> error and twice its own standard error.
+    !>
+    !> All lost and unresolved markers are traced again, since they take little time and most
+    !> changes are among the late losses, but only a random part of the confined ones. Each
+    !> of these stands for 1/CONFINED_PART markers, which makes the sums unbiased.
+    subroutine compare_losses(norb, file, cause, chosen, large)
+        use params, only: ORBIT_EXIT_NUMERICAL_DOMAIN
+        type(tracer_t), intent(inout) :: norb
+        character(*), intent(in) :: file, cause
+        !> Markers that were traced again.
+        logical, allocatable, intent(out) :: chosen(:)
+        logical, intent(out) :: large
+        real(dp), parameter :: CONFINED_PART = 0.2_dp
         real(dp) :: total, spread, weight
-        logical, allocatable :: lost(:), chosen(:), traced(:), wrong(:)
+        logical, allocatable :: lost(:), traced(:), wrong(:)
         real(dp), allocatable :: draw(:), before(:), time(:)
-        !> Markers lost and unresolved with the old and the new steps.
+        !> Markers lost and unresolved before and now.
         real(dp), dimension(ntimstep) :: lost_old, wrong_old, lost_new, wrong_new
         real(dp), dimension(ntimstep) :: fraction, change, variance
         integer :: i, new, never
-
-        taken = .false.
-        if (ntestpart < FEWEST_MARKERS .or. orbit_model /= ORBIT_GC) return
-        if (swcoll .or. radial_electric_potential_slope /= 0.0_dp .or. restart) return
-        if (.not. whole_traces_suffice() .or. max_weighted_loss < 1.0_dp) return
-        if (fixed_step_method() == RK45 .or. .not. check_step_effect) return
 
         ! The counts of all ranks, which only root has.
         wrong_old = unresolved_orbits
@@ -807,7 +899,6 @@ contains
         call random_number(draw)
         chosen = traced .and. (lost .or. wrong .or. draw < CONFINED_PART)
         particle_done = .not. chosen
-        call set_steps(2*steps_per_turn)
         call forget_unfinished_markers
         call trace_parallel(norb)
 
@@ -845,24 +936,12 @@ contains
         ! Counts of rare changes are Poisson distributed. At least one stands for none.
         variance = max(variance, 1.0_dp/CONFINED_PART**2) &
                    /max(ntestpart - max(wrong_old, wrong_new), 1.0_dp)**2
-        if (mpi_is_root()) call write_loss_error(time, fraction, change, sqrt(variance))
+        if (mpi_is_root()) &
+            call write_loss_error(file, cause, time, fraction, change, sqrt(variance))
         ! Only root has the sums over all ranks.
         total = mpi_sum_r64(merge(change(ntimstep), 0.0_dp, mpi_is_root()))
         spread = sqrt(mpi_sum_r64(merge(variance(ntimstep), 0.0_dp, mpi_is_root())))
-        if (abs(total) <= max(accepted_error(), 2.0_dp*spread)) return
-        if (npoiper2 /= 0 .or. doublings == MOST_DOUBLINGS) then
-            if (mpi_is_root()) print '(a)', &
-                ' WARNING: the steps change the losses by more than the accepted error'
-            return
-        end if
-        doublings = doublings + 1
-        taken = .true.
-        if (mpi_is_root()) print '(a,i0)', &
-            ' This exceeds the accepted error, all markers take npoiper2 = ', &
-            steps_per_turn
-        particle_done = chosen
-        call forget_unfinished_markers
-        call trace_parallel(norb)
+        large = abs(total) > max(accepted_error(), 2.0_dp*spread)
 
     contains
 
@@ -894,11 +973,12 @@ contains
             last = max(one, other) - 1
             count(first:last) = count(first:last) + number
         end subroutine add
-    end function finer_steps_taken
+    end subroutine compare_losses
 
-    !> Statistical error of the lost fraction over time, its change with twice the steps and
+    !> Statistical error of the lost fraction over time, its change by the given cause and
     !> the standard error of this change.
-    subroutine write_loss_error(time, lost, change, spread)
+    subroutine write_loss_error(file, cause, time, lost, change, spread)
+        character(*), intent(in) :: file, cause
         real(dp), intent(in) :: time(:), lost(:), change(:), spread(:)
         !> Two-sided 95 % of the normal distribution.
         real(dp), parameter :: Z = 1.959963984540054_dp
@@ -906,9 +986,9 @@ contains
         integer :: i, unit
 
         n = real(ntestpart, dp)
-        open (newunit=unit, file='loss_error.dat', status='replace', action='write')
+        open (newunit=unit, file=file, status='replace', action='write')
         write (unit, '(a)') '# time (s), lost fraction, its lower and upper 95 % '// &
-            'limit, change with twice the steps, standard error of the change'
+            'limit, change by '//cause//', standard error of the change'
         do i = 1, size(time)
             ! Wilson interval, which holds for few losses as well.
             middle = (lost(i) + 0.5_dp*Z**2/n)/(1.0_dp + Z**2/n)
@@ -920,7 +1000,7 @@ contains
         close (unit)
         i = size(time)
         print '(3(a,f0.4))', ' Lost fraction ', lost(i), &
-            ', twice the steps change it by ', change(i), ' +- ', spread(i)
+            ', change by '//cause//' ', change(i), ' +- ', spread(i)
     end subroutine write_loss_error
 
     !> Counters as they are when only the markers of particle_done have been traced.

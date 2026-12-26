@@ -35,7 +35,11 @@ Text files
    all lost and unresolved markers and a random fifth of the confined ones
    again, which adds about half of the tracing time. Written for guiding centres
    without collisions, walls, tallies or classification and at least 100
-   markers, unless ``check_step_effect = .false.``.
+   markers, unless ``check_losses = .false.``.
+``loss_error_radial.dat``
+   The same columns for runs in Boozer coordinates from a VMEC file. The change
+   is that by the radial covariant field component, which Boozer coordinates
+   leave out. Not written if it changes the radial drift by less than 0.1 %.
 ``unresolved_fraction.dat``
    One row per macrostep: time, fraction of unresolved markers, ``ntestpart``.
 ``times_lost.dat``

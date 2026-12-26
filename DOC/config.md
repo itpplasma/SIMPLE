@@ -11,7 +11,7 @@ setting at a time and compare loss statistics, not single trajectories.
 |---|---|---|
 | `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
 | `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
-| `check_step_effect` | `.true.` | trace some markers again with $2N$ steps and write the effect on the losses to `loss_error.dat`, an automatic run then takes $2N$ if it is too large |
+| `check_losses` | `.true.` | trace some markers again with $2N$ steps, and in Boozer coordinates with the radial field component, and write the effect on the losses to `loss_error.dat` and `loss_error_radial.dat` |
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
 
 ### Automatic step
@@ -73,6 +73,14 @@ In 123 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ u
 coordinates, the lost fraction with the first $N$ differs from that with $8N$ by 0.50 % in the root mean square and by
 at most 3.7 %. The comparison doubles the steps in 8 % of them, which leaves 0.28 % and at most 1.0 %. Chance alone
 gives 0.24 %, and the statistical error of 2048 alphas is up to 1.1 %.
+
+**Radial field component.** Boozer coordinates leave out the covariant component $B_s$, which vanishes without pressure
+gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
+file, SIMPLE traces such a selection of markers with $2N$ steps in canonical flux coordinates, which keep $B_s$, and
+writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$
+and twice its error. In 61 equilibria of $\beta$ up to 5 % the losses of 2048 alphas in 100 ms changed by up to 11
+percentage points where the bound was above 3 %, and by at most 1.7 where it was below and the equilibrium in force
+balance. A Boozer chartmap does not contain $B_s$, so only the bound is printed there.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
 resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,

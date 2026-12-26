@@ -127,7 +127,7 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``0d0``
      - Accepted relative error of bounce frequency and energy if npoiper2 = 0. 0 = half the largest statistical error of a loss fraction, 1/(4 sqrt(ntestpart))
-   * - ``check_step_effect``
+   * - ``check_losses``
      - ``logical``
      - ``default``
      - ``scalar``

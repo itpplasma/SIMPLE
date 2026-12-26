@@ -57,7 +57,7 @@ def run(simple_x, source, work, text, start=None):
 
 
 def trace(simple_x, source, work, text, start):
-    text = set_keys(text, startmode=2, check_step_effect=".false.")
+    text = set_keys(text, startmode=2, check_losses=".false.")
     code, output = run(simple_x, source, work, text, start)
     if code != 0:
         raise SystemExit(f"SIMPLE failed in {work}:\n{output[-1500:]}")
