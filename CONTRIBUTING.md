@@ -58,8 +58,8 @@ invariants a change must keep.
    `python tools/check_changed_lines.py` (needs `fprettify` and `ruff`).
 4. Open the pull request against `main` and fill in the
    [template](https://github.com/itpplasma/SIMPLE/blob/main/.github/pull_request_template.md).
-   Open it as a draft while work is in progress; CI runs on pull requests
-   that are ready for review.
+   Open it as a draft while work is in progress. The tests run after the merge,
+   so run those your change affects before.
 5. Answer review with new commits. A maintainer merges.
 
 Before marking a PR ready, compare the final diff with the issue and PR

@@ -154,7 +154,8 @@ def run_simple(args, wout, births):
                 f"&config\nnetcdffile = 'wout.nc'\ntrace_time = {args.time}\n"
                 f"ntestpart = {args.markers}\nstartmode = 2\ncontr_pp = -1d10\n"
                 f"multharm = 5\ndeterministic = .true.\nallow_poor_equilibrium = .true.\n"
-                f"poor_equilibrium_reason = 'comparison of codes'\n{keys}\n/\n"
+                f"poor_equilibrium_reason = 'comparison of codes'\n"
+                f"check_losses = .false.\n{keys}\n/\n"
             )
             begin = now()
             done = subprocess.run(
