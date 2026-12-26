@@ -22,14 +22,16 @@ trace_time = 1d-7
 ntimstep = 2
 deterministic = .true.
 allow_poor_equilibrium = .true.
+poor_equilibrium_reason = 'coarse tables are the test'
 {extra}
 /
 """
 GRID = "canonical_grid_ntheta = {0}\ncanonical_grid_nphi = {0}\n"
+# 24 lines are the fewest that resolve the poloidal harmonics up to 11.
 FIELDS = {"canonical flux": (0, "multharm = 3", "multharm = 6"),
           "Boozer": (2, "multharm = 3", "multharm = 6"),
-          "Meiss": (3, GRID.format(12), GRID.format(24)),
-          "Albert": (4, GRID.format(12), GRID.format(24))}
+          "Meiss": (3, GRID.format(24), GRID.format(48)),
+          "Albert": (4, GRID.format(24), GRID.format(48))}
 
 
 def table_error(simple_x, wout, kind, extra):

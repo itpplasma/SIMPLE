@@ -257,12 +257,14 @@ contains
         call print_phase_time('Particle tracing completed')
         if (isw_field_type == SPECTRE) call print_fo_switch_stats
 
-        call gather_results
-        if (mpi_is_root()) then
-            call write_output
-            call print_phase_time('Output writing completed')
-        end if
-        call report_step_effect(norb)
+        do
+            call gather_results
+            if (mpi_is_root()) then
+                call write_output
+                call print_phase_time('Output writing completed')
+            end if
+            if (.not. finer_steps_taken(norb)) exit
+        end do
 
         call stl_wall_finalize(wall)
     end subroutine main
@@ -760,74 +762,107 @@ contains
     !> Half the steps would be cheaper, but the losses can grow by 20 % there while the
     !> error of the run is 0.1 %.
     !>
-    !> All lost markers are traced again, since they take little time and most changes are
-    !> among the late losses, but only a random part of the confined ones. Each of these
-    !> stands for 1/CONFINED_PART markers, which makes the sum unbiased.
-    subroutine report_step_effect(norb)
+    !> All lost and unresolved markers are traced again, since they take little time and most
+    !> changes are among the late losses, but only a random part of the confined ones. Each
+    !> of these stands for 1/CONFINED_PART markers, which makes the sums unbiased.
+    !>
+    !> A run that chose its steps itself takes the finer ones for all markers if the change
+    !> exceeds both the accepted error and twice its own standard error. The result is then
+    !> true, and the output has to be written again.
+    logical function finer_steps_taken(norb) result(taken)
         use orbit_symplectic_base, only: RK45
-        use params, only: check_step_effect, ORBIT_EXIT_NUMERICAL_DOMAIN, restart, &
-                          set_steps, steps_per_turn
+        use params, only: check_step_effect, npoiper2, ORBIT_EXIT_NUMERICAL_DOMAIN, &
+                          restart, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
         real(dp), parameter :: CONFINED_PART = 0.2_dp
         !> Fewer markers have a statistical error above 5 %.
         integer, parameter :: FEWEST_MARKERS = 100
-        logical, allocatable :: lost(:), chosen(:), usable(:)
+        !> The error falls at least fourfold each time. More doublings do not help.
+        integer, parameter :: MOST_DOUBLINGS = 3
+        integer, save :: doublings = 0
+        real(dp) :: total, spread, weight
+        logical, allocatable :: lost(:), chosen(:), traced(:), wrong(:)
         real(dp), allocatable :: draw(:), before(:), time(:)
-        real(dp), dimension(ntimstep + 1) :: all_lost, shifted, changed, gained
-        real(dp), dimension(ntimstep + 1) :: change, variance
-        integer :: i, old, new
+        !> Markers lost and unresolved with the old and the new steps.
+        real(dp), dimension(ntimstep) :: lost_old, wrong_old, lost_new, wrong_new
+        real(dp), dimension(ntimstep) :: fraction, change, variance
+        integer :: i, new, never
 
+        taken = .false.
         if (ntestpart < FEWEST_MARKERS .or. orbit_model /= ORBIT_GC) return
         if (swcoll .or. radial_electric_potential_slope /= 0.0_dp .or. restart) return
         if (.not. whole_traces_suffice() .or. max_weighted_loss < 1.0_dp) return
         if (fixed_step_method() == RK45 .or. .not. check_step_effect) return
 
-        usable = [(modulo(i - 1, mpi_ranks) == mpi_rank, i=1, ntestpart)] .and. &
-                 orbit_exit_code /= ORBIT_EXIT_SKIPPED .and. &
-                 orbit_exit_code < ORBIT_EXIT_NUMERICAL_DOMAIN
-        lost = usable .and. orbit_exit_code == ORBIT_EXIT_LCFS
+        ! The counts of all ranks, which only root has.
+        wrong_old = unresolved_orbits
+        lost_old = ntestpart - wrong_old - confpart_pass - confpart_trap
+        traced = [(modulo(i - 1, mpi_ranks) == mpi_rank, i=1, ntestpart)] .and. &
+                 orbit_exit_code /= ORBIT_EXIT_SKIPPED
+        lost = traced .and. orbit_exit_code == ORBIT_EXIT_LCFS
+        wrong = traced .and. orbit_exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN
         before = merge(times_lost, huge(1.0_dp), lost)
         time = kt_macro*dtaumin/v0
         allocate (draw(ntestpart))
         call random_number(draw)
-        chosen = usable .and. (lost .or. draw < CONFINED_PART)
+        chosen = traced .and. (lost .or. wrong .or. draw < CONFINED_PART)
         particle_done = .not. chosen
         call set_steps(2*steps_per_turn)
         call forget_unfinished_markers
         call trace_parallel(norb)
 
-        ! Counts per macrostep of the loss, summed over time below. A marker with another
-        ! loss time counts as changed in between, a lasting change to the end.
-        all_lost = 0.0_dp
-        shifted = 0.0_dp
-        changed = 0.0_dp
-        gained = 0.0_dp
+        lost_new = 0.0_dp
+        wrong_new = 0.0_dp
+        variance = 0.0_dp
+        never = ntimstep + 1
         do i = 1, ntestpart
-            old = ntimstep + 1
-            if (lost(i)) old = first_not_before(before(i))
-            all_lost(old) = all_lost(old) + 1.0_dp
             if (.not. chosen(i)) cycle
-            if (orbit_exit_code(i) >= ORBIT_EXIT_NUMERICAL_DOMAIN) cycle
-            new = ntimstep + 1
-            if (orbit_exit_code(i) == ORBIT_EXIT_LCFS) &
+            weight = 1.0_dp
+            if (.not. (lost(i) .or. wrong(i))) weight = 1.0_dp/CONFINED_PART
+            new = never
+            if (orbit_exit_code(i) /= ORBIT_EXIT_COMPLETED) &
                 new = first_not_before(times_lost(i))
+            if (orbit_exit_code(i) == ORBIT_EXIT_LCFS) &
+                call add(lost_new, new, never, weight)
+            if (orbit_exit_code(i) >= ORBIT_EXIT_NUMERICAL_DOMAIN) &
+                call add(wrong_new, new, never, weight)
+            ! The part of the run in which the state of the marker differs.
             if (lost(i)) then
-                shifted(new) = shifted(new) + 1.0_dp
-                shifted(old) = shifted(old) - 1.0_dp
-                changed(min(old, new)) = changed(min(old, new)) + 1.0_dp
-                changed(max(old, new)) = changed(max(old, new)) - 1.0_dp
-            else
-                gained(new) = gained(new) + 1.0_dp
+                call add(lost_new, first_not_before(before(i)), never, -1.0_dp)
+                call add(variance, first_not_before(before(i)), new, 1.0_dp)
+            else if (.not. wrong(i)) then
+                call add(variance, new, never, weight**2)
+            else if (orbit_exit_code(i) < ORBIT_EXIT_NUMERICAL_DOMAIN) then
+                call add(variance, 1, never, 1.0_dp)
             end if
         end do
-        call sum_over_time(all_lost)
-        call sum_over_time(shifted)
-        call sum_over_time(changed)
-        call sum_over_time(gained)
+        call mpi_reduce_sum_r64(lost_new, ntimstep)
+        call mpi_reduce_sum_r64(wrong_new, ntimstep)
+        call mpi_reduce_sum_r64(variance, ntimstep)
+        lost_new = lost_old + lost_new
+        fraction = lost_old/max(ntestpart - wrong_old, 1.0_dp)
+        change = lost_new/max(ntestpart - wrong_new, 1.0_dp) - fraction
         ! Counts of rare changes are Poisson distributed. At least one stands for none.
-        change = shifted + gained/CONFINED_PART
-        variance = changed + max(gained, 1.0_dp)/CONFINED_PART**2
-        if (mpi_is_root()) call write_loss_error(time, all_lost, change, variance)
+        variance = max(variance, 1.0_dp/CONFINED_PART**2) &
+                   /max(ntestpart - max(wrong_old, wrong_new), 1.0_dp)**2
+        if (mpi_is_root()) call write_loss_error(time, fraction, change, sqrt(variance))
+        ! Only root has the sums over all ranks.
+        total = mpi_sum_r64(merge(change(ntimstep), 0.0_dp, mpi_is_root()))
+        spread = sqrt(mpi_sum_r64(merge(variance(ntimstep), 0.0_dp, mpi_is_root())))
+        if (abs(total) <= max(accepted_error(), 2.0_dp*spread)) return
+        if (npoiper2 /= 0 .or. doublings == MOST_DOUBLINGS) then
+            if (mpi_is_root()) print '(a)', &
+                ' WARNING: the steps change the losses by more than the accepted error'
+            return
+        end if
+        doublings = doublings + 1
+        taken = .true.
+        if (mpi_is_root()) print '(a,i0)', &
+            ' This exceeds the accepted error, all markers take npoiper2 = ', &
+            steps_per_turn
+        particle_done = chosen
+        call forget_unfinished_markers
+        call trace_parallel(norb)
 
     contains
 
@@ -848,23 +883,23 @@ contains
             end do
         end function first_not_before
 
-        subroutine sum_over_time(count)
+        !> Adds a number between two macrosteps, whichever comes first.
+        pure subroutine add(count, one, other, number)
             real(dp), intent(inout) :: count(:)
-            integer :: k
+            integer, intent(in) :: one, other
+            real(dp), intent(in) :: number
+            integer :: first, last
 
-            do k = 2, size(count)
-                count(k) = count(k) + count(k - 1)
-            end do
-            call mpi_reduce_sum_r64(count, size(count))
-        end subroutine sum_over_time
-    end subroutine report_step_effect
+            first = min(one, other)
+            last = max(one, other) - 1
+            count(first:last) = count(first:last) + number
+        end subroutine add
+    end function finer_steps_taken
 
-    !> Statistical error of the lost fraction and the effect of the step over time. change is
-    !> the number of losses that twice the steps add, variance its Poisson variance.
-    subroutine write_loss_error(time, lost, change, variance)
-        real(dp), intent(in) :: time(:)
-        !> The last element belongs to losses after the run and is not used.
-        real(dp), dimension(size(time) + 1), intent(in) :: lost, change, variance
+    !> Statistical error of the lost fraction over time, its change with twice the steps and
+    !> the standard error of this change.
+    subroutine write_loss_error(time, lost, change, spread)
+        real(dp), intent(in) :: time(:), lost(:), change(:), spread(:)
         !> Two-sided 95 % of the normal distribution.
         real(dp), parameter :: Z = 1.959963984540054_dp
         real(dp) :: n, middle, width
@@ -876,15 +911,16 @@ contains
             'limit, change with twice the steps, standard error of the change'
         do i = 1, size(time)
             ! Wilson interval, which holds for few losses as well.
-            middle = (lost(i) + 0.5_dp*Z**2)/(n + Z**2)
-            width = Z*sqrt(lost(i)*(1.0_dp - lost(i)/n) + 0.25_dp*Z**2)/(n + Z**2)
-            write (unit, '(6es15.6)') time(i), lost(i)/n, middle - width, &
-                middle + width, change(i)/n, sqrt(variance(i))/n
+            middle = (lost(i) + 0.5_dp*Z**2/n)/(1.0_dp + Z**2/n)
+            width = Z*sqrt(lost(i)*(1.0_dp - lost(i))/n + (0.5_dp*Z/n)**2)/ &
+                    (1.0_dp + Z**2/n)
+            write (unit, '(6es15.6)') time(i), lost(i), max(middle - width, 0.0_dp), &
+                min(middle + width, 1.0_dp), change(i), spread(i)
         end do
         close (unit)
         i = size(time)
-        print '(3(a,f0.4))', ' Lost fraction ', lost(i)/n, &
-            ', twice the steps change it by ', change(i)/n, ' +- ', sqrt(variance(i))/n
+        print '(3(a,f0.4))', ' Lost fraction ', lost(i), &
+            ', twice the steps change it by ', change(i), ' +- ', spread(i)
     end subroutine write_loss_error
 
     !> Counters as they are when only the markers of particle_done have been traced.
