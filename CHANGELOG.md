@@ -10,6 +10,10 @@ results or differ by rounding, below 1e-10 in s for orbits that do not amplify i
 
 | Commit | Change | Effect | Previous behaviour |
 |---|---|---|---|
+| [ccecc875](https://github.com/itpplasma/SIMPLE/commit/ccecc875) (#905) | All kernels are generated with one FortSym revision | Rounding. The scalar path is up to 8 % faster | none |
+| [42a08ea6](https://github.com/itpplasma/SIMPLE/commit/42a08ea6) (#907) | New libneo with a faster set-up of Boozer coordinates | Rounding. The set-up for W7-X takes half the time | none |
+| [d036d07d](https://github.com/itpplasma/SIMPLE/commit/d036d07d) (#904) | Procedures and switches without a caller are removed | Results do not change | not applicable |
+| [7fc8a12c](https://github.com/itpplasma/SIMPLE/commit/7fc8a12c) (#903) | Radial grids start on the axis, \|B\| has one value there, and one routine takes the steps across the axis | Alphas born at s < 1e-6 in canonical flux coordinates stopped moving next to the axis. \|B\| on the axis varied by 2e-4 with the poloidal angle in Boozer coordinates. Elsewhere loss times move by up to 8e-5 of the trace. Exit code 4 no longer occurs | none, defect |
 | [aa85c3be](https://github.com/itpplasma/SIMPLE/commit/aa85c3be) (#902) | The CPU takes the steps in double precision for the GPU, and Newton stops at the rounding level | Losses agree within the statistical error. 100 ms traces on the GPU are 2 to 5 times faster | none |
 | [57be310b](https://github.com/itpplasma/SIMPLE/commit/57be310b) (#901) | `loss_tau` and `max_weighted_loss` work with every method on every device. `gpu_method = 'dopri'` and `'cash-karp'` and ten `gpu_*` keys are removed | The weighted loss agrees within the statistical error, 0.0556 instead of 0.0564 | `gpu_method = 'midpoint'`, `loss_tau` replaces `gpu_loss_tau` and `max_weighted_loss` replaces `gpu_maxloss` |
 | [ec98d984](https://github.com/itpplasma/SIMPLE/commit/ec98d984) (#900) | Midpoint steps next to the axis that change the energy are rejected | Alphas born at s < 0.01 in Meiss coordinates: 50 of 2048 had a wrong speed, by up to 83 %. 2 of 4096 markers from s = 0.3 ended unresolved after 1 s | none, defect |
