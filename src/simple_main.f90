@@ -450,12 +450,14 @@ contains
         use gc_step_check, only: bounce_phases, steps_for_bounce, steps_for_separation
         use new_vmec_stuff_mod, only: nper, rmajor
         real(dp) :: error, turn
+        real(dp), allocatable :: phase(:)
 
         error = accepted_error()
         turn = twopi*1d2*rmajor
+        phase = bounce_phases(zstart(:, pilot_indices(error)), 1d2*rmajor, turn, &
+                              spread=.true.)
         steps = max(steps_for_separation(nper, turn, error), &
-                    steps_for_bounce(bounce_phases(zstart(:, pilot_indices(error)), &
-                                             1d2*rmajor, turn, spread=.true.), error))
+                    steps_for_bounce(phase, error))
     end function midpoint_steps
 
     !> Steps per path length 2 pi R0 of a run with npoiper2 = 0: at least min_steps, and as
@@ -502,7 +504,8 @@ contains
         call set_steps(steps)
         if (minval(change) <= error) return
         grid_limits_steps = .true.
-        write (message, '(a,f0.4,a)') 'The grid does not resolve the field for about ', &
+        write (message, '(a,f0.4,a)') &
+            'The grid does not resolve the field for about ', &
             minval(change), ' of the markers at any step. Increase multharm or use '// &
             'isw_field_type = 2 (DOC/config.md)'
         if (.not. allow_poor_equilibrium) error stop trim(message)
@@ -658,8 +661,7 @@ contains
         use orbit_symplectic_base, only: MIDPOINT
         real(dp), parameter :: INCREASE = 1.5_dp
         real(dp) :: change, bounce, error, traced, turn
-        real(dp), allocatable :: z(:, :)
-        logical, allocatable :: failed(:)
+        real(dp), allocatable :: wrong(:), z(:, :)
         integer, allocatable :: indices(:)
         integer, save :: first = 0
         integer :: i, steps
@@ -671,9 +673,9 @@ contains
                        .and. zstart(4, indices) > 0.0_dp)
         traced = mpi_sum_r64(real(size(indices), dp))
         if (traced == 0.0_dp) return
-        failed = orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN
-        change = mpi_sum_r64(sum(merge(1.0_dp, wrong_part((zend(4, indices) &
-                                     /zstart(4, indices))**2), failed)))/traced
+        wrong = wrong_part((zend(4, indices)/zstart(4, indices))**2)
+        where (orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN) wrong = 1.0_dp
+        change = mpi_sum_r64(sum(wrong))/traced
         error = accepted_error()
         turn = twopi*1d2*rmajor
         steps = nint(turn/dtaumin)
@@ -700,12 +702,14 @@ contains
             call set_steps(steps)
             if (mpi_is_root()) print '(a,2es8.1,a,es8.1,a,i0)', &
                 ' The errors of energy and bounce frequency', change, bounce, &
-                ' exceed the accepted ', error, ', tracing again with npoiper2 = ', steps
+                ' exceed the accepted ', error, &
+                ', tracing again with npoiper2 = ', steps
         else if (mpi_is_root() .and. grid_limits_steps) then
             print '(a,es8.1,a)', ' WARNING: this exceeds the accepted error', error, &
                 ', because the grid does not resolve the field (DOC/config.md)'
         else if (mpi_is_root()) then
-            print '(a,es8.1,a,i0,a)', ' WARNING: this exceeds the accepted error', error, &
+            print '(a,es8.1,a,i0,a)', &
+                ' WARNING: this exceeds the accepted error', error, &
                 ', compare with npoiper2 = ', 2*steps, ' (DOC/config.md)'
         end if
     end function more_steps_needed
@@ -758,14 +762,16 @@ contains
                 limit = MAX_TOLERANCE_PHASE/max(rate*trace_time*v0, MAX_TOLERANCE_PHASE)
                 print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
                 if (relerr > limit*(1d0 + 1d-9)) then
-                    write (message, '(a,es8.1,a)') 'guiding-centre losses are wrong at '// &
+                    write (message, '(a,es8.1,a)') &
+                        'guiding-centre losses are wrong at '// &
                         'this tolerance, set relerr <= ', limit, ' (DOC/config.md)'
                     error stop trim(message)
                 end if
                 return
             end if
             limit = MAX_STEP_RATE
-            if (fixed_step_method() == RK4) limit = max_step_rate_rk4(rate*trace_time*v0)
+            if (fixed_step_method() == RK4) &
+                limit = max_step_rate_rk4(rate*trace_time*v0)
             if (euler .and. npoiper2 == 0) limit = EULER_STEP_RATE
             least = turn*rate/limit
             if (fixed_step_method() /= RK4) &

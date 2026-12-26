@@ -178,7 +178,7 @@ contains
                     ahead = direction(x + [0.0_dp, STEP, 0.0_dp])
                     behind = direction(x - [0.0_dp, STEP, 0.0_dp])
                     rate(k + NP*(j - 1 + NT*(i - 1))) = abs(h(3)/(2.0_dp*STEP) &
-                                        *(ahead(2)/ahead(3) - behind(2)/behind(3)))
+                                             *(ahead(2)/ahead(3) - behind(2)/behind(3)))
                 end do
             end do
         end do
