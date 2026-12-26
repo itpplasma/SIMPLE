@@ -90,6 +90,10 @@ def main():
     spectre_h5 = data / "qa_samefield.h5"
     compare("SPECTRE", vmec, run(binary, spectre_h5, spectre_h5, starts_spectre, 2))
 
+    # At s = 0.3 this marker is lost only if it starts 0.002 further out. The two
+    # equilibria agree on that limit to 0.002, so it starts away from it.
+    starts_boozer[3, 0] = 0.31
+
     vmec_boozer = run(binary, wout, wout, starts_boozer, 6)
     chartmap = data / "boozer_chartmap_gvec.nc"
     compare("GVEC", vmec_boozer, run(binary, chartmap, chartmap, starts_boozer, 6))

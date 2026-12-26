@@ -81,7 +81,7 @@ writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if
 and twice its error. In ten equilibria with $\beta$ of 1 to 5 % this $\Delta$ agrees with complete runs of 4096 alphas
 for 100 ms in both coordinates, for example $-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with
 the largest change. The bound alone does not predict the change. In a survey of 80 such equilibria the losses changed by
-up to 11 percentage points, by up to 2.9 where the bound was 1 to 3 %, and by at most 1.3 where it was below 1 %. A
+up to 12 percentage points, by up to 3.2 where the bound was 1 to 3 %, and by at most 1.3 where it was below 1 %. A
 Boozer chartmap does not contain $B_s$, so only the bound is printed there.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
@@ -101,10 +101,11 @@ flux and Boozer coordinates the grid of the angles is as fine as the radial drif
 nodes per VMEC mode and adds nodes until splines through half of them reproduce the derivative of $|B|$ along the angles
 within 0.2 % (root mean square, mean over eight surfaces). At high $\beta$ these angles are compressed. With
 `multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
-low. The grid stops at eight times its first size, with a warning. Meiss coordinates (`isw_field_type = 3`) are not
-compressed. Increase `multharm`, or in Meiss and Albert coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`,
-until the warning is gone. Boozer coordinates leave out the radial covariant component of $\mathbf B$ on purpose, so
-only $|B|$ is compared there.
+low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.26 percentage points in the
+root mean square over the 80 equilibria, of which chance gives 0.18. The grid stops at eight times its first size, with
+a warning. Meiss coordinates (`isw_field_type = 3`) are not compressed. Increase `multharm`, or in Meiss and Albert
+coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. Boozer coordinates leave out
+the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared there.
 
 These estimates are proved in [simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the
 linearized motion and the energy to first order in $a$.
