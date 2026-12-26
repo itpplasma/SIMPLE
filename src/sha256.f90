@@ -10,19 +10,19 @@ module sha256
     integer, parameter :: BLOCK_BYTES = 64, CHUNK_BYTES = 4096*BLOCK_BYTES
     integer(int64), parameter :: MASK = int(z'ffffffff', int64)
     integer(int64), parameter :: INITIAL(8) = [ &
-        int(z'6a09e667', int64), int(z'bb67ae85', int64), &
-        int(z'3c6ef372', int64), int(z'a54ff53a', int64), &
-        int(z'510e527f', int64), int(z'9b05688c', int64), &
-        int(z'1f83d9ab', int64), int(z'5be0cd19', int64)]
+                                 int(z'6a09e667', int64), int(z'bb67ae85', int64), &
+                                 int(z'3c6ef372', int64), int(z'a54ff53a', int64), &
+                                 int(z'510e527f', int64), int(z'9b05688c', int64), &
+                                 int(z'1f83d9ab', int64), int(z'5be0cd19', int64)]
     character(512), parameter :: ROUND_WORDS = &
-        '428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5'// &
-        'd807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174'// &
-        'e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da'// &
-        '983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca635114292967'// &
-        '27b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85'// &
-        'a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa070'// &
-        '19a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3'// &
-        '748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2'
+                  '428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5'// &
+                  'd807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174'// &
+                  'e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da'// &
+                  '983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca635114292967'// &
+                  '27b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85'// &
+                  'a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa070'// &
+                  '19a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3'// &
+                      '748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2'
 
 contains
 

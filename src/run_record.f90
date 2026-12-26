@@ -80,10 +80,10 @@ contains
         use version, only: simple_version, dependency_versions
         integer, intent(in) :: ncid
         integer :: threads
-        !$ integer, external :: omp_get_max_threads
+!$      integer, external :: omp_get_max_threads
 
         threads = 1
-        !$ threads = omp_get_max_threads()
+!$      threads = omp_get_max_threads()
         call put_text('resolved_config', resolved_config())
         if (allocated(config_file_text)) &
             call put_text('config_file_text', config_file_text)

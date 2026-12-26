@@ -23,8 +23,17 @@ import numpy as np
 
 # Written from the arrays in results.nc.
 SUPPLIED = {"start.dat", "start_ants.dat", "batch.dat"}
-BUILD = ("simple_version", "dependency_versions", "compiler_version", "compiler_options",
-         "cpu_instruction_set", "tracing_path", "openmp_threads", "mpi_ranks", "gpu_devices")
+BUILD = (
+    "simple_version",
+    "dependency_versions",
+    "compiler_version",
+    "compiler_options",
+    "cpu_instruction_set",
+    "tracing_path",
+    "openmp_threads",
+    "mpi_ranks",
+    "gpu_devices",
+)
 NBI_BIRTHS = 8
 
 
@@ -52,7 +61,11 @@ def with_keys(namelist, keys):
     """The namelist with further assignments at its end, which override earlier ones."""
     body = namelist.rstrip()
     assert body.endswith("/")
-    return body[:-1] + "".join(f"\n {key} = {value}" for key, value in keys.items()) + "\n/\n"
+    return (
+        body[:-1]
+        + "".join(f"\n {key} = {value}" for key, value in keys.items())
+        + "\n/\n"
+    )
 
 
 def quoted(path):
@@ -61,7 +74,9 @@ def quoted(path):
 
 def absolute_files(namelist, attributes, base):
     """Assignments of absolute names for the keys that name an input file."""
-    names = {line.split("  ", 1)[1] for line in attributes["input_files_sha256"].splitlines()}
+    names = {
+        line.split("  ", 1)[1] for line in attributes["input_files_sha256"].splitlines()
+    }
     values = re.findall(r"(\w+)\s*=\s*'([^']*)'", namelist)
     return {key: quoted(base / name) for key, name in values if name in names}
 
@@ -89,8 +104,12 @@ def write_inputs(data, attributes, base, directory):
             source[rows - 1] = starts
             starts = source
             np.savetxt(directory / "batch.dat", rows, fmt="%d")
-            keys.update(startmode=4, ntestpart=len(source), batch_size=count,
-                        reuse_batch=".true.")
+            keys.update(
+                startmode=4,
+                ntestpart=len(source),
+                batch_size=count,
+                reuse_batch=".true.",
+            )
         write_rows(directory / "start.dat", starts)
 
     profiles = attributes["profile_configuration"]
@@ -102,7 +121,8 @@ def write_inputs(data, attributes, base, directory):
             np.savetxt(stream, table, fmt="%.17g")
         profile_keys["profile_file"] = "'profile_table.dat'"
     (directory / "simple.in").write_text(
-        with_keys(config, keys) + with_keys(profiles, profile_keys))
+        with_keys(config, keys) + with_keys(profiles, profile_keys)
+    )
 
 
 def read_results(path):
@@ -126,13 +146,16 @@ def compare(first, second):
             unequal = ~((old == new) | ((old != old) & (new != new)))
             markers = np.count_nonzero(unequal.reshape(len(old), -1).any(axis=1))
             size = np.nanmax(np.abs(old[unequal].astype(float) - new[unequal]))
-            lines.append(f"{name}: {markers} of {len(old)} rows differ, by up to {size:.3g}")
+            lines.append(
+                f"{name}: {markers} of {len(old)} rows differ, by up to {size:.3g}"
+            )
     return lines
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("results", type=Path)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--run", type=Path, metavar="SIMPLE_X")
@@ -152,14 +175,22 @@ def main():
         return 0
 
     with open(options.directory / "simple.log", "w") as log:
-        subprocess.run([options.run.resolve()], cwd=options.directory, stdout=log,
-                       stderr=subprocess.STDOUT, check=True)
+        subprocess.run(
+            [options.run.resolve()],
+            cwd=options.directory,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            check=True,
+        )
     repeated, build = read_results(options.directory / "results.nc")
     for name in BUILD:
         if attributes[name] != build[name]:
             print(f"{name}: {attributes[name]} -> {build[name]}")
     differences = compare(data, repeated)
-    print("\n".join(differences) or f"identical: all results of {len(data['times_lost'])} markers")
+    print(
+        "\n".join(differences)
+        or f"identical: all results of {len(data['times_lost'])} markers"
+    )
     return 1 if differences else 0
 
 

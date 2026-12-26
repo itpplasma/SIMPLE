@@ -904,6 +904,21 @@ contains
         npoi = nper*npoiper ! total number of starting points
 
         if (allocated(zstart)) deallocate (zstart)
+        if (allocated(xstart)) deallocate (xstart)
+        if (allocated(bstart)) deallocate (bstart)
+        if (allocated(volstart)) deallocate (volstart)
+        if (allocated(confpart_trap)) deallocate (confpart_trap)
+        if (allocated(confpart_pass)) deallocate (confpart_pass)
+        if (allocated(unresolved_orbits)) deallocate (unresolved_orbits)
+        allocate (zstart(zstart_dim1, ntestpart))
+        allocate (xstart(3, npoi), bstart(npoi), volstart(npoi))
+        allocate (confpart_trap(ntimstep), confpart_pass(ntimstep))
+        allocate (unresolved_orbits(ntimstep))
+        call reallocate_results
+    end subroutine reallocate_arrays
+
+    !> Results of ntestpart markers, set to their values before the trace.
+    subroutine reallocate_results
         if (allocated(zend)) deallocate (zend)
         if (allocated(times_lost)) deallocate (times_lost)
         if (allocated(boundary_event_radial_residual)) &
@@ -920,12 +935,6 @@ contains
         if (allocated(class_scores)) deallocate (class_scores)
         if (allocated(class_passing)) deallocate (class_passing)
         if (allocated(class_lost)) deallocate (class_lost)
-        if (allocated(xstart)) deallocate (xstart)
-        if (allocated(bstart)) deallocate (bstart)
-        if (allocated(volstart)) deallocate (volstart)
-        if (allocated(confpart_trap)) deallocate (confpart_trap)
-        if (allocated(confpart_pass)) deallocate (confpart_pass)
-        if (allocated(unresolved_orbits)) deallocate (unresolved_orbits)
         if (allocated(wall_hit_triangle)) deallocate (wall_hit_triangle)
         if (allocated(wall_hit)) deallocate (wall_hit)
         if (allocated(wall_hit_cart)) deallocate (wall_hit_cart)
@@ -933,7 +942,7 @@ contains
         if (allocated(wall_hit_cos_incidence)) deallocate (wall_hit_cos_incidence)
         if (allocated(wall_hit_angle_rad)) deallocate (wall_hit_angle_rad)
 
-        allocate (zstart(zstart_dim1, ntestpart), zend(zstart_dim1, ntestpart))
+        allocate (zend(zstart_dim1, ntestpart))
         allocate (times_lost(ntestpart), trap_par(ntestpart), perp_inv(ntestpart))
         allocate (boundary_event_radial_residual(ntestpart), &
                   boundary_event_time_width(ntestpart))
@@ -941,9 +950,6 @@ contains
         allocate (orbit_warning_hold_count(ntestpart), &
                   orbit_first_warning_step(ntestpart), &
                   orbit_terminal_exit_code(ntestpart), orbit_terminal_time(ntestpart))
-        allocate (xstart(3, npoi), bstart(npoi), volstart(npoi))
-        allocate (confpart_trap(ntimstep), confpart_pass(ntimstep))
-        allocate (unresolved_orbits(ntimstep))
         allocate (iclass(3, ntestpart))
         allocate (class_scores(n_class_scores, ntestpart))
         allocate (class_passing(ntestpart), class_lost(ntestpart))
@@ -974,7 +980,7 @@ contains
         wall_hit_normal_cart = 0.0d0
         wall_hit_cos_incidence = 0.0d0
         wall_hit_angle_rad = 0.0d0
-    end subroutine reallocate_arrays
+    end subroutine reallocate_results
 
     function should_skip(ipart)
         ! notrace_passing: no tracing of passing particles, assume that all are confined
