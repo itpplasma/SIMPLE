@@ -33,7 +33,7 @@ module get_can_sub
 
     public :: get_canonical_coordinates
     public :: splint_can_coord
-    public :: can_to_vmec, vmec_to_can, vmec_to_cyl
+    public :: can_to_vmec, vmec_to_can, vmec_to_cyl, vmec_theta
     public :: get_canflux_batch_splines
 
     ! Constants
@@ -346,14 +346,12 @@ contains
         real(dp), intent(in) :: y(:)
         real(dp), intent(out) :: dy(:)
 
-        real(dp), parameter :: epserr = 1.0e-14_dp
-        integer :: iter
         real(dp) :: s, varphi, A_theta, A_phi, dA_theta_ds, dA_phi_ds, &
                     alam, dl_ds, dl_dt, dl_dp, Bctrvr_vartheta, Bctrvr_varphi, Bcovar_r
         type(vmec_field_t) :: source
         real(dp) :: Acov(3), hcov(3), Bmod
 
-        real(dp) :: vartheta, daiota_ds, deltheta
+        real(dp) :: vartheta, daiota_ds
 
         s = r**2
 
@@ -362,13 +360,7 @@ contains
         vartheta = vartheta_c + aiota*y(1)
         varphi = varphi_c + y(1)
 
-        theta = vartheta
-        do iter = 1, 100
-            call vmec_lambda_interpolate(s, theta, varphi, alam, dl_dt)
-            deltheta = (vartheta - theta - alam)/(1.0_dp + dl_dt)
-            theta = theta + deltheta
-            if (abs(deltheta) < epserr) exit
-        end do
+        theta = vmec_theta(s, vartheta, varphi)
 
         if (onlytheta) return
 
@@ -386,6 +378,37 @@ contains
         end if
 
     end subroutine rhs_cancoord
+
+    !> Root theta of theta + lambda(s, theta, varphi) = vartheta. The left side increases with
+    !> theta, but where lambda is steep the plain Newton iteration can cycle. Halving a step
+    !> that does not reduce the residual makes it converge.
+    function vmec_theta(s, vartheta, varphi) result(theta)
+        use vmec_field_eval, only: vmec_lambda_interpolate
+
+        real(dp), intent(in) :: s, vartheta, varphi
+        real(dp) :: theta
+
+        real(dp), parameter :: EPSERR = 1.0e-14_dp
+        integer :: iter
+        real(dp) :: alam, dl_dt, residual, step, trial, before
+
+        theta = vartheta
+        call vmec_lambda_interpolate(s, theta, varphi, alam, dl_dt)
+        residual = vartheta - theta - alam
+        do iter = 1, 100
+            step = residual/(1.0_dp + dl_dt)
+            before = residual
+            do
+                trial = theta + step
+                call vmec_lambda_interpolate(s, trial, varphi, alam, dl_dt)
+                residual = vartheta - trial - alam
+                if (abs(residual) <= abs(before) .or. abs(step) < EPSERR) exit
+                step = 0.5_dp*step
+            end do
+            theta = trial
+            if (abs(step) < EPSERR) exit
+        end do
+    end function vmec_theta
 
     subroutine print_progress(message, progress, total)
         character(*), intent(in) :: message
