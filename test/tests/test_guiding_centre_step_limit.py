@@ -10,7 +10,8 @@ gives the smallest npoiper2 of the midpoint rule. RK4 loses the fraction omega T
 of an oscillation over the trace time T, so its smallest npoiper2 grows with T**(1/5).
 The error of RK45 grows linearly in T: relerr omega T <= 0.01.
 
-npoiper2 = 0 takes the fewest steps at which the midpoint rule changes omega by at most step_error.
+npoiper2 = 0 takes the fewest steps at which the midpoint rule changes omega by at most step_error,
+by default 1/(4 sqrt(n)) for n markers.
 A midpoint step maps an unstable extremum z' = +-omega z to z (1 +- x/2)/(1 -+ x/2) with x = h omega,
 so the relative change is ln((1 + x/2)/(1 - x/2))/x - 1.
 """
@@ -116,12 +117,16 @@ def check_automatic_steps(simple_x, chartmap, expected):
         steps = chosen(f"step_error = {error}")
         assert abs(rate_error(steps, expected) / error - 1) < 0.08, (error, steps)
     assert chosen("step_error = 1e-6", time=1e-5) == steps
-    fewest = chosen()
-    assert fewest >= 32 and rate_error(fewest, expected) < 3.3e-3 * 1.08, fewest
-    assert fewest < 256
+    # The default error is half the largest statistical error of n markers.
+    assert chosen() == 32
+    markers = 1000000
+    needed = next(n for n in range(int(expected), 9999) if rate_error(n, expected) < 0.25 / 1000)
+    assert needed > 40, needed
+    steps = chosen(f"ntestpart = {markers}", time=1e-8)
+    assert abs(steps - needed) <= 1 + 0.03 * needed, (steps, needed)
     # Orbit output and classification follow single steps.
     assert chosen("output_orbits_macrostep = .True.") == 256
-    rejected = run(simple_x, chartmap, 0, extra="step_error = 0")
+    rejected = run(simple_x, chartmap, 0, extra="step_error = -1")
     assert rejected.returncode != 0 and "step_error" in rejected.stdout, rejected.stdout
 
 

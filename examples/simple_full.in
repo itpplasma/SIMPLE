@@ -55,7 +55,8 @@ trace_time = 1d-1                ! total tracing time, s
 ntimstep = 10000                 ! macrosteps over trace_time (rows of confined_fraction.dat)
 npoiper2 = 0                     ! integration microsteps per path length 2*pi*R0 at speed v0;
 !                                  0 = chosen from the field and step_error
-step_error = 3.3d-3              ! accepted relative error of the bounce frequency (npoiper2 = 0)
+step_error = 0d0                 ! accepted relative error of the bounce frequency (npoiper2 = 0);
+!                                  0 = 1/(4 sqrt(ntestpart))
 macrostep_time_grid = 'linear'   ! macrostep spacing: 'linear' or 'log' (last/first interval
 !                                  = 10, same total number of microsteps)
 integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical),

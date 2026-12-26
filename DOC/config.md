@@ -10,7 +10,7 @@ setting at a time and compare loss statistics, not single trajectories.
 | Key | Default | Meaning |
 |---|---|---|
 | `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
-| `step_error` | `3.3d-3` | accepted relative error of the bounce frequency for `npoiper2 = 0` |
+| `step_error` | 0 | accepted relative error of the bounce frequency for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
 | `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
 
 ### Automatic step
@@ -27,11 +27,23 @@ $$\varepsilon \le \frac{(h\omega)^2/12}{1 - (h\omega)^2/4}, \qquad\text{so}\qqua
 h\omega = \sqrt{\frac{12\,\varepsilon}{1 + 3\,\varepsilon}}$$
 
 suffices for an accepted error $\varepsilon$ = `step_error`. `npoiper2 = 0` sets
-$N = 2\pi R_0\,\omega/(v\,h\omega)$, at least 32, and prints it. The default `step_error = 3.3d-3` gives twice the smallest $N$
-below. A quarter of the error takes twice the steps. The same factor above the limit applies to RK4, whose limit
-grows with the trace time, to Pauli particles and to full orbits. Symplectic Euler takes at least the steps for
-$h\omega = 0.06$. Runs with a wall, orbit output, classification or tallies take at least 256 steps, and so do RK45,
-the test field and SPECTRE fields, for which $\omega$ is not computed.
+$N = 2\pi R_0\,\omega/(v\,h\omega)$, at least the step limit below and 32, and prints it.
+
+The step can also lock a passing orbit to a harmonic of $B$ along the line. At the step above this needs a harmonic
+with a relative amplitude of at most $6\varepsilon/\pi^2$. Both effects of the step are thus those of a relative
+change of the field by about $\varepsilon$, at any trace time.
+
+The default $\varepsilon = 1/(4\sqrt n)$ is half the largest statistical error of a loss fraction from $n$ markers.
+At a given cost $nN$ the total error is smallest there, because the statistical variance falls as $1/n$ and the
+squared error of the step as $1/N^4$. The formulas are proved in
+[simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the linearized motion.
+
+The same factor above the limit applies to RK4, whose limit grows with the trace time, to Pauli particles and to
+full orbits. Symplectic Euler takes at least the steps for $h\omega = 0.06$. Runs with a wall, orbit output,
+classification or tallies take at least 256 steps, and so do RK45, the test field and SPECTRE fields, for which
+$\omega$ is not computed.
+
+BIASTABLE
 
 `tools/loss_fraction.py` chooses the settings from the error you accept and prints error bands:
 

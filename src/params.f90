@@ -203,8 +203,9 @@ module params
     integer :: ntimstep = 10000, npoiper = 100, n_e = 2
     !> Steps per path length 2 pi R0 at full speed, 0 = chosen from the field and step_error
     integer :: npoiper2 = 0
-    !> Accepted relative error of the bounce frequency in the midpoint rule if npoiper2 = 0
-    real(dp) :: step_error = 3.3d-3
+    !> Accepted relative error of the bounce frequency if npoiper2 = 0. 0 = half the largest
+    !> statistical error of a loss fraction, 1/(4 sqrt(ntestpart))
+    real(dp) :: step_error = 0d0
     integer, parameter :: DEFAULT_STEPS = 256
     integer, protected :: steps_per_turn = DEFAULT_STEPS !< npoiper2 or the chosen number
     real(dp) :: n_d = 4
@@ -515,8 +516,8 @@ contains
 
         if (npoiper2 < 0) &
             error stop 'npoiper2 must be positive, or 0 for the automatic step'
-        if (.not. (step_error > 0d0 .and. step_error < 1d0)) &
-            error stop 'step_error must be between 0 and 1'
+        if (.not. (step_error >= 0d0 .and. step_error < 1d0)) &
+            error stop 'step_error must be in [0, 1)'
         call validate_gpu_config
     end subroutine finalize_config
 

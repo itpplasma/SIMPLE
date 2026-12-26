@@ -213,9 +213,9 @@
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "3.3d-3",
-          "default_value": "3.3d-3",
-          "documentation": "Accepted relative error of the bounce frequency in the midpoint rule if npoiper2 = 0",
+          "default": "0d0",
+          "default_value": "0d0",
+          "documentation": "Accepted relative error of the bounce frequency if npoiper2 = 0. 0 = half the largest statistical error of a loss fraction, 1/(4 sqrt(ntestpart))",
           "source": "src/params.f90"
         },
         {

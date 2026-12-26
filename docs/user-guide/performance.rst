@@ -39,8 +39,9 @@ Numerical settings
 ------------------
 
 * ``npoiper2 = 0`` (default) chooses the step from the field for the accepted
-  error ``step_error`` of the bounce frequency (``DOC/config.md``). A quarter of
-  the error takes twice the steps.
+  error ``step_error`` of the bounce frequency, by default half the statistical
+  error of the loss fraction (``DOC/config.md``). A quarter of the error takes
+  twice the steps.
 * Higher-order integrators (``integmode`` 3 to 7, 15) cost more per step;
   symplectic Euler (``integmode = 1``) is usually fastest for loss fractions.
 * ``multharm``, ``ns_s`` and ``ns_tp`` set the VMEC spline resolution; lower

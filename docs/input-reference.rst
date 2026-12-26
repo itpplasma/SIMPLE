@@ -125,8 +125,8 @@ Source: ``src/params.f90``.
      - ``real``
      - ``dp``
      - ``scalar``
-     - ``3.3d-3``
-     - Accepted relative error of the bounce frequency in the midpoint rule if npoiper2 = 0
+     - ``0d0``
+     - Accepted relative error of the bounce frequency if npoiper2 = 0. 0 = half the largest statistical error of a loss fraction, 1/(4 sqrt(ntestpart))
    * - ``n_e``
      - ``integer``
      - ``default``
