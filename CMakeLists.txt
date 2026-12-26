@@ -210,16 +210,7 @@ if(SIMPLE_ENABLE_CUDA)
         src/generated/cuda_euler1_boozer.cuh
         src/generated/cuda_rates_boozer.cuh
         src/generated/cuda_rates_flux.cuh
-        src/generated/midpoint_boozer.h
-        src/generated/midpoint_canonical.h
-        src/generated/midpoint_flux.h
         src/generated/quintic.h
-        src/orbit_gc_cuda.cu
-        src/orbit_gc_step.h
-        src/orbit_fo_cuda.cu
-        src/orbit_fo_step.h
-        src/orbit_tracers.h
-        src/device_trace.h
         src/device_vector.h)
     target_include_directories(simple_cuda_euler PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -227,6 +218,20 @@ if(SIMPLE_ENABLE_CUDA)
     target_compile_options(simple_cuda_euler PRIVATE
         $<$<COMPILE_LANGUAGE:CUDA>:-O3;--generate-line-info;-Xptxas=-v;-Xcompiler=-fopenmp>)
     set_target_properties(simple_cuda_euler PROPERTIES
+        CUDA_STANDARD 17
+        CUDA_STANDARD_REQUIRED ON
+        CUDA_SEPARABLE_COMPILATION OFF
+        POSITION_INDEPENDENT_CODE ON)
+
+    add_library(orbit_cuda STATIC
+        src/orbit_cuda.cu
+        src/orbit_device.h
+        src/generated/orbit_shared_steps.h
+        src/generated/orbit_gc_steps.h
+        src/generated/orbit_fo_steps.h)
+    target_link_libraries(orbit_cuda PUBLIC CUDA::cudart)
+    target_compile_options(orbit_cuda PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-O3>)
+    set_target_properties(orbit_cuda PROPERTIES
         CUDA_STANDARD 17
         CUDA_STANDARD_REQUIRED ON
         CUDA_SEPARABLE_COMPILATION OFF

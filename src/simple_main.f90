@@ -1,5 +1,5 @@
 module simple_main
-    use, intrinsic :: iso_c_binding, only: c_ptr, c_int, c_int64_t, c_f_pointer, c_float
+    use, intrinsic :: iso_c_binding, only: c_int64_t, c_float
     use, intrinsic :: iso_fortran_env, only: int8
     use neo_random, only: random_number
 !$  use omp_lib
@@ -13,7 +13,7 @@ module simple_main
                           configure_lorentz_nustar, stost_lorentz, stost_euler, &
                           collision_noise_normal, collide_state, tabulate_collisions, &
                           lorentz_dhh, COLLISIONS_LORENTZ
-    use orbit_simd, only: collision_table_t
+    use orbit_kernel_types, only: collisions_t, NO_COLLISIONS
     use magfie_sub, only: ALBERT, SPECTRE
     use samplers, only: sample
     use simple_mpi, only: mpi_rank, mpi_ranks, mpi_is_root, mpi_owned_count, &
@@ -67,7 +67,7 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
                              EVT_SYMPLECTIC_RESUME, EVT_TOROIDAL_REGULARIZATION, &
                              EVT_AXIS_FO_BRIDGE, EVT_CPP_RESTART
     use progress_monitor, only: progress_init, progress_tick, progress_finalize
-    use orbit_simd, only: simd_marker_t
+    use orbit_tracer, only: gc_marker_t, marker_source_t
     use restart_mod, only: particle_done, read_restart_data, restore_confined_counts
     use chartmap_metadata, only: chartmap_metadata_t, read_chartmap_metadata
     use reference_coordinates, only: ref_coords
@@ -93,13 +93,17 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     logical, save :: wall_enabled = .false.
 
     !> The markers on the lanes of one thread of trace_parallel_simd.
-    type :: simd_worker_t
+    type, extends(marker_source_t) :: worker_t
         type(tracer_t), allocatable :: orbit(:)
         integer, allocatable :: marker(:)
         real(dp), allocatable :: traj(:, :), times(:)
-    end type simd_worker_t
+    contains
+        procedure :: next => next_marker
+        procedure :: step => double_step
+        procedure :: finish => finish_marker
+    end type worker_t
     !> Last marker given to a lane.
-    integer, save :: simd_next = 0
+    integer, save :: last_started = 0
     integer, save :: map_boundary_exit_code = ORBIT_EXIT_LCFS
     real(dp), save :: chartmap_cart_scale_to_m = -1.0d0
     real(dp), save :: invariant_edge_radius = 1.0_dp
@@ -164,7 +168,8 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     integer :: full_operator_mode = 1
     !> The background over s for the scalar path and over the radius of the tracer for the
     !> vector paths, and the number of steps of a trace.
-    type(collision_table_t) :: collisions_of_s, collisions_of_radius
+    type(collisions_t) :: collisions_of_s = NO_COLLISIONS, &
+                          collisions_of_radius = NO_COLLISIONS
     real(c_float), allocatable, target :: background_of_s(:, :), &
                                           background_of_radius(:, :)
     integer(8) :: trace_steps = 0
@@ -1438,7 +1443,7 @@ contains
 
     !> Full orbits and Pauli particles in the Boozer field.
     logical function fo_simd_tracing_applies() result(applies)
-        use orbit_fo_simd, only: fo_simd_supported
+        use orbit_fo_tracer, only: fo_simd_supported
         use params, only: cpu_method, orbit_coord, ORBIT_COORD_BOOZER
 
         applies = cpu_method == 'midpoint' .and. &
@@ -1461,88 +1466,64 @@ contains
     !> GPU: the lanes of each thread take the next markers as others finish.
     !> traced is false if the splines do not allow it.
     subroutine trace_parallel_simd(norb, traced)
-        use, intrinsic :: iso_c_binding, only: c_ptr, c_loc, c_funloc, c_associated
-        use batch_interpolate_types, only: BatchSplineData1D
-        use spline_field, only: field_c_t, fill_field
         use orbit_symplectic_base, only: sympl_rmax
-       use orbit_simd, only: trace_callbacks_t, simple_simd_lanes, simple_simd_create, &
-                              simple_simd_destroy, simple_simd_trace
-        use orbit_fo_simd, only: create_fo_tracer, simple_fo_destroy, simple_fo_trace
+        use orbit_tracer, only: orbit_tracer_t, create_gc_tracer, trace_on_lanes, lanes
+        use orbit_fo_tracer, only: create_fo_tracer
         type(tracer_t), intent(in) :: norb
         logical, intent(out) :: traced
-        type(simd_worker_t), target :: worker
-        type(field_c_t) :: field
-        type(trace_callbacks_t) :: callbacks
-        type(BatchSplineData1D), target :: pitch
-        type(c_ptr) :: tracer
+        type(orbit_tracer_t), target :: tracer
+        type(worker_t) :: worker
 
         if (orbit_model == ORBIT_GC) then
-            call fill_field(field)
-            tracer = simple_simd_create(field, sympl_rmax, collisions_of_radius)
-            callbacks%next = c_funloc(simd_next_marker)
-            callbacks%step = c_funloc(simd_double_step)
-            callbacks%done = c_funloc(simd_finish_marker)
+            call create_gc_tracer(tracer, sympl_rmax, collisions_of_radius, traced)
         else
-            tracer = create_fo_tracer(pitch, orbit_model == ORBIT_CPP_BORIS, &
-                                      collisions_of_radius)
-            callbacks%next = c_funloc(fo_next_marker)
-            callbacks%step = c_funloc(fo_double_step)
-            callbacks%done = c_funloc(fo_finish_marker)
+            call create_fo_tracer(tracer, orbit_model == ORBIT_CPP_BORIS, &
+                                  collisions_of_radius, traced)
         end if
-        traced = c_associated(tracer)
         if (.not. traced) return
-        simd_next = mpi_rank + 1 - mpi_ranks
+        last_started = mpi_rank + 1 - mpi_ranks
         if (trim(gpu_mode) == 'production') then
-            call trace_on_devices(tracer, callbacks, norb)
+            call trace_on_devices(tracer, norb)
         else
-            print '(a,i0,a)', ' Tracing ', simple_simd_lanes(), &
-                ' markers per thread at once'
+            print '(a,i0,a)', ' Tracing ', lanes, ' markers per thread at once'
             !$omp parallel private(worker)
-            call allocate_worker(worker, norb, int(simple_simd_lanes()))
-            if (orbit_model == ORBIT_GC) then
-                call simple_simd_trace(tracer, callbacks, c_loc(worker))
-            else
-                call simple_fo_trace(tracer, callbacks, c_loc(worker))
-            end if
+            call allocate_worker(worker, norb, lanes)
+            call trace_on_lanes(tracer, worker)
             !$omp end parallel
-        end if
-        if (orbit_model == ORBIT_GC) then
-            call simple_simd_destroy(tracer)
-        else
-            call simple_fo_destroy(tracer)
         end if
     end subroutine trace_parallel_simd
 
-    subroutine allocate_worker(worker, norb, lanes)
-        type(simd_worker_t), intent(out) :: worker
+    subroutine allocate_worker(worker, norb, slots)
+        type(worker_t), intent(out) :: worker
         type(tracer_t), intent(in) :: norb
-        integer, intent(in) :: lanes
+        integer, intent(in) :: slots
 
-        allocate (worker%orbit(0:lanes - 1), source=norb)
-        allocate (worker%marker(0:lanes - 1))
+        allocate (worker%orbit(slots), source=norb)
+        allocate (worker%marker(slots))
         allocate (worker%traj(5, ntimstep), worker%times(ntimstep))
+        if (orbit_model == ORBIT_GC) then
+            allocate (worker%gc(slots))
+        else
+            allocate (worker%fo(slots))
+        end if
     end subroutine allocate_worker
 
     !> Trace on every device in use. The host threads are shared out among the devices, and
     !> each serves its part of the markers that its device holds at once.
-    subroutine trace_on_devices(tracer, callbacks, norb)
-        use, intrinsic :: iso_c_binding, only: c_ptr, c_loc
-        use orbit_simd, only: trace_callbacks_t
+    subroutine trace_on_devices(tracer, norb)
+        use orbit_tracer, only: orbit_tracer_t
 #ifdef SIMPLE_ENABLE_GPU
-        use orbit_simd, only: simple_simd_trace_gpu
-        use orbit_fo_simd, only: simple_fo_trace_gpu
+        use orbit_tracer, only: trace_on_device
 #endif
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
        use simple_cuda_native, only: cuda_native_select_device, cuda_native_device_count
 #endif
-        type(c_ptr), intent(in) :: tracer
-        type(trace_callbacks_t), intent(in) :: callbacks
+        type(orbit_tracer_t), target, intent(in) :: tracer
         type(tracer_t), intent(in) :: norb
 #ifdef SIMPLE_ENABLE_GPU
         integer, parameter :: MAX_MARKERS = 65536
-        type(simd_worker_t), allocatable, target :: worker(:)
-        type(c_ptr), allocatable :: context(:)
-        integer :: dev, ndev, first, team, i, threads, lanes, markers, ierr
+        type(worker_t), allocatable :: worker(:)
+        integer :: dev, ndev, first, team, i, threads, slots, markers, ierr
 
         markers = mpi_owned_count(mpi_rank, ntestpart)
         ndev = 1
@@ -1552,33 +1533,28 @@ contains
         threads = 1
 !$      threads = max(1, omp_get_max_threads()/ndev)
 !$      if (ndev > 1) call omp_set_max_active_levels(2)
-        lanes = (min((markers - 1)/ndev + 1, MAX_MARKERS) - 1)/threads + 1
+        slots = (min((markers - 1)/ndev + 1, MAX_MARKERS) - 1)/threads + 1
         !$omp parallel num_threads(ndev) if(ndev > 1) default(shared) &
-        !$omp&   private(worker, context, dev, first, team, i, ierr)
+        !$omp&   private(worker, dev, first, team, i, ierr)
         first = 0
         team = 1
 !$      first = omp_get_thread_num()
 !$      team = omp_get_num_threads()
         ! OpenMP may grant fewer threads than devices, so threads share them.
         do dev = first, ndev - 1, team
-            allocate (worker(threads), context(threads))
+            allocate (worker(threads))
             do i = 1, threads
-                call allocate_worker(worker(i), norb, lanes)
-                context(i) = c_loc(worker(i))
+                call allocate_worker(worker(i), norb, slots)
             end do
 #ifdef SIMPLE_ENABLE_CUDA_NATIVE
             call cuda_native_select_device(dev, ndev)
 #endif
-            if (orbit_model == ORBIT_GC) then
-                ierr = simple_simd_trace_gpu(tracer, callbacks, threads, lanes, context)
-            else
-                ierr = simple_fo_trace_gpu(tracer, callbacks, threads, lanes, context)
-            end if
+            call trace_on_device(tracer, worker, slots, ierr)
             if (ierr /= 0) then
                 print *, 'GPU error ', ierr
                 error stop 'gpu_mode=production: the trace on the device failed'
             end if
-            deallocate (worker, context)
+            deallocate (worker)
         end do
         !$omp end parallel
 #else
@@ -1588,20 +1564,20 @@ contains
 
     !> Start the next marker of this rank on a lane and return the number of its steps, or
     !> 0 if none is left.
-    subroutine start_next_marker(worker, lane, nsteps)
-        type(simd_worker_t), intent(inout) :: worker
+    integer(8) function next_marker(self, lane) result(nsteps)
+        use orbit_fo_tracer, only: marker_of_state
+        class(worker_t), intent(inout) :: self
         integer, intent(in) :: lane
-        integer(8), intent(out) :: nsteps
         real(dp) :: z(5)
         logical :: passing
         integer :: i
 
         nsteps = sum(ntau_macro(2:ntimstep))
-        associate (orbit => worker%orbit(lane))
+        associate (orbit => self%orbit(lane))
             do
                 !$omp atomic capture
-                simd_next = simd_next + mpi_ranks
-                i = simd_next
+                last_started = last_started + mpi_ranks
+                i = last_started
                 !$omp end atomic
                 if (i > ntestpart) then
                     nsteps = 0
@@ -1622,136 +1598,100 @@ contains
                 end if
                 call compute_pitch_angle_params(z, passing, trap_par(i), perp_inv(i))
                 if (nsteps > 0 .and. .not. (passing .and. should_skip(i))) exit
-                call trace_orbit(orbit, i, worker%traj, worker%times)
+                call trace_orbit(orbit, i, self%traj, self%times)
                 call progress_tick
             end do
+            self%marker(lane) = i
+            if (orbit_model == ORBIT_GC) then
+                self%gc(lane) = gc_marker_t(z=orbit%si%z, pth=orbit%f%pth, &
+                                            mu=orbit%f%mu, ro0=orbit%f%ro0, &
+                                       dt=orbit%si%dt, id=int(particle_stream_id(i), 8))
+            else
+                self%fo(lane) = marker_of_state(orbit%fo, int(particle_stream_id(i), 8))
+            end if
         end associate
-        worker%marker(lane) = i
-    end subroutine start_next_marker
+    end function next_marker
 
-    integer(c_int64_t) function simd_next_marker(context, lane, state) result(nsteps) &
-        bind(c)
-        type(c_ptr), value :: context
-        integer(c_int), value :: lane
-        type(simd_marker_t), intent(out) :: state
-        type(simd_worker_t), pointer :: worker
+    !> One accepted step of the double-precision path, or false without a change of the
+    !> marker if it reaches the boundary or the step fails.
+    logical function double_step(self, lane) result(accepted)
+        class(worker_t), intent(inout) :: self
+        integer, intent(in) :: lane
 
-        call c_f_pointer(context, worker)
-        call start_next_marker(worker, int(lane), nsteps)
-        associate (orbit => worker%orbit(lane))
-            state%z = orbit%si%z
-            state%pth = orbit%f%pth
-            state%mu = orbit%f%mu
-            state%ro0 = orbit%f%ro0
-            state%dt = orbit%si%dt
-            state%id = 0
-            if (nsteps > 0) state%id = particle_stream_id(worker%marker(lane))
-        end associate
-    end function simd_next_marker
+        if (orbit_model == ORBIT_GC) then
+            accepted = double_step_gc(self%orbit(lane), self%gc(lane))
+        else
+            accepted = double_step_fo(self%orbit(lane), self%fo(lane))
+        end if
+    end function double_step
 
-    integer(c_int64_t) function fo_next_marker(context, lane, state) result(nsteps) &
-        bind(c)
-        use orbit_fo_simd, only: fo_marker_t, marker_of_state
-        type(c_ptr), value :: context
-        integer(c_int), value :: lane
-        type(fo_marker_t), intent(out) :: state
-        type(simd_worker_t), pointer :: worker
-
-        call c_f_pointer(context, worker)
-        call start_next_marker(worker, int(lane), nsteps)
-        state = marker_of_state(worker%orbit(lane)%fo, 0_c_int64_t)
-        if (nsteps > 0) state%id = particle_stream_id(worker%marker(lane))
-    end function fo_next_marker
-
-    !> As simd_double_step for full orbits and Pauli particles.
-   integer(c_int) function fo_double_step(context, lane, state) result(rejected) bind(c)
+    logical function double_step_fo(orbit, marker) result(accepted)
         use orbit_fo_boris, only: fo_state_t, FO_OK
-        use orbit_fo_simd, only: fo_marker_t, marker_of_state, state_of_marker
+        use orbit_fo_tracer, only: marker_of_state, state_of_marker
+        use orbit_tracer, only: fo_marker_t
         use simple, only: push_full_orbit
-        type(c_ptr), value :: context
-        integer(c_int), value :: lane
-        type(fo_marker_t), intent(inout) :: state
-        type(simd_worker_t), pointer :: worker
+        type(tracer_t), intent(in) :: orbit
+        type(fo_marker_t), intent(inout) :: marker
         type(fo_state_t) :: fo
         real(dp) :: z(5)
         integer :: status
         logical :: restarted
 
-        call c_f_pointer(context, worker)
-        fo = worker%orbit(lane)%fo
-        call state_of_marker(state, fo)
+        fo = orbit%fo
+        call state_of_marker(marker, fo)
         call push_full_orbit(fo, z, status, restarted, report=.false.)
-        rejected = merge(0, 1, status == FO_OK)
-        if (rejected /= 0) return
+        accepted = status == FO_OK
+        if (.not. accepted) return
         if (restarted) call count_event(EVT_CPP_RESTART)
-        state = marker_of_state(fo, state%id)
-    end function fo_double_step
+        marker = marker_of_state(fo, marker%id)
+    end function double_step_fo
 
-    subroutine fo_finish_marker(context, lane, state, nsteps) bind(c)
-        use orbit_fo_simd, only: fo_marker_t, state_of_marker
-        type(c_ptr), value :: context
-        integer(c_int), value :: lane
-        type(fo_marker_t), intent(in) :: state
-        integer(c_int64_t), value :: nsteps
-        type(simd_worker_t), pointer :: worker
-
-        call c_f_pointer(context, worker)
-        call state_of_marker(state, worker%orbit(lane)%fo)
-        call trace_orbit(worker%orbit(lane), worker%marker(lane), worker%traj, &
-                         worker%times, resume_steps=int(nsteps, 8))
-        call progress_tick
-    end subroutine fo_finish_marker
-
-    !> One accepted step of the double-precision path, or nonzero without a change of
-    !> state if the marker reaches the boundary or the step fails.
-    integer(c_int) function simd_double_step(context, lane, state) result(rejected) &
-        bind(c)
+    logical function double_step_gc(orbit, marker) result(accepted)
         use orbit_symplectic, only: advance_symplectic_with_retry, &
                                     orbit_timestep_sympl, settle_symplectic_radius
-        type(c_ptr), value :: context
-        integer(c_int), value :: lane
-        type(simd_marker_t), intent(inout) :: state
-        type(simd_worker_t), pointer :: worker
+        type(tracer_t), intent(inout) :: orbit
+        type(gc_marker_t), intent(inout) :: marker
         type(symplectic_integrator_t) :: si_start
         real(dp) :: z_start(5), z_end(5), z(5), fraction
         logical :: reference_boundary
         integer :: ierr
 
-        call c_f_pointer(context, worker)
-        associate (orbit => worker%orbit(lane))
-            orbit%si%z = state%z
-            orbit%f%mu = state%mu
-            call settle_symplectic_radius(orbit%si, orbit%f, state%pth)
-            si_start = orbit%si
-            call to_standard_z_coordinates(orbit, z_start)
-           call advance_symplectic_with_retry(orbit%si, orbit%f, orbit_timestep_sympl, &
-                                               ierr, fraction)
-            if (ierr == 0) then
-                call to_standard_z_coordinates(orbit, z_end)
-                z = z_end
-                call validate_symplectic_endpoint(si_start, orbit, z_start, z_end, z, &
-                                                  fraction, ierr, reference_boundary)
-            end if
-            rejected = merge(0, 1, ierr == 0)
-            if (rejected /= 0) return
-            state%z = orbit%si%z
-            state%pth = orbit%f%pth
-        end associate
-    end function simd_double_step
+        orbit%si%z = marker%z
+        orbit%f%mu = marker%mu
+        call settle_symplectic_radius(orbit%si, orbit%f, marker%pth)
+        si_start = orbit%si
+        call to_standard_z_coordinates(orbit, z_start)
+     call advance_symplectic_with_retry(orbit%si, orbit%f, orbit_timestep_sympl, ierr, &
+                                           fraction)
+        if (ierr == 0) then
+            call to_standard_z_coordinates(orbit, z_end)
+            z = z_end
+            call validate_symplectic_endpoint(si_start, orbit, z_start, z_end, z, &
+                                              fraction, ierr, reference_boundary)
+        end if
+        accepted = ierr == 0
+        if (.not. accepted) return
+        marker%z = orbit%si%z
+        marker%pth = orbit%f%pth
+    end function double_step_gc
 
     !> Record a marker, whose last step, if it was rejected, trace_orbit repeats.
-    subroutine simd_finish_marker(context, lane, state, nsteps) bind(c)
-        type(c_ptr), value :: context
-        integer(c_int), value :: lane
-        type(simd_marker_t), intent(in) :: state
-        integer(c_int64_t), value :: nsteps
-        type(simd_worker_t), pointer :: worker
+    subroutine finish_marker(self, lane, steps)
+        use orbit_fo_tracer, only: state_of_marker
+        class(worker_t), intent(inout) :: self
+        integer, intent(in) :: lane
+        integer(8), intent(in) :: steps
 
-        call c_f_pointer(context, worker)
-        call trace_orbit(worker%orbit(lane), worker%marker(lane), worker%traj, &
-                         worker%times, state, int(nsteps, 8))
+        if (orbit_model == ORBIT_GC) then
+          call trace_orbit(self%orbit(lane), self%marker(lane), self%traj, self%times, &
+                             self%gc(lane), steps)
+        else
+            call state_of_marker(self%fo(lane), self%orbit(lane)%fo)
+          call trace_orbit(self%orbit(lane), self%marker(lane), self%traj, self%times, &
+                             resume_steps=steps)
+        end if
         call progress_tick
-    end subroutine simd_finish_marker
+    end subroutine finish_marker
 
     subroutine validate_mpi_config
         ! Several ranks write no per-particle files while tracing; rank 0
@@ -3254,7 +3194,7 @@ contains
         integer, intent(in) :: ipart
         real(dp), intent(out) :: orbit_traj(:, :) ! (5, ntimstep)
         real(dp), intent(out) :: orbit_times(:) ! (ntimstep)
-        type(simd_marker_t), intent(in), optional :: resume
+        type(gc_marker_t), intent(in), optional :: resume
         integer(8), intent(in), optional :: resume_steps
 
         real(dp), dimension(5) :: z
