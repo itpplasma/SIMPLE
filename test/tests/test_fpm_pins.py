@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fpm.toml (used by fo and fpm) pins the dependencies of the CMake build."""
+"""fpm.toml (used by fo and fpm) and pyproject.toml pin the dependencies of the CMake build."""
 import json
 import re
 import sys
@@ -13,4 +13,8 @@ for name in ("libneo", "fortio", "fortnum"):
     assert m, f"fpm.toml does not pin {name} to a revision"
     assert m.group(1) == pins[name], \
         f"fpm.toml pins {name} at {m.group(1)}, CMake at {pins[name]}"
-print("fpm.toml pins match cmake/dependency_versions.json")
+m = re.search(r"libneo\.git@([0-9a-f]+)", (root / "pyproject.toml").read_text())
+assert m, "pyproject.toml does not pin libneo to a revision"
+assert m.group(1) == pins["libneo"], \
+    f"pyproject.toml pins libneo at {m.group(1)}, CMake at {pins['libneo']}"
+print("fpm.toml and pyproject.toml pins match cmake/dependency_versions.json")
