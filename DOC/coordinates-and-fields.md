@@ -446,19 +446,6 @@ start at $s = 0.3$) lose within 20 ms
 
 A Boozer chartmap holds no $B_s$, so finite-beta loss studies should start from the equilibrium file.
 
-**Regular near-axis Boozer field.** With `field_can_mod`
-`set_regular_axis_field(.true.)` before `init_field_can`, the libneo Boozer
-builders (internal VMEC conversion and `load_boozer_from_chartmap`) also
-construct `boozer_regular`: the same field in $X = \sqrt s\cos\vartheta_B$,
-$Y = \sqrt s\sin\vartheta_B$, $\varphi_B$ with a $\vartheta$-independent axis
-value, $A_\vartheta = \psi_\text{tor}\, s$ and $B_\vartheta = s\, i(\rho)$, $C^2$
-through the axis (libneo#437). `evaluate_boozer_regular(x, y, phi, mode, rf)`
-in `field_can_boozer` returns values and first/second derivatives in
-$(X, Y, \varphi)$ and counts as one field evaluation. The switch is off by
-default and only the Cartesian canonical chart uses it;
-`test_boozer_regular_axis_field_{vmec,chartmap}` compare it with the polar
-splines away from the axis.
-
 **Meiss.** The construction needs only a toroidal covariant field component
 that does not vanish, not flux surfaces, so VMEC, chartmap and coil fields on
 any reference work. Phase 1 integrates the transformation ODE radially on the

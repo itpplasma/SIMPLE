@@ -43,7 +43,7 @@ use orbit_symplectic_euler1, only: sympl_euler1_residual, sympl_euler1_jacobian,
 use orbit_rk_core, only: rk_gauss_residual, rk_gauss_jacobian, rk_solve, MODEL_GC
 use vector_potentail_mod, only: torflux
 use diag_counters, only: count_event, EVT_NEWTON1_MAXIT, EVT_NEWTON2_MAXIT, &
-                         EVT_RK_GAUSS_MAXIT, EVT_RK_LOBATTO_MAXIT, EVT_FIXPOINT_MAXIT, &
+                             EVT_RK_GAUSS_MAXIT, EVT_RK_LOBATTO_MAXIT, &
   EVT_MIDPOINT_MAXIT, EVT_WARNING_MAXIT_ACCEPT, &
   EVT_WARNING_MAXIT_REJECT_100, EVT_WARNING_MAXIT_REJECT_1E4, &
   EVT_WARNING_MAXIT_REJECT_LARGE, EVT_WARNING_MAXIT_NONFINITE, &
@@ -329,38 +329,6 @@ end subroutine orbit_timestep_sympl_lobatto3
 
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
-recursive subroutine f_sympl_euler1(si, f, n, x, fvec, iflag)
-  !
-  type(symplectic_integrator_t), intent(inout) :: si
-  type(field_can_t), intent(inout) :: f
-  integer, intent(in) :: n
-  real(dp), intent(in) :: x(n)
-  real(dp), intent(out) :: fvec(n)
-  integer, intent(in) :: iflag
-
-  call eval_field(f, x(1), si%z(2), si%z(3), 2)
-  call get_derivatives2(f, x(2))
-  call sympl_euler1_residual(si, f, x, fvec)
-
-end subroutine f_sympl_euler1
-
-
-  !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-  !
-recursive subroutine jac_sympl_euler1(si, f, x, jac)
-  !
-  type(symplectic_integrator_t), intent(in) :: si
-  type(field_can_t), intent(inout) :: f
-
-  real(dp), intent(in)  :: x(2)
-  real(dp), intent(out) :: jac(2, 2)
-
-  call sympl_euler1_jacobian(si, f, x, jac)
-
-end subroutine jac_sympl_euler1
-
-  !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-  !
 recursive subroutine f_sympl_euler2(si, f, n, x, fvec, iflag)
   !
   type(symplectic_integrator_t), intent(inout) :: si
@@ -615,90 +583,6 @@ end subroutine jac_rk_gauss
         call newton_solve(SYSTEM_RK_GAUSS, 4*s, si, x, atol, rtol, maxit, xlast, &
                           status, fs=fs, s=s)
     end subroutine newton_rk_gauss
-
-recursive subroutine fixpoint_rk_gauss(si, fs, s, x, atol, rtol, maxit, xlast)
-  ! TODO: this doesn't work well yet
-  type(symplectic_integrator_t), intent(inout) :: si
-
-  integer, intent(in) :: s
-  type(field_can_t), intent(inout) :: fs(:)
-  integer :: kit, ks
-
-  real(dp), intent(inout) :: x(4*s)
-  real(dp), intent(in) :: atol, rtol
-  integer, intent(in) :: maxit
-  real(dp), intent(out) :: xlast(4*s)
-
-  real(dp) :: fvec(4*s)
-
-  real(dp) :: xabs(4*s), tolref(4*s), fabs(4*s)
-
-  real(dp) :: a(s,s), b(s), c(s), Hprime(s), dHprimedr(s)
-  integer :: k, l
-
-  real(dp) :: pthnew, dpthnewdr, damp
-
-  call coeff_rk_gauss(s, a, b, c)  ! TODO: move this to preprocessing
-
-  do kit = 1, 4096
-
-    ! Check if radius left the boundary
-    do ks = 1, s
-                if (abs(x(4*ks - 3)) > sympl_rmax) return
-                ! A negative stage radius is the axis continuation (#370); the
-                ! field evaluation maps it to (|s|, theta+pi).
-    end do
-
-    call f_rk_gauss(si, fs, s, x, fvec)
-    fabs = dabs(fvec)
-    xlast = x
-
-    do k = 1, s
-      call eval_field(fs(k), x(4*k-3), x(4*k-2), x(4*k-1), 2)
-      call get_derivatives2(fs(k), x(4*k))
-      Hprime(k) = fs(k)%dH(1)/fs(k)%dpth(1)
-      dHprimedr(k) = (fs(k)%d2H(1) - Hprime(k)*fs(k)%d2pth(1))/fs(k)%dpth(1)
-    end do
-
-    k = 1
-    l = 1
-
-    pthnew = si%pthold - si%dt*a(k,l)*(fs(l)%dH(2) - Hprime(l)*fs(l)%dpth(2))
-    dpthnewdr = -si%dt*a(k,l)*( &
-    fs(l)%d2H(2) - Hprime(l)*fs(l)%d2pth(2) - dHprimedr(l)*fs(l)%dpth(2))
-    !print *, pthnew, dpthnewdr, pthnew/dpthnewdr
-
-    damp = 0.99d0
-
-    x(1) = x(1) - (1d0-damp)*pthnew/dpthnewdr
-    x(2) = damp*x(2) + (1d0-damp)*(si%z(2) + si%dt*a(k,l)*si%dt*a(k,l)*Hprime(l))
-    x(3) = damp*x(3) + (1d0-damp)*(si%z(3) + si%dt*a(k,l)*(fs(l)%vpar &
-                                    - Hprime(l)*fs(l)%hth)/fs(l)%hph)
-    x(4) = damp*x(4) + (1d0-damp)*(si%z(4) - si%dt*a(k,l)*(fs(l)%dH(3) &
-                                    - Hprime(l)*fs(l)%dpth(3)))
-
-    print *, x
-
-    xabs = dabs(x - xlast)
-
-    do ks = 1, s
-      xabs(4*ks-2) = modulo(xabs(4*ks-2), pi)
-      xabs(4*ks-1) = modulo(xabs(4*ks-1), pi)
-    end do
-
-    do ks = 1, s
-      tolref(4*ks-3) = 1d0
-      tolref(4*ks-2) = twopi
-      tolref(4*ks-1) = twopi
-      tolref(4*ks) = dabs(x(4*ks))
-    end do
-
-    if (all(fabs < atol)) return
-    if (all(xabs < rtol*tolref)) return
-  enddo
-  call count_event(EVT_FIXPOINT_MAXIT)
-end subroutine fixpoint_rk_gauss
-
 
   !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
   !
@@ -1369,14 +1253,6 @@ end subroutine locate_symplectic_boundary
         end do
     end subroutine orbit_timestep_sympl_midpoint
 
-    recursive subroutine orbit_timestep_sympl_with_boundary(si, f, ierr)
-        type(symplectic_integrator_t), intent(inout) :: si
-        type(field_can_t), intent(inout) :: f
-        integer, intent(out) :: ierr
-
-        call advance_symplectic_with_boundary(si, f, raw_timestep_sympl, ierr)
-    end subroutine orbit_timestep_sympl_with_boundary
-
 !> Advance si by one step of the scheme it was initialised with. Dispatching
 !> on si%mode keeps integrators of different schemes independent and avoids
 !> shared mutable state between OpenMP threads.
@@ -1608,7 +1484,6 @@ recursive subroutine orbit_timestep_sympl_rk_gauss(si, f, s, ierr)
       return
     end if
     !optionally try fixed point iterations, doesn't work yet
-    !call fixpoint_rk_gauss(si, fs, s, x, si%atol, si%rtol, maxit, xlast)
 
     if (any(x(1:4*s:4) > sympl_rmax)) then
       si = accepted_integrator
@@ -1868,26 +1743,5 @@ recursive subroutine orbit_timestep_sympl_rk_lobatto(si, f, s, ierr)
 
 end subroutine orbit_timestep_sympl_rk_lobatto
 
-
-recursive subroutine debug_root(si, f, x0)
-  type(symplectic_integrator_t), intent(inout) :: si
-  type(field_can_t), pointer :: f
-
-  real(dp) :: x0(2), x(2)
-  integer :: k, l, iflag
-  integer, parameter :: n = 100
-  real(dp), parameter :: eps = 1d-15
-
-  real(dp) :: fvec(2)
-
-  do k = -n,n
-    do l = -n,n
-      x = x0 + l*eps/n*(/x0(1),0d0/) + k*eps/n*(/0d0,x0(2)/)
-      call f_sympl_euler1(si, f, 2, x, fvec, iflag)
-      write(5001,*) x(1), x(2), fvec
-    end do
-  end do
-
-end subroutine debug_root
 
 end module orbit_symplectic

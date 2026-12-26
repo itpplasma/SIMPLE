@@ -14,7 +14,7 @@ module diag_counters
     private
 
     public :: EVT_NEWTON1_MAXIT, EVT_NEWTON2_MAXIT, EVT_RK_GAUSS_MAXIT, &
-        EVT_RK_LOBATTO_MAXIT, EVT_FIXPOINT_MAXIT, EVT_R_NEGATIVE, &
+              EVT_RK_LOBATTO_MAXIT, EVT_R_NEGATIVE, &
         EVT_FO_LOSS, EVT_FO_FAULT, EVT_MIDPOINT_MAXIT, &
         EVT_WARNING_STEP_SKIP, EVT_SPECTRE_REF_INVERSE_MAXIT, &
         EVT_SPECTRE_INVALID_STATE, EVT_SYMPLECTIC_RK_RECOVERY, &
@@ -31,32 +31,31 @@ module diag_counters
     integer, parameter :: EVT_NEWTON2_MAXIT = 2
     integer, parameter :: EVT_RK_GAUSS_MAXIT = 3
     integer, parameter :: EVT_RK_LOBATTO_MAXIT = 4
-    integer, parameter :: EVT_FIXPOINT_MAXIT = 5
-    integer, parameter :: EVT_R_NEGATIVE = 6
+    integer, parameter :: EVT_R_NEGATIVE = 5
     ! Full-orbit (FO) outcomes, kept separate from physical edge loss so a numerical
     ! locate fault is never silently counted as a lost particle. LOSS = guiding-centre
     ! s >= 1 crossing (physical loss); FAULT = field-inversion non-convergence.
-    integer, parameter :: EVT_FO_LOSS = 7
-    integer, parameter :: EVT_FO_FAULT = 8
-    integer, parameter :: EVT_MIDPOINT_MAXIT = 9
-    integer, parameter :: EVT_WARNING_STEP_SKIP = 10
-    integer, parameter :: EVT_SPECTRE_REF_INVERSE_MAXIT = 11
-    integer, parameter :: EVT_SPECTRE_INVALID_STATE = 12
-    integer, parameter :: EVT_SYMPLECTIC_RK_RECOVERY = 13
-    integer, parameter :: EVT_AXIS_STEP = 14
-    integer, parameter :: EVT_WARNING_MAXIT_ACCEPT = 15
-    integer, parameter :: EVT_WARNING_MAXIT_REJECT_100 = 16
-    integer, parameter :: EVT_WARNING_MAXIT_REJECT_1E4 = 17
-    integer, parameter :: EVT_WARNING_MAXIT_REJECT_LARGE = 18
-    integer, parameter :: EVT_WARNING_MAXIT_NONFINITE = 19
-    integer, parameter :: EVT_RETRY_EXHAUSTED = 20
-    integer, parameter :: EVT_RECOVERY_STORM = 21
+    integer, parameter :: EVT_FO_LOSS = 6
+    integer, parameter :: EVT_FO_FAULT = 7
+    integer, parameter :: EVT_MIDPOINT_MAXIT = 8
+    integer, parameter :: EVT_WARNING_STEP_SKIP = 9
+    integer, parameter :: EVT_SPECTRE_REF_INVERSE_MAXIT = 10
+    integer, parameter :: EVT_SPECTRE_INVALID_STATE = 11
+    integer, parameter :: EVT_SYMPLECTIC_RK_RECOVERY = 12
+    integer, parameter :: EVT_AXIS_STEP = 13
+    integer, parameter :: EVT_WARNING_MAXIT_ACCEPT = 14
+    integer, parameter :: EVT_WARNING_MAXIT_REJECT_100 = 15
+    integer, parameter :: EVT_WARNING_MAXIT_REJECT_1E4 = 16
+    integer, parameter :: EVT_WARNING_MAXIT_REJECT_LARGE = 17
+    integer, parameter :: EVT_WARNING_MAXIT_NONFINITE = 18
+    integer, parameter :: EVT_RETRY_EXHAUSTED = 19
+    integer, parameter :: EVT_RECOVERY_STORM = 20
     ! Pauli particle restarted on its guiding centre to end parasitic gyration.
-    integer, parameter :: EVT_CPP_RESTART = 22
+    integer, parameter :: EVT_CPP_RESTART = 21
     ! Marker that the slow path traced for longer than the step that the vectorised one
     ! rejected.
-    integer, parameter :: EVT_LEFT_VECTOR_PATH = 23
-    integer, parameter :: N_EVENT = 23
+    integer, parameter :: EVT_LEFT_VECTOR_PATH = 22
+    integer, parameter :: N_EVENT = 22
 
     ! Whole cache lines per thread column keep neighbouring threads from sharing
     ! a line. The event id indexes within a column; STRIDE >= N_EVENT.
@@ -113,8 +112,6 @@ contains
             name = 'rk_gauss_maxit'
         case (EVT_RK_LOBATTO_MAXIT)
             name = 'rk_lobatto_maxit'
-        case (EVT_FIXPOINT_MAXIT)
-            name = 'fixpoint_maxit'
         case (EVT_R_NEGATIVE)
             name = 'r_negative'
         case (EVT_FO_LOSS)

@@ -26,7 +26,7 @@ module spectre_sympl_orbit
 
     public :: sympl_spectre_state_t, sympl_spectre_reset, recanon_pphi, &
         orbit_microstep_sympl_spectre, sympl_landing_stats_reset, &
-        sympl_landing_stats, sympl_landing_eval_stats
+              sympl_landing_stats
     public :: sympl_fo_stats, sympl_bulk_recovery_stats, sympl_fo_fallback_stats
     public :: SYMPL_SPECTRE_OK, SYMPL_SPECTRE_LOSS, SYMPL_SPECTRE_STOP
 
@@ -88,7 +88,7 @@ module spectre_sympl_orbit
 
     !> Hot-path statistics are per-thread. Each OpenMP worker writes only its
     !> own slot; totals are reduced after the parallel trace has joined.
-    integer, allocatable :: n_landings(:), n_landing_evals(:), n_stops(:)
+    integer, allocatable :: n_landings(:), n_stops(:)
     integer, allocatable :: n_fo_entries(:), n_fo_exits(:), n_fo_losses(:)
     integer, allocatable :: n_fo_failures(:), n_fo_failure_status(:, :)
     !> Switches that fell back from the gyroaveraged to the instantaneous map.
@@ -426,7 +426,7 @@ contains
         type(symplectic_integrator_t) :: si_best
         type(field_can_t) :: f_best
         real(dp) :: dir, t_lo, t_hi, f_lo, f_hi, t_mid, g, best
-        integer :: it, ierr_step, last_side, evals
+        integer :: it, ierr_step, last_side
         logical :: hi_valid
 
         dir = real(direction, dp)
@@ -436,7 +436,6 @@ contains
         f_hi = 0.0_dp
         hi_valid = .false.
         last_side = 0
-        evals = 0
 
         best = huge(1.0_dp)
         h_land = h_full
@@ -464,7 +463,6 @@ contains
             f = f0
             si%dt = t_mid
             call orbit_timestep_sympl(si, f, ierr_step)
-            evals = evals + 1
             g = dir*(si%z(1) - rho_k)
             if (ierr_step /= 0 .or. g /= g .or. &
                 step_teleported(si0, si, f)) then
@@ -501,10 +499,6 @@ contains
         if (solved) then
             si = si_best
             f = f_best
-        end if
-        if (allocated(n_landing_evals)) then
-            n_landing_evals(stats_thread()) = &
-                n_landing_evals(stats_thread()) + evals
         end if
     end subroutine locate_landing
 
@@ -926,14 +920,14 @@ contains
         nthreads = 1
         !$ nthreads = omp_get_max_threads()
         if (allocated(n_landings)) then
-            deallocate(n_landings, n_landing_evals, n_stops, &
+            deallocate (n_landings, n_stops, &
                 n_fo_entries, n_fo_exits, &
                 n_fo_losses, n_fo_failures, n_fo_failure_status, &
                 n_bulk_recover, max_landing_resid, n_entry_fallbacks, &
                 n_exit_fallbacks)
         end if
-        allocate(n_landings(0:nthreads - 1), n_landing_evals(0:nthreads - 1), &
-            n_stops(0:nthreads - 1), n_fo_entries(0:nthreads - 1), &
+        allocate (n_landings(0:nthreads - 1), n_stops(0:nthreads - 1), &
+                  n_fo_entries(0:nthreads - 1), &
             n_fo_exits(0:nthreads - 1), n_fo_losses(0:nthreads - 1), &
             n_fo_failures(0:nthreads - 1), &
             n_fo_failure_status(5, 0:nthreads - 1), &
@@ -943,7 +937,6 @@ contains
         n_entry_fallbacks = 0
         n_exit_fallbacks = 0
         n_landings = 0
-        n_landing_evals = 0
         n_stops = 0
         n_fo_entries = 0
         n_fo_exits = 0
@@ -967,17 +960,6 @@ contains
             stops = sum(n_stops)
         end if
     end subroutine sympl_landing_stats
-
-    subroutine sympl_landing_eval_stats(evals)
-        !> Total implicit-step evaluations spent inside locate_landing since
-        !> the last reset; evaluations/landing is the root-iteration cost the
-        !> seeded bracket shrink is measured by.
-        integer, intent(out) :: evals
-
-        evals = 0
-        if (allocated(n_landing_evals)) evals = sum(n_landing_evals)
-    end subroutine sympl_landing_eval_stats
-
 
     subroutine count_fo_entry
         if (allocated(n_fo_entries)) n_fo_entries(stats_thread()) = &

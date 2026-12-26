@@ -60,12 +60,4 @@ contains
         wtime = real(current_time, dp)/real(rate, dp)
     end function get_wtime
 
-    ! Get elapsed time in seconds between two time points
-    function get_elapsed_time(start_time, end_time) result(elapsed)
-        real(dp), intent(in) :: start_time, end_time
-        real(dp) :: elapsed
-
-        elapsed = end_time - start_time
-    end function get_elapsed_time
-
 end module timing

@@ -966,51 +966,6 @@ contains
         wall_hit_angle_rad = 0.0d0
     end subroutine reallocate_arrays
 
-    subroutine sort_idx(idx_arr, N)
-        ! sort particle indices.
-        integer :: N
-        integer, dimension(N) :: idx_arr
-        integer :: i, j, temp, o, r, num_removed, p
-        logical :: swapped
-
-        do j = n - 1, 1, -1
-            swapped = .false.
-            do i = 1, j
-                if (idx_arr(i) > idx_arr(i + 1)) then
-                    temp = idx_arr(i)
-                    idx_arr(i) = idx_arr(i + 1)
-                    idx_arr(i + 1) = temp
-                    swapped = .true.
-                end if
-            end do
-            if (.not. swapped) exit
-        end do
-
-        ! eliminate the duplicates, replace them by either appending from higher
-        ! indices, dependent on available indices.
-        num_removed = 0
-        do o = 1, N
-            if ((N - o) < (num_removed + 1)) exit
-
-            if (idx_arr(o) == idx_arr(o + 1)) then
-                num_removed = num_removed + 1
-                do r = o + 1, N - 1
-                    idx_arr(r) = idx_arr(r + 1)
-                end do
-            end if
-        end do
-
-        do p = N - num_removed + 1, N
-            idx_arr(p) = idx_arr(p - 1) + 1
-        end do
-
-        if (idx_arr(N) > ntestpart) then
-            print *, 'ERROR - Invalid indices (Out of Range)!'
-            error stop
-        end if
-
-    end subroutine sort_idx
-
     function should_skip(ipart)
         ! notrace_passing: no tracing of passing particles, assume that all are confined
         ! or skip strongly passing particles that are certainly confined

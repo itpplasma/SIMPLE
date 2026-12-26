@@ -344,27 +344,6 @@ end subroutine magfie_refcoords
         call compute_hcurl(sqrtg, dhcov, hcurl)
     end subroutine magfie_generic_refcoords
 
-subroutine evaluate_magfie_refcoords_field(x, Acov, hcov, Bmod, status)
-  real(dp), intent(in) :: x(3)
-  real(dp), intent(out) :: Acov(3), hcov(3), Bmod
-  integer, intent(out) :: status
-
-  status = 0
-  if (allocated(refcoords_field)) then
-    call refcoords_field%evaluate(x, Acov, hcov, Bmod)
-    return
-  end if
-  if (allocated(field_noncan)) then
-    call field_noncan%evaluate(x, Acov, hcov, Bmod)
-    return
-  end if
-  Acov = 0.0_dp
-  hcov = 0.0_dp
-  Bmod = 0.0_dp
-  status = 1
-end subroutine evaluate_magfie_refcoords_field
-
-
 subroutine magfie_spectre(x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl)
   !> magfie in the SPECTRE stacked-rho chart x = (rho_g, theta, zeta).
   !>
