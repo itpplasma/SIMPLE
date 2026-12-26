@@ -110,7 +110,7 @@
     endif()
 
     if(SIMPLE_ENABLE_CUDA)
-        list(APPEND SOURCES simple_cuda_native.f90)
+        list(APPEND SOURCES cuda_devices.f90)
     endif()
     if(SIMPLE_ENABLE_METAL)
         if(NOT CMAKE_OBJCXX_COMPILER)
@@ -209,7 +209,7 @@ list(APPEND SOURCES
     if(SIMPLE_ENABLE_CUDA)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_CUDA_NATIVE
             SIMPLE_ENABLE_GPU)
-        target_link_libraries(simple PUBLIC simple_cuda_native_rk54 orbit_cuda)
+        target_link_libraries(simple PUBLIC orbit_cuda)
     endif()
     if(SIMPLE_ENABLE_METAL)
         target_compile_definitions(simple PRIVATE SIMPLE_ENABLE_METAL SIMPLE_ENABLE_GPU)

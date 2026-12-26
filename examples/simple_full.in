@@ -221,27 +221,14 @@ spectre_ncon_ode_relerr = 1d-2   ! relative tolerance of the per-volume construc
 
 ! GPU (no wall, orbit output or classification; collisions with 'midpoint')
 gpu_mode = 'off'                 ! 'off' (CPU/OpenMP) or 'production'
-!                                  (OpenACC kernel against the CPU path)
 gpu_backend = 'auto'      ! 'auto' (device of the build), 'cuda-native' or 'metal'
-gpu_method = 'auto'              ! 'midpoint' (integ_coords = 0, 2, 3, 4; single precision),
-!                                  'rk4' (integ_coords = 0, 2, 3, 4, 5), 'euler', 'dopri',
-!                                  'cash-karp' (integ_coords = 2) or 'auto': 'midpoint' where
-!                                  it exists, else 'rk4', 'dopri' with gpu_landreman
-gpu_start_coordinates = 'reference' ! start.dat positions: 'reference' or 'boozer'
-gpu_landreman = .false.          ! segmented loss objective (arXiv:2606.19523); losses
-!                                  weighted by exp(-t/gpu_loss_tau); needs 'dopri' or 'cash-karp'
-gpu_compact_init = .false.       ! compact initializer: cuda-native, Boozer chartmap
-!                                  field_input, gpu_start_coordinates = 'boozer', no wall
-gpu_work_order = .true.          ! OpenACC: sort markers by estimated work between segments
+gpu_method = 'auto'              ! 'midpoint' (integ_coords = 0, 2, 3, 4), 'rk4' (also 5) or
+!                                  'auto': 'midpoint' where it exists, else 'rk4'
 gpu_num_devices = 1              ! GPUs per process; 0 = every visible GPU
-gpu_t_block = 1d-3               ! segment duration, s; in (0, trace_time]
-gpu_loss_tau = 1d-1              ! decay time of the loss weight exp(-t/gpu_loss_tau), s
-gpu_maxloss = 2d-2               ! stop when the weighted loss fraction exceeds this value
-gpu_min_timestep = 1d-10         ! minimum RK step, s
-gpu_pilot_fraction = 4d-2        ! OpenACC: pilot trace length as a fraction of gpu_t_block
-!                                  for work ordering; [0, 0.25]
-gpu_particle_profile = ''        ! CSV path for per-particle states, field evaluations and
-!                                  loss times; '' = none
+
+! Loss objective (arXiv:2606.19523): losses weighted with exp(-t/loss_tau)
+loss_tau = 1d-1                  ! decay time of the weight, s
+max_weighted_loss = 1d0          ! stop all markers above this weighted loss fraction; 1 = never
 
 ! Removed keys: read for old input files and ignored; a non-default value prints a warning.
 local = .true.

@@ -54,6 +54,3 @@ Related work used by SIMPLE
   plasma confinement, *Phys. Rev. Lett.* 128, 035001 (2022),
   https://doi.org/10.1103/PhysRevLett.128.035001 (equilibria used in the
   tutorials)
-
-The FIRM3D-compatible tracing path has separate provenance information in
-``LICENSES/FIRM3D-MIT.txt``.

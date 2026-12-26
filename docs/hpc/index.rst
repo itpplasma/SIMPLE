@@ -73,17 +73,13 @@ the output files, which equal those of a run with one process byte for byte.
      -x OMP_NUM_THREADS /path/to/build-mpi/simple.x simple.in
 
 Several ranks reject orbit output,
-``class_plot``, ``restart`` and ``gpu_particle_profile``, and need at least
-one marker per rank.
+``class_plot`` and ``restart``, and need at least one marker per rank.
 
 On the GPU (``gpu_mode = 'production'``) a process uses ``gpu_num_devices``
 GPUs, all visible ones for ``0``, with one host thread per GPU and the
 markers dealt to them in turn. Ranks on one node start at different GPUs, so
 one rank per GPU (``gpu_num_devices = 1``) and one rank per node with all its
-GPUs both work. The early stop (``gpu_maxloss``) is decided by each GPU and
-rank for its own markers, so a split run equals the single-GPU run only with
-``gpu_maxloss = 1``; with a smaller threshold a process traces on one GPU,
-and several ranks stop at input validation.
+GPUs both work. The early stop (``max_weighted_loss < 1``) needs a single rank.
 
 Job scripts
 -----------

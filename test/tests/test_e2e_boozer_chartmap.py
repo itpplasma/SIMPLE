@@ -26,7 +26,7 @@ from boozer_chartmap_artifacts import (
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-BUILD_DIR = SCRIPT_DIR.parent.parent / "build"
+BUILD_DIR = Path(os.environ.get("SIMPLE_BUILD_DIR", SCRIPT_DIR.parent.parent / "build"))
 SIMPLE_X = BUILD_DIR / "simple.x"
 TOOL_X = BUILD_DIR / "test" / "tests" / "export_boozer_chartmap_tool.x"
 ROUNDTRIP_X = BUILD_DIR / "test" / "tests" / "test_boozer_chartmap_roundtrip.x"

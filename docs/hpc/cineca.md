@@ -107,14 +107,12 @@ cmake -S . -B build-cuda -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DSIMPLE_ENABLE_CUDA=ON -DSIMPLE_CUDA_DEVICE=80 \
     -DENABLE_PYTHON_INTERFACE=OFF -DSIMPLE_ENABLE_PYTHON_TOOLS=OFF \
     -DITP_LIBNEO_REF=f6090e8150c2f5b1c0afde09baadf79b50b1ffe7
-cmake --build build-cuda -j 4 --target \
-    simple.x test_cuda_native_rk54.x test_cuda_native_bridge.x
-cuobjdump --list-elf build-cuda/libsimple_cuda_native_rk54.so   # expect sm_80
+cmake --build build-cuda -j 4
+cuobjdump --list-elf build-cuda/simple.x   # expect sm_80
 ```
 
-The device code lives in the shared library `libsimple_cuda_native_rk54.so`.
-Validate with `make test ... TEST='test_cuda_native_(rk54|bridge)'` inside a
-GPU job before production.
+Validate with `ctest --test-dir build-cuda -L gpu` inside a GPU job before
+production.
 
 NVHPC 24.5 (`nvfortran`) does not build SIMPLE: Fortnum's
 `src/verified/fortnum_interval_qp.f90` declares `real(real128)`, for which
@@ -146,7 +144,7 @@ cmake --build build-cuda -j 4
 ```
 
 On one H100 in `boost_fua_dbg`, `ctest --test-dir build-cuda/test -R "cuda|gpu"`
-passed all 10 selected tests; `test_gpu_two_devices` skips itself with one GPU.
+passed all 10 selected tests.
 The debug partitions have a group node limit, so a job can wait with reason
 `QOSGrpNodeLimit` while other jobs of the project run.
 
@@ -173,8 +171,5 @@ before submission):
 For production, override on the command line, e.g.
 `sbatch --partition=dcgp_fua_prod --time=24:00:00 examples/hpc/pitagora/dcgp.slurm`.
 A GPU input sets `gpu_mode = 'production'`, `gpu_backend = 'cuda-native'`,
-`gpu_method = 'dopri'`, `gpu_num_devices = 1`, `isw_field_type = 2`, with
-collisions, walls, classifiers and orbit output off. Native CUDA tracing
-needs a Boozer chartmap field; with a VMEC file it stops before tracing
-(`native CUDA RK requires initialized compact Boozer tables`). Compare seeded
-CPU and GPU results on the same case before production.
+and `gpu_num_devices = 1`, with walls, classifiers and orbit output off
+({doc}`/user-guide/gpu`).

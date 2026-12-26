@@ -29,7 +29,7 @@ deterministic = .True.
 {extra}/
 """
 STEP = 2 * np.pi * 1.5 / 64 / np.sqrt(2 * 3.5e6 * 1.602176634e-19 / 6.6446573e-27)  # s
-GPU = "gpu_mode = 'production'\ngpu_method = '{method}'\ngpu_landreman = .False.\n"
+GPU = "gpu_mode = 'production'\ngpu_method = '{method}'\n"
 
 
 def run(simple_x, chartmap, work, integmode, extra=""):
