@@ -105,7 +105,7 @@ contains
     subroutine report_radial_component(rho)
         real(dp), intent(in) :: rho
         !> In a survey of 80 equilibria the losses of alphas in 100 ms changed by up to
-        !> 11 percentage points above it and by at most 1.3 below.
+        !> 12 percentage points above it and by at most 1.3 below.
         real(dp), parameter :: LARGE = 0.01_dp
         real(dp) :: drift, energy
 
