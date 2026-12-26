@@ -1,9 +1,9 @@
 program generate_test_boozer_chartmap
     !> Write an analytic circular-tokamak Boozer chartmap for the chartmap tests.
-    use, intrinsic :: iso_fortran_env, only: dp => real64, int64
-    use fortio_netcdf_classic, only: NC_INT, NC_DOUBLE
-    use fortio_netcdf_writer, only: classic_writer_t
-    use fortio_status, only: fortio_status_t
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+use netcdf, only: nf90_create, nf90_netcdf4, nf90_def_dim, nf90_def_var, nf90_put_att, &
+                      nf90_enddef, nf90_put_var, nf90_close, nf90_double, nf90_int, &
+                      nf90_global, nf90_noerr, nf90_strerror
     implicit none
     integer, parameter :: nfp = 2, n_rho = 17, n_theta = 33, n_zeta = 33
     real(dp), parameter :: b0 = 2.0e4_dp, r0 = 150.0_dp, a = 50.0_dp, iota = 0.5_dp
@@ -12,9 +12,7 @@ program generate_test_boozer_chartmap
     real(dp) :: twopi, rho(n_rho), s(n_rho), theta(n_theta), zeta(n_zeta)
     real(dp) :: a_phi(n_rho), b_theta(n_rho), b_phi(n_rho)
     real(dp), dimension(n_rho, n_theta, n_zeta) :: x, y, z, bmod
-    type(classic_writer_t) :: nc
-    type(fortio_status_t) :: st
-    integer :: d_rho, d_s, d_theta, d_zeta, v(12), ir, it, iz
+    integer :: nc, d_rho, d_s, d_theta, d_zeta, v(12), ir, it, iz
     character(len=1024) :: filename
     real(dp) :: radius
 
@@ -43,60 +41,57 @@ program generate_test_boozer_chartmap
         end do
     end do
 
-    call nc%create(trim(filename), st); call check('create')
-    call nc%define_dimension('rho', int(n_rho, int64), .false., d_rho, st); call check('dim rho')
-    call nc%define_dimension('s', int(n_rho, int64), .false., d_s, st); call check('dim s')
-    call nc%define_dimension('theta', int(n_theta, int64), .false., d_theta, st)
-    call check('dim theta')
-    call nc%define_dimension('zeta', int(n_zeta, int64), .false., d_zeta, st)
-    call check('dim zeta')
-    call nc%define_variable('rho', NC_DOUBLE, [d_rho], v(1), st); call check('rho')
-    call nc%define_variable('s', NC_DOUBLE, [d_s], v(2), st); call check('s')
-    call nc%define_variable('theta', NC_DOUBLE, [d_theta], v(3), st); call check('theta')
-    call nc%define_variable('zeta', NC_DOUBLE, [d_zeta], v(4), st); call check('zeta')
-    call nc%define_variable('x', NC_DOUBLE, [d_rho, d_theta, d_zeta], v(5), st); call check('x')
-    call nc%define_variable('y', NC_DOUBLE, [d_rho, d_theta, d_zeta], v(6), st); call check('y')
-    call nc%define_variable('z', NC_DOUBLE, [d_rho, d_theta, d_zeta], v(7), st); call check('z')
-    call nc%define_variable('A_phi', NC_DOUBLE, [d_s], v(8), st); call check('A_phi')
-    call nc%define_variable('B_theta', NC_DOUBLE, [d_rho], v(9), st); call check('B_theta')
-    call nc%define_variable('B_phi', NC_DOUBLE, [d_rho], v(10), st); call check('B_phi')
-    call nc%define_variable('Bmod', NC_DOUBLE, [d_rho, d_theta, d_zeta], v(11), st)
-    call check('Bmod')
-    call nc%define_variable('num_field_periods', NC_INT, [integer ::], v(12), st)
-    call check('num_field_periods')
+    call check(nf90_create(trim(filename), nf90_netcdf4, nc), 'create')
+    call check(nf90_def_dim(nc, 'rho', n_rho, d_rho), 'dim rho')
+    call check(nf90_def_dim(nc, 's', n_rho, d_s), 'dim s')
+    call check(nf90_def_dim(nc, 'theta', n_theta, d_theta), 'dim theta')
+    call check(nf90_def_dim(nc, 'zeta', n_zeta, d_zeta), 'dim zeta')
+    call check(nf90_def_var(nc, 'rho', nf90_double, [d_rho], v(1)), 'rho')
+    call check(nf90_def_var(nc, 's', nf90_double, [d_s], v(2)), 's')
+    call check(nf90_def_var(nc, 'theta', nf90_double, [d_theta], v(3)), 'theta')
+    call check(nf90_def_var(nc, 'zeta', nf90_double, [d_zeta], v(4)), 'zeta')
+    call check(nf90_def_var(nc, 'x', nf90_double, [d_rho, d_theta, d_zeta], v(5)), 'x')
+    call check(nf90_def_var(nc, 'y', nf90_double, [d_rho, d_theta, d_zeta], v(6)), 'y')
+    call check(nf90_def_var(nc, 'z', nf90_double, [d_rho, d_theta, d_zeta], v(7)), 'z')
+    call check(nf90_def_var(nc, 'A_phi', nf90_double, [d_s], v(8)), 'A_phi')
+    call check(nf90_def_var(nc, 'B_theta', nf90_double, [d_rho], v(9)), 'B_theta')
+    call check(nf90_def_var(nc, 'B_phi', nf90_double, [d_rho], v(10)), 'B_phi')
+    call check(nf90_def_var(nc, 'Bmod', nf90_double, [d_rho, d_theta, d_zeta], v(11)), 'Bmod')
+ call check(nf90_def_var(nc, 'num_field_periods', nf90_int, v(12)), 'num_field_periods')
     do it = 5, 7
-        call nc%put_attribute_text(v(it), 'units', 'cm', st); call check('units')
+        call check(nf90_put_att(nc, v(it), 'units', 'cm'), 'units')
     end do
-    call nc%put_attribute_text(v(8), 'radial_abscissa', 's', st); call check('radial_abscissa')
-    call nc%put_attribute_text(-1, 'rho_convention', 'rho_tor', st); call check('rho_convention')
-    call nc%put_attribute_text(-1, 'zeta_convention', 'boozer', st); call check('zeta_convention')
-    call nc%put_attribute_r64(-1, 'rho_lcfs', [1.0_dp], st); call check('rho_lcfs')
-    call nc%put_attribute_i32(-1, 'boozer_field', [1], st); call check('boozer_field')
-    call nc%put_attribute_r64(-1, 'torflux', [torflux], st); call check('torflux')
-    call nc%end_definition(st); call check('enddef')
-    call nc%put_r64_1(v(1), rho, st); call check('put rho')
-    call nc%put_r64_1(v(2), s, st); call check('put s')
-    call nc%put_r64_1(v(3), theta, st); call check('put theta')
-    call nc%put_r64_1(v(4), zeta, st); call check('put zeta')
-    call nc%put_r64_3(v(5), x, st); call check('put x')
-    call nc%put_r64_3(v(6), y, st); call check('put y')
-    call nc%put_r64_3(v(7), z, st); call check('put z')
-    call nc%put_r64_1(v(8), a_phi, st); call check('put A_phi')
-    call nc%put_r64_1(v(9), b_theta, st); call check('put B_theta')
-    call nc%put_r64_1(v(10), b_phi, st); call check('put B_phi')
-    call nc%put_r64_3(v(11), bmod, st); call check('put Bmod')
-    call nc%put_i32_scalar(v(12), nfp, st); call check('put num_field_periods')
-    call nc%close_netcdf4(st); call check('close')
+    call check(nf90_put_att(nc, v(8), 'radial_abscissa', 's'), 'radial_abscissa')
+call check(nf90_put_att(nc, nf90_global, 'rho_convention', 'rho_tor'), 'rho_convention')
+    call check(nf90_put_att(nc, nf90_global, 'zeta_convention', 'boozer'), 'zeta_convention')
+    call check(nf90_put_att(nc, nf90_global, 'rho_lcfs', 1.0_dp), 'rho_lcfs')
+    call check(nf90_put_att(nc, nf90_global, 'boozer_field', 1), 'boozer_field')
+    call check(nf90_put_att(nc, nf90_global, 'torflux', torflux), 'torflux')
+    call check(nf90_enddef(nc), 'enddef')
+    call check(nf90_put_var(nc, v(1), rho), 'put rho')
+    call check(nf90_put_var(nc, v(2), s), 'put s')
+    call check(nf90_put_var(nc, v(3), theta), 'put theta')
+    call check(nf90_put_var(nc, v(4), zeta), 'put zeta')
+    call check(nf90_put_var(nc, v(5), x), 'put x')
+    call check(nf90_put_var(nc, v(6), y), 'put y')
+    call check(nf90_put_var(nc, v(7), z), 'put z')
+    call check(nf90_put_var(nc, v(8), a_phi), 'put A_phi')
+    call check(nf90_put_var(nc, v(9), b_theta), 'put B_theta')
+    call check(nf90_put_var(nc, v(10), b_phi), 'put B_phi')
+    call check(nf90_put_var(nc, v(11), bmod), 'put Bmod')
+    call check(nf90_put_var(nc, v(12), nfp), 'put num_field_periods')
+    call check(nf90_close(nc), 'close')
     print '(a,a)', 'Generated ', trim(filename)
 
 contains
 
-    subroutine check(context)
+    subroutine check(status, context)
+        integer, intent(in) :: status
         character(len=*), intent(in) :: context
-        if (.not. st%ok()) then
-            print '(a,a,a,a)', 'NetCDF error in ', context, ': ', st%message
-            error stop 1
-        end if
+
+        if (status == nf90_noerr) return
+        print '(4a)', 'Error: ', context, ': ', trim(nf90_strerror(status))
+        error stop 'could not write the chartmap'
     end subroutine check
 
 end program generate_test_boozer_chartmap

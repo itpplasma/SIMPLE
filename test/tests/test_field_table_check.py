@@ -29,9 +29,11 @@ poor_equilibrium_reason = 'coarse tables are the test'
 GRID = "canonical_grid_ntheta = {0}\ncanonical_grid_nphi = {0}\n"
 # 24 lines are the fewest that resolve the poloidal harmonics up to 11.
 # The last number is the largest allowed error on the finer grid relative to the coarse one.
-# For the first two SIMPLE refines the coarse poloidal grid by itself.
-FIELDS = {"canonical flux": (0, "multharm = 3", "multharm = 6", 1/2),
-          "Boozer": (2, "multharm = 3", "multharm = 6", 1/2),
+# For the first two SIMPLE refines both angular grids until quintic splines resolve the
+# field, so cubic splines show the convergence.
+CUBIC = "\nns_s = 3\nns_tp = 3"
+FIELDS = {"canonical flux": (0, "multharm = 3" + CUBIC, "multharm = 6" + CUBIC, 1/2),
+          "Boozer": (2, "multharm = 3" + CUBIC, "multharm = 6" + CUBIC, 1/2),
           "Meiss": (3, GRID.format(24), GRID.format(48), 1/4),
           "Albert": (4, GRID.format(24), GRID.format(48), 1/4)}
 
