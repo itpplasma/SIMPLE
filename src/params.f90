@@ -513,7 +513,8 @@ contains
         call validate_radial_electric_potential
         call set_radial_electric_potential_slope(radial_electric_potential_slope)
 
-        if (npoiper2 < 0) error stop 'npoiper2 must be positive, or 0 for the automatic step'
+        if (npoiper2 < 0) &
+            error stop 'npoiper2 must be positive, or 0 for the automatic step'
         if (.not. (step_error > 0d0 .and. step_error < 1d0)) &
             error stop 'step_error must be between 0 and 1'
         call validate_gpu_config

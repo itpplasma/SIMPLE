@@ -12,8 +12,9 @@ module simple_api
     use params, only: ntestpart, startmode, num_surf, sbeg, zstart, zend, &
         times_lost, trap_par, perp_inv, iclass, class_passing, class_lost, &
         ntimstep, bmod00, bmin, bmax, reallocate_arrays, reset_config, &
-        finalize_config, isw_field_type, config, npoiper2, set_steps, steps_per_turn, &
-        DEFAULT_STEPS, orbit_model, ORBIT_GC
+        finalize_config, isw_field_type, config
+    use params, only: npoiper2, set_steps, steps_per_turn, DEFAULT_STEPS, orbit_model, &
+                      ORBIT_GC
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
     use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
@@ -23,7 +24,8 @@ module simple_api
         trace_parallel, classify_parallel, trace_orbit, write_output, &
         compute_canonical_frequencies_flat, invariants_from_state_flat, &
         potato_invariants_to_simple_flat, states_from_invariants_flat, &
-        trace_to_cut_flat, check_full_orbit_markers
+        trace_to_cut_flat
+    use simple_main, only: check_full_orbit_markers
 
     implicit none
     private
@@ -446,8 +448,12 @@ contains
         active_field = FIELD_TRACING
         only_losses = .false.
         if (present(whole_traces)) only_losses = whole_traces
-        if (npoiper2 == 0) call set_steps(merge(loss_steps, &
-                                       max(loss_steps, DEFAULT_STEPS), only_losses))
+        if (npoiper2 /= 0) return
+        if (only_losses) then
+            call set_steps(loss_steps)
+        else
+            call set_steps(max(loss_steps, DEFAULT_STEPS))
+        end if
     end subroutine use_tracing_field
 
 end module simple_api

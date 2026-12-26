@@ -460,9 +460,9 @@ contains
                                  max_step_rate_rk4, max_bounce_rate, max_separation_rate
         use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER
         use new_vmec_stuff_mod, only: nper, rmajor
-        use params, only: dtaumin, npoiper2, set_steps, steps_per_turn
+        use params, only: dtaumin, npoiper2, set_steps
         real(dp) :: rate, limit
-        integer :: min_steps, euler_steps
+        integer :: min_steps, euler_steps, steps
         logical :: euler
         character(200) :: message
 
@@ -488,8 +488,10 @@ contains
         euler = any(fixed_step_method() == [EXPL_IMPL_EULER, IMPL_EXPL_EULER])
         euler_steps = ceiling(twopi*1d2*rmajor*rate/EULER_STEP_RATE)
         if (npoiper2 == 0) then
-            call set_steps(max(automatic_steps(min_steps), merge(euler_steps, 0, euler)))
-            print '(a,i0)', ' Automatic step: npoiper2 = ', steps_per_turn
+            steps = automatic_steps(min_steps)
+            if (euler) steps = max(steps, euler_steps)
+            call set_steps(steps)
+            print '(a,i0)', ' Automatic step: npoiper2 = ', steps
         end if
         if (dtaumin*rate > limit*(1d0 + 1d-9)) then
             write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
@@ -509,7 +511,7 @@ contains
         use new_vmec_stuff_mod, only: nper, rmajor
         use params, only: npoiper2, set_steps
         use simple, only: full_orbit_limit, stable_pauli_steps, stop_full_orbit_step
-        real(dp) :: z(5, ntestpart)
+        real(dp) :: z(5, ntestpart), rate
         integer :: i, min_steps, steps, given
 
         do i = 1, ntestpart
@@ -522,8 +524,10 @@ contains
         given = steps
         if (npoiper2 == 0) then
             ! Pauli particles bounce like guiding centres.
-            if (orbit_model == ORBIT_CPP_BORIS) min_steps = max(min_steps, &
-                ceiling(twopi*1d2*rmajor*max_bounce_rate(nper, 1d2*rmajor)/MAX_STEP_RATE))
+            if (orbit_model == ORBIT_CPP_BORIS) then
+                rate = max_bounce_rate(nper, 1d2*rmajor)
+                min_steps = max(min_steps, ceiling(twopi*1d2*rmajor*rate/MAX_STEP_RATE))
+            end if
             steps = automatic_steps(min_steps)
         end if
         if (steps < min_steps) call stop_full_orbit_step(min_steps)
