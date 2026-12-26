@@ -675,12 +675,12 @@ contains
         steps = nint(turn/dtaumin)
 
         energy_part = wrong_part((zend(4, indices)/zstart(4, indices))**2)
-        where (orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN) energy_part = 1.0_dp
+    where (orbit_exit_code(indices) >= ORBIT_EXIT_NUMERICAL_DOMAIN) energy_part = 1.0_dp
         change = mpi_sum_r64(sum(energy_part))/traced
         if (mpi_is_root()) print '(a,es8.1)', &
             ' Energy change of the markers by the steps, mean: ', change
 
-        if (.not. allocated(bounce_part)) allocate (bounce_part(ntestpart), source=0.0_dp)
+      if (.not. allocated(bounce_part)) allocate (bounce_part(ntestpart), source=0.0_dp)
         if (npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. &
             fixed_step_method() == MIDPOINT) then
             z = zstart(:, indices)
@@ -733,8 +733,8 @@ contains
             boundary_event_time_width = -1.0_dp
         end where
         weighted_loss = sum(exp(-times_lost/loss_tau), &
-                            mask=particle_done .and. (orbit_exit_code == ORBIT_EXIT_LCFS &
-                                  .or. orbit_exit_code == ORBIT_EXIT_WALL))/ntestpart
+                          mask=particle_done .and. (orbit_exit_code == ORBIT_EXIT_LCFS &
+                                     .or. orbit_exit_code == ORBIT_EXIT_WALL))/ntestpart
         call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
     end subroutine forget_unfinished_markers
 

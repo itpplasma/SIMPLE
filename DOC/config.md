@@ -49,8 +49,9 @@ half and all of the pilot are continued linearly to the end of the run. Above $\
 the pilot is repeated.
 
 **Check.** At the end of a run without collisions and radial electric field SIMPLE measures both errors for all
-markers, the lost ones included. If one exceeds $\varepsilon$, SIMPLE takes 1.5 times as many steps and traces the
-markers again. With a given `npoiper2` it prints a warning instead.
+markers, the lost ones included. While the mean of one exceeds $\varepsilon$, the markers whose own error exceeds
+$\varepsilon$ are traced again with twice as many steps, as long as each repetition halves the mean. If the mean stays
+above $\varepsilon$, SIMPLE prints a warning. With a given `npoiper2` it prints the warning at once.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
 resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,
