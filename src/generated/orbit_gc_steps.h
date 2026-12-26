@@ -266,8 +266,9 @@ FG_OUTLINE void double_step_boozer_look_up_1(const bool on, const FG_LOCAL gc_fi
 }
 
 FG_OUTLINE void double_step_boozer_settle_radius_1(const bool on, const FG_LOCAL
-    gc_field_t &f, const fg_double pth_, FG_LOCAL fg_double &z__1, const fg_double z__2,
-    const fg_double z__3, const fg_double z__4, FG_LOCAL bool &found_) {
+    gc_field_t &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, FG_LOCAL fg_double
+    &z__1, const fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL
+    fg_double &speed2_, FG_LOCAL bool &found_) {
   fg_double p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, p_da_3_1, p_b_1;
   fg_double p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap;
   fg_double p_dgap_1, p_pph, p_r, p_rho, p_sigma, p_label;
@@ -301,6 +302,26 @@ FG_OUTLINE void double_step_boozer_settle_radius_1(const bool on, const FG_LOCAL
         found_ = true;
         break;
       }
+    }
+    speed2_ = FG_DP(0.0, 0.0f, 0.0f);
+    if (found_) {
+      // midpoint_boozer_settled
+      const fg_double t6 = p_sigma * (FG_DP(1.0, 1.0f, 0.0f) /
+          (FG_DP(2.0, 2.0f, 0.0f) * sqrt(p_r * p_sigma)));
+      const fg_double tinv_bmod_2 = FG_DP(1.0, 1.0f, 0.0f) / p_y_1;
+      const fg_double tbph_inv_bmod_2 = p_b_2 * tinv_bmod_2;
+      const fg_double t7 = FG_DP(1.0, 1.0f, 0.0f) / tbph_inv_bmod_2;
+      const fg_double t8 = p_pph * t7;
+      const fg_double t9 = tinv_bmod_2 * t6;
+      const fg_double tbth_inv_bmod_2 = p_b_1 * tinv_bmod_2;
+      const fg_double t10 = t7 * (p_da_1_1 * p_sigma + t8 *
+          ((p_db_1_2 - p_dy_1_1 * tbph_inv_bmod_2) * t9));
+      const fg_double t11 = FG_DP(1.0, 1.0f, 0.0f) /
+          (t8 * (t9 * (p_db_1_1 - p_dy_1_1 * tbth_inv_bmod_2)) - tbth_inv_bmod_2 * t10 +
+          f.torflux * p_sigma) * (p_gap + tbth_inv_bmod_2 * t8);
+      const fg_double vpar = t8 + t10 * t11;
+      speed2_ = s.mu * (p_y_1 - t6 * (p_dy_1_1 * t11)) + FG_DP(0.5, 0.5f, 0.0f) *
+          (vpar * vpar);
     }
   }
 }
@@ -355,17 +376,15 @@ FG_OUTLINE void double_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
   fg_double p_da_1_1, p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1;
   fg_double p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, p_rho;
   fg_double p_sigma, p_label, d_1, d_2, d_3, fv_1, fv_2, fv_3, fv_4, dpth, grad_1;
-  fg_double grad_2, grad_3, grad_4, last, rate, sums_1_1, sums_1_2, sums_1_3;
-  fg_double sums_1_4, sums_1_5, sums_1_6, sums_1_7, sums_1_8, sums_1_9, sums_1_10;
+  fg_double grad_2, grad_3, grad_4, last, rate, before, after, sums_1_1, sums_1_2;
+  fg_double sums_1_3, sums_1_4, sums_1_5, sums_1_6, sums_1_7, sums_1_8, sums_1_9;
+  fg_double sums_1_10;
   good = false;
   if (take) {
-    good = true;
     start_1 = s.z[0];
-    if (s.history > 0) {
-      {
-        double_step_boozer_settle_radius_1(true, f, s.pth, start_1, s.z[1], s.z[2],
-            s.z[3], good);
-      }
+    {
+      double_step_boozer_settle_radius_1(true, f, s, s.pth, start_1, s.z[1], s.z[2],
+          s.z[3], before, good);
     }
     if (good) {
       good = false;
@@ -829,8 +848,11 @@ FG_OUTLINE void double_step_boozer(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
       z_4 = s.z[3] + d_3;
       if (goodb) {
         {
-          double_step_boozer_settle_radius_1(true, f, pth, z_1, z_2, z_3, z_4, good);
+          double_step_boozer_settle_radius_1(true, f, s, pth, z_1, z_2, z_3, z_4, after,
+              good);
         }
+        good = good && fabs(after - before) < FG_DP(0.01, 0.01f, 2.23517418e-10f) *
+            before;
       }
     }
     if (good) {
@@ -1951,8 +1973,9 @@ FG_OUTLINE void double_step_flux_look_up_1(const bool on, const FG_LOCAL gc_fiel
 }
 
 FG_OUTLINE void double_step_flux_settle_radius_1(const bool on, const FG_LOCAL
-    gc_field_t &f, const fg_double pth_, FG_LOCAL fg_double &z__1, const fg_double z__2,
-    const fg_double z__3, const fg_double z__4, FG_LOCAL bool &found_) {
+    gc_field_t &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, FG_LOCAL fg_double
+    &z__1, const fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL
+    fg_double &speed2_, FG_LOCAL bool &found_) {
   fg_double p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2;
   fg_double p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1;
   fg_double p_gap, p_dgap_1, p_pph, p_r, p_rho, p_sigma, p_label;
@@ -1992,6 +2015,30 @@ FG_OUTLINE void double_step_flux_settle_radius_1(const bool on, const FG_LOCAL
         break;
       }
     }
+    speed2_ = FG_DP(0.0, 0.0f, 0.0f);
+    if (found_) {
+      // midpoint_flux_settled
+      const fg_double tinv_sqg_2 = FG_DP(1.0, 1.0f, 0.0f) / p_y_1;
+      const fg_double t12 = tinv_sqg_2 * (f.torflux * p_y_3 - p_y_2 * p_da_1_1);
+      const fg_double t13 = sqrt(t12);
+      const fg_double t14 = p_sigma * (FG_DP(1.0, 1.0f, 0.0f) /
+          (FG_DP(2.0, 2.0f, 0.0f) * sqrt(p_r * p_sigma)));
+      const fg_double t15 = (t14 * (f.torflux * p_dy_1_3 -
+          (p_dy_1_2 * p_da_1_1 + p_dy_1_1 * t12)) - p_sigma * (p_y_2 * p_da_2_1)) *
+          (tinv_sqg_2 * (FG_DP(1.0, 1.0f, 0.0f) / (FG_DP(2.0, 2.0f, 0.0f) * t13)));
+      const fg_double t16 = FG_DP(1.0, 1.0f, 0.0f) / t13;
+      const fg_double t17 = p_y_3 * t16;
+      const fg_double t18 = FG_DP(1.0, 1.0f, 0.0f) / t17;
+      const fg_double t19 = p_pph * t18;
+      const fg_double t20 = p_y_2 * t16;
+      const fg_double t21 = t18 * (p_da_1_1 * p_sigma + t19 *
+          (t16 * (p_dy_1_3 * t14 - t17 * t15)));
+      const fg_double t22 = FG_DP(1.0, 1.0f, 0.0f) /
+          (t19 * (t16 * (p_dy_1_2 * t14 - t20 * t15)) - t20 * t21 + f.torflux * p_sigma) *
+          (p_gap + t20 * t19);
+      const fg_double vpar = t19 + t21 * t22;
+      speed2_ = s.mu * (t13 - t15 * t22) + FG_DP(0.5, 0.5f, 0.0f) * (vpar * vpar);
+    }
   }
 }
 
@@ -2001,20 +2048,18 @@ FG_OUTLINE void double_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state
   fg_double p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3;
   fg_double p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r;
   fg_double p_rho, p_sigma, p_label, d_1, d_2, d_3, fv_1, fv_2, fv_3, fv_4, dpth;
-  fg_double grad_1, grad_2, grad_3, grad_4, last, rate, sums_1_1, sums_2_1, sums_3_1;
-  fg_double sums_1_2, sums_2_2, sums_3_2, sums_1_3, sums_2_3, sums_3_3, sums_1_4;
-  fg_double sums_2_4, sums_3_4, sums_1_5, sums_2_5, sums_3_5, sums_1_6, sums_2_6;
-  fg_double sums_3_6, sums_1_7, sums_2_7, sums_3_7, sums_1_8, sums_2_8, sums_3_8;
-  fg_double sums_1_9, sums_2_9, sums_3_9, sums_1_10, sums_2_10, sums_3_10;
+  fg_double grad_1, grad_2, grad_3, grad_4, last, rate, before, after, sums_1_1;
+  fg_double sums_2_1, sums_3_1, sums_1_2, sums_2_2, sums_3_2, sums_1_3, sums_2_3;
+  fg_double sums_3_3, sums_1_4, sums_2_4, sums_3_4, sums_1_5, sums_2_5, sums_3_5;
+  fg_double sums_1_6, sums_2_6, sums_3_6, sums_1_7, sums_2_7, sums_3_7, sums_1_8;
+  fg_double sums_2_8, sums_3_8, sums_1_9, sums_2_9, sums_3_9, sums_1_10, sums_2_10;
+  fg_double sums_3_10;
   good = false;
   if (take) {
-    good = true;
     start_1 = s.z[0];
-    if (s.history > 0) {
-      {
-        double_step_flux_settle_radius_1(true, f, s.pth, start_1, s.z[1], s.z[2],
-            s.z[3], good);
-      }
+    {
+      double_step_flux_settle_radius_1(true, f, s, s.pth, start_1, s.z[1], s.z[2],
+          s.z[3], before, good);
     }
     if (good) {
       good = false;
@@ -2536,8 +2581,11 @@ FG_OUTLINE void double_step_flux(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_state
       z_4 = s.z[3] + d_3;
       if (goodb) {
         {
-          double_step_flux_settle_radius_1(true, f, pth, z_1, z_2, z_3, z_4, good);
+          double_step_flux_settle_radius_1(true, f, s, pth, z_1, z_2, z_3, z_4, after,
+              good);
         }
+        good = good && fabs(after - before) < FG_DP(0.01, 0.01f, 2.23517418e-10f) *
+            before;
       }
     }
     if (good) {
@@ -3776,8 +3824,9 @@ FG_OUTLINE void double_step_meiss_look_up_1(const bool on, const FG_LOCAL gc_fie
 }
 
 FG_OUTLINE void double_step_meiss_settle_radius_1(const bool on, const FG_LOCAL
-    gc_field_t &f, const fg_double pth_, FG_LOCAL fg_double &z__1, const fg_double z__2,
-    const fg_double z__3, const fg_double z__4, FG_LOCAL bool &found_) {
+    gc_field_t &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, FG_LOCAL fg_double
+    &z__1, const fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL
+    fg_double &speed2_, FG_LOCAL bool &found_) {
   fg_double p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1;
   fg_double p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3;
   fg_double p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6;
@@ -3817,6 +3866,17 @@ FG_OUTLINE void double_step_meiss_settle_radius_1(const bool on, const FG_LOCAL
         break;
       }
     }
+    speed2_ = FG_DP(0.0, 0.0f, 0.0f);
+    if (found_) {
+      // midpoint_canonical_settled
+      const fg_double tinv_hph_2 = FG_DP(1.0, 1.0f, 0.0f) / p_y_4;
+      const fg_double t3 = p_pph * tinv_hph_2;
+      const fg_double t4 = tinv_hph_2 * (p_dy_1_2 + p_dy_1_4 * t3);
+      const fg_double t5 = FG_DP(1.0, 1.0f, 0.0f) /
+          (p_dy_1_1 - p_y_3 * t4 + p_dy_1_3 * t3) * (p_gap + p_y_3 * t3);
+      const fg_double vpar = t3 + t4 * t5;
+      speed2_ = s.mu * (p_y_5 - p_dy_1_5 * t5) + FG_DP(0.5, 0.5f, 0.0f) * (vpar * vpar);
+    }
   }
 }
 
@@ -3833,23 +3893,20 @@ FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
   fg_double p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5;
   fg_double p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma;
   fg_double p_label, d_1, d_2, d_3, fv_1, fv_2, fv_3, fv_4, dpth, grad_1, grad_2;
-  fg_double grad_3, grad_4, last, rate, sums_1_1, sums_2_1, sums_3_1, sums_4_1;
-  fg_double sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_5_2, sums_1_3, sums_2_3;
-  fg_double sums_3_3, sums_4_3, sums_5_3, sums_1_4, sums_2_4, sums_3_4, sums_4_4;
-  fg_double sums_5_4, sums_1_5, sums_2_5, sums_3_5, sums_4_5, sums_5_5, sums_1_6;
-  fg_double sums_2_6, sums_3_6, sums_4_6, sums_5_6, sums_1_7, sums_2_7, sums_3_7;
-  fg_double sums_4_7, sums_5_7, sums_1_8, sums_2_8, sums_3_8, sums_4_8, sums_5_8;
-  fg_double sums_1_9, sums_2_9, sums_3_9, sums_4_9, sums_5_9, sums_1_10, sums_2_10;
-  fg_double sums_3_10, sums_4_10, sums_5_10;
+  fg_double grad_3, grad_4, last, rate, before, after, sums_1_1, sums_2_1, sums_3_1;
+  fg_double sums_4_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_5_2, sums_1_3;
+  fg_double sums_2_3, sums_3_3, sums_4_3, sums_5_3, sums_1_4, sums_2_4, sums_3_4;
+  fg_double sums_4_4, sums_5_4, sums_1_5, sums_2_5, sums_3_5, sums_4_5, sums_5_5;
+  fg_double sums_1_6, sums_2_6, sums_3_6, sums_4_6, sums_5_6, sums_1_7, sums_2_7;
+  fg_double sums_3_7, sums_4_7, sums_5_7, sums_1_8, sums_2_8, sums_3_8, sums_4_8;
+  fg_double sums_5_8, sums_1_9, sums_2_9, sums_3_9, sums_4_9, sums_5_9, sums_1_10;
+  fg_double sums_2_10, sums_3_10, sums_4_10, sums_5_10;
   good = false;
   if (take) {
-    good = true;
     start_1 = s.z[0];
-    if (s.history > 0) {
-      {
-        double_step_meiss_settle_radius_1(true, f, s.pth, start_1, s.z[1], s.z[2],
-            s.z[3], good);
-      }
+    {
+      double_step_meiss_settle_radius_1(true, f, s, s.pth, start_1, s.z[1], s.z[2],
+          s.z[3], before, good);
     }
     if (good) {
       good = false;
@@ -4276,8 +4333,11 @@ FG_OUTLINE void double_step_meiss(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_stat
       z_4 = s.z[3] + d_3;
       if (goodb) {
         {
-          double_step_meiss_settle_radius_1(true, f, pth, z_1, z_2, z_3, z_4, good);
+          double_step_meiss_settle_radius_1(true, f, s, pth, z_1, z_2, z_3, z_4, after,
+              good);
         }
+        good = good && fabs(after - before) < FG_DP(0.01, 0.01f, 2.23517418e-10f) *
+            before;
       }
     }
     if (good) {
@@ -5459,8 +5519,9 @@ FG_OUTLINE void double_step_albert_look_up_1(const bool on, const FG_LOCAL gc_fi
 }
 
 FG_OUTLINE void double_step_albert_settle_radius_1(const bool on, const FG_LOCAL
-    gc_field_t &f, const fg_double pth_, FG_LOCAL fg_double &z__1, const fg_double z__2,
-    const fg_double z__3, const fg_double z__4, FG_LOCAL bool &found_) {
+    gc_field_t &f, const FG_LOCAL gc_state_t &s, const fg_double pth_, FG_LOCAL fg_double
+    &z__1, const fg_double z__2, const fg_double z__3, const fg_double z__4, FG_LOCAL
+    fg_double &speed2_, FG_LOCAL bool &found_) {
   fg_double p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, p_dy_2_1;
   fg_double p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3;
   fg_double p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6;
@@ -5501,6 +5562,17 @@ FG_OUTLINE void double_step_albert_settle_radius_1(const bool on, const FG_LOCAL
         break;
       }
     }
+    speed2_ = FG_DP(0.0, 0.0f, 0.0f);
+    if (found_) {
+      // midpoint_canonical_settled
+      const fg_double tinv_hph_2 = FG_DP(1.0, 1.0f, 0.0f) / p_y_4;
+      const fg_double t3 = p_pph * tinv_hph_2;
+      const fg_double t4 = tinv_hph_2 * (p_dy_1_2 + p_dy_1_4 * t3);
+      const fg_double t5 = FG_DP(1.0, 1.0f, 0.0f) /
+          (p_dy_1_1 - p_y_3 * t4 + p_dy_1_3 * t3) * (p_gap + p_y_3 * t3);
+      const fg_double vpar = t3 + t4 * t5;
+      speed2_ = s.mu * (p_y_5 - p_dy_1_5 * t5) + FG_DP(0.5, 0.5f, 0.0f) * (vpar * vpar);
+    }
   }
 }
 
@@ -5517,22 +5589,19 @@ FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
   fg_double p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, p_d2y_5_5;
   fg_double p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma;
   fg_double p_label, p_dlabel_1, p_dlabel_2, p_dlabel_3, d_1, d_2, d_3, fv_1, fv_2;
-  fg_double fv_3, fv_4, dpth, grad_1, grad_2, grad_3, grad_4, last, rate, sums_1_1;
-  fg_double sums_2_1, sums_3_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2, sums_1_3;
-  fg_double sums_2_3, sums_3_3, sums_4_3, sums_1_4, sums_2_4, sums_3_4, sums_4_4;
-  fg_double sums_1_5, sums_2_5, sums_3_5, sums_4_5, sums_1_6, sums_2_6, sums_3_6;
-  fg_double sums_4_6, sums_1_7, sums_2_7, sums_3_7, sums_4_7, sums_1_8, sums_2_8;
-  fg_double sums_3_8, sums_4_8, sums_1_9, sums_2_9, sums_3_9, sums_4_9, sums_1_10;
-  fg_double sums_2_10, sums_3_10, sums_4_10;
+  fg_double fv_3, fv_4, dpth, grad_1, grad_2, grad_3, grad_4, last, rate, before;
+  fg_double after, sums_1_1, sums_2_1, sums_3_1, sums_1_2, sums_2_2, sums_3_2;
+  fg_double sums_4_2, sums_1_3, sums_2_3, sums_3_3, sums_4_3, sums_1_4, sums_2_4;
+  fg_double sums_3_4, sums_4_4, sums_1_5, sums_2_5, sums_3_5, sums_4_5, sums_1_6;
+  fg_double sums_2_6, sums_3_6, sums_4_6, sums_1_7, sums_2_7, sums_3_7, sums_4_7;
+  fg_double sums_1_8, sums_2_8, sums_3_8, sums_4_8, sums_1_9, sums_2_9, sums_3_9;
+  fg_double sums_4_9, sums_1_10, sums_2_10, sums_3_10, sums_4_10;
   good = false;
   if (take) {
-    good = true;
     start_1 = s.z[0];
-    if (s.history > 0) {
-      {
-        double_step_albert_settle_radius_1(true, f, s.pth, start_1, s.z[1], s.z[2],
-            s.z[3], good);
-      }
+    {
+      double_step_albert_settle_radius_1(true, f, s, s.pth, start_1, s.z[1], s.z[2],
+          s.z[3], before, good);
     }
     if (good) {
       good = false;
@@ -5927,8 +5996,11 @@ FG_OUTLINE void double_step_albert(const FG_LOCAL gc_field_t &f, FG_LOCAL gc_sta
       z_4 = s.z[3] + d_3;
       if (goodb) {
         {
-          double_step_albert_settle_radius_1(true, f, pth, z_1, z_2, z_3, z_4, good);
+          double_step_albert_settle_radius_1(true, f, s, pth, z_1, z_2, z_3, z_4, after,
+              good);
         }
+        good = good && fabs(after - before) < FG_DP(0.01, 0.01f, 2.23517418e-10f) *
+            before;
       }
     }
     if (good) {

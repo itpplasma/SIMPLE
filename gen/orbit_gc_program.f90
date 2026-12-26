@@ -12,7 +12,7 @@ module orbit_gc_program
 
     integer, parameter :: wp = sp
     integer, parameter :: BOOZER = 0, FLUX = 1, MEISS = 2, ALBERT = 3
-    real(wp), parameter :: TOLERANCE = 1.0e-8_dp
+    real(wp), parameter :: TOLERANCE = 1.0e-8_dp, ENERGY_JUMP = 1.0e-2_wp
 
     !> Quintic splines of the field. nodes are B-spline coefficients over 120**3 (quantity, x_1, x_2,
     !> x_3), profiles those over 120 of the part of the potentials that depends on x_1 only. aphi and bcov
@@ -527,20 +527,23 @@ contains
         end if
     end subroutine midpoint_step
 
-    !> The radius of z from p_theta. Not found if it lies outside the boundary.
-    pure subroutine settle_radius(kind, nq, np, f, s, pth, z, found)
+    !> The radius of z from p_theta and the square of the speed there. Not found if the
+    !> radius lies outside the boundary.
+    pure subroutine settle_radius(kind, nq, np, f, s, pth, z, speed2, found)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
         type(gc_state_t), intent(in) :: s
         real(dp), intent(in) :: pth
         real(dp), intent(inout) :: z(4)
+        real(wp), intent(out) :: speed2
         logical, intent(out) :: found
         type(gc_point_t) :: p
-        real(wp) :: still(3), fv(4), dpth, grad(4), unused(4, 4)
+      real(wp) :: still(3), fv(4), dpth, grad(4), unused(4, 4), dr, vpar, hth, hph, bmod
         real(dp) :: change
         integer :: kit
 
         found = .false.
+        speed2 = 0.0_wp
         still = 0.0_wp
         do kit = 1, 32
             call look_up(kind, nq, np, 2, .true., f, &
@@ -554,12 +557,18 @@ contains
                 exit
             end if
         end do
+        if (found) then
+            call settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
+            speed2 = real(s%mu, wp)*bmod + 0.5_wp*vpar*vpar
+        end if
     end subroutine settle_radius
 
     !> The step if `take` with all equations in double precision, for wp = dp, where
     !> midpoint_step cannot decide: across the axis, next to the boundary and where its
     !> iteration fails. good is false for a marker that leaves the domain, and where this
-    !> iteration fails too. The state is unchanged then.
+    !> iteration fails too. The state is unchanged then. The equations have several
+    !> solutions next to the axis, where a step can turn the marker around it. Those that
+    !> change the energy are not the orbit.
     pure subroutine double_step(kind, nq, np, f, s, take, good)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
@@ -568,15 +577,14 @@ contains
         logical, intent(out) :: good
         real(dp) :: start(4), z(4), r, pth
         type(gc_point_t) :: p
-        real(wp) :: d(3), fv(4), dpth, grad(4), lu(4, 4), norm, last, rate
+       real(wp) :: d(3), fv(4), dpth, grad(4), lu(4, 4), norm, last, rate, before, after
         logical :: swap(4, 4)
         integer :: kit
 
         good = .false.
         if (take) then
             start = s%z
-            good = .true.
-           if (s%history > 0) call settle_radius(kind, nq, np, f, s, s%pth, start, good)
+            call settle_radius(kind, nq, np, f, s, s%pth, start, before, good)
             if (good) then
                 good = .false.
                 r = start(1)
@@ -612,7 +620,10 @@ contains
                 z(1) = 2.0_dp*r - start(1)
                 z(2:4) = start(2:4) + real(d, dp)
                 good = abs(z(1)) < f%rmax
-                if (good) call settle_radius(kind, nq, np, f, s, pth, z, good)
+                if (good) then
+                    call settle_radius(kind, nq, np, f, s, pth, z, after, good)
+                    good = good .and. abs(after - before) < ENERGY_JUMP*before
+                end if
             end if
             if (good) then
                 if (z(1) < 0.0_dp) then
@@ -660,20 +671,22 @@ contains
         type(gc_state_t), intent(in) :: s
         type(gc_point_t), intent(in) :: p
         real(wp), intent(out) :: dr, vpar, hth, hph, bmod
-        real(wp) :: still(3), torflux
+        real(wp) :: still(3), torflux, mu, dt
 
         still = 0.0_wp
+        mu = real(s%mu_sp, wp)
+        dt = real(s%dt_sp, wp)
         torflux = real(f%torflux, wp)
         if (kind == BOOZER) then
-            call midpoint_boozer_settled(p%r, p%pph, p%sigma, s%mu_sp, torflux, &
-              s%dt_sp, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
+            call midpoint_boozer_settled(p%r, p%pph, p%sigma, mu, torflux, &
+                   dt, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
                                          p%dy(:, 1), dr, vpar, hth, hph, bmod)
         else if (kind == FLUX) then
-            call midpoint_flux_settled(p%r, p%pph, p%sigma, s%mu_sp, torflux, &
-                       s%dt_sp, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%y(1:3), &
+            call midpoint_flux_settled(p%r, p%pph, p%sigma, mu, torflux, &
+                            dt, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%y(1:3), &
                                        p%dy(:, 1:3), dr, vpar, hth, hph, bmod)
         else
-            call midpoint_canonical_settled(p%pph, s%mu_sp, s%dt_sp, p%gap, &
+            call midpoint_canonical_settled(p%pph, mu, dt, p%gap, &
                 p%dgap, still, 0.0_wp, p%y(3:5), p%dy(:, 1:5), dr, vpar, hth, hph, bmod)
         end if
     end subroutine settled_point

@@ -498,15 +498,17 @@ contains
         end if
     end subroutine double_step_boozer_look_up_1_lanes
 
-    subroutine double_step_boozer_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
-        found_)
+    subroutine double_step_boozer_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
+        z__4, speed2_, found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
+        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
         real(dp), intent(in) :: z__3(lanes)
         real(dp), intent(in) :: z__4(lanes)
+        real(dp), intent(inout) :: speed2_(lanes)
         integer(int32), intent(inout) :: found_(lanes)
         real(dp), dimension(lanes) :: p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1
         real(dp), dimension(lanes) :: p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1
@@ -565,6 +567,32 @@ contains
                         active(lane) = iand(active(lane), not(on_4))
                     end block
                 end do
+            end do
+            !$omp simd simdlen(lanes)
+            do lane = 1, lanes
+                block
+                    real(dp) :: t6, tinv_bmod_2, tbph_inv_bmod_2, t7, t8, t9
+                    real(dp) :: tbth_inv_bmod_2, t10, t11, vpar
+
+                    ! midpoint_boozer_settled
+                    t6 = p_sigma(lane) * (1.0_dp / (2.0_dp * &
+                        sqrt(p_r(lane) * p_sigma(lane))))
+                    tinv_bmod_2 = 1.0_dp / p_y_1(lane)
+                    tbph_inv_bmod_2 = p_b_2(lane) * tinv_bmod_2
+                    t7 = 1.0_dp / tbph_inv_bmod_2
+                    t8 = p_pph(lane) * t7
+                    t9 = tinv_bmod_2 * t6
+                    tbth_inv_bmod_2 = p_b_1(lane) * tinv_bmod_2
+                    t10 = t7 * (p_da_1_1(lane) * p_sigma(lane) + t8 * &
+                        ((p_db_1_2(lane) - p_dy_1_1(lane) * tbph_inv_bmod_2) * t9))
+                    t11 = 1.0_dp / (t8 * (t9 * (p_db_1_1(lane) - p_dy_1_1(lane) * &
+                        tbth_inv_bmod_2)) - tbth_inv_bmod_2 * t10 + f%torflux * &
+                        p_sigma(lane)) * (p_gap(lane) + tbth_inv_bmod_2 * t8)
+                    vpar = t8 + t10 * t11
+                    speed2_(lane) = pick(pick(s%mu(lane) * &
+                        (p_y_1(lane) - t6 * (p_dy_1_1(lane) * t11)) + 0.5_dp * &
+                        (vpar * vpar), 0.0_dp, found_(lane)), speed2_(lane), on_2(lane))
+                end block
             end do
         end if
     end subroutine double_step_boozer_settle_radius_1
@@ -651,15 +679,14 @@ contains
         real(dp), dimension(lanes) :: p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap
         real(dp), dimension(lanes) :: p_dgap_1, p_pph, p_r, p_rho, p_sigma, p_label
         real(dp), dimension(lanes) :: d_1, d_2, d_3, fv_1, fv_2, fv_3, fv_4, dpth
-        real(dp), dimension(lanes) :: grad_1, grad_2, grad_3, grad_4, last, sums_1_1
-        real(dp), dimension(lanes) :: sums_1_2, sums_1_3, sums_1_4, sums_1_5, sums_1_6
-        real(dp), dimension(lanes) :: sums_1_7, sums_1_8, sums_1_9, sums_1_10, radius
-        real(dp), dimension(lanes) :: x_1b, tb, td, tf, t71, t116
+        real(dp), dimension(lanes) :: grad_1, grad_2, grad_3, grad_4, last, before
+        real(dp), dimension(lanes) :: after, sums_1_1, sums_1_2, sums_1_3, sums_1_4
+        real(dp), dimension(lanes) :: sums_1_5, sums_1_6, sums_1_7, sums_1_8, sums_1_9
+        real(dp), dimension(lanes) :: sums_1_10, radius, x_1b, tb, td, tf, t71, t116
         real(dp) :: t11, t16, t27, t53, t58, t76, t101, t104, t113
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t4, t6, corner_3, t12, t14
-        integer(int32), dimension(lanes) :: t2, on, on_2, on_3, active, on_7, on_8
-        integer(int32), dimension(lanes) :: on_9, on_10
+        integer(int32), dimension(lanes) :: t2, on, on_2, active, on_6, on_7, on_8, on_9
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(dp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3
         integer, parameter :: row1 = ((6 + lanes - 1)/lanes)*lanes
@@ -676,19 +703,15 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                good(lane) = pick(-1, good(lane), on(lane))
                 start_1(lane) = s%z(lane, 1)
-                on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
-            if (any_lane(on_2)) then
-                call double_step_boozer_settle_radius_1(on_2, f, s%pth, start_1, &
-                    s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
-            end if
+            call double_step_boozer_settle_radius_1(on, f, s, s%pth, start_1, &
+                s%z(:, 2), s%z(:, 3), s%z(:, 4), before, good)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_3(lane) = iand(on(lane), good(lane))
+                on_2(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_3)) then
+            if (any_lane(on_2)) then
                 t1 = f%num_points(1) - 2
                 t4 = f%num_points(2) - 2
                 t6 = f%num_points(3) - 2
@@ -706,15 +729,15 @@ contains
                 t113 = f%inv_h_step(3) * f%inv_h_step(3)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    good(lane) = pick(0, good(lane), on_3(lane))
-                    r(lane) = pick(start_1(lane), r(lane), on_3(lane))
-                    d_1(lane) = pick(0.0_dp, d_1(lane), on_3(lane))
-                    d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
-                    d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
+                    good(lane) = pick(0, good(lane), on_2(lane))
+                    r(lane) = pick(start_1(lane), r(lane), on_2(lane))
+                    d_1(lane) = pick(0.0_dp, d_1(lane), on_2(lane))
+                    d_2(lane) = pick(0.0_dp, d_2(lane), on_2(lane))
+                    d_3(lane) = pick(0.0_dp, d_3(lane), on_2(lane))
                     last(lane) = 1.0_dp
                     t71(lane) = s%mu(lane) * s%dt(lane)
                     t116(lane) = real(s%scale(lane), dp)
-                    active(lane) = on_3(lane)
+                    active(lane) = on_2(lane)
                 end do
                 do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
@@ -950,7 +973,7 @@ contains
                             real(dp) :: p_1f, q_1f, fv_2b, fv_3b, rb, norm
                             integer(int32) :: cell_2, t13, at, cell_3, t15, atb
                             integer(int32) :: swap_2_1, swap_3_1, swap_4_1, swap_3_2
-                            integer(int32) :: swap_4_2, swap_4_3, on_4, on_5, on_6
+                            integer(int32) :: swap_4_2, swap_4_3, on_3, on_4, on_5
 
                             z_1(lane) = pick(r(lane), z_1(lane), active(lane))
                             z_4(lane) = pick(s%z(lane, 4) + 0.5_dp * d_3(lane), &
@@ -1289,15 +1312,15 @@ contains
                             grad_4(lane) = pick(tbth_inv_bmod * t17, grad_4(lane), &
                                 active(lane))
                             rb = r(lane) - fv_1(lane)
-                            on_4 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
+                            on_3 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
                                 f%rmax)))
-                            active(lane) = iand(active(lane), not(on_4))
+                            active(lane) = iand(active(lane), not(on_3))
                             rate = 1.0_dp
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t116(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
-                            rate = pick(norm / last(lane), rate, on_5)
+                            on_4 = iand(active(lane), merge(-1, 0, kit_2 > 1))
+                            rate = pick(norm / last(lane), rate, on_4)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
                             d_1(lane) = pick(d_1(lane) - fv_2(lane), d_1(lane), &
@@ -1306,12 +1329,12 @@ contains
                                 active(lane))
                             d_3(lane) = pick(d_3(lane) - fv_4(lane), d_3(lane), &
                                 active(lane))
-                            on_6 = iand(active(lane), ior(merge(-1, 0, norm < &
+                            on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
                                 1.0e-14_dp), iand(merge(-1, 0, rate < 1.0_dp), &
                                 merge(-1, 0, norm * rate < 1.0e-12_dp * &
                                 (1.0_dp - rate)))))
-                            good(lane) = pick(-1, good(lane), on_6)
-                            active(lane) = iand(active(lane), not(on_6))
+                            good(lane) = pick(-1, good(lane), on_5)
+                            active(lane) = iand(active(lane), not(on_5))
                             last(lane) = norm
                         end block
                     end do
@@ -1319,53 +1342,59 @@ contains
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_7(lane) = iand(on(lane), good(lane))
+                on_6(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_7)) then
+            if (any_lane(on_6)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         integer(int32) :: goodb
 
                         z_1(lane) = pick(2.0_dp * r(lane) - start_1(lane), z_1(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         goodb = merge(-1, 0, abs(z_1(lane)) < f%rmax)
-                        good(lane) = pick(goodb, good(lane), on_7(lane))
+                        good(lane) = pick(goodb, good(lane), on_6(lane))
                         pth(lane) = pick(s%pth(lane) + 2.0_dp * &
                             (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_dp * &
                             (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
-                            fv_4(lane) * grad_4(lane))), pth(lane), on_7(lane))
+                            fv_4(lane) * grad_4(lane))), pth(lane), on_6(lane))
                         z_2(lane) = pick(s%z(lane, 2) + d_1(lane), z_2(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_3(lane) = pick(s%z(lane, 3) + d_2(lane), z_3(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_4(lane) = pick(s%z(lane, 4) + d_3(lane), z_4(lane), &
-                            on_7(lane))
-                        on_8(lane) = iand(on_7(lane), goodb)
+                            on_6(lane))
+                        on_7(lane) = iand(on_6(lane), goodb)
                     end block
                 end do
-                if (any_lane(on_8)) then
-                    call double_step_boozer_settle_radius_1(on_8, f, pth, z_1, z_2, &
-                        z_3, z_4, good)
+                if (any_lane(on_7)) then
+                    call double_step_boozer_settle_radius_1(on_7, f, s, pth, z_1, z_2, &
+                        z_3, z_4, after, good)
+                    !$omp simd simdlen(lanes)
+                    do lane = 1, lanes
+                        good(lane) = pick(iand(good(lane), &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            before(lane))), good(lane), on_7(lane))
+                    end do
                 end if
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_9(lane) = iand(on(lane), good(lane))
+                on_8(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_9)) then
+            if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_10(lane) = iand(on_9(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
                 end do
-                if (any_lane(on_10)) then
+                if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
-                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_10(lane))
+                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_9(lane))
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
-                            on_10(lane))
+                            on_9(lane))
                     end do
-                    call double_step_boozer_look_up_1(on_10, f, pth, z_1, z_2, z_3, &
+                    call double_step_boozer_look_up_1(on_9, f, pth, z_1, z_2, z_3, &
                         z_4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, &
                         p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, &
                         p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, &
@@ -1379,19 +1408,19 @@ contains
                             pth(lane) = pick(pth(lane) + (p_gap(lane) + p_b_1(lane) * &
                                 tinv_bmod_2 * (p_pph(lane) * &
                                 (1.0_dp / (p_b_2(lane) * tinv_bmod_2)))), pth(lane), &
-                                on_10(lane))
+                                on_9(lane))
                         end block
                     end do
                 end if
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_9(lane))
-                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_9(lane))
-                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_9(lane))
-                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_9(lane))
-                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_9(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_9(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_9(lane))
+                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_8(lane))
+                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_8(lane))
+                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
+                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
+                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
+                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
+                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
                 end do
             end if
         end if
@@ -3133,15 +3162,17 @@ contains
         end if
     end subroutine double_step_flux_look_up_1_lanes
 
-    subroutine double_step_flux_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
-        found_)
+    subroutine double_step_flux_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
+        z__4, speed2_, found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
+        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
         real(dp), intent(in) :: z__3(lanes)
         real(dp), intent(in) :: z__4(lanes)
+        real(dp), intent(inout) :: speed2_(lanes)
         integer(int32), intent(inout) :: found_(lanes)
         real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1
         real(dp), dimension(lanes) :: p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3
@@ -3207,6 +3238,41 @@ contains
                     end block
                 end do
             end do
+            !$omp simd simdlen(lanes)
+            do lane = 1, lanes
+                block
+                    real(dp) :: tinv_sqg_2, t12, t13, t14, t15, t16, t17, t18, t19, t20
+                    real(dp) :: t21, t22, vpar
+                    integer(int32) :: on_5
+
+                    speed2_(lane) = pick(0.0_dp, speed2_(lane), on_2(lane))
+                    on_5 = iand(on_2(lane), found_(lane))
+                    ! midpoint_flux_settled
+                    tinv_sqg_2 = 1.0_dp / p_y_1(lane)
+                    t12 = tinv_sqg_2 * (f%torflux * p_y_3(lane) - p_y_2(lane) * &
+                        p_da_1_1(lane))
+                    t13 = sqrt(t12)
+                    t14 = p_sigma(lane) * (1.0_dp / (2.0_dp * &
+                        sqrt(p_r(lane) * p_sigma(lane))))
+                    t15 = (t14 * (f%torflux * p_dy_1_3(lane) - &
+                        (p_dy_1_2(lane) * p_da_1_1(lane) + p_dy_1_1(lane) * t12)) - &
+                        p_sigma(lane) * (p_y_2(lane) * p_da_2_1(lane))) * &
+                        (tinv_sqg_2 * (1.0_dp / (2.0_dp * t13)))
+                    t16 = 1.0_dp / t13
+                    t17 = p_y_3(lane) * t16
+                    t18 = 1.0_dp / t17
+                    t19 = p_pph(lane) * t18
+                    t20 = p_y_2(lane) * t16
+                    t21 = t18 * (p_da_1_1(lane) * p_sigma(lane) + t19 * &
+                        (t16 * (p_dy_1_3(lane) * t14 - t17 * t15)))
+                    t22 = 1.0_dp / (t19 * (t16 * (p_dy_1_2(lane) * t14 - t20 * t15)) &
+                        - t20 * t21 + f%torflux * p_sigma(lane)) * &
+                        (p_gap(lane) + t20 * t19)
+                    vpar = t19 + t21 * t22
+                    speed2_(lane) = pick(s%mu(lane) * (t13 - t15 * t22) + 0.5_dp * &
+                        (vpar * vpar), speed2_(lane), on_5)
+                end block
+            end do
         end if
     end subroutine double_step_flux_settle_radius_1
 
@@ -3236,19 +3302,18 @@ contains
         real(dp), dimension(lanes) :: p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1
         real(dp), dimension(lanes) :: p_pph, p_r, p_rho, p_sigma, p_label, d_1, d_2
         real(dp), dimension(lanes) :: d_3, fv_1, fv_2, fv_3, fv_4, dpth, grad_1, grad_2
-        real(dp), dimension(lanes) :: grad_3, grad_4, last, sums_1_1, sums_2_1
-        real(dp), dimension(lanes) :: sums_3_1, sums_1_2, sums_2_2, sums_3_2, sums_1_3
-        real(dp), dimension(lanes) :: sums_2_3, sums_3_3, sums_1_4, sums_2_4, sums_3_4
-        real(dp), dimension(lanes) :: sums_1_5, sums_2_5, sums_3_5, sums_1_6, sums_2_6
-        real(dp), dimension(lanes) :: sums_3_6, sums_1_7, sums_2_7, sums_3_7, sums_1_8
-        real(dp), dimension(lanes) :: sums_2_8, sums_3_8, sums_1_9, sums_2_9, sums_3_9
-        real(dp), dimension(lanes) :: sums_1_10, sums_2_10, sums_3_10, radius, tb, td
-        real(dp), dimension(lanes) :: tf, t151
+        real(dp), dimension(lanes) :: grad_3, grad_4, last, before, after, sums_1_1
+        real(dp), dimension(lanes) :: sums_2_1, sums_3_1, sums_1_2, sums_2_2, sums_3_2
+        real(dp), dimension(lanes) :: sums_1_3, sums_2_3, sums_3_3, sums_1_4, sums_2_4
+        real(dp), dimension(lanes) :: sums_3_4, sums_1_5, sums_2_5, sums_3_5, sums_1_6
+        real(dp), dimension(lanes) :: sums_2_6, sums_3_6, sums_1_7, sums_2_7, sums_3_7
+        real(dp), dimension(lanes) :: sums_1_8, sums_2_8, sums_3_8, sums_1_9, sums_2_9
+        real(dp), dimension(lanes) :: sums_3_9, sums_1_10, sums_2_10, sums_3_10, radius
+        real(dp), dimension(lanes) :: tb, td, tf, t151
         real(dp) :: t9, t10, t11, t24, t46, t61, t64, t99, t124, t133, t144
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t4, t6, row, corner_3, t7
-        integer(int32), dimension(lanes) :: t2, on, on_2, on_3, active, on_7, on_8
-        integer(int32), dimension(lanes) :: on_9, on_10
+        integer(int32), dimension(lanes) :: t2, on, on_2, active, on_6, on_7, on_8, on_9
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(dp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3
         integer, parameter :: row1 = ((18 + lanes - 1)/lanes)*lanes
@@ -3265,19 +3330,15 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                good(lane) = pick(-1, good(lane), on(lane))
                 start_1(lane) = s%z(lane, 1)
-                on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
-            if (any_lane(on_2)) then
-                call double_step_flux_settle_radius_1(on_2, f, s%pth, start_1, &
-                    s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
-            end if
+            call double_step_flux_settle_radius_1(on, f, s, s%pth, start_1, s%z(:, 2), &
+                s%z(:, 3), s%z(:, 4), before, good)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_3(lane) = iand(on(lane), good(lane))
+                on_2(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_3)) then
+            if (any_lane(on_2)) then
                 t1 = f%num_points(1) - 2
                 t4 = f%num_points(2) - 2
                 t6 = f%num_points(3) - 2
@@ -3297,14 +3358,14 @@ contains
                 t144 = f%inv_h_step(3) * f%inv_h_step(3)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    good(lane) = pick(0, good(lane), on_3(lane))
-                    r(lane) = pick(start_1(lane), r(lane), on_3(lane))
-                    d_1(lane) = pick(0.0_dp, d_1(lane), on_3(lane))
-                    d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
-                    d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
+                    good(lane) = pick(0, good(lane), on_2(lane))
+                    r(lane) = pick(start_1(lane), r(lane), on_2(lane))
+                    d_1(lane) = pick(0.0_dp, d_1(lane), on_2(lane))
+                    d_2(lane) = pick(0.0_dp, d_2(lane), on_2(lane))
+                    d_3(lane) = pick(0.0_dp, d_3(lane), on_2(lane))
                     last(lane) = 1.0_dp
                     t151(lane) = real(s%scale(lane), dp)
-                    active(lane) = on_3(lane)
+                    active(lane) = on_2(lane)
                 end do
                 do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
@@ -3672,7 +3733,7 @@ contains
                             real(dp) :: p_1f, q_1f, fv_2b, fv_3b, rb, norm
                             integer(int32) :: cell_2, t8, at
                             integer(int32) :: swap_2_1, swap_3_1, swap_4_1, swap_3_2
-                            integer(int32) :: swap_4_2, swap_4_3, on_4, on_5, on_6
+                            integer(int32) :: swap_4_2, swap_4_3, on_3, on_4, on_5
 
                             z_1(lane) = pick(r(lane), z_1(lane), active(lane))
                             z_4(lane) = pick(s%z(lane, 4) + 0.5_dp * d_3(lane), &
@@ -4049,15 +4110,15 @@ contains
                                 fv_1(lane), active(lane))
                             grad_4(lane) = pick(t21 * t16, grad_4(lane), active(lane))
                             rb = r(lane) - fv_1(lane)
-                            on_4 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
+                            on_3 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
                                 f%rmax)))
-                            active(lane) = iand(active(lane), not(on_4))
+                            active(lane) = iand(active(lane), not(on_3))
                             rate = 1.0_dp
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t151(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
-                            rate = pick(norm / last(lane), rate, on_5)
+                            on_4 = iand(active(lane), merge(-1, 0, kit_2 > 1))
+                            rate = pick(norm / last(lane), rate, on_4)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
                             d_1(lane) = pick(d_1(lane) - fv_2(lane), d_1(lane), &
@@ -4066,12 +4127,12 @@ contains
                                 active(lane))
                             d_3(lane) = pick(d_3(lane) - fv_4(lane), d_3(lane), &
                                 active(lane))
-                            on_6 = iand(active(lane), ior(merge(-1, 0, norm < &
+                            on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
                                 1.0e-14_dp), iand(merge(-1, 0, rate < 1.0_dp), &
                                 merge(-1, 0, norm * rate < 1.0e-12_dp * &
                                 (1.0_dp - rate)))))
-                            good(lane) = pick(-1, good(lane), on_6)
-                            active(lane) = iand(active(lane), not(on_6))
+                            good(lane) = pick(-1, good(lane), on_5)
+                            active(lane) = iand(active(lane), not(on_5))
                             last(lane) = norm
                         end block
                     end do
@@ -4079,53 +4140,59 @@ contains
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_7(lane) = iand(on(lane), good(lane))
+                on_6(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_7)) then
+            if (any_lane(on_6)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         integer(int32) :: goodb
 
                         z_1(lane) = pick(2.0_dp * r(lane) - start_1(lane), z_1(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         goodb = merge(-1, 0, abs(z_1(lane)) < f%rmax)
-                        good(lane) = pick(goodb, good(lane), on_7(lane))
+                        good(lane) = pick(goodb, good(lane), on_6(lane))
                         pth(lane) = pick(s%pth(lane) + 2.0_dp * &
                             (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_dp * &
                             (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
-                            fv_4(lane) * grad_4(lane))), pth(lane), on_7(lane))
+                            fv_4(lane) * grad_4(lane))), pth(lane), on_6(lane))
                         z_2(lane) = pick(s%z(lane, 2) + d_1(lane), z_2(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_3(lane) = pick(s%z(lane, 3) + d_2(lane), z_3(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_4(lane) = pick(s%z(lane, 4) + d_3(lane), z_4(lane), &
-                            on_7(lane))
-                        on_8(lane) = iand(on_7(lane), goodb)
+                            on_6(lane))
+                        on_7(lane) = iand(on_6(lane), goodb)
                     end block
                 end do
-                if (any_lane(on_8)) then
-                    call double_step_flux_settle_radius_1(on_8, f, pth, z_1, z_2, z_3, &
-                        z_4, good)
+                if (any_lane(on_7)) then
+                    call double_step_flux_settle_radius_1(on_7, f, s, pth, z_1, z_2, &
+                        z_3, z_4, after, good)
+                    !$omp simd simdlen(lanes)
+                    do lane = 1, lanes
+                        good(lane) = pick(iand(good(lane), &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            before(lane))), good(lane), on_7(lane))
+                    end do
                 end if
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_9(lane) = iand(on(lane), good(lane))
+                on_8(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_9)) then
+            if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_10(lane) = iand(on_9(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
                 end do
-                if (any_lane(on_10)) then
+                if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
-                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_10(lane))
+                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_9(lane))
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
-                            on_10(lane))
+                            on_9(lane))
                     end do
-                    call double_step_flux_look_up_1(on_10, f, pth, z_1, z_2, z_3, z_4, &
+                    call double_step_flux_look_up_1(on_9, f, pth, z_1, z_2, z_3, z_4, &
                         p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, &
                         p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, &
                         p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r, p_rho, &
@@ -4140,19 +4207,19 @@ contains
                                 p_da_1_1(lane)))
                             pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_2(lane) * &
                                 t152 * (p_pph(lane) * (1.0_dp / &
-                                (p_y_3(lane) * t152)))), pth(lane), on_10(lane))
+                                (p_y_3(lane) * t152)))), pth(lane), on_9(lane))
                         end block
                     end do
                 end if
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_9(lane))
-                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_9(lane))
-                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_9(lane))
-                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_9(lane))
-                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_9(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_9(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_9(lane))
+                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_8(lane))
+                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_8(lane))
+                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
+                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
+                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
+                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
+                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
                 end do
             end if
         end if
@@ -6254,15 +6321,17 @@ contains
         end if
     end subroutine double_step_meiss_look_up_1_lanes
 
-    subroutine double_step_meiss_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
-        found_)
+    subroutine double_step_meiss_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
+        z__4, speed2_, found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
+        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
         real(dp), intent(in) :: z__3(lanes)
         real(dp), intent(in) :: z__4(lanes)
+        real(dp), intent(inout) :: speed2_(lanes)
         integer(int32), intent(inout) :: found_(lanes)
         real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7
         real(dp), dimension(lanes) :: p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2
@@ -6329,6 +6398,23 @@ contains
                     end block
                 end do
             end do
+            !$omp simd simdlen(lanes)
+            do lane = 1, lanes
+                block
+                    real(dp) :: tinv_hph_2, t3, t4, t5, vpar
+
+                    ! midpoint_canonical_settled
+                    tinv_hph_2 = 1.0_dp / p_y_4(lane)
+                    t3 = p_pph(lane) * tinv_hph_2
+                    t4 = tinv_hph_2 * (p_dy_1_2(lane) + p_dy_1_4(lane) * t3)
+                    t5 = 1.0_dp / (p_dy_1_1(lane) - p_y_3(lane) * t4 + p_dy_1_3(lane) &
+                        * t3) * (p_gap(lane) + p_y_3(lane) * t3)
+                    vpar = t3 + t4 * t5
+                    speed2_(lane) = pick(pick(s%mu(lane) * &
+                        (p_y_5(lane) - p_dy_1_5(lane) * t5) + 0.5_dp * (vpar * vpar), &
+                        0.0_dp, found_(lane)), speed2_(lane), on_2(lane))
+                end block
+            end do
         end if
     end subroutine double_step_meiss_settle_radius_1
 
@@ -6368,22 +6454,22 @@ contains
         real(dp), dimension(lanes) :: p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2
         real(dp), dimension(lanes) :: p_dgap_3, p_pph, p_r, p_sigma, p_label, d_1, d_2
         real(dp), dimension(lanes) :: d_3, fv_1, fv_2, fv_3, fv_4, dpth, grad_1, grad_2
-        real(dp), dimension(lanes) :: grad_3, grad_4, last, sums_1_1, sums_2_1
-        real(dp), dimension(lanes) :: sums_3_1, sums_4_1, sums_1_2, sums_2_2, sums_3_2
-        real(dp), dimension(lanes) :: sums_4_2, sums_5_2, sums_1_3, sums_2_3, sums_3_3
-        real(dp), dimension(lanes) :: sums_4_3, sums_5_3, sums_1_4, sums_2_4, sums_3_4
-        real(dp), dimension(lanes) :: sums_4_4, sums_5_4, sums_1_5, sums_2_5, sums_3_5
-        real(dp), dimension(lanes) :: sums_4_5, sums_5_5, sums_1_6, sums_2_6, sums_3_6
-        real(dp), dimension(lanes) :: sums_4_6, sums_5_6, sums_1_7, sums_2_7, sums_3_7
-        real(dp), dimension(lanes) :: sums_4_7, sums_5_7, sums_1_8, sums_2_8, sums_3_8
-        real(dp), dimension(lanes) :: sums_4_8, sums_5_8, sums_1_9, sums_2_9, sums_3_9
-        real(dp), dimension(lanes) :: sums_4_9, sums_5_9, sums_1_10, sums_2_10
-        real(dp), dimension(lanes) :: sums_3_10, sums_4_10, sums_5_10, tb, td, tf, t65
+        real(dp), dimension(lanes) :: grad_3, grad_4, last, before, after, sums_1_1
+        real(dp), dimension(lanes) :: sums_2_1, sums_3_1, sums_4_1, sums_1_2, sums_2_2
+        real(dp), dimension(lanes) :: sums_3_2, sums_4_2, sums_5_2, sums_1_3, sums_2_3
+        real(dp), dimension(lanes) :: sums_3_3, sums_4_3, sums_5_3, sums_1_4, sums_2_4
+        real(dp), dimension(lanes) :: sums_3_4, sums_4_4, sums_5_4, sums_1_5, sums_2_5
+        real(dp), dimension(lanes) :: sums_3_5, sums_4_5, sums_5_5, sums_1_6, sums_2_6
+        real(dp), dimension(lanes) :: sums_3_6, sums_4_6, sums_5_6, sums_1_7, sums_2_7
+        real(dp), dimension(lanes) :: sums_3_7, sums_4_7, sums_5_7, sums_1_8, sums_2_8
+        real(dp), dimension(lanes) :: sums_3_8, sums_4_8, sums_5_8, sums_1_9, sums_2_9
+        real(dp), dimension(lanes) :: sums_3_9, sums_4_9, sums_5_9, sums_1_10
+        real(dp), dimension(lanes) :: sums_2_10, sums_3_10, sums_4_10, sums_5_10, tb
+        real(dp), dimension(lanes) :: td, tf, t65
         real(dp) :: t6, t8, t15, t17, t36, t50, t53, t62
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t3, t5, row, corner_3
-        integer(int32), dimension(lanes) :: on, on_2, on_3, active, on_7, on_8, on_9
-        integer(int32), dimension(lanes) :: on_10
+        integer(int32), dimension(lanes) :: on, on_2, active, on_6, on_7, on_8, on_9
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(dp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3, weight
         integer, parameter :: row1 = ((30 + lanes - 1)/lanes)*lanes
@@ -6400,19 +6486,15 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                good(lane) = pick(-1, good(lane), on(lane))
                 start_1(lane) = s%z(lane, 1)
-                on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
-            if (any_lane(on_2)) then
-                call double_step_meiss_settle_radius_1(on_2, f, s%pth, start_1, &
-                    s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
-            end if
+            call double_step_meiss_settle_radius_1(on, f, s, s%pth, start_1, &
+                s%z(:, 2), s%z(:, 3), s%z(:, 4), before, good)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_3(lane) = iand(on(lane), good(lane))
+                on_2(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_3)) then
+            if (any_lane(on_2)) then
                 t1 = f%num_points(1) - 2
                 t3 = f%num_points(2) - 2
                 t5 = f%num_points(3) - 2
@@ -6428,14 +6510,14 @@ contains
                 t62 = f%inv_h_step(3) * f%inv_h_step(3)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    good(lane) = pick(0, good(lane), on_3(lane))
-                    r(lane) = pick(start_1(lane), r(lane), on_3(lane))
-                    d_1(lane) = pick(0.0_dp, d_1(lane), on_3(lane))
-                    d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
-                    d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
+                    good(lane) = pick(0, good(lane), on_2(lane))
+                    r(lane) = pick(start_1(lane), r(lane), on_2(lane))
+                    d_1(lane) = pick(0.0_dp, d_1(lane), on_2(lane))
+                    d_2(lane) = pick(0.0_dp, d_2(lane), on_2(lane))
+                    d_3(lane) = pick(0.0_dp, d_3(lane), on_2(lane))
                     last(lane) = 1.0_dp
                     t65(lane) = real(s%scale(lane), dp)
-                    active(lane) = on_3(lane)
+                    active(lane) = on_2(lane)
                 end do
                 do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
@@ -6905,7 +6987,7 @@ contains
                             real(dp) :: p_1e, p_1f, q_1f, fv_2b, fv_3b, rb, norm
                             integer(int32) :: t7, at, atb
                             integer(int32) :: swap_2_1, swap_3_1, swap_4_1, swap_3_2
-                            integer(int32) :: swap_4_2, swap_4_3, on_4, on_5, on_6
+                            integer(int32) :: swap_4_2, swap_4_3, on_3, on_4, on_5
 
                             z_1(lane) = pick(r(lane), z_1(lane), active(lane))
                             z_4(lane) = pick(s%z(lane, 4) + 0.5_dp * d_3(lane), &
@@ -7193,15 +7275,15 @@ contains
                             grad_4(lane) = pick(p_y_3b * tinv_hph, grad_4(lane), &
                                 active(lane))
                             rb = r(lane) - fv_1(lane)
-                            on_4 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
+                            on_3 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
                                 f%rmax)))
-                            active(lane) = iand(active(lane), not(on_4))
+                            active(lane) = iand(active(lane), not(on_3))
                             rate = 1.0_dp
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t65(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
-                            rate = pick(norm / last(lane), rate, on_5)
+                            on_4 = iand(active(lane), merge(-1, 0, kit_2 > 1))
+                            rate = pick(norm / last(lane), rate, on_4)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
                             d_1(lane) = pick(d_1(lane) - fv_2(lane), d_1(lane), &
@@ -7210,12 +7292,12 @@ contains
                                 active(lane))
                             d_3(lane) = pick(d_3(lane) - fv_4(lane), d_3(lane), &
                                 active(lane))
-                            on_6 = iand(active(lane), ior(merge(-1, 0, norm < &
+                            on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
                                 1.0e-14_dp), iand(merge(-1, 0, rate < 1.0_dp), &
                                 merge(-1, 0, norm * rate < 1.0e-12_dp * &
                                 (1.0_dp - rate)))))
-                            good(lane) = pick(-1, good(lane), on_6)
-                            active(lane) = iand(active(lane), not(on_6))
+                            good(lane) = pick(-1, good(lane), on_5)
+                            active(lane) = iand(active(lane), not(on_5))
                             last(lane) = norm
                         end block
                     end do
@@ -7223,58 +7305,64 @@ contains
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_7(lane) = iand(on(lane), good(lane))
+                on_6(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_7)) then
+            if (any_lane(on_6)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         integer(int32) :: goodb
 
                         z_1(lane) = pick(2.0_dp * r(lane) - start_1(lane), z_1(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         goodb = merge(-1, 0, abs(z_1(lane)) < f%rmax)
-                        good(lane) = pick(goodb, good(lane), on_7(lane))
+                        good(lane) = pick(goodb, good(lane), on_6(lane))
                         pth(lane) = pick(s%pth(lane) + 2.0_dp * &
                             (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_dp * &
                             (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
-                            fv_4(lane) * grad_4(lane))), pth(lane), on_7(lane))
+                            fv_4(lane) * grad_4(lane))), pth(lane), on_6(lane))
                         z_2(lane) = pick(s%z(lane, 2) + d_1(lane), z_2(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_3(lane) = pick(s%z(lane, 3) + d_2(lane), z_3(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_4(lane) = pick(s%z(lane, 4) + d_3(lane), z_4(lane), &
-                            on_7(lane))
-                        on_8(lane) = iand(on_7(lane), goodb)
+                            on_6(lane))
+                        on_7(lane) = iand(on_6(lane), goodb)
                     end block
                 end do
-                if (any_lane(on_8)) then
-                    call double_step_meiss_settle_radius_1(on_8, f, pth, z_1, z_2, &
-                        z_3, z_4, good)
+                if (any_lane(on_7)) then
+                    call double_step_meiss_settle_radius_1(on_7, f, s, pth, z_1, z_2, &
+                        z_3, z_4, after, good)
+                    !$omp simd simdlen(lanes)
+                    do lane = 1, lanes
+                        good(lane) = pick(iand(good(lane), &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            before(lane))), good(lane), on_7(lane))
+                    end do
                 end if
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_9(lane) = iand(on(lane), good(lane))
+                on_8(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_9)) then
+            if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_10(lane) = iand(on_9(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
                 end do
-                if (any_lane(on_10)) then
+                if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
-                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_10(lane))
+                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_9(lane))
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
-                            on_10(lane))
+                            on_9(lane))
                     end do
-                    call double_step_meiss_look_up_1(on_10, f, pth, z_1, z_2, z_3, &
-                        z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
-                        p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
-                        p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
-                        p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
-                        p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
+                    call double_step_meiss_look_up_1(on_9, f, pth, z_1, z_2, z_3, z_4, &
+                        p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, &
+                        p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, &
+                        p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, &
+                        p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, &
+                        p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
                         p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, &
                         p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, &
                         p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, &
@@ -7286,18 +7374,18 @@ contains
                     do lane = 1, lanes
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
                             (p_pph(lane) * (1.0_dp / p_y_4(lane)))), pth(lane), &
-                            on_10(lane))
+                            on_9(lane))
                     end do
                 end if
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_9(lane))
-                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_9(lane))
-                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_9(lane))
-                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_9(lane))
-                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_9(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_9(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_9(lane))
+                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_8(lane))
+                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_8(lane))
+                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
+                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
+                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
+                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
+                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
                 end do
             end if
         end if
@@ -9483,15 +9571,17 @@ contains
         end if
     end subroutine double_step_albert_look_up_1_lanes
 
-    subroutine double_step_albert_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
-        found_)
+    subroutine double_step_albert_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
+        z__4, speed2_, found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
+        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
         real(dp), intent(in) :: z__3(lanes)
         real(dp), intent(in) :: z__4(lanes)
+        real(dp), intent(inout) :: speed2_(lanes)
         integer(int32), intent(inout) :: found_(lanes)
         real(dp), dimension(lanes) :: p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7
         real(dp), dimension(lanes) :: p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2
@@ -9560,6 +9650,23 @@ contains
                     end block
                 end do
             end do
+            !$omp simd simdlen(lanes)
+            do lane = 1, lanes
+                block
+                    real(dp) :: tinv_hph_2, t3, t4, t5, vpar
+
+                    ! midpoint_canonical_settled
+                    tinv_hph_2 = 1.0_dp / p_y_4(lane)
+                    t3 = p_pph(lane) * tinv_hph_2
+                    t4 = tinv_hph_2 * (p_dy_1_2(lane) + p_dy_1_4(lane) * t3)
+                    t5 = 1.0_dp / (p_dy_1_1(lane) - p_y_3(lane) * t4 + p_dy_1_3(lane) &
+                        * t3) * (p_gap(lane) + p_y_3(lane) * t3)
+                    vpar = t3 + t4 * t5
+                    speed2_(lane) = pick(pick(s%mu(lane) * &
+                        (p_y_5(lane) - p_dy_1_5(lane) * t5) + 0.5_dp * (vpar * vpar), &
+                        0.0_dp, found_(lane)), speed2_(lane), on_2(lane))
+                end block
+            end do
         end if
     end subroutine double_step_albert_settle_radius_1
 
@@ -9600,20 +9707,19 @@ contains
         real(dp), dimension(lanes) :: p_dgap_3, p_pph, p_r, p_sigma, p_label
         real(dp), dimension(lanes) :: p_dlabel_1, p_dlabel_2, p_dlabel_3, d_1, d_2, d_3
         real(dp), dimension(lanes) :: fv_1, fv_2, fv_3, fv_4, dpth, grad_1, grad_2
-        real(dp), dimension(lanes) :: grad_3, grad_4, last, sums_1_1, sums_2_1
-        real(dp), dimension(lanes) :: sums_3_1, sums_1_2, sums_2_2, sums_3_2, sums_4_2
-        real(dp), dimension(lanes) :: sums_1_3, sums_2_3, sums_3_3, sums_4_3, sums_1_4
-        real(dp), dimension(lanes) :: sums_2_4, sums_3_4, sums_4_4, sums_1_5, sums_2_5
-        real(dp), dimension(lanes) :: sums_3_5, sums_4_5, sums_1_6, sums_2_6, sums_3_6
-        real(dp), dimension(lanes) :: sums_4_6, sums_1_7, sums_2_7, sums_3_7, sums_4_7
-        real(dp), dimension(lanes) :: sums_1_8, sums_2_8, sums_3_8, sums_4_8, sums_1_9
-        real(dp), dimension(lanes) :: sums_2_9, sums_3_9, sums_4_9, sums_1_10
+        real(dp), dimension(lanes) :: grad_3, grad_4, last, before, after, sums_1_1
+        real(dp), dimension(lanes) :: sums_2_1, sums_3_1, sums_1_2, sums_2_2, sums_3_2
+        real(dp), dimension(lanes) :: sums_4_2, sums_1_3, sums_2_3, sums_3_3, sums_4_3
+        real(dp), dimension(lanes) :: sums_1_4, sums_2_4, sums_3_4, sums_4_4, sums_1_5
+        real(dp), dimension(lanes) :: sums_2_5, sums_3_5, sums_4_5, sums_1_6, sums_2_6
+        real(dp), dimension(lanes) :: sums_3_6, sums_4_6, sums_1_7, sums_2_7, sums_3_7
+        real(dp), dimension(lanes) :: sums_4_7, sums_1_8, sums_2_8, sums_3_8, sums_4_8
+        real(dp), dimension(lanes) :: sums_1_9, sums_2_9, sums_3_9, sums_4_9, sums_1_10
         real(dp), dimension(lanes) :: sums_2_10, sums_3_10, sums_4_10, tb, td, tf, t64
         real(dp) :: t6, t7, t14, t16, t35, t49, t52, t61
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t3, t5, row, corner_3
-        integer(int32), dimension(lanes) :: on, on_2, on_3, active, on_7, on_8, on_9
-        integer(int32), dimension(lanes) :: on_10
+        integer(int32), dimension(lanes) :: on, on_2, active, on_6, on_7, on_8, on_9
         real(dp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_3_1_3, w_1_1_2_3
         real(dp), dimension(lanes, 6) :: w_1_2_2_3, w_1_3_2_3, w_1_1_3_3, w_1_2_3_3
         real(dp), dimension(lanes, 6) :: w_1_3_3_3, weight
@@ -9631,19 +9737,15 @@ contains
         if (any_lane(on)) then
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                good(lane) = pick(-1, good(lane), on(lane))
                 start_1(lane) = s%z(lane, 1)
-                on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
-            if (any_lane(on_2)) then
-                call double_step_albert_settle_radius_1(on_2, f, s%pth, start_1, &
-                    s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
-            end if
+            call double_step_albert_settle_radius_1(on, f, s, s%pth, start_1, &
+                s%z(:, 2), s%z(:, 3), s%z(:, 4), before, good)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_3(lane) = iand(on(lane), good(lane))
+                on_2(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_3)) then
+            if (any_lane(on_2)) then
                 t1 = f%num_points(1) - 2
                 t3 = f%num_points(2) - 2
                 t5 = f%num_points(3) - 2
@@ -9659,14 +9761,14 @@ contains
                 t61 = f%inv_h_step(3) * f%inv_h_step(3)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    good(lane) = pick(0, good(lane), on_3(lane))
-                    r(lane) = pick(start_1(lane), r(lane), on_3(lane))
-                    d_1(lane) = pick(0.0_dp, d_1(lane), on_3(lane))
-                    d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
-                    d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
+                    good(lane) = pick(0, good(lane), on_2(lane))
+                    r(lane) = pick(start_1(lane), r(lane), on_2(lane))
+                    d_1(lane) = pick(0.0_dp, d_1(lane), on_2(lane))
+                    d_2(lane) = pick(0.0_dp, d_2(lane), on_2(lane))
+                    d_3(lane) = pick(0.0_dp, d_3(lane), on_2(lane))
                     last(lane) = 1.0_dp
                     t64(lane) = real(s%scale(lane), dp)
-                    active(lane) = on_3(lane)
+                    active(lane) = on_2(lane)
                 end do
                 do kit_2 = 1, 16
                     if (.not. any_lane(active)) exit
@@ -10069,7 +10171,7 @@ contains
                             real(dp) :: p_1e, p_1f, q_1f, fv_2b, fv_3b, rb, norm
                             integer(int32) :: at
                             integer(int32) :: swap_2_1, swap_3_1, swap_4_1, swap_3_2
-                            integer(int32) :: swap_4_2, swap_4_3, on_4, on_5, on_6
+                            integer(int32) :: swap_4_2, swap_4_3, on_3, on_4, on_5
 
                             z_1(lane) = pick(r(lane), z_1(lane), active(lane))
                             z_4(lane) = pick(s%z(lane, 4) + 0.5_dp * d_3(lane), &
@@ -10326,15 +10428,15 @@ contains
                             grad_4(lane) = pick(v_2 * tinv_hph, grad_4(lane), &
                                 active(lane))
                             rb = r(lane) - fv_1(lane)
-                            on_4 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
+                            on_3 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
                                 f%rmax)))
-                            active(lane) = iand(active(lane), not(on_4))
+                            active(lane) = iand(active(lane), not(on_3))
                             rate = 1.0_dp
                             norm = max(abs(fv_1(lane)), 0.1591549430918955_dp * &
                                 abs(fv_2(lane)), 0.1591549430918955_dp * &
                                 abs(fv_3(lane)), abs(fv_4(lane)) * t64(lane))
-                            on_5 = iand(active(lane), merge(-1, 0, kit_2 > 1))
-                            rate = pick(norm / last(lane), rate, on_5)
+                            on_4 = iand(active(lane), merge(-1, 0, kit_2 > 1))
+                            rate = pick(norm / last(lane), rate, on_4)
                             ! double_step
                             r(lane) = pick(rb, r(lane), active(lane))
                             d_1(lane) = pick(d_1(lane) - fv_2(lane), d_1(lane), &
@@ -10343,12 +10445,12 @@ contains
                                 active(lane))
                             d_3(lane) = pick(d_3(lane) - fv_4(lane), d_3(lane), &
                                 active(lane))
-                            on_6 = iand(active(lane), ior(merge(-1, 0, norm < &
+                            on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
                                 1.0e-14_dp), iand(merge(-1, 0, rate < 1.0_dp), &
                                 merge(-1, 0, norm * rate < 1.0e-12_dp * &
                                 (1.0_dp - rate)))))
-                            good(lane) = pick(-1, good(lane), on_6)
-                            active(lane) = iand(active(lane), not(on_6))
+                            good(lane) = pick(-1, good(lane), on_5)
+                            active(lane) = iand(active(lane), not(on_5))
                             last(lane) = norm
                         end block
                     end do
@@ -10356,53 +10458,59 @@ contains
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_7(lane) = iand(on(lane), good(lane))
+                on_6(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_7)) then
+            if (any_lane(on_6)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         integer(int32) :: goodb
 
                         z_1(lane) = pick(2.0_dp * r(lane) - start_1(lane), z_1(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         goodb = merge(-1, 0, abs(z_1(lane)) < f%rmax)
-                        good(lane) = pick(goodb, good(lane), on_7(lane))
+                        good(lane) = pick(goodb, good(lane), on_6(lane))
                         pth(lane) = pick(s%pth(lane) + 2.0_dp * &
                             (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_dp * &
                             (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
-                            fv_4(lane) * grad_4(lane))), pth(lane), on_7(lane))
+                            fv_4(lane) * grad_4(lane))), pth(lane), on_6(lane))
                         z_2(lane) = pick(s%z(lane, 2) + d_1(lane), z_2(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_3(lane) = pick(s%z(lane, 3) + d_2(lane), z_3(lane), &
-                            on_7(lane))
+                            on_6(lane))
                         z_4(lane) = pick(s%z(lane, 4) + d_3(lane), z_4(lane), &
-                            on_7(lane))
-                        on_8(lane) = iand(on_7(lane), goodb)
+                            on_6(lane))
+                        on_7(lane) = iand(on_6(lane), goodb)
                     end block
                 end do
-                if (any_lane(on_8)) then
-                    call double_step_albert_settle_radius_1(on_8, f, pth, z_1, z_2, &
-                        z_3, z_4, good)
+                if (any_lane(on_7)) then
+                    call double_step_albert_settle_radius_1(on_7, f, s, pth, z_1, z_2, &
+                        z_3, z_4, after, good)
+                    !$omp simd simdlen(lanes)
+                    do lane = 1, lanes
+                        good(lane) = pick(iand(good(lane), &
+                            merge(-1, 0, abs(after(lane) - before(lane)) < 0.01_dp * &
+                            before(lane))), good(lane), on_7(lane))
+                    end do
                 end if
             end if
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
-                on_9(lane) = iand(on(lane), good(lane))
+                on_8(lane) = iand(on(lane), good(lane))
             end do
-            if (any_lane(on_9)) then
+            if (any_lane(on_8)) then
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    on_10(lane) = iand(on_9(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
+                    on_9(lane) = iand(on_8(lane), merge(-1, 0, z_1(lane) < 0.0_dp))
                 end do
-                if (any_lane(on_10)) then
+                if (any_lane(on_9)) then
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
-                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_10(lane))
+                        z_1(lane) = pick(-z_1(lane), z_1(lane), on_9(lane))
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
-                            on_10(lane))
+                            on_9(lane))
                     end do
-                    call double_step_albert_look_up_1(on_10, f, pth, z_1, z_2, z_3, &
+                    call double_step_albert_look_up_1(on_9, f, pth, z_1, z_2, z_3, &
                         z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
                         p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
                         p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
@@ -10420,18 +10528,18 @@ contains
                     do lane = 1, lanes
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
                             (p_pph(lane) * (1.0_dp / p_y_4(lane)))), pth(lane), &
-                            on_10(lane))
+                            on_9(lane))
                     end do
                 end if
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
-                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_9(lane))
-                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_9(lane))
-                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_9(lane))
-                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_9(lane))
-                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_9(lane))
-                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_9(lane))
-                    s%history(lane) = pick(0, s%history(lane), on_9(lane))
+                    s%z(lane, 1) = pick(z_1(lane), s%z(lane, 1), on_8(lane))
+                    s%z(lane, 2) = pick(z_2(lane), s%z(lane, 2), on_8(lane))
+                    s%z(lane, 3) = pick(z_3(lane), s%z(lane, 3), on_8(lane))
+                    s%z(lane, 4) = pick(z_4(lane), s%z(lane, 4), on_8(lane))
+                    s%pth(lane) = pick(pth(lane), s%pth(lane), on_8(lane))
+                    s%r_mid(lane) = pick(z_1(lane), s%r_mid(lane), on_8(lane))
+                    s%history(lane) = pick(0, s%history(lane), on_8(lane))
                 end do
             end if
         end if
