@@ -262,10 +262,10 @@ contains
             G_batch_spline_ready = .false.
         end if
 
-      order = [ns_s_c, ns_tp_c, ns_tp_c]
-      if (minval(order) < 3 .or. maxval(order) > 5) then
-         error stop "build_canflux_G_batch_spline: spline order must be 3..5"
-      end if
+        order = [ns_s_c, ns_tp_c, ns_tp_c]
+        if (minval(order) < 3 .or. maxval(order) > 5) then
+            error stop "build_canflux_G_batch_spline: spline order must be 3..5"
+        end if
 
         x_min = [0.0_dp, 0.0_dp, 0.0_dp]
         x_max(1) = hs_c*real(ns_c - 1, dp)
@@ -299,10 +299,10 @@ contains
             sqg_B_batch_spline_ready = .false.
         end if
 
-      order = [ns_s_c, ns_tp_c, ns_tp_c]
-      if (minval(order) < 3 .or. maxval(order) > 5) then
-         error stop "build_canflux_sqg_Bt_Bp_batch_spline: spline order must be 3..5"
-      end if
+        order = [ns_s_c, ns_tp_c, ns_tp_c]
+        if (minval(order) < 3 .or. maxval(order) > 5) then
+            error stop "build_canflux_sqg_Bt_Bp_batch_spline: spline order must be 3..5"
+        end if
 
         x_min = [0.0_dp, 0.0_dp, 0.0_dp]
         x_max(1) = hs_c*real(ns_c - 1, dp)
@@ -381,7 +381,7 @@ contains
 
     !> Root theta of theta + lambda(s, theta, varphi) = vartheta. The left side increases with
     !> theta, but where lambda is steep the plain Newton iteration can cycle. Halving a step
-    !> that does not reduce the residual makes it converge.
+    !> until it reduces the residual by at least half its length makes it converge.
     function vmec_theta(s, vartheta, varphi) result(theta)
         use vmec_field_eval, only: vmec_lambda_interpolate
 
@@ -390,7 +390,7 @@ contains
 
         real(dp), parameter :: EPSERR = 1.0e-14_dp
         integer :: iter
-        real(dp) :: alam, dl_dt, residual, step, trial, before
+        real(dp) :: alam, dl_dt, residual, step, trial, before, part
 
         theta = vartheta
         call vmec_lambda_interpolate(s, theta, varphi, alam, dl_dt)
@@ -398,12 +398,15 @@ contains
         do iter = 1, 100
             step = residual/(1.0_dp + dl_dt)
             before = residual
+            part = 1.0_dp
             do
                 trial = theta + step
                 call vmec_lambda_interpolate(s, trial, varphi, alam, dl_dt)
                 residual = vartheta - trial - alam
-                if (abs(residual) <= abs(before) .or. abs(step) < EPSERR) exit
+                if (abs(residual) <= (1.0_dp - 0.5_dp*part)*abs(before) .or. &
+                    abs(step) < EPSERR) exit
                 step = 0.5_dp*step
+                part = 0.5_dp*part
             end do
             theta = trial
             if (abs(step) < EPSERR) exit

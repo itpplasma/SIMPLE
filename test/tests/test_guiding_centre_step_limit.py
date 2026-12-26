@@ -10,10 +10,10 @@ gives the smallest npoiper2 of the midpoint rule. RK4 loses the fraction omega T
 of an oscillation over the trace time T, so its smallest npoiper2 grows with T**(1/5).
 The error of RK45 grows linearly in T: relerr omega T <= 0.01.
 
-npoiper2 = 0 takes the fewest steps at which the midpoint rule changes omega by at most step_error,
-by default 1/(4 sqrt(n)) for n markers.
-A midpoint step maps an unstable extremum z' = +-omega z to z (1 +- x/2)/(1 -+ x/2) with x = h omega,
-so the relative change is ln((1 + x/2)/(1 - x/2))/x - 1.
+npoiper2 = 0 takes the fewest steps at which the mean relative error of the bounce frequencies of the
+markers is at most step_error, by default 1/(4 sqrt(n)) for n markers. A midpoint step maps an
+unstable extremum z' = +-omega z to z (1 +- x/2)/(1 -+ x/2) with x = h omega, so the relative error
+is ln((1 + x/2)/(1 - x/2))/x - 1 <= x**2/9 for x <= 1.
 """
 
 import re
@@ -43,7 +43,16 @@ deterministic = .True.
 """
 
 
-def run(simple_x, chartmap, steps, integmode=3, time=1e-6, relerr=1e-13, extra=""):
+def run(
+    simple_x,
+    chartmap,
+    steps,
+    integmode=3,
+    time=1e-6,
+    relerr=1e-13,
+    extra="",
+    start=None,
+):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "chartmap.nc").symlink_to(chartmap)
@@ -52,6 +61,8 @@ def run(simple_x, chartmap, steps, integmode=3, time=1e-6, relerr=1e-13, extra="
                 steps=steps, integmode=integmode, time=time, relerr=relerr, extra=extra
             )
         )
+        if start is not None:
+            np.savetxt(work / "start.dat", start)
         return subprocess.run(
             [simple_x, "simple.in"],
             cwd=work,
@@ -67,8 +78,8 @@ def major_radius(chartmap):
         return np.hypot(d["x"][:], d["y"][:])[:, :, 0].mean()
 
 
-def expected_steps(chartmap):
-    """2 pi R0/0.4 max sqrt(|d2B/dl2|/(2B)) for 0.01 <= s <= 0.99."""
+def largest_rates(chartmap):
+    """Largest sqrt(|d2B/dl2|/(2B)) for 0.01 <= s <= 0.99 at each poloidal angle."""
     with Dataset(chartmap) as d:
         rho, s = np.array(d["rho"][:]), np.array(d["s"][:])
         bmod = np.array(d["Bmod"][:])[0]
@@ -85,11 +96,11 @@ def expected_steps(chartmap):
     d2 = iota * np.fft.ifft(m * np.fft.fft(b_l, axis=0), axis=0).real
     b_ll = bmod * d2 / (b_phi + iota * b_theta)
     # The largest rate grows towards the edge: interpolate it to the end of the range.
-    rate = np.sqrt(abs(b_ll) / (2 * bmod)).max(axis=0)
+    rate = np.sqrt(abs(b_ll) / (2 * bmod))
     ends = np.sqrt([0.01, 0.99])
     inside = (rho > ends[0]) & (rho < ends[1])
-    largest = max(rate[inside].max(), *np.interp(ends, rho, rate))
-    return 2 * np.pi * major_radius(chartmap) / 0.4 * largest
+    at_ends = [np.interp(ends, rho, line).max() for line in rate]
+    return np.maximum(rate[:, inside].max(axis=1), at_ends)
 
 
 def named_steps(result):
@@ -100,30 +111,50 @@ def named_steps(result):
     return int(named.group(1))
 
 
-def rate_error(steps, expected):
-    x = 0.4 * expected / steps
-    return np.log((1 + x / 2) / (1 - x / 2)) / x - 1
+def automatic(result):
+    named = re.search(r"Automatic step: npoiper2 = (\d+)", result.stdout)
+    assert result.returncode == 0 and named, result.stdout[-3000:]
+    return int(named.group(1))
 
 
-def check_automatic_steps(simple_x, chartmap, expected):
-    def chosen(extra="", **keys):
-        result = run(simple_x, chartmap, 0, extra=extra, **keys)
-        named = re.search(r"Automatic step: npoiper2 = (\d+)", result.stdout)
-        assert result.returncode == 0 and named, result.stdout[-3000:]
-        return int(named.group(1))
+def check_automatic_steps(simple_x, chartmap, rates):
+    pitch = 0.3
+    turn = 2 * np.pi * major_radius(chartmap)
 
-    # 3 % is the error of expected, 1 step the rounding, and the error is quadratic in the step.
-    for error in (1e-5, 1e-6):
+    def chosen(extra="", markers=len(rates), **keys):
+        # A marker with the pitch at each poloidal angle of the file.
+        theta = 2 * np.pi * np.arange(markers) / len(rates)
+        start = np.tile([0.25, 0.0, 0.0, 1.0, pitch], (markers, 1))
+        start[:, 1] = theta
+        extra += f"\nstartmode = 2\nntestpart = {markers}"
+        result = run(simple_x, chartmap, 0, extra=extra, start=start, **keys)
+        return automatic(result)
+
+    # The mean of x**2/9 with x = h omega sqrt(1 - pitch**2). 3 % is the error of the rates.
+    mean = (1 - pitch**2) * np.mean(rates**2)
+    for error in (1e-4, 1e-5):
+        expected = turn * np.sqrt(mean / (9 * error))
         steps = chosen(f"step_error = {error}")
-        assert abs(rate_error(steps, expected) / error - 1) < 0.08, (error, steps)
-    assert chosen("step_error = 1e-6", time=1e-5) == steps
-    # The default error is half the largest statistical error of n markers.
+        assert expected > 40 and abs(steps - expected) <= 1 + 0.03 * expected, (
+            error,
+            steps,
+            expected,
+        )
+        x = np.sqrt(1 - pitch**2) * rates * turn / steps
+        assert np.mean(np.log((1 + x / 2) / (1 - x / 2)) / x - 1) < error, steps
+    # A passing marker moves by at most 1/5 of a radian around the torus.
     assert chosen() == 32
-    markers = 1000000
-    needed = next(n for n in range(int(expected), 9999) if rate_error(n, expected) < 0.25 / 1000)
-    assert needed > 40, needed
-    steps = chosen(f"ntestpart = {markers}", time=1e-8)
-    assert abs(steps - needed) <= 1 + 0.03 * needed, (steps, needed)
+    # The default error is half the largest statistical error of n markers.
+    named = [
+        re.search(
+            r"Bounce frequencies .*npoiper2 >= (\d+)",
+            run(
+                simple_x, chartmap, 0, extra=f"ntestpart = 40000\nstep_error = {e}"
+            ).stdout,
+        ).group(1)
+        for e in (0, 0.25 / 200, 0.25 / 100)
+    ]
+    assert named[0] == named[1] != named[2], named
     # Orbit output and classification follow single steps.
     assert chosen("output_orbits_macrostep = .True.") == 256
     rejected = run(simple_x, chartmap, 0, extra="step_error = -1")
@@ -132,12 +163,13 @@ def check_automatic_steps(simple_x, chartmap, expected):
 
 def main():
     simple_x, chartmap = (str(Path(a).resolve()) for a in sys.argv[1:3])
-    expected = expected_steps(chartmap)
+    rates = largest_rates(chartmap)
+    expected = 2 * np.pi * major_radius(chartmap) / 0.4 * rates.max()
     coarse = run(simple_x, chartmap, 1)
     steps = named_steps(coarse)
     assert abs(steps - expected) <= 1 + 0.03 * expected, (steps, expected)
 
-    check_automatic_steps(simple_x, chartmap, expected)
+    check_automatic_steps(simple_x, chartmap, rates)
 
     fine = run(simple_x, chartmap, steps)
     assert fine.returncode == 0, fine.stdout[-3000:]
