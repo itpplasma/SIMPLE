@@ -456,32 +456,33 @@ contains
         type(derivative_set_t), intent(in) :: set
         type(chain_t) :: c
         type(kernel_t) :: k
-        type(expr_t) :: x(4), q(3)
+        type(expr_t) :: x(4), q(3), ro0
 
         call new_kernel()
         x = [sym('r_'), sym('th_'), sym('ph_'), sym('pphi')]
+        ro0 = stored('ro0', 'f%ro0')
         call c%init(x)
-        call gc_quantities(c, x(4), field_function('Aph', x(1:3)), &
-                         field_function('Ath', x(1:3)), field_function('hth', x(1:3)), &
+        call gc_quantities(c, x(4), field_function('Aph', x(1:3))/ro0, &
+                     field_function('Ath', x(1:3))/ro0, field_function('hth', x(1:3)), &
                         field_function('hph', x(1:3)), field_function('Bmod', x(1:3)), &
-         field_function('Phie', x(1:3)), stored('mu', 'f%mu'), stored('ro0', 'f%ro0'), &
+                           field_function('Phie', x(1:3)), stored('mu', 'f%mu'), &
                            q(1), q(2), q(3))
         call k%jet(q, [field_can('f', 'vpar'), field_can('f', 'H'), &
                        field_can('f', 'pth')], set, chain=c)
         call emit_with_locals(unit, name, k, c)
     end subroutine emit_field_derivatives
 
-    !> v_par = (p_phi - A_phi/ro0)/h_phi as a named intermediate of chain c,
-    !> H = v_par^2/2 + mu B + Phi_e and p_theta = h_theta v_par + A_theta/ro0.
-    subroutine gc_quantities(c, pph, aph, ath, hth, hph, bmod, phie, mu, ro0, &
+    !> v_par = (p_phi - A_phi)/h_phi as a named intermediate of chain c,
+    !> H = v_par^2/2 + mu B + Phi_e and p_theta = h_theta v_par + A_theta for A over ro0.
+    subroutine gc_quantities(c, pph, aph, ath, hth, hph, bmod, phie, mu, &
                              vpar, h, pth)
         type(chain_t), intent(inout) :: c
-        type(expr_t), intent(in) :: pph, aph, ath, hth, hph, bmod, phie, mu, ro0
+        type(expr_t), intent(in) :: pph, aph, ath, hth, hph, bmod, phie, mu
         type(expr_t), intent(out) :: vpar, h, pth
 
-        vpar = c%let('vpar', (pph - aph/ro0)/hph)
+        vpar = c%let('vpar', (pph - aph)/hph)
         h = vpar**2/2 + mu*bmod + phie
-        pth = hth*vpar + ath/ro0
+        pth = hth*vpar + ath
     end subroutine gc_quantities
 
     !> A value that an earlier kernel stored in field_can_t: an opaque
@@ -600,7 +601,7 @@ contains
         q%hth = c%let('hth', splines(2)/splines(4))
         q%hph = c%let('hph', splines(3)/splines(4))
         call gc_quantities(c, x(4), splines(1), sym('torflux')*s, q%hth, q%hph, &
-                           splines(4), num(0), sym('mu'), sym('ro0'), q%vpar, q%H, &
+                           splines(4), num(0), sym('mu'), q%vpar, q%H, &
                            q%pth)
     end subroutine boozer_chain
 
@@ -625,7 +626,7 @@ contains
         q%hth = c%let('hth', splines(3)/bmod)
         q%hph = c%let('hph', splines(4)/bmod)
         call gc_quantities(c, x(4), splines(1), sym('torflux')*s, q%hth, q%hph, &
-                           bmod, num(0), sym('mu'), sym('ro0'), q%vpar, q%H, q%pth)
+                           bmod, num(0), sym('mu'), q%vpar, q%H, q%pth)
     end subroutine flux_chain
 
     !> Field quantities at the state (r, th, ph, pph) in canonical coordinates with
@@ -644,7 +645,7 @@ contains
         q%hth = splines(3)
         q%hph = splines(4)
         call gc_quantities(c, x(4), splines(2), splines(1), q%hth, q%hph, splines(5), &
-                           num(0), sym('mu'), sym('ro0'), q%vpar, q%H, q%pth)
+                           num(0), sym('mu'), q%vpar, q%H, q%pth)
     end subroutine canonical_chain
 
     subroutine field_chain(field, c, q, splines)
@@ -696,8 +697,8 @@ contains
     !> phi and p_phi at the end point, with its Jacobian and without, and p_theta with its
     !> gradient. Every input is a value at the midpoint, dth, dph and dpph are the increments
     !> over the step. The form suits single precision. The caller forms the differences of large terms in
-    !> double precision: gap = A_theta/ro0 - pthold at the midpoint, with its derivatives,
-    !> and p_phi - A_phi/ro0, passed as pph with aphi = 0. dpth is p_theta - pthold.
+    !> double precision: gap = A_theta - pthold at the midpoint, with its derivatives,
+    !> and p_phi - A_phi, passed as pph with aphi = 0. dpth is p_theta - pthold.
     subroutine add_midpoint_formulas(field)
         character(*), intent(in) :: field
         type(chain_t) :: c
@@ -718,10 +719,10 @@ contains
         end do
         if (field == 'canonical') then
             gap = func('gap', [sym('r'), sym('th'), sym('ph')])
-            args = words('pph mu ro0 dt gap gap_r gap_t gap_p dth dph dpph')
+            args = words('pph mu dt gap gap_r gap_t gap_p dth dph dpph')
         else
             gap = func('gap', [sym('r')])
-            args = words('r pph sigma mu ro0 torflux dt gap gap_r dth dph dpph')
+            args = words('r pph sigma mu torflux dt gap gap_r dth dph dpph')
         end if
         call bind(gap, suffixed('gap', ['r', 't', 'p']), partials(gap%nargs(), 1))
         from_start = q
@@ -771,7 +772,7 @@ contains
     end subroutine add_midpoint_formulas
 
     !> The explicit step: the guiding-centre rates, and v_par, h_phi and |B|, by which the
-    !> step restores the energy. The caller forms p_phi - A_phi/ro0 in double precision and
+    !> step restores the energy. The caller forms p_phi - A_phi in double precision and
     !> passes it as pph with aphi = 0.
     subroutine add_explicit_formulas(field)
         character(*), intent(in) :: field
@@ -790,7 +791,7 @@ contains
             dpth(i) = c%d(q%pth, i)
         end do
         zdot = gc_rates(q, dh, dpth)
-        args = [words('r pph sigma mu ro0 torflux'), &
+        args = [words('r pph sigma mu torflux'), &
                 spline_inputs(splines, field, 1)]
         do i = 1, 4
             call rates%assign('zdot'//itoa(i), fold_numbers(zdot(i)))
@@ -807,7 +808,7 @@ contains
     !> The rates of the state (x1, x2, x3, v_par) in any coordinates. The guiding-centre
     !> equations need only the covariant components of A and of the field direction h, |B|
     !> and their first derivatives, here <name>_<j> for the derivative by x_j. With
-    !> B*^i = eps_ijk d_j(A_k/ro0 + v_par h_k),
+    !> B*^i = eps_ijk d_j(A_k + v_par h_k),
     !>   dx^i/dt = (v_par B*^i + eps_ijk h_j mu d_k B)/(h.B*),
     !>   dv_par/dt = -mu B*^i d_i B/(h.B*).
     subroutine add_covariant_formula()
@@ -816,7 +817,7 @@ contains
                         parallel, force
         type(str_t), allocatable :: args(:), to(:)
         character(80), parameter :: DECLARATIONS(2) = [character(80) :: &
-                              'real(wp), intent(in) :: vpar, mu, ro0, y(7), dy(3, 7)', &
+                                   'real(wp), intent(in) :: vpar, mu, y(7), dy(3, 7)', &
                                                      'real(wp), intent(out) :: zdot(4)']
         integer :: i, j, l, m
 
@@ -843,7 +844,7 @@ contains
         do i = 1, 3
             l = modulo(i, 3) + 1
             m = modulo(i + 1, 3) + 1
-            bstar(i) = (a(l, m) - a(m, l))/sym('ro0') + v*(dh(l, m) - dh(m, l))
+            bstar(i) = a(l, m) - a(m, l) + v*(dh(l, m) - dh(m, l))
             drift(i) = mu*(h(l)*db(m) - h(m)*db(l))
             parallel = parallel + h(i)*bstar(i)
             force = force - mu*bstar(i)*db(i)
@@ -853,8 +854,8 @@ contains
                           fold_numbers((v*bstar(i) + drift(i))/parallel))
         end do
         call k%assign('zdot4', fold_numbers(force/parallel))
-        call add_formula('explicit_covariant_rates', k, [words('vpar mu ro0'), args], &
-                       words('zdot1 zdot2 zdot3 zdot4'), 'vpar, mu, ro0, y, dy, zdot', &
+        call add_formula('explicit_covariant_rates', k, [words('vpar mu'), args], &
+                         words('zdot1 zdot2 zdot3 zdot4'), 'vpar, mu, y, dy, zdot', &
                          DECLARATIONS, [args, numbered('zdot', 1, 4)], &
                          [to, elements('zdot', 4)])
     end subroutine add_covariant_formula
@@ -986,8 +987,11 @@ contains
                          numbered('w', 0, 5), elements('w', 6), 'dp')
     end subroutine add_quintic_formulas
 
-    !> Weights B_0 ... B_n of the B-splines of degree n on a uniform cell, their
-    !> derivatives d_i and second derivatives e_i.
+    !> n! times the weights B_0 ... B_n of the B-splines of degree n on a uniform cell, their
+    !> derivatives d_i and second derivatives e_i. All coefficients are integers, which
+    !> single precision holds exactly. With rounded ones, such as 1/120, the derivatives
+    !> are not those of the values, and orbits lose energy at a constant rate of 3e-3 in
+    !> the speed per second. The nodes contain the factor 1/n!.
     !> `values` gets the weights without their derivatives, `complete` all three.
     subroutine bspline_weights(n, weights, curvature, values, complete)
         integer, intent(in) :: n
@@ -997,14 +1001,14 @@ contains
         integer :: i, j, p, total
 
         do i = 0, n
-            ! B_i(t) = sum_j (-1)**j binomial(n + 1, j) (t + n - i - j)**n/n! over the
+            ! n! B_i(t) = sum_j (-1)**j binomial(n + 1, j) (t + n - i - j)**n over the
             ! nonnegative bases, expanded in powers of t.
             do p = 0, n
                 total = 0
                 do j = 0, n - i
                     total = total + (-1)**j*binomial(n + 1, j)*(n - i - j)**(n - p)
                 end do
-                c(p) = num(total*binomial(n, p))/num(product([(j, j=1, n)]))
+                c(p) = num(total*binomial(n, p))
             end do
             call weights%assign('w'//itoa(i), horner(c, sym('t')))
             if (present(values)) call values%assign('w'//itoa(i), horner(c, sym('t')))
@@ -1089,9 +1093,9 @@ contains
         first = 1
         select case (field)
         case ('boozer')
-            dummies = 'r, pph, sigma, mu, ro0, torflux, '//between//'aphi, da, '// &
+            dummies = 'r, pph, sigma, mu, torflux, '//between//'aphi, da, '// &
                       'b, db, y, dy, '//last
-            declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, ro0, '// &
+            declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, '// &
                               'torflux, aphi'//step
             declarations(3) = 'real(wp), intent(in) :: da(3), b(2), db(3, 2)'
             size_of_y = 'y, dy(3), d2y(6)'
@@ -1104,9 +1108,9 @@ contains
             quantity = [str('')]
             first = 2
         case ('flux')
-            dummies = 'r, pph, sigma, mu, ro0, torflux, '//between//'aphi, da, '// &
+            dummies = 'r, pph, sigma, mu, torflux, '//between//'aphi, da, '// &
                       'y, dy, '//last
-            declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, ro0, '// &
+            declarations(1) = 'real(wp), intent(in) :: r, pph, sigma, mu, '// &
                               'torflux, aphi'//step
             declarations(3) = 'real(wp), intent(in) :: da(3)'
             size_of_y = 'y(3), dy(3, 3), d2y(6, 3)'
@@ -1114,8 +1118,8 @@ contains
             to = [to, elements('da', 3)]
             quantity = words('sqg bth bph')
         case default
-            dummies = 'pph, mu, ro0, dt, gap, dgap, d, zero, y, dy, '//last
-        declarations(1) = 'real(wp), intent(in) :: pph, mu, ro0, dt, gap, dgap(3), '// &
+            dummies = 'pph, mu, dt, gap, dgap, d, zero, y, dy, '//last
+            declarations(1) = 'real(wp), intent(in) :: pph, mu, dt, gap, dgap(3), '// &
                               'd(3), zero'
             declarations(3) = ''
             size_of_y = 'y(3), dy(3, 5), d2y(6, 5)'

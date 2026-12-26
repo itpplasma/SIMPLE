@@ -20,9 +20,9 @@ module orbit_rk4_program
     !> velocity. rates are dz/dt, vpar the parallel velocity, hph its share in z(4), bmod |B|
     !> and radius the one that decides losses and collisions, all at z.
     type :: rk4_state_t
-        real(dp) :: z(4), mu, inv_ro0
+        real(dp) :: z(4), mu
         real(sp) :: rates(4), vpar, hph, bmod, radius, energy
-        real(sp) :: mu_sp, ro0_sp, inv_ro0_sp, dt_sp
+        real(sp) :: mu_sp, dt_sp, ro0, inv_ro0
         integer(i8) :: id
     end type rk4_state_t
 
@@ -59,7 +59,7 @@ contains
         angle = merge(-angle, angle, y < 0.0_sp)
     end function angle_of
 
-    !> The field at z, whose momentum is in p%pph, for p_phi less A_phi/ro0.
+    !> The field at z, whose momentum is in p%pph, for p_phi less A_phi.
     pure subroutine field_at(kind, nq, np, f, s, z, p)
         integer, intent(in) :: kind, nq, np
         type(gc_field_t), intent(in) :: f
@@ -71,7 +71,7 @@ contains
         integer :: cell
 
         if (kind == BOOZER .or. kind == FLUX) then
-         call look_up(kind, nq, np, 2, .false., f, s%inv_ro0, s%inv_ro0_sp, 0.0_dp, z, &
+            call look_up(kind, nq, np, 2, .false., f, 0.0_dp, z, &
                          p)
             p%label = p%r
         else
@@ -111,14 +111,14 @@ contains
 
         torflux = real(f%torflux, sp)
         if (kind == BOOZER) then
-            call explicit_boozer_rates(p%r, p%pph, 1.0_sp, s%mu_sp, s%ro0_sp, torflux, &
+            call explicit_boozer_rates(p%r, p%pph, 1.0_sp, s%mu_sp, torflux, &
                                     0.0_sp, p%da(:, 1), p%b, p%db, p%y(1), p%dy(:, 1), &
                                        rates)
         else if (kind == FLUX) then
-            call explicit_flux_rates(p%r, p%pph, 1.0_sp, s%mu_sp, s%ro0_sp, torflux, &
+            call explicit_flux_rates(p%r, p%pph, 1.0_sp, s%mu_sp, torflux, &
                                      0.0_sp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), rates)
         else
-            call explicit_covariant_rates(p%pph, s%mu_sp, s%ro0_sp, p%y(1:7), &
+            call explicit_covariant_rates(p%pph, s%mu_sp, p%y(1:7), &
                                           p%dy(:, 1:7), rates)
         end if
     end subroutine rates_at
@@ -135,11 +135,11 @@ contains
 
         torflux = real(f%torflux, sp)
         if (kind == BOOZER) then
-         call explicit_boozer_velocity(p%r, p%pph, 1.0_sp, s%mu_sp, s%ro0_sp, torflux, &
+            call explicit_boozer_velocity(p%r, p%pph, 1.0_sp, s%mu_sp, torflux, &
                                           0.0_sp, p%da(:, 1), p%b, p%db, p%y(1), &
                                           p%dy(:, 1), vpar, hph, bmod)
         else if (kind == FLUX) then
-           call explicit_flux_velocity(p%r, p%pph, 1.0_sp, s%mu_sp, s%ro0_sp, torflux, &
+            call explicit_flux_velocity(p%r, p%pph, 1.0_sp, s%mu_sp, torflux, &
                                      0.0_sp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), vpar, &
                                         hph, bmod)
         else
@@ -179,10 +179,9 @@ contains
         if (take) then
             s%z = m%z
             s%mu = m%mu
-            s%inv_ro0 = 1.0_dp/m%ro0
             s%mu_sp = real(m%mu, sp)
-            s%ro0_sp = real(m%ro0, sp)
-            s%inv_ro0_sp = real(1.0_dp/m%ro0, sp)
+            s%ro0 = real(m%ro0, sp)
+            s%inv_ro0 = real(1.0_dp/m%ro0, sp)
             s%dt_sp = real(m%dt, sp)
             s%id = m%id
             call field_at(kind, nq, np, f, s, s%z, p)
@@ -281,18 +280,18 @@ contains
         good = .false.
         status = DONE
         if (take) then
-            par = s%vpar*INV_SQRT2
-            speed = sqrt(s%mu_sp*s%bmod + par*par)
-            tau = real(steps, sp)*s%dt_sp*SQRT2
+            par = s%vpar*s%inv_ro0*INV_SQRT2
+            speed = sqrt(s%mu_sp*s%inv_ro0*s%inv_ro0*s%bmod + par*par)
+            tau = real(steps, sp)*(s%dt_sp*s%ro0)*SQRT2
             id = s%id
             radius = s%radius
          call collide(c, radius, tau, id, index, take, speed, par, change, change_par, &
                          fast, status)
             good = status == DONE .and. fast
-            s%mu = max(s%mu + real((change*(2.0_sp*speed + change) - &
+            s%mu = max(s%mu + real(s%ro0*s%ro0*(change*(2.0_sp*speed + change) - &
                               change_par*(2.0_sp*par + change_par))/s%bmod, dp), 0.0_dp)
             s%mu_sp = real(s%mu, sp)
-            s%z(4) = s%z(4) + real(s%hph*(SQRT2*change_par), dp)
+            s%z(4) = s%z(4) + real(s%hph*(s%ro0*SQRT2*change_par), dp)
             call field_at(kind, nq, np, f, s, s%z, p)
             call settle(kind, .false., f, p, s)
         end if

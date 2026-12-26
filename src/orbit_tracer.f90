@@ -4,7 +4,6 @@ module orbit_tracer
     ! double-precision step that takes over where a step of the kernels fails.
     use, intrinsic :: iso_c_binding, only: c_ptr, c_int, c_size_t, c_loc, c_null_ptr, &
                                                                c_f_pointer, c_associated
-    use batch_interpolate_types, only: BatchSplineData1D
     use orbit_kernel_types
     use orbit_kernels, only: best_kernels
     use spline_nodes, only: quintic_nodes
@@ -13,7 +12,7 @@ module orbit_tracer
 
     public :: orbit_tracer_t, marker_source_t
     public :: gc_marker_t, fo_marker_t, collisions_t
-    public :: create_gc_tracer, finish_fo_tracer
+    public :: create_gc_tracer, finish_fo_tracer, in_single, rounded_table
     public :: trace_on_lanes, kick_marker, lanes
 #ifdef SIMPLE_ENABLE_GPU
     public :: trace_on_device
@@ -31,8 +30,7 @@ module orbit_tracer
         type(fo_field_t) :: fo
         type(collisions_t) :: collisions
         real(sp), allocatable :: nodes(:)
-        real(dp), allocatable :: profiles(:)
-        type(BatchSplineData1D) :: pitch
+        real(dp), allocatable :: profiles(:), aphi(:), bcov(:), pitch(:)
         type(kernels_t) :: kernels
     end type orbit_tracer_t
 
@@ -134,6 +132,7 @@ contains
         real(dp), parameter :: REACH = 1.0e-2_dp
         type(field_c_t) :: field
         real(dp), pointer, contiguous :: coeff(:, :, :, :, :, :, :)
+        real(dp), pointer, contiguous :: table(:, :, :)
         real(dp), allocatable :: nodes(:, :, :, :), profile(:, :)
         integer :: n(3), nq, np, q, j1, j2, j3, at
 
@@ -168,6 +167,11 @@ contains
             t%gc%mean(q) = real(sum(profile(q, :))/(n(1) + 4), sp)
             profile(q, :) = real(t%gc%mean(q), dp)
         end do
+        ! The weights of the kernels are 120 times those of the B-splines.
+        profile = profile/120.0_dp
+        do q = 1, np
+            call round_profile(profile(q, :))
+        end do
         t%profiles = reshape(transpose(profile(:np, :)), [np*(n(1) + 4)])
         allocate (t%nodes(size(nodes) + PADDING), source=0.0_sp)
         !$omp parallel do collapse(2) private(j1, at)
@@ -175,7 +179,8 @@ contains
             do j2 = 0, n(2) + 3
                 do j1 = 0, n(1) + 3
                     at = nq*(j1 + (n(1) + 4)*(j2 + (n(2) + 4)*j3))
-               t%nodes(at + 1:at + nq) = real(nodes(:, j1, j2, j3) - profile(:, j1), sp)
+                    t%nodes(at + 1:at + nq) = real((nodes(:, j1, j2, j3)/120.0_dp - &
+                                                    profile(:, j1))/120.0_dp**2, sp)
                 end do
             end do
         end do
@@ -185,32 +190,39 @@ contains
             f%nodes = c_loc(t%nodes)
             f%profiles = c_null_ptr
             if (np > 0) f%profiles = c_loc(t%profiles)
-            f%aphi = field%aphi_coeff
-            f%bcov = field%bcov_coeff
-            f%aphi_grid = [0.0_dp, 1.0_dp, 1.0_dp]
+            f%aphi = c_null_ptr
+            f%bcov = c_null_ptr
+            f%aphi_grid = [0.0_dp, 1.0_dp]
             f%bcov_grid = f%aphi_grid
             f%aphi_points = 0
             f%bcov_points = 0
-            if (c_associated(f%aphi)) then
-                f%aphi_grid = [field%aphi_x_min, field%aphi_h_step, 1/field%aphi_h_step]
+            if (c_associated(field%aphi_coeff)) then
+                f%aphi_grid = [field%aphi_x_min, in_single(1/field%aphi_h_step)]
                 f%aphi_points = field%aphi_num_points
+                call c_f_pointer(field%aphi_coeff, table, [1, 6, f%aphi_points])
+                t%aphi = rounded_table(table, field%aphi_h_step)
+                f%aphi = c_loc(t%aphi)
             end if
-            if (c_associated(f%bcov)) then
-                f%bcov_grid = [field%bcov_x_min, field%bcov_h_step, 1/field%bcov_h_step]
+            if (c_associated(field%bcov_coeff)) then
+                f%bcov_grid = [field%bcov_x_min, in_single(1/field%bcov_h_step)]
                 f%bcov_points = field%bcov_num_points
+                call c_f_pointer(field%bcov_coeff, table, [2, 6, f%bcov_points])
+                t%bcov = rounded_table(table, field%bcov_h_step)
+                f%bcov = c_loc(t%bcov)
             end if
             f%num_points = n
             f%node_count = n(:2) + 4
             f%x_min = field%field_x_min
             f%inv_h_step = field%field_inv_h_step
-            f%torflux = field%torflux
-            f%potential_slope = field%potential_slope
+            f%inv_h_step(1) = in_single(f%inv_h_step(1))
+            f%torflux = in_single(field%torflux)
+            f%potential_slope = in_single(field%potential_slope)
             f%phi_period = TWOPI/field%nper
             f%inv_phi_period = 1.0_dp/f%phi_period
             f%rmax = rmax
             f%reach = REACH
             ! Below r_double a step is taken in double precision, which continues it across
-            ! the axis. momentum is the flux that scales p_phi ro0 in the convergence test.
+            ! the axis. momentum is the flux that scales p_phi in the convergence test.
             select case (t%kind)
             case (3)
                 f%r_double = f%x_min(1) + 1.0e-2_dp*(n(1) - 1)*field%field_h_step(1)
@@ -227,6 +239,66 @@ contains
             end select
         end associate
     end subroutine create_gc_tracer
+
+    !> The steps take the slopes of the potentials in single precision and the potentials in
+    !> double precision. Both must belong to the same function, see gc_marker_t, so the
+    !> numbers that enter both are rounded for both.
+    pure real(dp) function in_single(x)
+        real(dp), intent(in) :: x
+
+        in_single = real(real(x, sp), dp)
+    end function in_single
+
+    !> The coefficients (quantity, power, cell) of profiles over the position within a cell
+    !> of size one instead of h, rounded, with the constants that make them continuous.
+    pure function rounded_table(coeff, h) result(table)
+        real(dp), intent(in) :: coeff(:, 0:, :), h
+        real(dp), allocatable :: table(:)
+        real(dp) :: c(size(coeff, 1), 0:5, size(coeff, 3))
+        integer :: cell, i
+
+        c(:, 0, 1) = coeff(:, 0, 1)
+        do cell = 1, size(coeff, 3)
+            if (cell > 1) c(:, 0, cell) = sum(c(:, :, cell - 1), 2)
+            do i = 1, 5
+                c(:, i, cell) = real(real(coeff(:, i, cell)*h**i, sp), dp)
+            end do
+        end do
+        table = reshape(c, [size(c)])
+    end function rounded_table
+
+    !> Round the nodes of a profile so that their differences within a cell are exact in
+    !> single precision.
+    pure subroutine round_profile(nodes)
+        real(dp), intent(inout) :: nodes(:)
+        real(dp) :: unit
+
+    unit = real(spacing(real(maxval(abs(nodes(6:) - nodes(:size(nodes) - 5))), sp)), dp)
+        nodes = anint(nodes/unit)*unit
+    end subroutine round_profile
+
+    !> A marker in the units of the kernels, see gc_marker_t, and back.
+    elemental function to_kernel(m) result(k)
+        type(gc_marker_t), intent(in) :: m
+        type(gc_marker_t) :: k
+
+        k = m
+        k%z(4) = m%z(4)*m%ro0
+        k%pth = m%pth*m%ro0
+        k%mu = m%mu*m%ro0**2
+        k%dt = m%dt/m%ro0
+    end function to_kernel
+
+    elemental function from_kernel(k) result(m)
+        type(gc_marker_t), intent(in) :: k
+        type(gc_marker_t) :: m
+
+        m = k
+        m%z(4) = k%z(4)/k%ro0
+        m%pth = k%pth/k%ro0
+        m%mu = k%mu/k%ro0**2
+        m%dt = k%dt*k%ro0
+    end function from_kernel
 
     !> Complete a tracer of full orbits, whose field and pitch are set, with the nodes of
     !> the position and |B|.
@@ -249,13 +321,14 @@ contains
             do j = 1, size(nodes, 3)
                 do i = 1, size(nodes, 2)
                     at = 4*(i - 1 + size(nodes, 2)*(j - 1 + size(nodes, 3)*(k - 1)))
-                    t%nodes(at + 1:at + 4) = real(nodes(:, i, j, k) - mean, sp)
+                    ! The weights of the kernels are 6 times those of the B-splines.
+                 t%nodes(at + 1:at + 4) = real((nodes(:, i, j, k) - mean)/6.0_dp**3, sp)
                 end do
             end do
         end do
         !$omp end parallel do
         t%fo%nodes = c_loc(t%nodes)
-        t%fo%pitch = c_loc(t%pitch%coeff)
+        t%fo%pitch = c_loc(t%pitch)
         t%fo%origin = mean(:3)
         t%fo%mean = real(mean(4), sp)
     end subroutine finish_fo_tracer
@@ -449,7 +522,7 @@ contains
             end associate
             call t%kernels%fo_start(fo, take, b%fo)
         else
-            associate (m => source%gc(slot))
+            associate (m => to_kernel(source%gc(slot)))
                 gc%z = spread(m%z, 1, lanes)
                 gc%pth = m%pth
                 gc%mu = m%mu
@@ -467,6 +540,7 @@ contains
         type(block_t), intent(in) :: b
         integer, intent(in) :: lane, slot
         class(marker_source_t), intent(inout) :: source
+        type(gc_marker_t) :: gc
 
         if (t%full_orbit) then
             associate (m => source%fo(slot), s => b%fo)
@@ -479,14 +553,16 @@ contains
                 m%history = min(m%history + int(s%history(lane), i8), 2_i8)
             end associate
         else if (t%explicit) then
-            source%gc(slot)%z = b%rk4%z(lane, :)
-            source%gc(slot)%mu = b%rk4%mu(lane)
+            gc = to_kernel(source%gc(slot))
+            gc%z = b%rk4%z(lane, :)
+            gc%mu = b%rk4%mu(lane)
+            source%gc(slot) = from_kernel(gc)
         else
-            associate (m => source%gc(slot), s => b%gc)
-                m%z = s%z(lane, :)
-                m%pth = s%pth(lane)
-                m%mu = s%mu(lane)
-            end associate
+            gc = to_kernel(source%gc(slot))
+            gc%z = b%gc%z(lane, :)
+            gc%pth = b%gc%pth(lane)
+            gc%mu = b%gc%mu(lane)
+            source%gc(slot) = from_kernel(gc)
         end if
     end subroutine store
 
@@ -604,7 +680,7 @@ contains
                 if (t%full_orbit) then
                     fo(k) = sources(i)%fo(l)
                 else
-                    gc(k) = sources(i)%gc(l)
+                    gc(k) = to_kernel(sources(i)%gc(l))
                 end if
                 range(k)%done = done(l, i)
                 range(k)%total = done(l, i) + left(l, i)
@@ -624,7 +700,7 @@ contains
                 if (t%full_orbit) then
                     sources(i)%fo(l) = fo(k)
                 else
-                    sources(i)%gc(l) = gc(k)
+                    sources(i)%gc(l) = from_kernel(gc(k))
                 end if
                 done(l, i) = done(l, i) + range(k)%steps
                 left(l, i) = left(l, i) - range(k)%steps

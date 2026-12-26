@@ -14,16 +14,18 @@ module orbit_gc_program
     integer, parameter :: BOOZER = 0, FLUX = 1, MEISS = 2, ALBERT = 3
     real(wp), parameter :: TOLERANCE = 1.0e-8_dp
 
-    !> Quintic splines of the field. nodes are B-spline coefficients (quantity, x_1, x_2,
-    !> x_3), profiles the part of the potentials that depends on x_1 only. aphi and bcov
-    !> are the coefficients (quantity, power, cell) of polynomials in s and rho.
+    !> Quintic splines of the field. nodes are B-spline coefficients over 120**3 (quantity, x_1, x_2,
+    !> x_3), profiles those over 120 of the part of the potentials that depends on x_1 only. aphi and bcov
+    !> are the coefficients (quantity, power, cell) of polynomials in s and rho. The slopes
+    !> of the potentials are the numbers here in single precision, their values the sums of
+    !> these.
     type :: gc_field_t
         real(sp), pointer :: nodes(:)
         real(dp), pointer :: profiles(:), aphi(:), bcov(:)
-        real(dp) :: x_min(3), inv_h_step(3), aphi_grid(3), bcov_grid(3)
+        real(dp) :: x_min(3), inv_h_step(3), aphi_grid(2), bcov_grid(2)
         real(dp) :: torflux, potential_slope, phi_period, inv_phi_period, rmax
         ! Below r_double the step is taken in double precision, which continues it across
-        ! the axis. momentum scales p_phi ro0 in the convergence test.
+        ! the axis. momentum scales p_phi in the convergence test.
         real(dp) :: r_double, momentum
         ! Cells that the table is not read again for in one step.
         real(dp) :: reach
@@ -32,7 +34,11 @@ module orbit_gc_program
     end type gc_field_t
 
     !> A marker between two steps: z = (r, theta, phi, p_phi) with an extrapolated r, which
-    !> p_theta decides. id selects the random numbers of the collisions.
+    !> p_theta decides. id selects the random numbers of the collisions. The kernels
+    !> take momenta times ro0, mu times ro0**2 and dt over ro0. ro0 is then absent from the
+    !> equations of motion, and the potentials keep the slopes that the step uses:
+    !> a relative difference of 1e-8 would change the energy by that times p_theta dtheta
+    !> around every orbit, always with the same sign.
     type :: gc_marker_t
         real(dp) :: z(4), pth, mu, ro0, dt
         integer(i8) :: id
@@ -42,16 +48,16 @@ module orbit_gc_program
     !> r_mid is the radius at the last midpoint, r_change its last two changes and
     !> increments(:, k) that of the angles and p_phi k steps ago.
     type :: gc_state_t
-        real(dp) :: z(4), pth, mu, inv_ro0, dt, r_mid
+        real(dp) :: z(4), pth, mu, dt, r_mid
         ! The names with _sp are rounded copies, because conversions are slow on a GPU.
-      real(sp) :: r_change(2), increments(3, 3), scale, mu_sp, ro0_sp, inv_ro0_sp, dt_sp
+        real(sp) :: r_change(2), increments(3, 3), scale, mu_sp, dt_sp, ro0, inv_ro0
         integer :: history
         integer(i8) :: id
     end type gc_state_t
 
     !> The field at a midpoint: quantities y with derivatives by (r or rho, theta, phi),
     !> those of A_phi (da) and of the covariant components b (db) that depend on the radius
-    !> only, gap = A_theta/ro0 - p_theta with its gradient, and pph = p_phi - A_phi/ro0.
+    !> only, gap = A_theta - p_theta with its gradient, and pph = p_phi - A_phi.
     !> label is the radius that decides the losses in Albert coordinates.
     type :: gc_point_t
         real(wp) :: y(7), dy(3, 7), d2y(6, 5), da(3, 1), b(2), db(3, 2)
@@ -119,7 +125,9 @@ contains
                 change(i) = f%profiles((q - 1)*f%node_count(1) + cell + i) - first
                 rest(i) = real(change(i), wp)
             end do
-           potential(q) = first + dot_product(weight(2:6), change(2:6)) + real(y(q), dp)
+            ! The weights add up to 120.
+            potential(q) = 120.0_dp*first + dot_product(weight(2:6), change(2:6)) + &
+                           real(y(q), dp)
             dy(1, q) = dy(1, q) + dot_product(w(2:6, 2, 1), rest(2:6))* &
                        real(f%inv_h_step(1), wp)
             if (orders == 3) d2y(1, q) = d2y(1, q) + &
@@ -139,15 +147,14 @@ contains
             s%z = m%z
             s%pth = m%pth
             s%mu = m%mu
-            s%inv_ro0 = 1.0_dp/m%ro0
             s%dt = m%dt
             s%r_mid = m%z(1)
             s%r_change = 0.0_sp
             s%increments = 0.0_sp
-            s%scale = real(abs(m%ro0/f%momentum), sp)
+            s%scale = real(1.0_dp/f%momentum, sp)
             s%mu_sp = real(m%mu, sp)
-            s%ro0_sp = real(m%ro0, sp)
-            s%inv_ro0_sp = real(1.0_dp/m%ro0, sp)
+            s%ro0 = real(m%ro0, sp)
+            s%inv_ro0 = real(1.0_dp/m%ro0, sp)
             s%dt_sp = real(m%dt, sp)
             s%history = 0
             s%id = m%id
@@ -157,13 +164,11 @@ contains
     !> The field at the midpoint z of a step from p_theta = pth, with orders = 3 also what
     !> the Jacobian needs. With `precise`, wp = dp and a radius below zero continues the
     !> field across the axis.
-   pure subroutine look_up(kind, nq, np, orders, precise, f, inv_ro0_dp, inv_ro0, pth, &
-                            z, p)
+    pure subroutine look_up(kind, nq, np, orders, precise, f, pth, z, p)
         integer, intent(in) :: kind, nq, np, orders
         logical, intent(in) :: precise
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp, pth, z(4)
-        real(wp), intent(in) :: inv_ro0
+        real(dp), intent(in) :: pth, z(4)
         type(gc_point_t), intent(inout) :: p
         real(dp) :: x(3), t1, potential(2), aphi(1), b(2), radius
         real(wp) :: w(6, orders, 3), root
@@ -198,9 +203,9 @@ contains
                                        p%db)
                 p%b = real(b, wp)
             end if
-            p%pph = real(z(4) - aphi(1)*inv_ro0_dp, wp)
-            p%gap = real(f%torflux*inv_ro0_dp*radius - pth, wp)
-            p%dgap(1) = real(f%torflux, wp)*inv_ro0*p%sigma
+            p%pph = real(z(4) - aphi(1), wp)
+            p%gap = real(f%torflux*radius - pth, wp)
+            p%dgap(1) = real(f%torflux, wp)*p%sigma
         else
             ! A_theta, A_phi, h_theta, h_phi and |B|. In Albert coordinates A_theta is
             ! linear in the radius and the last quantity is the label.
@@ -210,15 +215,15 @@ contains
             if (kind == MEISS) then
      call evaluate_field(5, 2, orders, f, x, p%y(1:5), p%dy(:, 1:5), p%d2y, cell, t1, w)
             call add_profiles(5, 2, orders, f, cell, t1, w, p%y(1:5), p%dy(:, 1:5), p%d2y, potential)
-                p%gap = real(potential(1)*inv_ro0_dp - pth, wp)
+                p%gap = real(potential(1) - pth, wp)
             else
        call evaluate_albert(orders, f, x, p%y(1:5), p%dy(:, 1:5), p%d2y, potential(2), &
                                      p%label, p%dlabel, p%d2label)
-                p%gap = real(f%potential_slope*inv_ro0_dp*z(1) - pth, wp)
+                p%gap = real(f%potential_slope*z(1) - pth, wp)
                 p%dy(1, 1) = real(f%potential_slope, wp)
             end if
-            p%pph = real(z(4) - potential(2)*inv_ro0_dp, wp)
-            p%dgap = p%dy(:, 1)*inv_ro0
+            p%pph = real(z(4) - potential(2), wp)
+            p%dgap = p%dy(:, 1)
         end if
     end subroutine look_up
 
@@ -238,16 +243,14 @@ contains
 
     !> The field q at a small distance `move` in (r, theta, phi, p_phi) from the point p,
     !> without second derivatives.
-    pure subroutine move_point(kind, s, p, move, q)
+    pure subroutine move_point(kind, p, move, q)
         integer, intent(in) :: kind
-        type(gc_state_t), intent(in) :: s
         type(gc_point_t), intent(in) :: p
         real(wp), intent(in) :: move(4)
         type(gc_point_t), intent(inout) :: q
-        real(wp) :: by(3), change, inv_ro0
+        real(wp) :: by(3), change
         integer :: i
 
-        inv_ro0 = real(s%inv_ro0_sp, wp)
         q%sigma = p%sigma
         q%r = p%r + move(1)
         by = move(1:3)
@@ -263,7 +266,7 @@ contains
             q%da(1, 1) = p%da(1, 1) + move(1)*(p%da(2, 1) + 0.5_wp*move(1)*p%da(3, 1))
             change = move(1)*(p%da(1, 1) + 0.5_wp*move(1)*(p%da(2, 1) + &
                                                     (1.0_wp/3.0_wp)*move(1)*p%da(3, 1)))
-            q%pph = p%pph + (move(4) - change*inv_ro0)
+            q%pph = p%pph + (move(4) - change)
             q%gap = p%gap + move(1)*p%dgap(1)
             q%dgap(1) = p%dgap(1)
             if (kind == BOOZER) then
@@ -277,16 +280,16 @@ contains
         else
             if (kind == MEISS) then
                 call expand(by, p%dy(:, 1), p%d2y(:, 1), change, q%dy(:, 1))
-                q%gap = p%gap + change*inv_ro0
+                q%gap = p%gap + change
             else
                 q%dy(:, 1) = p%dy(:, 1)
                 q%gap = p%gap + move(1)*p%dgap(1)
                 call expand(by, p%dlabel, p%d2label, change, q%dlabel)
                 q%label = p%label + change
             end if
-            q%dgap = q%dy(:, 1)*inv_ro0
+            q%dgap = q%dy(:, 1)
             call expand(by, p%dy(:, 2), p%d2y(:, 2), change, q%dy(:, 2))
-            q%pph = p%pph + (move(4) - change*inv_ro0)
+            q%pph = p%pph + (move(4) - change)
             do i = 3, 5
                 call expand(by, p%dy(:, i), p%d2y(:, i), change, q%dy(:, i))
                 q%y(i) = p%y(i) + change
@@ -305,43 +308,41 @@ contains
         type(gc_point_t), intent(in) :: p
         real(wp), intent(in) :: d(3)
         real(wp), intent(out) :: fv(4), dpth, grad(4), jac(4, 4)
-        real(wp) :: mu, ro0, dt, torflux
+        real(wp) :: mu, dt, torflux
 
         if (precise) then
             mu = real(s%mu, wp)
-            ro0 = real(1.0_dp/s%inv_ro0, wp)
             dt = real(s%dt, wp)
         else
             mu = real(s%mu_sp, wp)
-            ro0 = real(s%ro0_sp, wp)
             dt = real(s%dt_sp, wp)
         end if
         torflux = real(f%torflux, wp)
         if (kind == BOOZER) then
             if (orders == 3) then
-               call midpoint_boozer_step_system(p%r, p%pph, p%sigma, mu, ro0, torflux, &
+                call midpoint_boozer_step_system(p%r, p%pph, p%sigma, mu, torflux, &
                        dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
                                            p%dy(:, 1), p%d2y(:, 1), fv, dpth, grad, jac)
             else
-             call midpoint_boozer_step_residual(p%r, p%pph, p%sigma, mu, ro0, torflux, &
+                call midpoint_boozer_step_residual(p%r, p%pph, p%sigma, mu, torflux, &
                        dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
                                                    p%dy(:, 1), fv, dpth, grad)
             end if
         else if (kind == FLUX) then
             if (orders == 3) then
-             call midpoint_flux_step_system(p%r, p%pph, p%sigma, mu, ro0, torflux, dt, &
+                call midpoint_flux_step_system(p%r, p%pph, p%sigma, mu, torflux, dt, &
                       p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), &
                                                p%d2y(:, 1:3), fv, dpth, grad, jac)
             else
-               call midpoint_flux_step_residual(p%r, p%pph, p%sigma, mu, ro0, torflux, &
+                call midpoint_flux_step_residual(p%r, p%pph, p%sigma, mu, torflux, &
                   dt, p%gap, p%dgap(1), d, 0.0_wp, p%da(:, 1), p%y(1:3), p%dy(:, 1:3), &
                                                  fv, dpth, grad)
             end if
         else if (orders == 3) then
-            call midpoint_canonical_step_system(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
+            call midpoint_canonical_step_system(p%pph, mu, dt, p%gap, p%dgap, d, &
                              0.0_wp, p%y(3:5), p%dy(:, 1:5), p%d2y, fv, dpth, grad, jac)
         else
-           call midpoint_canonical_step_residual(p%pph, mu, ro0, dt, p%gap, p%dgap, d, &
+            call midpoint_canonical_step_residual(p%pph, mu, dt, p%gap, p%dgap, d, &
                                          0.0_wp, p%y(3:5), p%dy(:, 1:5), fv, dpth, grad)
         end if
     end subroutine midpoint_system
@@ -470,12 +471,12 @@ contains
                     move = 0.0_wp
                     z(1) = r
                     z(2:4) = s%z(2:4) + real(0.5_wp*d, dp)
-         call look_up(kind, nq, np, 3, .false., f, s%inv_ro0, s%inv_ro0_sp, s%pth, z, p)
+                    call look_up(kind, nq, np, 3, .false., f, s%pth, z, p)
                   call midpoint_system(kind, 3, .false., f, s, p, d, fv, dpth, grad, lu)
                     call factor(lu, swap)
                     label = p%label
                 else
-                    call move_point(kind, s, p, move, q)
+                    call move_point(kind, p, move, q)
                   call midpoint_system(kind, 2, .false., f, s, q, d, fv, dpth, grad, lu)
                     label = q%label
                 end if
@@ -542,7 +543,7 @@ contains
         found = .false.
         still = 0.0_wp
         do kit = 1, 32
-            call look_up(kind, nq, np, 2, .true., f, s%inv_ro0, real(s%inv_ro0, wp), &
+            call look_up(kind, nq, np, 2, .true., f, &
                          pth, z, p)
            call midpoint_system(kind, 2, .true., f, s, p, still, fv, dpth, grad, unused)
             change = -real(dpth/grad(1), dp)
@@ -584,7 +585,7 @@ contains
                 do kit = 1, 16
                     z(1) = r
                     z(2:4) = start(2:4) + real(0.5_wp*d, dp)
-              call look_up(kind, nq, np, 3, .true., f, s%inv_ro0, real(s%inv_ro0, wp), &
+                    call look_up(kind, nq, np, 3, .true., f, &
                                  s%pth, z, p)
                    call midpoint_system(kind, 3, .true., f, s, p, d, fv, dpth, grad, lu)
                     call factor(lu, swap)
@@ -620,7 +621,7 @@ contains
                     z(1) = -z(1)
                     z(2) = z(2) + 0.5_dp*TWOPI
                     d = 0.0_wp
-              call look_up(kind, nq, np, 2, .true., f, s%inv_ro0, real(s%inv_ro0, wp), &
+                    call look_up(kind, nq, np, 2, .true., f, &
                                  pth, z, p)
                    call midpoint_system(kind, 2, .true., f, s, p, d, fv, dpth, grad, lu)
                     pth = pth + real(dpth, dp)
@@ -664,15 +665,15 @@ contains
         still = 0.0_wp
         torflux = real(f%torflux, wp)
         if (kind == BOOZER) then
-         call midpoint_boozer_settled(p%r, p%pph, p%sigma, s%mu_sp, s%ro0_sp, torflux, &
+            call midpoint_boozer_settled(p%r, p%pph, p%sigma, s%mu_sp, torflux, &
               s%dt_sp, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%b, p%db, p%y(1), &
                                          p%dy(:, 1), dr, vpar, hth, hph, bmod)
         else if (kind == FLUX) then
-           call midpoint_flux_settled(p%r, p%pph, p%sigma, s%mu_sp, s%ro0_sp, torflux, &
+            call midpoint_flux_settled(p%r, p%pph, p%sigma, s%mu_sp, torflux, &
                        s%dt_sp, p%gap, p%dgap(1), still, 0.0_wp, p%da(:, 1), p%y(1:3), &
                                        p%dy(:, 1:3), dr, vpar, hth, hph, bmod)
         else
-            call midpoint_canonical_settled(p%pph, s%mu_sp, s%ro0_sp, s%dt_sp, p%gap, &
+            call midpoint_canonical_settled(p%pph, s%mu_sp, s%dt_sp, p%gap, &
                 p%dgap, still, 0.0_wp, p%y(3:5), p%dy(:, 1:5), dr, vpar, hth, hph, bmod)
         end if
     end subroutine settled_point
@@ -700,23 +701,24 @@ contains
         good = .false.
         status = DONE
         if (take) then
-       call look_up(kind, nq, np, 2, .false., f, s%inv_ro0, s%inv_ro0_sp, s%pth, s%z, p)
+            call look_up(kind, nq, np, 2, .false., f, s%pth, s%z, p)
             call settled_point(kind, f, s, p, dr, vpar, hth, hph, bmod)
             radius = p%r + dr
             if (kind == ALBERT) radius = p%label
-            par = vpar*INV_SQRT2
-            speed = sqrt(s%mu_sp*bmod + par*par)
-            tau = real(steps, sp)*s%dt_sp*SQRT2
+            par = vpar*s%inv_ro0*INV_SQRT2
+            speed = sqrt(s%mu_sp*s%inv_ro0*s%inv_ro0*bmod + par*par)
+            tau = real(steps, sp)*(s%dt_sp*s%ro0)*SQRT2
             id = s%id
          call collide(c, radius, tau, id, index, take, speed, par, change, change_par, &
                          fast, status)
             good = status == DONE .and. fast
-            s%mu = max(s%mu + real((change*(2.0_sp*speed + change) - &
+            s%mu = max(s%mu + real(s%ro0*s%ro0*(change*(2.0_sp*speed + change) - &
                                 change_par*(2.0_sp*par + change_par))/bmod, dp), 0.0_dp)
+            change_par = s%ro0*SQRT2*change_par
             s%mu_sp = real(s%mu, sp)
             s%z(1) = s%z(1) + real(dr, dp)
-            s%z(4) = s%z(4) + real(hph*(SQRT2*change_par), dp)
-            s%pth = s%pth + real(hth*(SQRT2*change_par), dp)
+            s%z(4) = s%z(4) + real(hph*change_par, dp)
+            s%pth = s%pth + real(hth*change_par, dp)
         end if
     end subroutine gc_kick
 

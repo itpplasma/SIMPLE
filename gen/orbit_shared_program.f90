@@ -57,26 +57,29 @@ contains
         t = t - real(cell, dp)
     end subroutine locate
 
-    !> nq quintic profiles over grid = (first point, spacing, inverse spacing) at x, with
-    !> three derivatives.
+    !> nq quintic profiles over grid = (first point, inverse spacing) at x, with three
+    !> derivatives. The coefficients belong to the position within a cell of size one.
     pure subroutine evaluate_profiles(nq, table, grid, num_points, x, y, dy)
         integer, intent(in) :: nq
         real(dp), pointer, intent(in) :: table(:)
-        real(dp), intent(in) :: grid(3), x
+        real(dp), intent(in) :: grid(2), x
         integer, intent(in) :: num_points
         real(dp), intent(out) :: y(nq)
         real(wp), intent(out) :: dy(3, nq)
         real(dp) :: t
-        real(wp) :: c(5), at, change
+        real(wp) :: c(5), change, slope
         integer :: cell, q, i
 
-        call locate(x, grid(1), grid(3), num_points, cell, t)
-        at = real(t, wp)*real(grid(2), wp)
+        call locate(x, grid(1), grid(2), num_points, cell, t)
+        slope = real(grid(2), wp)
         do q = 1, nq
             do i = 1, 5
                 c(i) = real(table(cell*(6*nq) + i*nq + q), wp)
             end do
-            call quintic_profile(at, c, change, dy(:, q))
+            call quintic_profile(real(t, wp), c, change, dy(:, q))
+            dy(1, q) = dy(1, q)*slope
+            dy(2, q) = dy(2, q)*(slope*slope)
+            dy(3, q) = dy(3, q)*(slope*slope*slope)
             y(q) = table(cell*(6*nq) + q) + real(change, dp)
         end do
     end subroutine evaluate_profiles

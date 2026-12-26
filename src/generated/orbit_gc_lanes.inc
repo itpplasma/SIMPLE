@@ -64,53 +64,48 @@ contains
         type(gc_marker_t_lanes), intent(in) :: m
         integer(int32), intent(in) :: take(lanes)
         type(gc_state_t_lanes), intent(inout) :: s
+        real(sp) :: s_scale
         integer :: lane
 
+        s_scale = real(1.0_dp / f%momentum, sp)
         !$omp simd simdlen(lanes)
         do lane = 1, lanes
-            block
-                real(dp) :: s_inv_ro0
-
-                s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), take(lane))
-                s%z(lane, 2) = pick(m%z(lane, 2), s%z(lane, 2), take(lane))
-                s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), take(lane))
-                s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), take(lane))
-                s%pth(lane) = pick(m%pth(lane), s%pth(lane), take(lane))
-                s%mu(lane) = pick(m%mu(lane), s%mu(lane), take(lane))
-                s_inv_ro0 = 1.0_dp / m%ro0(lane)
-                s%inv_ro0(lane) = pick(s_inv_ro0, s%inv_ro0(lane), take(lane))
-                s%dt(lane) = pick(m%dt(lane), s%dt(lane), take(lane))
-                s%r_mid(lane) = pick(m%z(lane, 1), s%r_mid(lane), take(lane))
-                s%r_change(lane, 1) = pick(0.0_sp, s%r_change(lane, 1), take(lane))
-                s%r_change(lane, 2) = pick(0.0_sp, s%r_change(lane, 2), take(lane))
-                s%increments(lane, 1, 1) = pick(0.0_sp, s%increments(lane, 1, 1), &
-                    take(lane))
-                s%increments(lane, 2, 1) = pick(0.0_sp, s%increments(lane, 2, 1), &
-                    take(lane))
-                s%increments(lane, 3, 1) = pick(0.0_sp, s%increments(lane, 3, 1), &
-                    take(lane))
-                s%increments(lane, 1, 2) = pick(0.0_sp, s%increments(lane, 1, 2), &
-                    take(lane))
-                s%increments(lane, 2, 2) = pick(0.0_sp, s%increments(lane, 2, 2), &
-                    take(lane))
-                s%increments(lane, 3, 2) = pick(0.0_sp, s%increments(lane, 3, 2), &
-                    take(lane))
-                s%increments(lane, 1, 3) = pick(0.0_sp, s%increments(lane, 1, 3), &
-                    take(lane))
-                s%increments(lane, 2, 3) = pick(0.0_sp, s%increments(lane, 2, 3), &
-                    take(lane))
-                s%increments(lane, 3, 3) = pick(0.0_sp, s%increments(lane, 3, 3), &
-                    take(lane))
-                s%scale(lane) = pick(real(abs(m%ro0(lane) / f%momentum), sp), &
-                    s%scale(lane), take(lane))
-                s%mu_sp(lane) = pick(real(m%mu(lane), sp), s%mu_sp(lane), take(lane))
-                s%ro0_sp(lane) = pick(real(m%ro0(lane), sp), s%ro0_sp(lane), take(lane))
-                s%inv_ro0_sp(lane) = pick(real(s_inv_ro0, sp), s%inv_ro0_sp(lane), &
-                    take(lane))
-                s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), take(lane))
-                s%history(lane) = pick(0, s%history(lane), take(lane))
-                s%id(lane) = pick(m%id(lane), s%id(lane), take(lane))
-            end block
+            s%z(lane, 1) = pick(m%z(lane, 1), s%z(lane, 1), take(lane))
+            s%z(lane, 2) = pick(m%z(lane, 2), s%z(lane, 2), take(lane))
+            s%z(lane, 3) = pick(m%z(lane, 3), s%z(lane, 3), take(lane))
+            s%z(lane, 4) = pick(m%z(lane, 4), s%z(lane, 4), take(lane))
+            s%pth(lane) = pick(m%pth(lane), s%pth(lane), take(lane))
+            s%mu(lane) = pick(m%mu(lane), s%mu(lane), take(lane))
+            s%dt(lane) = pick(m%dt(lane), s%dt(lane), take(lane))
+            s%r_mid(lane) = pick(m%z(lane, 1), s%r_mid(lane), take(lane))
+            s%r_change(lane, 1) = pick(0.0_sp, s%r_change(lane, 1), take(lane))
+            s%r_change(lane, 2) = pick(0.0_sp, s%r_change(lane, 2), take(lane))
+            s%increments(lane, 1, 1) = pick(0.0_sp, s%increments(lane, 1, 1), &
+                take(lane))
+            s%increments(lane, 2, 1) = pick(0.0_sp, s%increments(lane, 2, 1), &
+                take(lane))
+            s%increments(lane, 3, 1) = pick(0.0_sp, s%increments(lane, 3, 1), &
+                take(lane))
+            s%increments(lane, 1, 2) = pick(0.0_sp, s%increments(lane, 1, 2), &
+                take(lane))
+            s%increments(lane, 2, 2) = pick(0.0_sp, s%increments(lane, 2, 2), &
+                take(lane))
+            s%increments(lane, 3, 2) = pick(0.0_sp, s%increments(lane, 3, 2), &
+                take(lane))
+            s%increments(lane, 1, 3) = pick(0.0_sp, s%increments(lane, 1, 3), &
+                take(lane))
+            s%increments(lane, 2, 3) = pick(0.0_sp, s%increments(lane, 2, 3), &
+                take(lane))
+            s%increments(lane, 3, 3) = pick(0.0_sp, s%increments(lane, 3, 3), &
+                take(lane))
+            s%scale(lane) = pick(s_scale, s%scale(lane), take(lane))
+            s%mu_sp(lane) = pick(real(m%mu(lane), sp), s%mu_sp(lane), take(lane))
+            s%dt_sp(lane) = pick(real(m%dt(lane), sp), s%dt_sp(lane), take(lane))
+            s%ro0(lane) = pick(real(m%ro0(lane), sp), s%ro0(lane), take(lane))
+            s%inv_ro0(lane) = pick(real(1.0_dp / m%ro0(lane), sp), s%inv_ro0(lane), &
+                take(lane))
+            s%history(lane) = pick(0, s%history(lane), take(lane))
+            s%id(lane) = pick(m%id(lane), s%id(lane), take(lane))
         end do
     end subroutine gc_start
 
@@ -126,55 +121,42 @@ contains
                 real(dp) :: t1, tt_sq, t2, tt_pow4, t3, t4
 
                 w(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666666666666664_dp - 0.008333333333333333_dp * &
-                    t(lane)) - 0.08333333333333333_dp) + 0.08333333333333333_dp) - &
-                    0.041666666666666664_dp) + 0.008333333333333333_dp
-                t1 = 0.041666666666666664_dp * t(lane)
+                    (t(lane) * (5.0_dp - t(lane)) - 10.0_dp) + 10.0_dp) - 5.0_dp) + &
+                    1.0_dp
+                t1 = 5.0_dp * t(lane)
                 w(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t1 - 0.16666666666666666_dp) + &
-                    0.16666666666666666_dp) + 0.16666666666666666_dp) - &
-                    0.4166666666666667_dp) + 0.21666666666666667_dp
+                    (t(lane) * (t1 - 20.0_dp) + 20.0_dp) + 20.0_dp) - 50.0_dp) + 26.0_dp
                 tt_sq = t(lane) * t(lane)
-                t2 = 0.08333333333333333_dp * t(lane)
-                w(lane, 3) = tt_sq * (tt_sq * (0.25_dp - t2) - 0.5_dp) + 0.55_dp
+                t2 = 10.0_dp * t(lane)
+                w(lane, 3) = tt_sq * (tt_sq * (30.0_dp - t2) - 60.0_dp) + 66.0_dp
                 w(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t2 - 0.16666666666666666_dp) - &
-                    0.16666666666666666_dp) + 0.16666666666666666_dp) + &
-                    0.4166666666666667_dp) + 0.21666666666666667_dp
+                    (t(lane) * (t2 - 20.0_dp) - 20.0_dp) + 20.0_dp) + 50.0_dp) + 26.0_dp
                 w(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666666666666664_dp - t1) + &
-                    0.08333333333333333_dp) + 0.08333333333333333_dp) + &
-                    0.041666666666666664_dp) + 0.008333333333333333_dp
+                    (t(lane) * (5.0_dp - t1) + 10.0_dp) + 10.0_dp) + 5.0_dp) + 1.0_dp
                 tt_pow4 = t(lane) * (t(lane) * tt_sq)
-                w(lane, 6) = 0.008333333333333333_dp * (t(lane) * tt_pow4)
-                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (0.16666666666666666_dp - t1) - 0.25_dp) + &
-                    0.16666666666666666_dp) - 0.041666666666666664_dp
-                t3 = 0.20833333333333334_dp * t(lane)
-                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t3 - 0.6666666666666666_dp) + 0.5_dp) + 0.3333333333333333_dp) - &
-                    0.4166666666666667_dp
-                t4 = 0.4166666666666667_dp * t(lane)
-                d(lane, 3) = t(lane) * (tt_sq * (1.0_dp - t4) - 1.0_dp)
-                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t4 - 0.6666666666666666_dp) - 0.5_dp) + 0.3333333333333333_dp) + &
-                    0.4166666666666667_dp
-                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (0.16666666666666666_dp - t3) + 0.25_dp) + &
-                    0.16666666666666666_dp) + 0.041666666666666664_dp
-                d(lane, 6) = 0.041666666666666664_dp * tt_pow4
+                w(lane, 6) = t(lane) * tt_pow4
+                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (20.0_dp - t1) - &
+                    30.0_dp) + 20.0_dp) - 5.0_dp
+                t3 = 25.0_dp * t(lane)
+                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 80.0_dp) + &
+                    60.0_dp) + 40.0_dp) - 50.0_dp
+                t4 = 50.0_dp * t(lane)
+                d(lane, 3) = t(lane) * (tt_sq * (120.0_dp - t4) - 120.0_dp)
+                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 80.0_dp) - &
+                    60.0_dp) + 40.0_dp) + 50.0_dp
+                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (20.0_dp - t3) + &
+                    30.0_dp) + 20.0_dp) + 5.0_dp
+                d(lane, 6) = 5.0_dp * tt_pow4
             end block
         end do
     end subroutine bspline5_weights_dp
 
-    subroutine double_step_boozer_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-        z__3, z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, &
-        p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, &
-        p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
-        p_label_)
+    subroutine double_step_boozer_look_up_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, p_da__3_1, &
+        p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, p_db__2_2, &
+        p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -209,21 +191,20 @@ contains
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%aphi, f_aphi, [1])
         call c_f_pointer(f%bcov, f_bcov, [1])
-        call double_step_boozer_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-            z__3, z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, &
-            p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, &
-            p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
-            p_label_, f_nodes, f_aphi, f_bcov)
+        call double_step_boozer_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+            p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, p_da__3_1, &
+            p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, p_db__2_2, &
+            p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_, &
+            f_nodes, f_aphi, f_bcov)
     end subroutine double_step_boozer_look_up_1
 
-    subroutine double_step_boozer_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, &
-        z__2, z__3, z__4, p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, &
-        p_da__2_1, p_da__3_1, p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, &
-        p_db__1_2, p_db__2_2, p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, &
-        p_sigma_, p_label_, f_nodes, f_aphi, f_bcov)
+    subroutine double_step_boozer_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_da__1_1, p_da__2_1, p_da__3_1, &
+        p_b__1, p_b__2, p_db__1_1, p_db__2_1, p_db__3_1, p_db__1_2, p_db__2_2, &
+        p_db__3_2, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_, &
+        f_nodes, f_aphi, f_bcov)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -256,9 +237,9 @@ contains
         real(dp), intent(in) :: f_bcov(*)
         real(dp), dimension(lanes) :: sums_1_1, sums_1_2, sums_1_3, sums_1_4, radius
         real(dp), dimension(lanes) :: x_1, x_1b, tb, td, tf
-        real(dp) :: t7
+        real(dp) :: t7, t10, t11, t14, t15
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t4, t6, corner_3, t8, t10
+        integer(int32) :: t1, t4, t6, corner_3, t8, t12
         integer(int32), dimension(lanes) :: t2, on_2
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((6 + lanes - 1)/lanes)*lanes
@@ -410,15 +391,19 @@ contains
             end do
             t7 = real(f%mean(1), dp)
             t8 = f%aphi_points - 2
-            t10 = f%bcov_points - 2
+            t10 = f%aphi_grid(2) * f%aphi_grid(2)
+            t11 = f%aphi_grid(2) * t10
+            t12 = f%bcov_points - 2
+            t14 = f%bcov_grid(2) * f%bcov_grid(2)
+            t15 = f%bcov_grid(2) * t14
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t_2, c_1, atb, c_2, tc2_two, c_3, c_4, tc5_x, tc3_six
-                    real(dp) :: t_3, at_4, c_1_2, c_2_2, c_3_2, c_4_2, tc5_x_2, c_1_2b
+                    real(dp) :: t_2, c_1, t_2b, c_2, tc2_two, c_3, c_4, tc5_x, tc3_six
+                    real(dp) :: t_3, t_3b, c_1_2, c_2_2, c_3_2, c_4_2, tc5_x_2, c_1_2b
                     real(dp) :: c_2_2b, c_3_2b, c_4_2b, tc5_x_3, tc2_two_2, tc3_six_2
-                    real(dp) :: tc2_two_3, tc3_six_3, t12, t13, p_pph_b
-                    integer(int32) :: cell_2, t9, at, cell_3, t11, atc
+                    real(dp) :: tc2_two_3, tc3_six_3, t16
+                    integer(int32) :: cell_2, t9, at, cell_3, t13, atb
 
                     p_y__1(lane) = pick(sums_1_1(lane) + t7, p_y__1(lane), on_2(lane))
                     p_dy__1_1(lane) = pick(f%inv_h_step(1) * sums_1_2(lane), &
@@ -427,100 +412,96 @@ contains
                         p_dy__2_1(lane), on_2(lane))
                     p_dy__3_1(lane) = pick(f%inv_h_step(3) * sums_1_4(lane), &
                         p_dy__3_1(lane), on_2(lane))
-                    t_2 = f%aphi_grid(3) * (radius(lane) - f%aphi_grid(1))
+                    t_2 = f%aphi_grid(2) * (radius(lane) - f%aphi_grid(1))
                     cell_2 = max(0, min(t8, int(t_2, int32)))
                     ! evaluate_profiles
                     t9 = cell_2 * 6
                     at = pick(t9, 0, on_2(lane))
                     c_1 = f_aphi(at + 2)
-                    atb = f%aphi_grid(2) * (t_2 - real(cell_2, dp))
+                    t_2b = t_2 - real(cell_2, dp)
                     c_2 = f_aphi(at + 3)
                     tc2_two = 2.0_dp * c_2
                     c_3 = f_aphi(at + 4)
                     c_4 = f_aphi(at + 5)
-                    ! quintic_profile
-                    tc5_x = atb * f_aphi(at + 6)
-                    p_da__1_1(lane) = pick(c_1 + atb * &
-                        (tc2_two + atb * (3.0_dp * c_3 + atb * &
-                        (4.0_dp * c_4 + 5.0_dp * tc5_x))), p_da__1_1(lane), on_2(lane))
+                    tc5_x = t_2b * f_aphi(at + 6)
+                    p_da__1_1(lane) = pick(f%aphi_grid(2) * &
+                        (c_1 + t_2b * (tc2_two + t_2b * (3.0_dp * c_3 + t_2b * &
+                        (4.0_dp * c_4 + 5.0_dp * tc5_x)))), p_da__1_1(lane), on_2(lane))
                     tc3_six = 6.0_dp * c_3
-                    p_da__2_1(lane) = pick(tc2_two + atb * &
-                        (tc3_six + atb * (12.0_dp * c_4 + 20.0_dp * tc5_x)), &
+                    p_da__2_1(lane) = pick((tc2_two + t_2b * &
+                        (tc3_six + t_2b * (12.0_dp * c_4 + 20.0_dp * tc5_x))) * t10, &
                         p_da__2_1(lane), on_2(lane))
-                    p_da__3_1(lane) = pick(tc3_six + atb * &
-                        (24.0_dp * c_4 + 60.0_dp * tc5_x), p_da__3_1(lane), on_2(lane))
-                    ! locate
-                    t_3 = f%bcov_grid(3) * (x_1b(lane) - f%bcov_grid(1))
-                    cell_3 = max(0, min(t10, int(t_3, int32)))
-                    ! evaluate_profiles
-                    at_4 = f%bcov_grid(2) * (t_3 - real(cell_3, dp))
-                    t11 = cell_3 * 12
-                    atc = pick(t11, 0, on_2(lane))
-                    c_1_2 = f_bcov(atc + 3)
-                    c_2_2 = f_bcov(atc + 5)
-                    c_3_2 = f_bcov(atc + 7)
-                    c_4_2 = f_bcov(atc + 9)
-                    tc5_x_2 = at_4 * f_bcov(atc + 11)
-                    p_b__1(lane) = pick(at_4 * (c_1_2 + at_4 * &
-                        (c_2_2 + at_4 * (c_3_2 + at_4 * (c_4_2 + tc5_x_2)))) + &
-                        f_bcov(atc + 1), p_b__1(lane), on_2(lane))
-                    c_1_2b = f_bcov(atc + 4)
-                    c_2_2b = f_bcov(atc + 6)
-                    c_3_2b = f_bcov(atc + 8)
-                    c_4_2b = f_bcov(atc + 10)
-                    tc5_x_3 = at_4 * f_bcov(atc + 12)
-                    p_b__2(lane) = pick(at_4 * (c_1_2b + at_4 * &
-                        (c_2_2b + at_4 * (c_3_2b + at_4 * (c_4_2b + tc5_x_3)))) + &
-                        f_bcov(atc + 2), p_b__2(lane), on_2(lane))
-                    ! quintic_profile
-                    tc2_two_2 = 2.0_dp * c_2_2
-                    p_db__1_1(lane) = pick(c_1_2 + at_4 * &
-                        (tc2_two_2 + at_4 * (3.0_dp * c_3_2 + at_4 * &
-                        (4.0_dp * c_4_2 + 5.0_dp * tc5_x_2))), p_db__1_1(lane), &
+                    p_da__3_1(lane) = pick((tc3_six + t_2b * &
+                        (24.0_dp * c_4 + 60.0_dp * tc5_x)) * t11, p_da__3_1(lane), &
                         on_2(lane))
+                    ! locate
+                    t_3 = f%bcov_grid(2) * (x_1b(lane) - f%bcov_grid(1))
+                    cell_3 = max(0, min(t12, int(t_3, int32)))
+                    t_3b = t_3 - real(cell_3, dp)
+                    ! evaluate_profiles
+                    t13 = cell_3 * 12
+                    atb = pick(t13, 0, on_2(lane))
+                    c_1_2 = f_bcov(atb + 3)
+                    c_2_2 = f_bcov(atb + 5)
+                    c_3_2 = f_bcov(atb + 7)
+                    c_4_2 = f_bcov(atb + 9)
+                    tc5_x_2 = t_3b * f_bcov(atb + 11)
+                    p_b__1(lane) = pick(t_3b * (c_1_2 + t_3b * &
+                        (c_2_2 + t_3b * (c_3_2 + t_3b * (c_4_2 + tc5_x_2)))) + &
+                        f_bcov(atb + 1), p_b__1(lane), on_2(lane))
+                    c_1_2b = f_bcov(atb + 4)
+                    c_2_2b = f_bcov(atb + 6)
+                    c_3_2b = f_bcov(atb + 8)
+                    c_4_2b = f_bcov(atb + 10)
+                    tc5_x_3 = t_3b * f_bcov(atb + 12)
+                    p_b__2(lane) = pick(t_3b * (c_1_2b + t_3b * &
+                        (c_2_2b + t_3b * (c_3_2b + t_3b * (c_4_2b + tc5_x_3)))) + &
+                        f_bcov(atb + 2), p_b__2(lane), on_2(lane))
+                    tc2_two_2 = 2.0_dp * c_2_2
+                    p_db__1_1(lane) = pick(f%bcov_grid(2) * &
+                        (c_1_2 + t_3b * (tc2_two_2 + t_3b * &
+                        (3.0_dp * c_3_2 + t_3b * (4.0_dp * c_4_2 + 5.0_dp * &
+                        tc5_x_2)))), p_db__1_1(lane), on_2(lane))
                     tc3_six_2 = 6.0_dp * c_3_2
-                    p_db__2_1(lane) = pick(tc2_two_2 + at_4 * &
-                        (tc3_six_2 + at_4 * (12.0_dp * c_4_2 + 20.0_dp * tc5_x_2)), &
-                        p_db__2_1(lane), on_2(lane))
-                    p_db__3_1(lane) = pick(tc3_six_2 + at_4 * &
-                        (24.0_dp * c_4_2 + 60.0_dp * tc5_x_2), p_db__3_1(lane), &
+                    p_db__2_1(lane) = pick((tc2_two_2 + t_3b * &
+                        (tc3_six_2 + t_3b * (12.0_dp * c_4_2 + 20.0_dp * tc5_x_2))) * &
+                        t14, p_db__2_1(lane), on_2(lane))
+                    p_db__3_1(lane) = pick((tc3_six_2 + t_3b * &
+                        (24.0_dp * c_4_2 + 60.0_dp * tc5_x_2)) * t15, p_db__3_1(lane), &
                         on_2(lane))
                     tc2_two_3 = 2.0_dp * c_2_2b
-                    p_db__1_2(lane) = pick(c_1_2b + at_4 * &
-                        (tc2_two_3 + at_4 * (3.0_dp * c_3_2b + at_4 * &
-                        (4.0_dp * c_4_2b + 5.0_dp * tc5_x_3))), p_db__1_2(lane), &
-                        on_2(lane))
+                    p_db__1_2(lane) = pick(f%bcov_grid(2) * &
+                        (c_1_2b + t_3b * (tc2_two_3 + t_3b * &
+                        (3.0_dp * c_3_2b + t_3b * (4.0_dp * c_4_2b + 5.0_dp * &
+                        tc5_x_3)))), p_db__1_2(lane), on_2(lane))
                     tc3_six_3 = 6.0_dp * c_3_2b
-                    p_db__2_2(lane) = pick(tc2_two_3 + at_4 * &
-                        (tc3_six_3 + at_4 * (12.0_dp * c_4_2b + 20.0_dp * tc5_x_3)), &
+                    p_db__2_2(lane) = pick(t14 * (tc2_two_3 + t_3b * &
+                        (tc3_six_3 + t_3b * (12.0_dp * c_4_2b + 20.0_dp * tc5_x_3))), &
                         p_db__2_2(lane), on_2(lane))
-                    p_db__3_2(lane) = pick(tc3_six_3 + at_4 * &
-                        (24.0_dp * c_4_2b + 60.0_dp * tc5_x_3), p_db__3_2(lane), &
+                    p_db__3_2(lane) = pick(t15 * (tc3_six_3 + t_3b * &
+                        (24.0_dp * c_4_2b + 60.0_dp * tc5_x_3)), p_db__3_2(lane), &
                         on_2(lane))
                     ! look_up
-                    t12 = f%torflux * inv_ro0_dp_(lane)
-                    p_gap_(lane) = pick(radius(lane) * t12 - pth_(lane), p_gap_(lane), &
-                        on_2(lane))
-                    t13 = pick(-1.0_dp, 1.0_dp, t2(lane))
-                    p_dgap__1(lane) = pick(t13 * t12, p_dgap__1(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
-                        (atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))) + f_aphi(at + 1))
-                    p_pph_(lane) = pick(p_pph_b, p_pph_(lane), on_2(lane))
+                    p_gap_(lane) = pick(f%torflux * radius(lane) - pth_(lane), &
+                        p_gap_(lane), on_2(lane))
+                    t16 = pick(-1.0_dp, 1.0_dp, t2(lane))
+                    p_dgap__1(lane) = pick(f%torflux * t16, p_dgap__1(lane), on_2(lane))
+                    p_pph_(lane) = pick(z__4(lane) - (t_2b * &
+                        (c_1 + t_2b * (c_2 + t_2b * (c_3 + t_2b * (c_4 + tc5_x)))) + &
+                        f_aphi(at + 1)), p_pph_(lane), on_2(lane))
                     p_r_(lane) = pick(z__1(lane), p_r_(lane), on_2(lane))
                     p_rho_(lane) = pick(x_1(lane), p_rho_(lane), on_2(lane))
-                    p_sigma_(lane) = pick(t13, p_sigma_(lane), on_2(lane))
+                    p_sigma_(lane) = pick(t16, p_sigma_(lane), on_2(lane))
                     p_label_(lane) = pick(0.0_dp, p_label_(lane), on_2(lane))
                 end block
             end do
         end if
     end subroutine double_step_boozer_look_up_1_lanes
 
-    subroutine double_step_boozer_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, found_)
+    subroutine double_step_boozer_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -531,7 +512,7 @@ contains
         real(dp), dimension(lanes) :: p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1
         real(dp), dimension(lanes) :: p_db_2_1, p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2
         real(dp), dimension(lanes) :: p_gap, p_dgap_1, p_pph, p_r, p_rho, p_sigma
-        real(dp), dimension(lanes) :: p_label, tinv_ro0
+        real(dp), dimension(lanes) :: p_label
         integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
@@ -544,16 +525,15 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 found_(lane) = pick(0, found_(lane), on_2(lane))
-                tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
             do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_boozer_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
-                    z__2, z__3, z__4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, &
-                    p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, &
-                    p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, p_rho, &
-                    p_sigma, p_label)
+                call double_step_boozer_look_up_1(active, f, pth_, z__1, z__2, z__3, &
+                    z__4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, &
+                    p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, p_db_1_2, &
+                    p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, p_rho, p_sigma, &
+                    p_label)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -571,11 +551,10 @@ contains
                             (1.0_dp / (2.0_dp * sqrt(p_r(lane) * p_sigma(lane)))))
                         t4 = t2 * (t3 * (p_db_1_1(lane) - p_dy_1_1(lane) * &
                             tbth_inv_bmod)) - tbth_inv_bmod * &
-                            (t1 * (tinv_ro0(lane) * (p_da_1_1(lane) * p_sigma(lane)) &
-                            + t2 * ((p_db_1_2(lane) - p_dy_1_1(lane) * tbph_inv_bmod) &
-                            * t3)))
+                            (t1 * (p_da_1_1(lane) * p_sigma(lane) + t2 * &
+                            ((p_db_1_2(lane) - p_dy_1_1(lane) * tbph_inv_bmod) * t3)))
                         t5 = (p_gap(lane) + tbth_inv_bmod * t2) / &
-                            (t4 + tinv_ro0(lane) * (f%torflux * p_sigma(lane)))
+                            (t4 + f%torflux * p_sigma(lane))
                         z__1b = z__1(lane) - t5
                         on_3 = iand(active(lane), not(merge(-1, 0, abs(z__1b) < &
                             f%rmax)))
@@ -603,56 +582,42 @@ contains
                 real(dp) :: t1, tt_sq, t2, tt_cube, tt_pow4, t3, t4, t5, t6
 
                 w(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666666666666664_dp - 0.008333333333333333_dp * &
-                    t(lane)) - 0.08333333333333333_dp) + 0.08333333333333333_dp) - &
-                    0.041666666666666664_dp) + 0.008333333333333333_dp
-                t1 = 0.041666666666666664_dp * t(lane)
+                    (t(lane) * (5.0_dp - t(lane)) - 10.0_dp) + 10.0_dp) - 5.0_dp) + &
+                    1.0_dp
+                t1 = 5.0_dp * t(lane)
                 w(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t1 - 0.16666666666666666_dp) + &
-                    0.16666666666666666_dp) + 0.16666666666666666_dp) - &
-                    0.4166666666666667_dp) + 0.21666666666666667_dp
+                    (t(lane) * (t1 - 20.0_dp) + 20.0_dp) + 20.0_dp) - 50.0_dp) + 26.0_dp
                 tt_sq = t(lane) * t(lane)
-                t2 = 0.08333333333333333_dp * t(lane)
-                w(lane, 3) = tt_sq * (tt_sq * (0.25_dp - t2) - 0.5_dp) + 0.55_dp
+                t2 = 10.0_dp * t(lane)
+                w(lane, 3) = tt_sq * (tt_sq * (30.0_dp - t2) - 60.0_dp) + 66.0_dp
                 w(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t2 - 0.16666666666666666_dp) - &
-                    0.16666666666666666_dp) + 0.16666666666666666_dp) + &
-                    0.4166666666666667_dp) + 0.21666666666666667_dp
+                    (t(lane) * (t2 - 20.0_dp) - 20.0_dp) + 20.0_dp) + 50.0_dp) + 26.0_dp
                 w(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666666666666664_dp - t1) + &
-                    0.08333333333333333_dp) + 0.08333333333333333_dp) + &
-                    0.041666666666666664_dp) + 0.008333333333333333_dp
+                    (t(lane) * (5.0_dp - t1) + 10.0_dp) + 10.0_dp) + 5.0_dp) + 1.0_dp
                 tt_cube = t(lane) * tt_sq
                 tt_pow4 = t(lane) * tt_cube
-                w(lane, 6) = 0.008333333333333333_dp * (t(lane) * tt_pow4)
-                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (0.16666666666666666_dp - t1) - 0.25_dp) + &
-                    0.16666666666666666_dp) - 0.041666666666666664_dp
-                t3 = 0.20833333333333334_dp * t(lane)
-                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t3 - 0.6666666666666666_dp) + 0.5_dp) + 0.3333333333333333_dp) - &
-                    0.4166666666666667_dp
-                t4 = 0.4166666666666667_dp * t(lane)
-                d(lane, 3) = t(lane) * (tt_sq * (1.0_dp - t4) - 1.0_dp)
-                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t4 - 0.6666666666666666_dp) - 0.5_dp) + 0.3333333333333333_dp) + &
-                    0.4166666666666667_dp
-                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (0.16666666666666666_dp - t3) + 0.25_dp) + &
-                    0.16666666666666666_dp) + 0.041666666666666664_dp
-                d(lane, 6) = 0.041666666666666664_dp * tt_pow4
-                e(lane, 1) = t(lane) * (t(lane) * (0.5_dp - 0.16666666666666666_dp * &
-                    t(lane)) - 0.5_dp) + 0.16666666666666666_dp
-                t5 = 0.8333333333333334_dp * t(lane)
-                e(lane, 2) = t(lane) * (t(lane) * (t5 - 2.0_dp) + 1.0_dp) + &
-                    0.3333333333333333_dp
-                t6 = 1.6666666666666667_dp * t(lane)
-                e(lane, 3) = tt_sq * (3.0_dp - t6) - 1.0_dp
-                e(lane, 4) = t(lane) * (t(lane) * (t6 - 2.0_dp) - 1.0_dp) + &
-                    0.3333333333333333_dp
-                e(lane, 5) = t(lane) * (t(lane) * (0.5_dp - t5) + 0.5_dp) + &
-                    0.16666666666666666_dp
-                e(lane, 6) = 0.16666666666666666_dp * tt_cube
+                w(lane, 6) = t(lane) * tt_pow4
+                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (20.0_dp - t1) - &
+                    30.0_dp) + 20.0_dp) - 5.0_dp
+                t3 = 25.0_dp * t(lane)
+                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 80.0_dp) + &
+                    60.0_dp) + 40.0_dp) - 50.0_dp
+                t4 = 50.0_dp * t(lane)
+                d(lane, 3) = t(lane) * (tt_sq * (120.0_dp - t4) - 120.0_dp)
+                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 80.0_dp) - &
+                    60.0_dp) + 40.0_dp) + 50.0_dp
+                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (20.0_dp - t3) + &
+                    30.0_dp) + 20.0_dp) + 5.0_dp
+                d(lane, 6) = 5.0_dp * tt_pow4
+                e(lane, 1) = t(lane) * (t(lane) * (60.0_dp - 20.0_dp * t(lane)) - &
+                    60.0_dp) + 20.0_dp
+                t5 = 100.0_dp * t(lane)
+                e(lane, 2) = t(lane) * (t(lane) * (t5 - 240.0_dp) + 120.0_dp) + 40.0_dp
+                t6 = 200.0_dp * t(lane)
+                e(lane, 3) = tt_sq * (360.0_dp - t6) - 120.0_dp
+                e(lane, 4) = t(lane) * (t(lane) * (t6 - 240.0_dp) - 120.0_dp) + 40.0_dp
+                e(lane, 5) = t(lane) * (t(lane) * (60.0_dp - t5) + 60.0_dp) + 20.0_dp
+                e(lane, 6) = 20.0_dp * tt_cube
             end block
         end do
     end subroutine bspline5_second_order_dp
@@ -689,10 +654,10 @@ contains
         real(dp), dimension(lanes) :: grad_1, grad_2, grad_3, grad_4, last, sums_1_1
         real(dp), dimension(lanes) :: sums_1_2, sums_1_3, sums_1_4, sums_1_5, sums_1_6
         real(dp), dimension(lanes) :: sums_1_7, sums_1_8, sums_1_9, sums_1_10, radius
-        real(dp), dimension(lanes) :: x_1b, tb, td, tf, tinv_ro0, t70, t83, t116
-        real(dp) :: t11, t17, t28, t75, t101, t104, t113
+        real(dp), dimension(lanes) :: x_1b, tb, td, tf, t71, t116
+        real(dp) :: t11, t16, t27, t53, t58, t76, t101, t104, t113
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: kit_2, t1, t4, t6, corner_3, t13, t15
+        integer(int32) :: kit_2, t1, t4, t6, corner_3, t12, t14
         integer(int32), dimension(lanes) :: t2, on, on_2, on_3, active, on_7, on_8
         integer(int32), dimension(lanes) :: on_9, on_10
         real(dp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
@@ -716,7 +681,7 @@ contains
                 on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
             if (any_lane(on_2)) then
-                call double_step_boozer_settle_radius_1(on_2, f, s, s%pth, start_1, &
+                call double_step_boozer_settle_radius_1(on_2, f, s%pth, start_1, &
                     s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
             end if
             !$omp simd simdlen(lanes)
@@ -729,11 +694,13 @@ contains
                 t6 = f%num_points(3) - 2
                 corner_3 = f%node_count(1) * f%node_count(2)
                 t11 = f%inv_h_step(1) * f%inv_h_step(3)
-                t13 = f%aphi_points - 2
-                t15 = f%bcov_points - 2
-                t17 = real(f%mean(1), dp)
-                t28 = f%inv_h_step(1) * f%inv_h_step(1)
-                t75 = f%inv_h_step(1) * f%inv_h_step(2)
+                t12 = f%aphi_points - 2
+                t14 = f%bcov_points - 2
+                t16 = real(f%mean(1), dp)
+                t27 = f%inv_h_step(1) * f%inv_h_step(1)
+                t53 = f%bcov_grid(2) * f%bcov_grid(2)
+                t58 = f%aphi_grid(2) * f%aphi_grid(2)
+                t76 = f%inv_h_step(1) * f%inv_h_step(2)
                 t101 = f%inv_h_step(2) * f%inv_h_step(2)
                 t104 = f%inv_h_step(2) * f%inv_h_step(3)
                 t113 = f%inv_h_step(3) * f%inv_h_step(3)
@@ -745,9 +712,7 @@ contains
                     d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
                     d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
                     last(lane) = 1.0_dp
-                    tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
-                    t70(lane) = s%mu(lane) * s%dt(lane)
-                    t83(lane) = f%torflux * s%inv_ro0(lane)
+                    t71(lane) = s%mu(lane) * s%dt(lane)
                     t116(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
@@ -955,20 +920,20 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
-                            real(dp) :: rate, t7, t8, t9, t10, p_d2y_3_1, t12, t_2, at
-                            real(dp) :: c_1, c_2, c_3, c_4, tc5_x, p_pphb, t_3, at_4
+                            real(dp) :: rate, t7, t8, t9, t10, p_d2y_3_1, p_dgap_1b
+                            real(dp) :: t_2, t_2b, c_1, c_2, c_3, c_4, tc5_x, t_3, t_3b
                             real(dp) :: c_1_2, c_2_2, c_3_2, c_4_2, tc5_x_3, tinv_bmod
-                            real(dp) :: tbph_inv_bmod, t18, t19, t20, c_1_2b, c_2_2b
+                            real(dp) :: tbph_inv_bmod, t17, t18, t19, c_1_2b, c_2_2b
                             real(dp) :: tc2_two_2, c_3_2b, c_4_2b, tc5_x_2, p_dy_1_1b
-                            real(dp) :: tbth_inv_bmod, t21, t22, t23, tc2_two
-                            real(dp) :: tc2_two_3, t24, t25, t26, t27, p_d2y_1_1
-                            real(dp) :: p_dy_3_1b, t29, t30, t31, t32, t33, t34, t35
-                            real(dp) :: t36, t37, t38, t39, t40, t41, t42, t43, t44
-                            real(dp) :: t45, t46, t47, t48, t49, t50, t51, t52, t53
-                            real(dp) :: t54, t55, t56, t57, t58, t59, t60, t61, q_1
-                            real(dp) :: t62, t63, t64, t65, t66, t67, t68, t69, q_1b
-                            real(dp) :: t71, t72, t73, t74, q_1c, p_d2y_2_1, p_dy_2_1b
-                            real(dp) :: t76, t77, t78, t79, t80, t81, t82, t84, t85
+                            real(dp) :: tbth_inv_bmod, t20, t21, t22, tc2_two
+                            real(dp) :: tc2_two_3, t23, t24, t25, t26, p_d2y_1_1
+                            real(dp) :: p_dy_3_1b, t28, t29, t30, t31, t32, t33, t34
+                            real(dp) :: t35, t36, t37, t38, t39, t40, t41, t42, t43
+                            real(dp) :: t44, t45, t46, t47, t48, t49, t50, t51, t52
+                            real(dp) :: t54, t55, t56, t57, t59, t60, t61, t62, q_1
+                            real(dp) :: t63, t64, t65, t66, t67, t68, t69, t70, q_1b
+                            real(dp) :: t72, t73, t74, t75, q_1c, p_d2y_2_1, p_dy_2_1b
+                            real(dp) :: t77, t78, t79, t80, t81, t82, t83, t84, t85
                             real(dp) :: t86, p_gapb, t87, t88, t89, t90, t91, t92, t93
                             real(dp) :: t94, t95, p_1, p_1b, p_1c, lu_1_1, q_5, q_5b
                             real(dp) :: q_5c, p, pb, pc, fv_1b, t96, q_4, q_4b, q_4c
@@ -983,7 +948,7 @@ contains
                             real(dp) :: q_4e, p_4e, lu_2_4, p_4f, q_4f, lu_3_4, lu_3_3
                             real(dp) :: lu_4_3, pd, q_5d, pe, pf, q_5e, q_5f, p_1e
                             real(dp) :: p_1f, q_1f, fv_2b, fv_3b, rb, norm
-                            integer(int32) :: cell_2, t14, atb, cell_3, t16, atc
+                            integer(int32) :: cell_2, t13, at, cell_3, t15, atb
                             integer(int32) :: swap_2_1, swap_3_1, swap_4_1, swap_3_2
                             integer(int32) :: swap_4_2, swap_4_3, on_4, on_5, on_6
 
@@ -996,172 +961,176 @@ contains
                             t9 = t7 * t8
                             t10 = s%mu(lane) * t9
                             p_d2y_3_1 = sums_1_7(lane) * t11
-                            t12 = tinv_ro0(lane) * (f%torflux * t7)
-                            t_2 = f%aphi_grid(3) * (radius(lane) - f%aphi_grid(1))
-                            cell_2 = max(0, min(t13, int(t_2, int32)))
+                            p_dgap_1b = f%torflux * t7
+                            ! locate
+                            t_2 = f%aphi_grid(2) * (radius(lane) - f%aphi_grid(1))
+                            cell_2 = max(0, min(t12, int(t_2, int32)))
+                            t_2b = t_2 - real(cell_2, dp)
                             ! evaluate_profiles
-                            at = f%aphi_grid(2) * (t_2 - real(cell_2, dp))
-                            t14 = cell_2 * 6
-                            atb = pick(t14, 0, active(lane))
-                            c_1 = f_aphi(atb + 2)
-                            c_2 = f_aphi(atb + 3)
-                            c_3 = f_aphi(atb + 4)
-                            c_4 = f_aphi(atb + 5)
-                            tc5_x = at * f_aphi(atb + 6)
-                            p_pphb = z_4(lane) - s%inv_ro0(lane) * &
-                                (at * (c_1 + at * (c_2 + at * &
-                                (c_3 + at * (c_4 + tc5_x)))) + f_aphi(atb + 1))
-                            t_3 = f%bcov_grid(3) * (x_1b(lane) - f%bcov_grid(1))
-                            cell_3 = max(0, min(t15, int(t_3, int32)))
-                            at_4 = f%bcov_grid(2) * (t_3 - real(cell_3, dp))
-                            t16 = cell_3 * 12
-                            atc = pick(t16, 0, active(lane))
-                            c_1_2 = f_bcov(atc + 4)
-                            c_2_2 = f_bcov(atc + 6)
-                            c_3_2 = f_bcov(atc + 8)
-                            c_4_2 = f_bcov(atc + 10)
-                            tc5_x_3 = at_4 * f_bcov(atc + 12)
+                            t13 = cell_2 * 6
+                            at = pick(t13, 0, active(lane))
+                            c_1 = f_aphi(at + 2)
+                            c_2 = f_aphi(at + 3)
+                            c_3 = f_aphi(at + 4)
+                            c_4 = f_aphi(at + 5)
+                            tc5_x = t_2b * f_aphi(at + 6)
+                            ! locate
+                            t_3 = f%bcov_grid(2) * (x_1b(lane) - f%bcov_grid(1))
+                            cell_3 = max(0, min(t14, int(t_3, int32)))
+                            t_3b = t_3 - real(cell_3, dp)
+                            ! evaluate_profiles
+                            t15 = cell_3 * 12
+                            atb = pick(t15, 0, active(lane))
+                            c_1_2 = f_bcov(atb + 4)
+                            c_2_2 = f_bcov(atb + 6)
+                            c_3_2 = f_bcov(atb + 8)
+                            c_4_2 = f_bcov(atb + 10)
+                            tc5_x_3 = t_3b * f_bcov(atb + 12)
                             ! midpoint_boozer_step_system
-                            tinv_bmod = 1.0_dp / (sums_1_1(lane) + t17)
-                            tbph_inv_bmod = (at_4 * (c_1_2 + at_4 * &
-                                (c_2_2 + at_4 * (c_3_2 + at_4 * (c_4_2 + tc5_x_3)))) &
-                                + f_bcov(atc + 2)) * tinv_bmod
-                            t18 = 1.0_dp / tbph_inv_bmod
-                            t19 = p_pphb * t18
-                            t20 = tinv_bmod * t9
-                            c_1_2b = f_bcov(atc + 3)
-                            c_2_2b = f_bcov(atc + 5)
+                            tinv_bmod = 1.0_dp / (sums_1_1(lane) + t16)
+                            tbph_inv_bmod = (t_3b * (c_1_2 + t_3b * &
+                                (c_2_2 + t_3b * (c_3_2 + t_3b * (c_4_2 + tc5_x_3)))) &
+                                + f_bcov(atb + 2)) * tinv_bmod
+                            t17 = 1.0_dp / tbph_inv_bmod
+                            t18 = (z_4(lane) - (t_2b * (c_1 + t_2b * &
+                                (c_2 + t_2b * (c_3 + t_2b * (c_4 + tc5_x)))) + &
+                                f_aphi(at + 1))) * t17
+                            t19 = tinv_bmod * t9
+                            c_1_2b = f_bcov(atb + 3)
+                            c_2_2b = f_bcov(atb + 5)
                             tc2_two_2 = 2.0_dp * c_2_2b
-                            c_3_2b = f_bcov(atc + 7)
-                            c_4_2b = f_bcov(atc + 9)
-                            tc5_x_2 = at_4 * f_bcov(atc + 11)
+                            c_3_2b = f_bcov(atb + 7)
+                            c_4_2b = f_bcov(atb + 9)
+                            tc5_x_2 = t_3b * f_bcov(atb + 11)
                             p_dy_1_1b = f%inv_h_step(1) * sums_1_2(lane)
-                            tbth_inv_bmod = (at_4 * (c_1_2b + at_4 * &
-                                (c_2_2b + at_4 * (c_3_2b + at_4 * &
-                                (c_4_2b + tc5_x_2)))) + f_bcov(atc + 1)) * tinv_bmod
-                            t21 = c_1_2b + at_4 * (tc2_two_2 + at_4 * &
-                                (3.0_dp * c_3_2b + at_4 * (4.0_dp * c_4_2b + 5.0_dp * &
-                                tc5_x_2))) - p_dy_1_1b * tbth_inv_bmod
-                            t22 = t20 * t21
-                            t23 = t19 * t22
+                            tbth_inv_bmod = (t_3b * (c_1_2b + t_3b * &
+                                (c_2_2b + t_3b * (c_3_2b + t_3b * &
+                                (c_4_2b + tc5_x_2)))) + f_bcov(atb + 1)) * tinv_bmod
+                            t20 = f%bcov_grid(2) * (c_1_2b + t_3b * &
+                                (tc2_two_2 + t_3b * (3.0_dp * c_3_2b + t_3b * &
+                                (4.0_dp * c_4_2b + 5.0_dp * tc5_x_2)))) - p_dy_1_1b * &
+                                tbth_inv_bmod
+                            t21 = t19 * t20
+                            t22 = t18 * t21
                             tc2_two = 2.0_dp * c_2
                             tc2_two_3 = 2.0_dp * c_2_2
-                            t24 = c_1_2 + at_4 * (tc2_two_3 + at_4 * &
-                                (3.0_dp * c_3_2 + at_4 * (4.0_dp * c_4_2 + 5.0_dp * &
-                                tc5_x_3))) - p_dy_1_1b * tbph_inv_bmod
-                            t25 = t24 * t20
-                            t26 = tinv_ro0(lane) * (t7 * (c_1 + at * &
-                                (tc2_two + at * (3.0_dp * c_3 + at * &
-                                (4.0_dp * c_4 + 5.0_dp * tc5_x))))) + t19 * t25
-                            t27 = t18 * t26
-                            grad_1(lane) = pick(t12 + (t23 - tbth_inv_bmod * t27), &
-                                grad_1(lane), active(lane))
-                            p_d2y_1_1 = sums_1_5(lane) * t28
+                            t23 = f%bcov_grid(2) * (c_1_2 + t_3b * &
+                                (tc2_two_3 + t_3b * (3.0_dp * c_3_2 + t_3b * &
+                                (4.0_dp * c_4_2 + 5.0_dp * tc5_x_3)))) - p_dy_1_1b * &
+                                tbph_inv_bmod
+                            t24 = t23 * t19
+                            t25 = t7 * (f%aphi_grid(2) * (c_1 + t_2b * &
+                                (tc2_two + t_2b * (3.0_dp * c_3 + t_2b * &
+                                (4.0_dp * c_4 + 5.0_dp * tc5_x))))) + t18 * t24
+                            t26 = t17 * t25
+                            grad_1(lane) = pick(p_dgap_1b + &
+                                (t22 - tbth_inv_bmod * t26), grad_1(lane), active(lane))
+                            p_d2y_1_1 = sums_1_5(lane) * t27
                             p_dy_3_1b = f%inv_h_step(3) * sums_1_4(lane)
-                            t29 = tinv_bmod * (p_dy_3_1b * tbph_inv_bmod)
-                            t30 = tinv_bmod * (p_dy_3_1b * tbth_inv_bmod)
-                            t31 = t18 * (tbth_inv_bmod * t29) - t30
-                            grad_3(lane) = pick(t19 * t31, grad_3(lane), active(lane))
-                            t32 = t8 * t8 * (t7 * t9)
-                            t33 = p_dy_1_1b * t32
-                            t34 = t19 * grad_1(lane)
-                            t35 = s%mu(lane) * p_dy_1_1b
-                            t36 = t9 * t35
-                            t37 = t19 * t27
-                            t38 = t36 - t37
-                            t39 = tbth_inv_bmod * t38
-                            t40 = t34 - t39
-                            t41 = t25 * t29
-                            t42 = t18 * t18
-                            t43 = t39 - t34
-                            t44 = tinv_bmod * (p_dy_3_1b * t25 - t9 * &
-                                (p_dy_1_1b * t29) + t9 * (p_d2y_3_1 * tbph_inv_bmod))
-                            t45 = tinv_bmod * (p_dy_3_1b * t22 - t9 * &
-                                (p_dy_1_1b * t30) + t9 * (p_d2y_3_1 * tbth_inv_bmod))
-                            t46 = t37 - t36
-                            t47 = t10 * (p_d2y_3_1 * grad_1(lane) - t9 * &
-                                (p_d2y_1_1 * grad_3(lane))) + t19 * &
-                                (2.0_dp * (t31 * (s%mu(lane) * t33)) - t40 * &
-                                (t41 * t42) - t43 * (t18 * t44) - t45 * t46)
-                            t48 = t18 * (t19 * t29)
-                            t49 = t19 * t19
-                            t50 = t18 * t29
-                            t51 = s%mu(lane) * p_dy_3_1b + t49 * t50
-                            t52 = d_3(lane) * t27 + s%dt(lane) * (t38 * t48 + t27 * t51)
-                            t53 = t9 * t9
-                            t54 = t53 * (tc2_two_2 + at_4 * &
-                                (6.0_dp * c_3_2b + at_4 * (12.0_dp * c_4_2b + 20.0_dp &
-                                * tc5_x_2)) - p_d2y_1_1 * tbth_inv_bmod) - 2.0_dp * &
-                                (t21 * t32 + t9 * (p_dy_1_1b * t22))
-                            t55 = t19 * (tinv_bmod * t54)
-                            t56 = d_3(lane) + s%dt(lane) * t51
-                            t57 = d_3(lane) * t22 + s%dt(lane) * &
-                                (t22 * t51 + t19 * (2.0_dp * (grad_1(lane) * t50) + &
-                                t27 * t31) + t31 * t46)
-                            t58 = t7 * t7 * ((tc2_two + at * &
-                                (6.0_dp * c_3 + at * (12.0_dp * c_4 + 20.0_dp * &
-                                tc5_x))) * tinv_ro0(lane)) - 2.0_dp * (t25 * t27)
-                            t59 = t53 * (tc2_two_3 + at_4 * &
-                                (6.0_dp * c_3_2 + at_4 * (12.0_dp * c_4_2 + 20.0_dp * &
-                                tc5_x_3)) - p_d2y_1_1 * tbph_inv_bmod) - 2.0_dp * &
-                                (t24 * t32 + t9 * (p_dy_1_1b * t25))
-                            t60 = t18 * (t58 + t19 * (tinv_bmod * t59))
-                            t61 = d_3(lane) * tbth_inv_bmod + s%dt(lane) * &
-                                (tbth_inv_bmod * t51 - t49 * t31)
-                            q_1 = s%dt(lane) * t47 - t22 * t52 + t55 * t56 - t27 * &
-                                t57 - t60 * t61
-                            t62 = p_d2y_1_1 * t53 - 2.0_dp * t33
-                            t63 = d_2(lane) * tbph_inv_bmod
-                            t64 = t27 * t63 + s%dt(lane) * (t46 - t37)
-                            t65 = s%dt(lane) * t19
-                            t66 = t63 - t65
-                            t67 = d_2(lane) * (t25 * grad_1(lane) - t60 * &
-                                (tbth_inv_bmod * tbph_inv_bmod)) + t62 * &
-                                (s%mu(lane) * (s%dt(lane) * tbth_inv_bmod)) - t22 * &
-                                t64 + t55 * t66
-                            t68 = s%dt(lane) * (t12 + 2.0_dp * t23)
-                            t69 = t22 * t63 - t68
-                            q_1b = t67 - t27 * t69
-                            t71 = d_1(lane) * t22
-                            t72 = s%dt(lane) * t27
-                            t73 = t71 + t72
-                            t74 = d_1(lane) * tbth_inv_bmod - t65
-                            q_1c = d_1(lane) * (t55 - t27 * t22) - t62 * t70(lane) - &
-                                t27 * t73 - t60 * t74
-                            p_d2y_2_1 = sums_1_6(lane) * t75
+                            t28 = tinv_bmod * (p_dy_3_1b * tbph_inv_bmod)
+                            t29 = tinv_bmod * (p_dy_3_1b * tbth_inv_bmod)
+                            t30 = t17 * (tbth_inv_bmod * t28) - t29
+                            grad_3(lane) = pick(t18 * t30, grad_3(lane), active(lane))
+                            t31 = t8 * t8 * (t7 * t9)
+                            t32 = p_dy_1_1b * t31
+                            t33 = t18 * grad_1(lane)
+                            t34 = s%mu(lane) * p_dy_1_1b
+                            t35 = t9 * t34
+                            t36 = t18 * t26
+                            t37 = t35 - t36
+                            t38 = tbth_inv_bmod * t37
+                            t39 = t33 - t38
+                            t40 = t24 * t28
+                            t41 = t17 * t17
+                            t42 = t38 - t33
+                            t43 = tinv_bmod * (p_dy_3_1b * t24 - t9 * &
+                                (p_dy_1_1b * t28) + t9 * (p_d2y_3_1 * tbph_inv_bmod))
+                            t44 = tinv_bmod * (p_dy_3_1b * t21 - t9 * &
+                                (p_dy_1_1b * t29) + t9 * (p_d2y_3_1 * tbth_inv_bmod))
+                            t45 = t36 - t35
+                            t46 = t10 * (p_d2y_3_1 * grad_1(lane) - t9 * &
+                                (p_d2y_1_1 * grad_3(lane))) + t18 * &
+                                (2.0_dp * (t30 * (s%mu(lane) * t32)) - t39 * &
+                                (t40 * t41) - t42 * (t17 * t43) - t44 * t45)
+                            t47 = t17 * (t18 * t28)
+                            t48 = t18 * t18
+                            t49 = t17 * t28
+                            t50 = s%mu(lane) * p_dy_3_1b + t48 * t49
+                            t51 = d_3(lane) * t26 + s%dt(lane) * (t37 * t47 + t26 * t50)
+                            t52 = t9 * t9
+                            t54 = t52 * ((tc2_two_2 + t_3b * &
+                                (6.0_dp * c_3_2b + t_3b * (12.0_dp * c_4_2b + 20.0_dp &
+                                * tc5_x_2))) * t53 - p_d2y_1_1 * tbth_inv_bmod) - &
+                                2.0_dp * (t20 * t31 + t9 * (p_dy_1_1b * t21))
+                            t55 = t18 * (tinv_bmod * t54)
+                            t56 = d_3(lane) + s%dt(lane) * t50
+                            t57 = d_3(lane) * t21 + s%dt(lane) * &
+                                (t21 * t50 + t18 * (2.0_dp * (grad_1(lane) * t49) + &
+                                t26 * t30) + t30 * t45)
+                            t59 = (tc2_two + t_2b * (6.0_dp * c_3 + t_2b * &
+                                (12.0_dp * c_4 + 20.0_dp * tc5_x))) * t58 * (t7 * t7) &
+                                - 2.0_dp * (t24 * t26)
+                            t60 = t52 * (t53 * (tc2_two_3 + t_3b * &
+                                (6.0_dp * c_3_2 + t_3b * (12.0_dp * c_4_2 + 20.0_dp * &
+                                tc5_x_3))) - p_d2y_1_1 * tbph_inv_bmod) - 2.0_dp * &
+                                (t23 * t31 + t9 * (p_dy_1_1b * t24))
+                            t61 = t17 * (t59 + t18 * (tinv_bmod * t60))
+                            t62 = d_3(lane) * tbth_inv_bmod + s%dt(lane) * &
+                                (tbth_inv_bmod * t50 - t48 * t30)
+                            q_1 = s%dt(lane) * t46 - t21 * t51 + t55 * t56 - t26 * &
+                                t57 - t61 * t62
+                            t63 = p_d2y_1_1 * t52 - 2.0_dp * t32
+                            t64 = d_2(lane) * tbph_inv_bmod
+                            t65 = t26 * t64 + s%dt(lane) * (t45 - t36)
+                            t66 = s%dt(lane) * t18
+                            t67 = t64 - t66
+                            t68 = d_2(lane) * (t24 * grad_1(lane) - t61 * &
+                                (tbth_inv_bmod * tbph_inv_bmod)) + t63 * &
+                                (s%mu(lane) * (s%dt(lane) * tbth_inv_bmod)) - t21 * &
+                                t65 + t55 * t67
+                            t69 = s%dt(lane) * (p_dgap_1b + 2.0_dp * t22)
+                            t70 = t21 * t64 - t69
+                            q_1b = t68 - t26 * t70
+                            t72 = d_1(lane) * t21
+                            t73 = s%dt(lane) * t26
+                            t74 = t72 + t73
+                            t75 = d_1(lane) * tbth_inv_bmod - t66
+                            q_1c = d_1(lane) * (t55 - t26 * t21) - t63 * t71(lane) - &
+                                t26 * t74 - t61 * t75
+                            p_d2y_2_1 = sums_1_6(lane) * t76
                             p_dy_2_1b = f%inv_h_step(2) * sums_1_3(lane)
-                            t76 = tinv_bmod * (p_dy_2_1b * tbph_inv_bmod)
-                            t77 = tinv_bmod * (p_dy_2_1b * tbth_inv_bmod)
-                            t78 = t18 * (tbth_inv_bmod * t76) - t77
-                            grad_2(lane) = pick(t19 * t78, grad_2(lane), active(lane))
-                            t79 = t25 * t76
-                            t80 = tinv_bmod * (t9 * (p_d2y_2_1 * tbph_inv_bmod) - t9 &
-                                * (p_dy_1_1b * t76) + p_dy_2_1b * t25)
-                            t81 = tinv_bmod * (t9 * (p_d2y_2_1 * tbth_inv_bmod) - t9 &
-                                * (p_dy_1_1b * t77) + p_dy_2_1b * t22)
-                            t82 = t78 * (t32 * t35) - 0.5_dp * (t40 * (t79 * t42)) - &
-                                0.5_dp * (t43 * (t18 * t80)) + 0.5_dp * (t81 * t38)
-                            t84 = t18 * (t19 * t76)
-                            t85 = t18 * t76
-                            t86 = s%mu(lane) * p_dy_2_1b + t49 * t85
-                            p_gapb = radius(lane) * t83(lane) - s%pth(lane)
-                            t87 = tbth_inv_bmod * t19
+                            t77 = tinv_bmod * (p_dy_2_1b * tbph_inv_bmod)
+                            t78 = tinv_bmod * (p_dy_2_1b * tbth_inv_bmod)
+                            t79 = t17 * (tbth_inv_bmod * t77) - t78
+                            grad_2(lane) = pick(t18 * t79, grad_2(lane), active(lane))
+                            t80 = t24 * t77
+                            t81 = tinv_bmod * (t9 * (p_d2y_2_1 * tbph_inv_bmod) - t9 &
+                                * (p_dy_1_1b * t77) + p_dy_2_1b * t24)
+                            t82 = tinv_bmod * (t9 * (p_d2y_2_1 * tbth_inv_bmod) - t9 &
+                                * (p_dy_1_1b * t78) + p_dy_2_1b * t21)
+                            t83 = t79 * (t31 * t34) - 0.5_dp * (t39 * (t80 * t41)) - &
+                                0.5_dp * (t42 * (t17 * t81)) + 0.5_dp * (t82 * t37)
+                            t84 = t17 * (t18 * t77)
+                            t85 = t17 * t77
+                            t86 = s%mu(lane) * p_dy_2_1b + t48 * t85
+                            p_gapb = f%torflux * radius(lane) - s%pth(lane)
+                            t87 = tbth_inv_bmod * t18
                             dpth(lane) = pick(p_gapb + t87, dpth(lane), active(lane))
-                            t88 = t34 - 0.5_dp * (s%dt(lane) * &
-                                (t38 * t84 + t27 * t86)) - t27 * dpth(lane)
+                            t88 = t33 - 0.5_dp * (s%dt(lane) * &
+                                (t37 * t84 + t26 * t86)) - t26 * dpth(lane)
                             t89 = s%dt(lane) * (0.5_dp * ((p_d2y_2_1 * grad_1(lane) - &
-                                t9 * (p_d2y_1_1 * grad_2(lane))) * t10) + t19 * t82) &
-                                + t7 * t83(lane) * grad_1(lane) + t22 * t88
+                                t9 * (p_d2y_1_1 * grad_2(lane))) * t10) + t18 * t83) &
+                                + p_dgap_1b * grad_1(lane) + t21 * t88
                             t90 = t87 + (p_gapb + 0.5_dp * (s%dt(lane) * t86))
-                            t91 = t22 * dpth(lane)
-                            t92 = 0.5_dp * (s%dt(lane) * (t22 * t86 + t19 * &
-                                (2.0_dp * (t85 * grad_1(lane)) + t27 * t78) - t78 * &
-                                t38))
+                            t91 = t21 * dpth(lane)
+                            t92 = 0.5_dp * (s%dt(lane) * (t21 * t86 + t18 * &
+                                (2.0_dp * (t85 * grad_1(lane)) + t26 * t79) - t79 * &
+                                t37))
                             t93 = tbth_inv_bmod * grad_1(lane)
                             t94 = t91 + (t92 + t93)
-                            t95 = 0.5_dp * (s%dt(lane) * (tbth_inv_bmod * t86 - t78 * &
-                                t49)) + tbth_inv_bmod * dpth(lane)
-                            p_1 = t89 + t90 * t55 - t27 * t94 - t60 * t95
+                            t95 = 0.5_dp * (s%dt(lane) * (tbth_inv_bmod * t86 - t79 * &
+                                t48)) + tbth_inv_bmod * dpth(lane)
+                            p_1 = t89 + t90 * t55 - t26 * t94 - t61 * t95
                             ! factor
                             swap_2_1 = merge(-1, 0, abs(q_1c) > abs(p_1))
                             p_1b = pick(q_1c, p_1, swap_2_1)
@@ -1171,61 +1140,61 @@ contains
                             lu_1_1 = 1.0_dp / pick(q_1, p_1c, swap_4_1)
                             ! midpoint_boozer_step_system
                             q_5 = d_3(lane) * grad_1(lane) + s%dt(lane) * &
-                                (grad_1(lane) * t51 - t38 * grad_3(lane))
-                            q_5b = grad_1(lane) * t63 - s%dt(lane) * t40
-                            q_5c = d_1(lane) * grad_1(lane) - s%dt(lane) * t38
-                            p = 0.5_dp * (s%dt(lane) * (t86 * grad_1(lane) - t38 * &
+                                (grad_1(lane) * t50 - t37 * grad_3(lane))
+                            q_5b = grad_1(lane) * t64 - s%dt(lane) * t39
+                            q_5c = d_1(lane) * grad_1(lane) - s%dt(lane) * t37
+                            p = 0.5_dp * (s%dt(lane) * (t86 * grad_1(lane) - t37 * &
                                 grad_2(lane))) + grad_1(lane) * dpth(lane)
                             ! solve
                             pb = pick(q_5c, p, swap_2_1)
                             pc = pick(q_5b, pb, swap_3_1)
                             fv_1b = pick(q_5, pc, swap_4_1)
                             ! midpoint_boozer_step_system
-                            t96 = t18 * t25
-                            q_4 = grad_1(lane) + 0.5_dp * (t18 * (t57 - t61 * t96))
-                            q_4b = 0.5_dp * (t18 * (d_2(lane) * &
-                                (tbph_inv_bmod * t22 - tbth_inv_bmod * t25) - t68))
-                            q_4c = 0.5_dp * (t18 * (t71 - (t74 * t96 - t72)))
-                            p_4 = 0.5_dp * (t18 * (t91 + (t93 + (t92 - t95 * t96))))
+                            t96 = t17 * t24
+                            q_4 = grad_1(lane) + 0.5_dp * (t17 * (t57 - t62 * t96))
+                            q_4b = 0.5_dp * (t17 * (d_2(lane) * &
+                                (tbph_inv_bmod * t21 - tbth_inv_bmod * t24) - t69))
+                            q_4c = 0.5_dp * (t17 * (t72 - (t75 * t96 - t73)))
+                            p_4 = 0.5_dp * (t17 * (t91 + (t93 + (t92 - t95 * t96))))
                             ! factor
                             p_4b = pick(q_4c, p_4, swap_2_1)
                             p_4c = pick(q_4b, p_4b, swap_3_1)
                             lu_1_4 = pick(q_4, p_4c, swap_4_1)
                             ! midpoint_boozer_step_system
                             t97 = t9 * (s%mu(lane) * (s%dt(lane) * p_d2y_2_1))
-                            t98 = t18 * (t19 * (t80 - t18 * t79) - t27 * t76)
-                            t99 = d_2(lane) * grad_1(lane) - t69 * (t18 * t19)
-                            t100 = t19 * t81
-                            q_2_2 = 0.5_dp * (tbth_inv_bmod * (t97 + t98 * t63) - t76 &
-                                * t99 - t66 * t100 + t77 * t64)
+                            t98 = t17 * (t18 * (t81 - t17 * t80) - t26 * t77)
+                            t99 = d_2(lane) * grad_1(lane) - t70 * (t17 * t18)
+                            t100 = t18 * t82
+                            q_2_2 = 0.5_dp * (tbth_inv_bmod * (t97 + t98 * t64) - t77 &
+                                * t99 - t67 * t100 + t78 * t65)
                             q_2_2b = grad_1(lane) + 0.5_dp * &
-                                (d_1(lane) * (t27 * t77 - t100) + t98 * t74 - &
-                                (t97 - t84 * t73))
+                                (d_1(lane) * (t26 * t78 - t100) + t98 * t75 - &
+                                (t97 - t84 * t74))
                             p_d2y_4_1 = sums_1_8(lane) * t101
                             t102 = tinv_bmod * (p_d2y_4_1 * tbth_inv_bmod - 2.0_dp * &
-                                (p_dy_2_1b * t77)) * t38 - t43 * &
-                                (t18 * (tinv_bmod * (p_d2y_4_1 * tbph_inv_bmod - &
-                                2.0_dp * (p_dy_2_1b * t76))))
+                                (p_dy_2_1b * t78)) * t37 - t42 * &
+                                (t17 * (tinv_bmod * (p_d2y_4_1 * tbph_inv_bmod - &
+                                2.0_dp * (p_dy_2_1b * t77))))
                             t103 = 0.5_dp * (s%dt(lane) * (s%mu(lane) * &
                                 (p_d2y_4_1 * grad_1(lane) - t9 * &
-                                (p_d2y_2_1 * grad_2(lane))) + t19 * &
-                                (t102 + t40 * (t42 * (t76 * t76)))))
-                            p_2 = 0.5_dp * (t103 - t77 * t88 + t19 * &
-                                (t85 * t94 - t81 * t90) + t98 * t95)
+                                (p_d2y_2_1 * grad_2(lane))) + t18 * &
+                                (t102 + t39 * (t41 * (t77 * t77)))))
+                            p_2 = 0.5_dp * (t103 - t78 * t88 + t18 * &
+                                (t85 * t94 - t82 * t90) + t98 * t95)
                             p_2b = pick(q_2_2b, p_2, swap_2_1)
                             p_2c = pick(q_2_2, p_2b, swap_3_1)
                             p_d2y_5_1 = sums_1_9(lane) * t104
                             t105 = p_d2y_5_1 * grad_1(lane)
-                            t106 = t40 * (t42 * (t76 * t29)) - t43 * &
-                                (t18 * (tinv_bmod * (p_d2y_5_1 * tbph_inv_bmod - &
-                                (p_dy_3_1b * t76 + p_dy_2_1b * t29))))
+                            t106 = t39 * (t41 * (t77 * t28)) - t42 * &
+                                (t17 * (tinv_bmod * (p_d2y_5_1 * tbph_inv_bmod - &
+                                (p_dy_3_1b * t77 + p_dy_2_1b * t28))))
                             t107 = tinv_bmod * (p_d2y_5_1 * tbth_inv_bmod - &
-                                (p_dy_3_1b * t77 + p_dy_2_1b * t30))
+                                (p_dy_3_1b * t78 + p_dy_2_1b * t29))
                             t108 = s%dt(lane) * (s%mu(lane) * &
-                                (t105 - t9 * (p_d2y_2_1 * grad_3(lane))) + t19 * &
-                                (t106 - t107 * t46)) + t77 * t52 + t19 * &
-                                (t85 * t57 - t81 * t56)
-                            q_2_2c = 0.5_dp * (t108 + t98 * t61)
+                                (t105 - t9 * (p_d2y_2_1 * grad_3(lane))) + t18 * &
+                                (t106 - t107 * t45)) + t78 * t51 + t18 * &
+                                (t85 * t57 - t82 * t56)
+                            q_2_2c = 0.5_dp * (t108 + t98 * t62)
                             ! factor
                             lu_1_2 = pick(q_2_2c, p_2c, swap_4_1)
                             q_1d = pick(p_1c, q_1, swap_4_1) * lu_1_1
@@ -1238,32 +1207,32 @@ contains
                             p_2e = pick(q_2_2e, p_2d, swap_3_2)
                             swap_4_2 = merge(-1, 0, abs(q_2_2d) > abs(p_2e))
                             ! midpoint_boozer_step_system
-                            t109 = t19 * t45
-                            t110 = t18 * (t19 * (t44 - t18 * t41) - t27 * t29)
+                            t109 = t18 * t44
+                            t110 = t17 * (t18 * (t43 - t17 * t40) - t26 * t28)
                             t111 = t9 * (s%mu(lane) * (s%dt(lane) * p_d2y_3_1))
-                            q_3_2 = 0.5_dp * (d_1(lane) * (t27 * t30 - t109) + t110 * &
-                                t74 - (t111 - t73 * t48))
+                            q_3_2 = 0.5_dp * (d_1(lane) * (t26 * t29 - t109) + t110 * &
+                                t75 - (t111 - t74 * t47))
                             t112 = 0.5_dp * (s%dt(lane) * (s%mu(lane) * &
-                                (t105 - t9 * (p_d2y_3_1 * grad_2(lane))) + t19 * &
-                                (t106 + t107 * t38))) - t30 * t88 + t19 * &
-                                (t50 * t94 - t45 * t90)
+                                (t105 - t9 * (p_d2y_3_1 * grad_2(lane))) + t18 * &
+                                (t106 + t107 * t37))) - t29 * t88 + t18 * &
+                                (t49 * t94 - t44 * t90)
                             p_3 = 0.5_dp * (t112 + t110 * t95)
                             p_3b = pick(q_3_2, p_3, swap_2_1)
                             q_3_2b = tbph_inv_bmod * grad_1(lane) + 0.5_dp * &
-                                (tbth_inv_bmod * (t111 + t110 * t63) - t29 * t99 - &
-                                t66 * t109 + t30 * t64)
+                                (tbth_inv_bmod * (t111 + t110 * t64) - t28 * t99 - &
+                                t67 * t109 + t29 * t65)
                             p_d2y_6_1 = sums_1_10(lane) * t113
-                            t114 = t43 * (t18 * (tinv_bmod * &
+                            t114 = t42 * (t17 * (tinv_bmod * &
                                 (p_d2y_6_1 * tbph_inv_bmod - 2.0_dp * &
-                                (p_dy_3_1b * t29)))) + tinv_bmod * &
+                                (p_dy_3_1b * t28)))) + tinv_bmod * &
                                 (p_d2y_6_1 * tbth_inv_bmod - 2.0_dp * &
-                                (p_dy_3_1b * t30)) * t46
+                                (p_dy_3_1b * t29)) * t45
                             t115 = s%dt(lane) * (s%mu(lane) * &
                                 (p_d2y_6_1 * grad_1(lane) - t9 * &
-                                (p_d2y_3_1 * grad_3(lane))) + t19 * &
-                                (t40 * (t42 * (t29 * t29)) - t114)) + t30 * t52
-                            q_3_2c = 0.5_dp * (t115 + t19 * (t50 * t57 - t45 * t56) + &
-                                t110 * t61)
+                                (p_d2y_3_1 * grad_3(lane))) + t18 * &
+                                (t39 * (t41 * (t28 * t28)) - t114)) + t29 * t51
+                            q_3_2c = 0.5_dp * (t115 + t18 * (t49 * t57 - t44 * t56) + &
+                                t110 * t62)
                             ! factor
                             p_3c = pick(q_3_2b, p_3b, swap_3_1)
                             lu_1_3 = pick(q_3_2c, p_3c, swap_4_1)
@@ -1317,7 +1286,7 @@ contains
                             fv_1(lane) = pick(lu_1_1 * (fv_1b - lu_1_4 * fv_4(lane) - &
                                 lu_1_3 * fv_3(lane) - lu_1_2 * fv_2(lane)), &
                                 fv_1(lane), active(lane))
-                            grad_4(lane) = pick(tbth_inv_bmod * t18, grad_4(lane), &
+                            grad_4(lane) = pick(tbth_inv_bmod * t17, grad_4(lane), &
                                 active(lane))
                             rb = r(lane) - fv_1(lane)
                             on_4 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
@@ -1376,7 +1345,7 @@ contains
                     end block
                 end do
                 if (any_lane(on_8)) then
-                    call double_step_boozer_settle_radius_1(on_8, f, s, pth, z_1, z_2, &
+                    call double_step_boozer_settle_radius_1(on_8, f, pth, z_1, z_2, &
                         z_3, z_4, good)
                 end if
             end if
@@ -1396,11 +1365,11 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_boozer_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
-                        z_2, z_3, z_4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, &
-                        p_da_2_1, p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, &
-                        p_db_3_1, p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, &
-                        p_pph, p_r, p_rho, p_sigma, p_label)
+                    call double_step_boozer_look_up_1(on_10, f, pth, z_1, z_2, z_3, &
+                        z_4, p_y_1, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_da_1_1, p_da_2_1, &
+                        p_da_3_1, p_b_1, p_b_2, p_db_1_1, p_db_2_1, p_db_3_1, &
+                        p_db_1_2, p_db_2_2, p_db_3_2, p_gap, p_dgap_1, p_pph, p_r, &
+                        p_rho, p_sigma, p_label)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
@@ -1441,48 +1410,42 @@ contains
                 real(sp) :: t1, tt_sq, t2, tt_cube, tt_pow4, t3, t4, t5, t6
 
                 w(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666668_sp - 0.008333334_sp * t(lane)) - &
-                    0.083333336_sp) + 0.083333336_sp) - 0.041666668_sp) + 0.008333334_sp
-                t1 = 0.041666668_sp * t(lane)
+                    (t(lane) * (5.0_sp - t(lane)) - 10.0_sp) + 10.0_sp) - 5.0_sp) + &
+                    1.0_sp
+                t1 = 5.0_sp * t(lane)
                 w(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t1 - 0.16666667_sp) + 0.16666667_sp) + 0.16666667_sp) &
-                    - 0.41666666_sp) + 0.21666667_sp
+                    (t(lane) * (t1 - 20.0_sp) + 20.0_sp) + 20.0_sp) - 50.0_sp) + 26.0_sp
                 tt_sq = t(lane) * t(lane)
-                t2 = 0.083333336_sp * t(lane)
-                w(lane, 3) = tt_sq * (tt_sq * (0.25_sp - t2) - 0.5_sp) + 0.55_sp
+                t2 = 10.0_sp * t(lane)
+                w(lane, 3) = tt_sq * (tt_sq * (30.0_sp - t2) - 60.0_sp) + 66.0_sp
                 w(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t2 - 0.16666667_sp) - 0.16666667_sp) + 0.16666667_sp) &
-                    + 0.41666666_sp) + 0.21666667_sp
+                    (t(lane) * (t2 - 20.0_sp) - 20.0_sp) + 20.0_sp) + 50.0_sp) + 26.0_sp
                 w(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666668_sp - t1) + 0.083333336_sp) + &
-                    0.083333336_sp) + 0.041666668_sp) + 0.008333334_sp
+                    (t(lane) * (5.0_sp - t1) + 10.0_sp) + 10.0_sp) + 5.0_sp) + 1.0_sp
                 tt_cube = t(lane) * tt_sq
                 tt_pow4 = t(lane) * tt_cube
-                w(lane, 6) = 0.008333334_sp * (t(lane) * tt_pow4)
-                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (0.16666667_sp - t1) - &
-                    0.25_sp) + 0.16666667_sp) - 0.041666668_sp
-                t3 = 0.20833333_sp * t(lane)
-                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 0.6666667_sp) + &
-                    0.5_sp) + 0.33333334_sp) - 0.41666666_sp
-                t4 = 0.41666666_sp * t(lane)
-                d(lane, 3) = t(lane) * (tt_sq * (1.0_sp - t4) - 1.0_sp)
-                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 0.6666667_sp) - &
-                    0.5_sp) + 0.33333334_sp) + 0.41666666_sp
-                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (0.16666667_sp - t3) + &
-                    0.25_sp) + 0.16666667_sp) + 0.041666668_sp
-                d(lane, 6) = 0.041666668_sp * tt_pow4
-                e(lane, 1) = t(lane) * (t(lane) * (0.5_sp - 0.16666667_sp * t(lane)) &
-                    - 0.5_sp) + 0.16666667_sp
-                t5 = 0.8333333_sp * t(lane)
-                e(lane, 2) = t(lane) * (t(lane) * (t5 - 2.0_sp) + 1.0_sp) + &
-                    0.33333334_sp
-                t6 = 1.6666666_sp * t(lane)
-                e(lane, 3) = tt_sq * (3.0_sp - t6) - 1.0_sp
-                e(lane, 4) = t(lane) * (t(lane) * (t6 - 2.0_sp) - 1.0_sp) + &
-                    0.33333334_sp
-                e(lane, 5) = t(lane) * (t(lane) * (0.5_sp - t5) + 0.5_sp) + &
-                    0.16666667_sp
-                e(lane, 6) = 0.16666667_sp * tt_cube
+                w(lane, 6) = t(lane) * tt_pow4
+                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (20.0_sp - t1) - &
+                    30.0_sp) + 20.0_sp) - 5.0_sp
+                t3 = 25.0_sp * t(lane)
+                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 80.0_sp) + &
+                    60.0_sp) + 40.0_sp) - 50.0_sp
+                t4 = 50.0_sp * t(lane)
+                d(lane, 3) = t(lane) * (tt_sq * (120.0_sp - t4) - 120.0_sp)
+                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 80.0_sp) - &
+                    60.0_sp) + 40.0_sp) + 50.0_sp
+                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (20.0_sp - t3) + &
+                    30.0_sp) + 20.0_sp) + 5.0_sp
+                d(lane, 6) = 5.0_sp * tt_pow4
+                e(lane, 1) = t(lane) * (t(lane) * (60.0_sp - 20.0_sp * t(lane)) - &
+                    60.0_sp) + 20.0_sp
+                t5 = 100.0_sp * t(lane)
+                e(lane, 2) = t(lane) * (t(lane) * (t5 - 240.0_sp) + 120.0_sp) + 40.0_sp
+                t6 = 200.0_sp * t(lane)
+                e(lane, 3) = tt_sq * (360.0_sp - t6) - 120.0_sp
+                e(lane, 4) = t(lane) * (t(lane) * (t6 - 240.0_sp) - 120.0_sp) + 40.0_sp
+                e(lane, 5) = t(lane) * (t(lane) * (60.0_sp - t5) + 60.0_sp) + 20.0_sp
+                e(lane, 6) = 20.0_sp * tt_cube
             end block
         end do
     end subroutine bspline5_second_order_sp
@@ -1522,16 +1485,15 @@ contains
         real(sp), dimension(lanes) :: lu_1_4, lu_2_4, lu_3_4, lu_4_4, move_1, move_2
         real(sp), dimension(lanes) :: move_3, move_4, last, sums_1_1, sums_1_2
         real(sp), dimension(lanes) :: sums_1_3, sums_1_4, sums_1_5, sums_1_6, sums_1_7
-        real(sp), dimension(lanes) :: sums_1_8, sums_1_9, sums_1_10, t_2, t_3, t_4
-        real(sp), dimension(lanes) :: p_dgap_1b, tinv_ro0, t28, t79, s_r_change_1
-        real(sp), dimension(lanes) :: s_increments_1_1, s_increments_2_1
+        real(sp), dimension(lanes) :: sums_1_8, sums_1_9, sums_1_10, t_2, t_3, t_4, t79
+        real(sp), dimension(lanes) :: s_r_change_1, s_increments_1_1, s_increments_2_1
         real(sp), dimension(lanes) :: s_increments_3_1, s_increments_1_2
         real(sp), dimension(lanes) :: s_increments_2_2, s_increments_3_2
-        real(sp) :: rmin, rmax, h_1, h_2, h_3, t8, t9, t10, t11, t12, t13, t16, t19
-        real(sp) :: torflux, t127
-        real(dp), dimension(lanes) :: r, x_1b, t20
+        real(sp) :: rmin, rmax, h_1, h_2, h_3, t8, t9, t10, t11, t12, t13, slope, t16
+        real(sp) :: t17, slope_2, t20, t21, torflux, t127
+        real(dp), dimension(lanes) :: r, x_1b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: kit_2, t3, t5, t7, corner_3, t14, t17
+        integer(int32) :: kit_2, t3, t5, t7, corner_3, t14, t18
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
@@ -1599,10 +1561,14 @@ contains
             t11 = h_2 * h_2
             t12 = h_2 * h_3
             t13 = h_3 * h_3
+            slope = real(f%aphi_grid(2), sp)
             t14 = f%aphi_points - 2
-            t16 = real(f%aphi_grid(2), sp)
-            t17 = f%bcov_points - 2
-            t19 = real(f%bcov_grid(2), sp)
+            t16 = slope * slope
+            t17 = slope * t16
+            t18 = f%bcov_points - 2
+            slope_2 = real(f%bcov_grid(2), sp)
+            t20 = slope_2 * slope_2
+            t21 = slope_2 * t20
             torflux = real(f%torflux, sp)
             t127 = real(f%reach, sp)
             !$omp simd simdlen(lanes)
@@ -1612,12 +1578,6 @@ contains
                 move_4(lane) = 0.0_sp
                 last(lane) = 1.0_sp
                 refresh(lane) = -1
-                ! look_up
-                t20(lane) = f%torflux * s%inv_ro0(lane)
-                p_dgap_1b(lane) = s%inv_ro0_sp(lane) * torflux
-                ! midpoint_boozer_step_system
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
-                t28(lane) = torflux * tinv_ro0(lane)
                 t79(lane) = s%mu_sp(lane) * s%dt_sp(lane)
                 active(lane) = on(lane)
             end do
@@ -1827,30 +1787,30 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
-                            real(sp) :: c_1, atb, c_2, tc2_two, c_3, c_4, tc5_x
-                            real(sp) :: tc3_six, at_4, c_1_2, c_2_2, c_3_2, c_4_2
-                            real(sp) :: tc5_x_2, c_1_2b, c_2_2b, c_3_2b, c_4_2b
-                            real(sp) :: tc5_x_3, tc2_two_2, tc3_six_2, tc2_two_3
-                            real(sp) :: tc3_six_3, tinv_bmod, tbph_inv_bmod, t22, t23
-                            real(sp) :: t24, t25, t26, t27, t29, t30, tbth_inv_bmod
-                            real(sp) :: t31, t32, t33, t34, t35, t36, t37, t38, t39
-                            real(sp) :: t40, t41, t42, t43, t44, t45, t46, t47, t48
-                            real(sp) :: t49, t50, t51, t52, t53, t54, t55, t56, t57
-                            real(sp) :: t58, t59, t60, t61, t62, t63, t64, t65, t66
-                            real(sp) :: t67, t68, t69, t70, t71, q_1, t72, t73, t74
-                            real(sp) :: t75, t76, t77, t78, q_1b, t80, t81, t82, t83
-                            real(sp) :: q_1c, t84, t85, t86, t87, t88, t89, t90, t91
-                            real(sp) :: t92, t93, t94, t95, t96, p_1, p_1b, p_1c, t97
-                            real(sp) :: t98, t99, t100, q_2_2, q_2_2b, t101, t102, p_2
-                            real(sp) :: p_2b, p_2c, t103, t104, t105, t106, q_2_2c
-                            real(sp) :: q_1d, q_2_2d, q_1e, q_2_2e, p_1d, p_2d, p_2e
-                            real(sp) :: p_1e, t107, t108, t109, q_3_2, t110, p_3, p_3b
+                            real(sp) :: c_1, x, c_2, tc2_two, c_3, c_4, tc5_x, tc3_six
+                            real(sp) :: x_4, c_1_2, c_2_2, c_3_2, c_4_2, tc5_x_2
+                            real(sp) :: c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_3
+                            real(sp) :: tc2_two_2, tc3_six_2, tc2_two_3, tc3_six_3
+                            real(sp) :: tinv_bmod, tbph_inv_bmod, t23, t24, t25, t26
+                            real(sp) :: t27, t28, t29, t30, tbth_inv_bmod, t31, t32
+                            real(sp) :: t33, t34, t35, t36, t37, t38, t39, t40, t41
+                            real(sp) :: t42, t43, t44, t45, t46, t47, t48, t49, t50
+                            real(sp) :: t51, t52, t53, t54, t55, t56, t57, t58, t59
+                            real(sp) :: t60, t61, t62, t63, t64, t65, t66, t67, t68
+                            real(sp) :: t69, t70, t71, q_1, t72, t73, t74, t75, t76
+                            real(sp) :: t77, t78, q_1b, t80, t81, t82, t83, q_1c, t84
+                            real(sp) :: t85, t86, t87, t88, t89, t90, t91, t92, t93
+                            real(sp) :: t94, t95, t96, p_1, p_1b, p_1c, t97, t98, t99
+                            real(sp) :: t100, q_2_2, q_2_2b, t101, t102, p_2, p_2b
+                            real(sp) :: p_2c, t103, t104, t105, t106, q_2_2c, q_1d
+                            real(sp) :: q_2_2d, q_1e, q_2_2e, p_1d, p_2d, p_2e, p_1e
+                            real(sp) :: t107, t108, t109, q_3_2, t110, p_3, p_3b
                             real(sp) :: q_3_2b, t111, t112, q_3_2c, p_3c, q_3_2d, p_3d
                             real(sp) :: p_3e, q_3_2e, q_2_2f, q_3_2f, p_2f, p_3f, q_1f
                             real(sp) :: p_1f, t113, q_4, q_4b, q_4c, p_4, p_4b, p_4c
                             real(sp) :: q_4d, q_4e, p_4d, p_4e, q_4f, p_4f
-                            real(dp) :: t_5, t_6, t21
-                            integer(int32) :: cell_2, t15, at, cell_3, t18, atc
+                            real(dp) :: t_5, t_6, t22
+                            integer(int32) :: cell_2, t15, at, cell_3, t19, atb
 
                             ! evaluate_field
                             p_y_1(lane) = pick(f%mean(1) + sums_1_1(lane), &
@@ -1873,149 +1833,142 @@ contains
                                 p_d2y_5_1(lane), on_2(lane))
                             p_d2y_6_1(lane) = pick(sums_1_10(lane) * t13, &
                                 p_d2y_6_1(lane), on_2(lane))
-                            t_5 = f%aphi_grid(3) * (r(lane) - f%aphi_grid(1))
+                            t_5 = f%aphi_grid(2) * (r(lane) - f%aphi_grid(1))
                             cell_2 = max(0, min(t14, int(t_5, int32)))
                             ! evaluate_profiles
                             t15 = cell_2 * 6
                             at = pick(t15, 0, on_2(lane))
                             c_1 = real(f_aphi(at + 2), sp)
-                            atb = real(t_5 - real(cell_2, dp), sp) * t16
+                            x = real(t_5 - real(cell_2, dp), sp)
                             c_2 = real(f_aphi(at + 3), sp)
                             tc2_two = 2.0_sp * c_2
                             c_3 = real(f_aphi(at + 4), sp)
                             c_4 = real(f_aphi(at + 5), sp)
-                            ! quintic_profile
-                            tc5_x = atb * real(f_aphi(at + 6), sp)
-                            p_da_1_1(lane) = pick(c_1 + atb * &
-                                (tc2_two + atb * (3.0_sp * c_3 + atb * &
-                                (4.0_sp * c_4 + 5.0_sp * tc5_x))), p_da_1_1(lane), &
+                            tc5_x = real(f_aphi(at + 6), sp) * x
+                            p_da_1_1(lane) = pick(slope * (c_1 + x * &
+                                (tc2_two + x * (3.0_sp * c_3 + x * &
+                                (4.0_sp * c_4 + 5.0_sp * tc5_x)))), p_da_1_1(lane), &
                                 on_2(lane))
                             tc3_six = 6.0_sp * c_3
-                            p_da_2_1(lane) = pick(tc2_two + atb * &
-                                (tc3_six + atb * (12.0_sp * c_4 + 20.0_sp * tc5_x)), &
-                                p_da_2_1(lane), on_2(lane))
-                            p_da_3_1(lane) = pick(tc3_six + atb * &
-                                (24.0_sp * c_4 + 60.0_sp * tc5_x), p_da_3_1(lane), &
-                                on_2(lane))
-                            t_6 = f%bcov_grid(3) * (x_1b(lane) - f%bcov_grid(1))
-                            cell_3 = max(0, min(t17, int(t_6, int32)))
-                            ! evaluate_profiles
-                            t18 = cell_3 * 12
-                            atc = pick(t18, 0, on_2(lane))
-                            at_4 = real(t_6 - real(cell_3, dp), sp) * t19
-                            c_1_2 = real(f_bcov(atc + 3), sp)
-                            c_2_2 = real(f_bcov(atc + 5), sp)
-                            c_3_2 = real(f_bcov(atc + 7), sp)
-                            c_4_2 = real(f_bcov(atc + 9), sp)
-                            tc5_x_2 = at_4 * real(f_bcov(atc + 11), sp)
-                            p_b_1(lane) = pick(real(f_bcov(atc + 1) + &
-                                real(at_4 * (c_1_2 + at_4 * (c_2_2 + at_4 * &
-                                (c_3_2 + at_4 * (c_4_2 + tc5_x_2)))), dp), sp), &
+                            p_da_2_1(lane) = pick((tc2_two + x * &
+                                (tc3_six + x * (12.0_sp * c_4 + 20.0_sp * tc5_x))) * &
+                                t16, p_da_2_1(lane), on_2(lane))
+                            p_da_3_1(lane) = pick((tc3_six + x * &
+                                (24.0_sp * c_4 + 60.0_sp * tc5_x)) * t17, &
+                                p_da_3_1(lane), on_2(lane))
+                            t_6 = f%bcov_grid(2) * (x_1b(lane) - f%bcov_grid(1))
+                            cell_3 = max(0, min(t18, int(t_6, int32)))
+                            t19 = cell_3 * 12
+                            atb = pick(t19, 0, on_2(lane))
+                            x_4 = real(t_6 - real(cell_3, dp), sp)
+                            c_1_2 = real(f_bcov(atb + 3), sp)
+                            c_2_2 = real(f_bcov(atb + 5), sp)
+                            c_3_2 = real(f_bcov(atb + 7), sp)
+                            c_4_2 = real(f_bcov(atb + 9), sp)
+                            tc5_x_2 = real(f_bcov(atb + 11), sp) * x_4
+                            p_b_1(lane) = pick(real(f_bcov(atb + 1) + &
+                                real(x_4 * (c_1_2 + x_4 * (c_2_2 + x_4 * &
+                                (c_3_2 + x_4 * (c_4_2 + tc5_x_2)))), dp), sp), &
                                 p_b_1(lane), on_2(lane))
-                            c_1_2b = real(f_bcov(atc + 4), sp)
-                            c_2_2b = real(f_bcov(atc + 6), sp)
-                            c_3_2b = real(f_bcov(atc + 8), sp)
-                            c_4_2b = real(f_bcov(atc + 10), sp)
-                            tc5_x_3 = at_4 * real(f_bcov(atc + 12), sp)
-                            p_b_2(lane) = pick(real(f_bcov(atc + 2) + &
-                                real(at_4 * (c_1_2b + at_4 * &
-                                (c_2_2b + at_4 * (c_3_2b + at_4 * &
-                                (c_4_2b + tc5_x_3)))), dp), sp), p_b_2(lane), &
-                                on_2(lane))
-                            ! quintic_profile
+                            c_1_2b = real(f_bcov(atb + 4), sp)
+                            c_2_2b = real(f_bcov(atb + 6), sp)
+                            c_3_2b = real(f_bcov(atb + 8), sp)
+                            c_4_2b = real(f_bcov(atb + 10), sp)
+                            tc5_x_3 = x_4 * real(f_bcov(atb + 12), sp)
+                            p_b_2(lane) = pick(real(f_bcov(atb + 2) + &
+                                real(x_4 * (c_1_2b + x_4 * (c_2_2b + x_4 * &
+                                (c_3_2b + x_4 * (c_4_2b + tc5_x_3)))), dp), sp), &
+                                p_b_2(lane), on_2(lane))
                             tc2_two_2 = 2.0_sp * c_2_2
-                            p_db_1_1(lane) = pick(c_1_2 + at_4 * &
-                                (tc2_two_2 + at_4 * (3.0_sp * c_3_2 + at_4 * &
-                                (4.0_sp * c_4_2 + 5.0_sp * tc5_x_2))), p_db_1_1(lane), &
-                                on_2(lane))
+                            p_db_1_1(lane) = pick(slope_2 * &
+                                (c_1_2 + x_4 * (tc2_two_2 + x_4 * &
+                                (3.0_sp * c_3_2 + x_4 * (4.0_sp * c_4_2 + 5.0_sp * &
+                                tc5_x_2)))), p_db_1_1(lane), on_2(lane))
                             tc3_six_2 = 6.0_sp * c_3_2
-                            p_db_2_1(lane) = pick(tc2_two_2 + at_4 * &
-                                (tc3_six_2 + at_4 * (12.0_sp * c_4_2 + 20.0_sp * &
-                                tc5_x_2)), p_db_2_1(lane), on_2(lane))
-                            p_db_3_1(lane) = pick(tc3_six_2 + at_4 * &
-                                (24.0_sp * c_4_2 + 60.0_sp * tc5_x_2), p_db_3_1(lane), &
-                                on_2(lane))
+                            p_db_2_1(lane) = pick((tc2_two_2 + x_4 * &
+                                (tc3_six_2 + x_4 * (12.0_sp * c_4_2 + 20.0_sp * &
+                                tc5_x_2))) * t20, p_db_2_1(lane), on_2(lane))
+                            p_db_3_1(lane) = pick((tc3_six_2 + x_4 * &
+                                (24.0_sp * c_4_2 + 60.0_sp * tc5_x_2)) * t21, &
+                                p_db_3_1(lane), on_2(lane))
                             tc2_two_3 = 2.0_sp * c_2_2b
-                            p_db_1_2(lane) = pick(c_1_2b + at_4 * &
-                                (tc2_two_3 + at_4 * (3.0_sp * c_3_2b + at_4 * &
-                                (4.0_sp * c_4_2b + 5.0_sp * tc5_x_3))), &
-                                p_db_1_2(lane), on_2(lane))
+                            p_db_1_2(lane) = pick(slope_2 * &
+                                (c_1_2b + x_4 * (tc2_two_3 + x_4 * &
+                                (3.0_sp * c_3_2b + x_4 * (4.0_sp * c_4_2b + 5.0_sp * &
+                                tc5_x_3)))), p_db_1_2(lane), on_2(lane))
                             tc3_six_3 = 6.0_sp * c_3_2b
-                            p_db_2_2(lane) = pick(tc2_two_3 + at_4 * &
-                                (tc3_six_3 + at_4 * (12.0_sp * c_4_2b + 20.0_sp * &
-                                tc5_x_3)), p_db_2_2(lane), on_2(lane))
-                            p_db_3_2(lane) = pick(tc3_six_3 + at_4 * &
-                                (24.0_sp * c_4_2b + 60.0_sp * tc5_x_3), &
+                            p_db_2_2(lane) = pick(t20 * (tc2_two_3 + x_4 * &
+                                (tc3_six_3 + x_4 * (12.0_sp * c_4_2b + 20.0_sp * &
+                                tc5_x_3))), p_db_2_2(lane), on_2(lane))
+                            p_db_3_2(lane) = pick(t21 * (tc3_six_3 + x_4 * &
+                                (24.0_sp * c_4_2b + 60.0_sp * tc5_x_3)), &
                                 p_db_3_2(lane), on_2(lane))
                             ! look_up
-                            p_gap(lane) = pick(real(r(lane) * t20(lane) - s%pth(lane), &
+                            p_gap(lane) = pick(real(f%torflux * r(lane) - s%pth(lane), &
                                 sp), p_gap(lane), on_2(lane))
-                            p_dgap_1(lane) = pick(p_dgap_1b(lane), p_dgap_1(lane), &
-                                on_2(lane))
-                            t21 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                                real(atb * (c_1 + atb * (c_2 + atb * &
-                                (c_3 + atb * (c_4 + tc5_x)))), dp))
-                            p_pph(lane) = pick(real(s%z(lane, 4) + &
-                                real(0.5_sp * d_3(lane), dp) - t21, sp), p_pph(lane), &
-                                on_2(lane))
+                            p_dgap_1(lane) = pick(torflux, p_dgap_1(lane), on_2(lane))
+                            t22 = s%z(lane, 4) + real(0.5_sp * d_3(lane), dp) - &
+                                (f_aphi(at + 1) + real(x * (c_1 + x * &
+                                (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
+                            p_pph(lane) = pick(real(t22, sp), p_pph(lane), on_2(lane))
                             p_sigma(lane) = pick(1.0_sp, p_sigma(lane), on_2(lane))
                             ! midpoint_boozer_step_system
                             tinv_bmod = 1.0_sp / p_y_1(lane)
                             tbph_inv_bmod = p_b_2(lane) * tinv_bmod
-                            t22 = 1.0_sp / tbph_inv_bmod
-                            t23 = p_pph(lane) * t22
-                            t24 = t23 * t23
-                            t25 = tinv_bmod * (p_dy_2_1(lane) * tbph_inv_bmod)
-                            t26 = t22 * t25
-                            t27 = s%mu_sp(lane) * p_dy_2_1(lane) + t24 * t26
+                            t23 = 1.0_sp / tbph_inv_bmod
+                            t24 = p_pph(lane) * t23
+                            t25 = t24 * t24
+                            t26 = tinv_bmod * (p_dy_2_1(lane) * tbph_inv_bmod)
+                            t27 = t23 * t26
+                            t28 = s%mu_sp(lane) * p_dy_2_1(lane) + t25 * t27
                             t29 = 1.0_sp / (2.0_sp * p_rho(lane))
                             t30 = tinv_bmod * t29
                             tbth_inv_bmod = p_b_1(lane) * tinv_bmod
                             t31 = p_db_1_1(lane) - p_dy_1_1(lane) * tbth_inv_bmod
                             t32 = t30 * t31
-                            t33 = t23 * t32
+                            t33 = t24 * t32
                             t34 = p_db_1_2(lane) - p_dy_1_1(lane) * tbph_inv_bmod
                             t35 = t34 * t30
-                            t36 = t22 * (p_da_1_1(lane) * tinv_ro0(lane) + t23 * t35)
-                            grad_1(lane) = pick(t28(lane) + &
-                                (t33 - tbth_inv_bmod * t36), grad_1(lane), on_2(lane))
+                            t36 = t23 * (p_da_1_1(lane) + t24 * t35)
+                            grad_1(lane) = pick(torflux + (t33 - tbth_inv_bmod * t36), &
+                                grad_1(lane), on_2(lane))
                             t37 = s%mu_sp(lane) * p_dy_1_1(lane)
                             t38 = t29 * t37
-                            t39 = t23 * t36
+                            t39 = t24 * t36
                             t40 = t38 - t39
                             t41 = tinv_bmod * (p_dy_2_1(lane) * tbth_inv_bmod)
-                            t42 = t22 * (tbth_inv_bmod * t25) - t41
-                            grad_2(lane) = pick(t23 * t42, grad_2(lane), on_2(lane))
-                            t43 = tbth_inv_bmod * t23
+                            t42 = t23 * (tbth_inv_bmod * t26) - t41
+                            grad_2(lane) = pick(t24 * t42, grad_2(lane), on_2(lane))
+                            t43 = tbth_inv_bmod * t24
                             dpth(lane) = pick(p_gap(lane) + t43, dpth(lane), on_2(lane))
                             fv_1(lane) = pick(0.5_sp * (s%dt_sp(lane) * &
-                                (t27 * grad_1(lane) - t40 * grad_2(lane))) + &
+                                (t28 * grad_1(lane) - t40 * grad_2(lane))) + &
                                 grad_1(lane) * dpth(lane), fv_1(lane), on_2(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
                                 s%dt_sp(lane) * t40, fv_2(lane), on_2(lane))
                             t44 = d_2(lane) * tbph_inv_bmod
-                            t45 = t23 * grad_1(lane)
+                            t45 = t24 * grad_1(lane)
                             t46 = tbth_inv_bmod * t40
                             t47 = t45 - t46
                             fv_3(lane) = pick(grad_1(lane) * t44 - s%dt_sp(lane) * &
                                 t47, fv_3(lane), on_2(lane))
                             t48 = tinv_bmod * (p_dy_3_1(lane) * tbph_inv_bmod)
-                            t49 = t22 * t48
-                            t50 = s%mu_sp(lane) * p_dy_3_1(lane) + t24 * t49
+                            t49 = t23 * t48
+                            t50 = s%mu_sp(lane) * p_dy_3_1(lane) + t25 * t49
                             t51 = tinv_bmod * (p_dy_3_1(lane) * tbth_inv_bmod)
-                            t52 = t22 * (tbth_inv_bmod * t48) - t51
-                            grad_3(lane) = pick(t23 * t52, grad_3(lane), on_2(lane))
+                            t52 = t23 * (tbth_inv_bmod * t48) - t51
+                            grad_3(lane) = pick(t24 * t52, grad_3(lane), on_2(lane))
                             fv_4(lane) = pick(d_3(lane) * grad_1(lane) + &
                                 s%dt_sp(lane) * (grad_1(lane) * t50 - t40 * &
                                 grad_3(lane)), fv_4(lane), on_2(lane))
-                            grad_4(lane) = pick(tbth_inv_bmod * t22, grad_4(lane), &
+                            grad_4(lane) = pick(tbth_inv_bmod * t23, grad_4(lane), &
                                 on_2(lane))
                             t53 = s%mu_sp(lane) * t29
                             t54 = t29 * t29
                             t55 = t29 * t54
                             t56 = p_dy_1_1(lane) * t55
                             t57 = t35 * t48
-                            t58 = t22 * t22
+                            t58 = t23 * t23
                             t59 = t46 - t45
                             t60 = tinv_bmod * (p_dy_3_1(lane) * t35 - t29 * &
                                 (p_dy_1_1(lane) * t48) + t29 * &
@@ -2025,38 +1978,37 @@ contains
                                 (p_d2y_3_1(lane) * tbth_inv_bmod))
                             t62 = t39 - t38
                             t63 = t53 * (p_d2y_3_1(lane) * grad_1(lane) - t29 * &
-                                (p_d2y_1_1(lane) * grad_3(lane))) + t23 * &
+                                (p_d2y_1_1(lane) * grad_3(lane))) + t24 * &
                                 (2.0_sp * (t52 * (s%mu_sp(lane) * t56)) - t47 * &
-                                (t57 * t58) - t59 * (t22 * t60) - t61 * t62)
-                            t64 = t22 * (t23 * t48)
+                                (t57 * t58) - t59 * (t23 * t60) - t61 * t62)
+                            t64 = t23 * (t24 * t48)
                             t65 = d_3(lane) * t36 + s%dt_sp(lane) * &
                                 (t40 * t64 + t36 * t50)
-                            t66 = t23 * (tinv_bmod * (t54 * &
+                            t66 = t24 * (tinv_bmod * (t54 * &
                                 (p_db_2_1(lane) - p_d2y_1_1(lane) * tbth_inv_bmod) - &
                                 2.0_sp * (t31 * t55 + t29 * (p_dy_1_1(lane) * t32))))
                             t67 = d_3(lane) + s%dt_sp(lane) * t50
                             t68 = d_3(lane) * t32 + s%dt_sp(lane) * &
-                                (t32 * t50 + t23 * (2.0_sp * (grad_1(lane) * t49) + &
+                                (t32 * t50 + t24 * (2.0_sp * (grad_1(lane) * t49) + &
                                 t36 * t52) + t52 * t62)
-                            t69 = p_da_2_1(lane) * tinv_ro0(lane) - 2.0_sp * &
-                                (t35 * t36) + t23 * (tinv_bmod * &
-                                (t54 * (p_db_2_2(lane) - p_d2y_1_1(lane) * &
-                                tbph_inv_bmod) - 2.0_sp * (t34 * t55 + t29 * &
+                            t69 = p_da_2_1(lane) - 2.0_sp * (t35 * t36) + t24 * &
+                                (tinv_bmod * (t54 * (p_db_2_2(lane) - p_d2y_1_1(lane) &
+                                * tbph_inv_bmod) - 2.0_sp * (t34 * t55 + t29 * &
                                 (p_dy_1_1(lane) * t35))))
-                            t70 = t22 * t69
+                            t70 = t23 * t69
                             t71 = d_3(lane) * tbth_inv_bmod + s%dt_sp(lane) * &
-                                (tbth_inv_bmod * t50 - t24 * t52)
+                                (tbth_inv_bmod * t50 - t25 * t52)
                             q_1 = s%dt_sp(lane) * t63 - t32 * t65 + t66 * t67 - t36 * &
                                 t68 - t70 * t71
                             t72 = p_d2y_1_1(lane) * t54 - 2.0_sp * t56
                             t73 = t36 * t44 + s%dt_sp(lane) * (t62 - t39)
-                            t74 = s%dt_sp(lane) * t23
+                            t74 = s%dt_sp(lane) * t24
                             t75 = t44 - t74
                             t76 = d_2(lane) * (t35 * grad_1(lane) - t70 * &
                                 (tbth_inv_bmod * tbph_inv_bmod)) + t72 * &
                                 (s%mu_sp(lane) * (s%dt_sp(lane) * tbth_inv_bmod)) - &
                                 t32 * t73 + t66 * t75
-                            t77 = s%dt_sp(lane) * (t28(lane) + 2.0_sp * t33)
+                            t77 = s%dt_sp(lane) * (torflux + 2.0_sp * t33)
                             t78 = t32 * t44 - t77
                             q_1b = t76 - t36 * t78
                             t80 = d_1(lane) * t32
@@ -2065,31 +2017,31 @@ contains
                             t83 = d_1(lane) * tbth_inv_bmod - t74
                             q_1c = d_1(lane) * (t66 - t36 * t32) - t72 * t79(lane) - &
                                 t36 * t82 - t70 * t83
-                            t84 = t35 * t25
+                            t84 = t35 * t26
                             t85 = tinv_bmod * (t29 * (p_d2y_2_1(lane) * &
-                                tbph_inv_bmod) - t29 * (p_dy_1_1(lane) * t25) + &
+                                tbph_inv_bmod) - t29 * (p_dy_1_1(lane) * t26) + &
                                 p_dy_2_1(lane) * t35)
                             t86 = tinv_bmod * (t29 * (p_d2y_2_1(lane) * &
                                 tbth_inv_bmod) - t29 * (p_dy_1_1(lane) * t41) + &
                                 p_dy_2_1(lane) * t32)
                             t87 = t42 * (t55 * t37) - 0.5_sp * (t47 * (t84 * t58)) - &
-                                0.5_sp * (t59 * (t22 * t85)) + 0.5_sp * (t86 * t40)
-                            t88 = t22 * (t23 * t25)
+                                0.5_sp * (t59 * (t23 * t85)) + 0.5_sp * (t86 * t40)
+                            t88 = t23 * (t24 * t26)
                             t89 = t45 - 0.5_sp * (s%dt_sp(lane) * &
-                                (t40 * t88 + t36 * t27)) - t36 * dpth(lane)
+                                (t40 * t88 + t36 * t28)) - t36 * dpth(lane)
                             t90 = s%dt_sp(lane) * (0.5_sp * &
                                 ((p_d2y_2_1(lane) * grad_1(lane) - t29 * &
-                                (p_d2y_1_1(lane) * grad_2(lane))) * t53) + t23 * t87) &
-                                + p_dgap_1b(lane) * grad_1(lane) + t32 * t89
-                            t91 = t43 + (p_gap(lane) + 0.5_sp * (s%dt_sp(lane) * t27))
+                                (p_d2y_1_1(lane) * grad_2(lane))) * t53) + t24 * t87) &
+                                + torflux * grad_1(lane) + t32 * t89
+                            t91 = t43 + (p_gap(lane) + 0.5_sp * (s%dt_sp(lane) * t28))
                             t92 = t32 * dpth(lane)
                             t93 = 0.5_sp * (s%dt_sp(lane) * &
-                                (t32 * t27 + t23 * (2.0_sp * (t26 * grad_1(lane)) + &
+                                (t32 * t28 + t24 * (2.0_sp * (t27 * grad_1(lane)) + &
                                 t36 * t42) - t42 * t40))
                             t94 = tbth_inv_bmod * grad_1(lane)
                             t95 = t92 + (t93 + t94)
                             t96 = 0.5_sp * (s%dt_sp(lane) * &
-                                (tbth_inv_bmod * t27 - t42 * t24)) + tbth_inv_bmod * &
+                                (tbth_inv_bmod * t28 - t42 * t25)) + tbth_inv_bmod * &
                                 dpth(lane)
                             p_1 = t90 + t91 * t66 - t36 * t95 - t70 * t96
                             ! factor
@@ -2106,36 +2058,36 @@ contains
                             ! midpoint_boozer_step_system
                             t97 = t29 * (s%mu_sp(lane) * (s%dt_sp(lane) * &
                                 p_d2y_2_1(lane)))
-                            t98 = t22 * (t23 * (t85 - t22 * t84) - t36 * t25)
-                            t99 = d_2(lane) * grad_1(lane) - t78 * (t22 * t23)
-                            t100 = t23 * t86
-                            q_2_2 = 0.5_sp * (tbth_inv_bmod * (t97 + t98 * t44) - t25 &
+                            t98 = t23 * (t24 * (t85 - t23 * t84) - t36 * t26)
+                            t99 = d_2(lane) * grad_1(lane) - t78 * (t23 * t24)
+                            t100 = t24 * t86
+                            q_2_2 = 0.5_sp * (tbth_inv_bmod * (t97 + t98 * t44) - t26 &
                                 * t99 - t75 * t100 + t41 * t73)
                             q_2_2b = grad_1(lane) + 0.5_sp * &
                                 (d_1(lane) * (t36 * t41 - t100) + t98 * t83 - &
                                 (t97 - t88 * t82))
                             t101 = tinv_bmod * (p_d2y_4_1(lane) * tbth_inv_bmod - &
                                 2.0_sp * (p_dy_2_1(lane) * t41)) * t40 - t59 * &
-                                (t22 * (tinv_bmod * (p_d2y_4_1(lane) * tbph_inv_bmod &
-                                - 2.0_sp * (p_dy_2_1(lane) * t25))))
+                                (t23 * (tinv_bmod * (p_d2y_4_1(lane) * tbph_inv_bmod &
+                                - 2.0_sp * (p_dy_2_1(lane) * t26))))
                             t102 = 0.5_sp * (s%dt_sp(lane) * &
                                 (s%mu_sp(lane) * (p_d2y_4_1(lane) * grad_1(lane) - &
-                                t29 * (p_d2y_2_1(lane) * grad_2(lane))) + t23 * &
-                                (t101 + t47 * (t58 * (t25 * t25)))))
-                            p_2 = 0.5_sp * (t102 - t41 * t89 + t23 * &
-                                (t26 * t95 - t86 * t91) + t98 * t96)
+                                t29 * (p_d2y_2_1(lane) * grad_2(lane))) + t24 * &
+                                (t101 + t47 * (t58 * (t26 * t26)))))
+                            p_2 = 0.5_sp * (t102 - t41 * t89 + t24 * &
+                                (t27 * t95 - t86 * t91) + t98 * t96)
                             p_2b = pick(q_2_2b, p_2, swap_2_1(lane))
                             p_2c = pick(q_2_2, p_2b, swap_3_1(lane))
                             t103 = p_d2y_5_1(lane) * grad_1(lane)
-                            t104 = t47 * (t58 * (t25 * t48)) - t59 * &
-                                (t22 * (tinv_bmod * (p_d2y_5_1(lane) * tbph_inv_bmod &
-                                - (p_dy_3_1(lane) * t25 + p_dy_2_1(lane) * t48))))
+                            t104 = t47 * (t58 * (t26 * t48)) - t59 * &
+                                (t23 * (tinv_bmod * (p_d2y_5_1(lane) * tbph_inv_bmod &
+                                - (p_dy_3_1(lane) * t26 + p_dy_2_1(lane) * t48))))
                             t105 = tinv_bmod * (p_d2y_5_1(lane) * tbth_inv_bmod - &
                                 (p_dy_3_1(lane) * t41 + p_dy_2_1(lane) * t51))
                             t106 = s%dt_sp(lane) * (s%mu_sp(lane) * &
-                                (t103 - t29 * (p_d2y_2_1(lane) * grad_3(lane))) + t23 &
-                                * (t104 - t105 * t62)) + t41 * t65 + t23 * &
-                                (t26 * t68 - t86 * t67)
+                                (t103 - t29 * (p_d2y_2_1(lane) * grad_3(lane))) + t24 &
+                                * (t104 - t105 * t62)) + t41 * t65 + t24 * &
+                                (t27 * t68 - t86 * t67)
                             q_2_2c = 0.5_sp * (t106 + t98 * t71)
                             ! factor
                             lu_1_2(lane) = pick(pick(q_2_2c, p_2c, swap_4_1(lane)), &
@@ -2158,32 +2110,32 @@ contains
                             lu_2_1(lane) = pick(pick(q_1d, p_1e, swap_4_2(lane)), &
                                 lu_2_1(lane), on_2(lane))
                             ! midpoint_boozer_step_system
-                            t107 = t23 * t61
-                            t108 = t22 * (t23 * (t60 - t22 * t57) - t36 * t48)
+                            t107 = t24 * t61
+                            t108 = t23 * (t24 * (t60 - t23 * t57) - t36 * t48)
                             t109 = t29 * (s%mu_sp(lane) * (s%dt_sp(lane) * &
                                 p_d2y_3_1(lane)))
                             q_3_2 = 0.5_sp * (d_1(lane) * (t36 * t51 - t107) + t108 * &
                                 t83 - (t109 - t82 * t64))
                             t110 = 0.5_sp * (s%dt_sp(lane) * &
                                 (s%mu_sp(lane) * (t103 - t29 * &
-                                (p_d2y_3_1(lane) * grad_2(lane))) + t23 * &
-                                (t104 + t105 * t40))) - t51 * t89 + t23 * &
+                                (p_d2y_3_1(lane) * grad_2(lane))) + t24 * &
+                                (t104 + t105 * t40))) - t51 * t89 + t24 * &
                                 (t49 * t95 - t61 * t91)
                             p_3 = 0.5_sp * (t110 + t108 * t96)
                             p_3b = pick(q_3_2, p_3, swap_2_1(lane))
                             q_3_2b = tbph_inv_bmod * grad_1(lane) + 0.5_sp * &
                                 (tbth_inv_bmod * (t109 + t108 * t44) - t48 * t99 - &
                                 t75 * t107 + t51 * t73)
-                            t111 = t59 * (t22 * (tinv_bmod * &
+                            t111 = t59 * (t23 * (tinv_bmod * &
                                 (p_d2y_6_1(lane) * tbph_inv_bmod - 2.0_sp * &
                                 (p_dy_3_1(lane) * t48)))) + tinv_bmod * &
                                 (p_d2y_6_1(lane) * tbth_inv_bmod - 2.0_sp * &
                                 (p_dy_3_1(lane) * t51)) * t62
                             t112 = s%dt_sp(lane) * (s%mu_sp(lane) * &
                                 (p_d2y_6_1(lane) * grad_1(lane) - t29 * &
-                                (p_d2y_3_1(lane) * grad_3(lane))) + t23 * &
+                                (p_d2y_3_1(lane) * grad_3(lane))) + t24 * &
                                 (t47 * (t58 * (t48 * t48)) - t111)) + t51 * t65
-                            q_3_2c = 0.5_sp * (t112 + t23 * (t49 * t68 - t61 * t67) + &
+                            q_3_2c = 0.5_sp * (t112 + t24 * (t49 * t68 - t61 * t67) + &
                                 t108 * t71)
                             ! factor
                             p_3c = pick(q_3_2b, p_3b, swap_3_1(lane))
@@ -2223,12 +2175,12 @@ contains
                             lu_4_3(lane) = pick(pick(p_3f, q_3_2f, swap_4_3(lane)) * &
                                 lu_3_3(lane), lu_4_3(lane), on_2(lane))
                             ! midpoint_boozer_step_system
-                            t113 = t22 * t35
-                            q_4 = grad_1(lane) + 0.5_sp * (t22 * (t68 - t71 * t113))
-                            q_4b = 0.5_sp * (t22 * (d_2(lane) * &
+                            t113 = t23 * t35
+                            q_4 = grad_1(lane) + 0.5_sp * (t23 * (t68 - t71 * t113))
+                            q_4b = 0.5_sp * (t23 * (d_2(lane) * &
                                 (tbph_inv_bmod * t32 - tbth_inv_bmod * t35) - t77))
-                            q_4c = 0.5_sp * (t22 * (t80 - (t83 * t113 - t81)))
-                            p_4 = 0.5_sp * (t22 * (t92 + (t94 + (t93 - t96 * t113))))
+                            q_4c = 0.5_sp * (t23 * (t80 - (t83 * t113 - t81)))
+                            p_4 = 0.5_sp * (t23 * (t92 + (t94 + (t93 - t96 * t113))))
                             ! factor
                             p_4b = pick(q_4c, p_4, swap_2_1(lane))
                             p_4c = pick(q_4b, p_4b, swap_3_1(lane))
@@ -2292,10 +2244,10 @@ contains
                                 (p_db_2_2(lane) + p_db_3_2(lane) * t114)))) * &
                                 tinv_bmod_2
                             t115 = 1.0_sp / tbph_inv_bmod_2
-                            t116 = (p_pph(lane) + (move_4(lane) - s%inv_ro0_sp(lane) &
-                                * (move_1(lane) * (p_da_1_1(lane) + 0.5_sp * &
-                                (move_1(lane) * (p_da_2_1(lane) + p_da_3_1(lane) * &
-                                (0.33333334_sp * move_1(lane)))))))) * t115
+                            t116 = (p_pph(lane) + (move_4(lane) - move_1(lane) * &
+                                (p_da_1_1(lane) + 0.5_sp * (move_1(lane) * &
+                                (p_da_2_1(lane) + p_da_3_1(lane) * &
+                                (0.33333334_sp * move_1(lane))))))) * t115
                             t117 = t116 * t116
                             t118 = tinv_bmod_2 * (q_dy_2_1 * tbph_inv_bmod_2)
                             t119 = p_sigma(lane) * (1.0_sp / &
@@ -2306,10 +2258,9 @@ contains
                                 (p_db_1_1(lane) + 0.5_sp * (by_1 * &
                                 (p_db_2_1(lane) + p_db_3_1(lane) * t114)))) * &
                                 tinv_bmod_2
-                            t121 = tinv_ro0(lane) * (p_sigma(lane) * &
-                                (p_da_1_1(lane) + move_1(lane) * &
+                            t121 = p_sigma(lane) * (p_da_1_1(lane) + move_1(lane) * &
                                 (p_da_2_1(lane) + 0.5_sp * (p_da_3_1(lane) * &
-                                move_1(lane))))) + t116 * ((p_db_1_2(lane) + by_1 * &
+                                move_1(lane)))) + t116 * ((p_db_1_2(lane) + by_1 * &
                                 (p_db_2_2(lane) + 0.5_sp * (p_db_3_2(lane) * by_1)) - &
                                 q_dy_1_1 * tbph_inv_bmod_2) * t120)
                             t122 = t115 * t121
@@ -2317,8 +2268,7 @@ contains
                                 (p_db_1_1(lane) + by_1 * (p_db_2_1(lane) + 0.5_sp * &
                                 (p_db_3_1(lane) * by_1)) - q_dy_1_1 * &
                                 tbth_inv_bmod_2)) - tbth_inv_bmod_2 * t122 + &
-                                tinv_ro0(lane) * (p_sigma(lane) * torflux), &
-                                grad_1(lane), on_3(lane))
+                                p_sigma(lane) * torflux, grad_1(lane), on_3(lane))
                             t123 = t119 * (s%mu_sp(lane) * q_dy_1_1) - t116 * t122
                             grad_2(lane) = pick(t116 * (t115 * &
                                 (tbth_inv_bmod_2 * t118) - tinv_bmod_2 * &
@@ -2497,35 +2447,32 @@ contains
                 real(sp) :: t1, tt_sq, t2, tt_pow4, t3, t4
 
                 w(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666668_sp - 0.008333334_sp * t(lane)) - &
-                    0.083333336_sp) + 0.083333336_sp) - 0.041666668_sp) + 0.008333334_sp
-                t1 = 0.041666668_sp * t(lane)
+                    (t(lane) * (5.0_sp - t(lane)) - 10.0_sp) + 10.0_sp) - 5.0_sp) + &
+                    1.0_sp
+                t1 = 5.0_sp * t(lane)
                 w(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t1 - 0.16666667_sp) + 0.16666667_sp) + 0.16666667_sp) &
-                    - 0.41666666_sp) + 0.21666667_sp
+                    (t(lane) * (t1 - 20.0_sp) + 20.0_sp) + 20.0_sp) - 50.0_sp) + 26.0_sp
                 tt_sq = t(lane) * t(lane)
-                t2 = 0.083333336_sp * t(lane)
-                w(lane, 3) = tt_sq * (tt_sq * (0.25_sp - t2) - 0.5_sp) + 0.55_sp
+                t2 = 10.0_sp * t(lane)
+                w(lane, 3) = tt_sq * (tt_sq * (30.0_sp - t2) - 60.0_sp) + 66.0_sp
                 w(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t2 - 0.16666667_sp) - 0.16666667_sp) + 0.16666667_sp) &
-                    + 0.41666666_sp) + 0.21666667_sp
+                    (t(lane) * (t2 - 20.0_sp) - 20.0_sp) + 20.0_sp) + 50.0_sp) + 26.0_sp
                 w(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666668_sp - t1) + 0.083333336_sp) + &
-                    0.083333336_sp) + 0.041666668_sp) + 0.008333334_sp
+                    (t(lane) * (5.0_sp - t1) + 10.0_sp) + 10.0_sp) + 5.0_sp) + 1.0_sp
                 tt_pow4 = t(lane) * (t(lane) * tt_sq)
-                w(lane, 6) = 0.008333334_sp * (t(lane) * tt_pow4)
-                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (0.16666667_sp - t1) - &
-                    0.25_sp) + 0.16666667_sp) - 0.041666668_sp
-                t3 = 0.20833333_sp * t(lane)
-                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 0.6666667_sp) + &
-                    0.5_sp) + 0.33333334_sp) - 0.41666666_sp
-                t4 = 0.41666666_sp * t(lane)
-                d(lane, 3) = t(lane) * (tt_sq * (1.0_sp - t4) - 1.0_sp)
-                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 0.6666667_sp) - &
-                    0.5_sp) + 0.33333334_sp) + 0.41666666_sp
-                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (0.16666667_sp - t3) + &
-                    0.25_sp) + 0.16666667_sp) + 0.041666668_sp
-                d(lane, 6) = 0.041666668_sp * tt_pow4
+                w(lane, 6) = t(lane) * tt_pow4
+                d(lane, 1) = t(lane) * (t(lane) * (t(lane) * (20.0_sp - t1) - &
+                    30.0_sp) + 20.0_sp) - 5.0_sp
+                t3 = 25.0_sp * t(lane)
+                d(lane, 2) = t(lane) * (t(lane) * (t(lane) * (t3 - 80.0_sp) + &
+                    60.0_sp) + 40.0_sp) - 50.0_sp
+                t4 = 50.0_sp * t(lane)
+                d(lane, 3) = t(lane) * (tt_sq * (120.0_sp - t4) - 120.0_sp)
+                d(lane, 4) = t(lane) * (t(lane) * (t(lane) * (t4 - 80.0_sp) - &
+                    60.0_sp) + 40.0_sp) + 50.0_sp
+                d(lane, 5) = t(lane) * (t(lane) * (t(lane) * (20.0_sp - t3) + &
+                    30.0_sp) + 20.0_sp) + 5.0_sp
+                d(lane, 6) = 5.0_sp * tt_pow4
             end block
         end do
     end subroutine bspline5_weights_sp
@@ -2564,12 +2511,12 @@ contains
         real(dp), intent(in) :: f_aphi(*)
         real(dp), intent(in) :: f_bcov(*)
         real(sp), dimension(lanes) :: change, change_par, sums_1_1, sums_1_2, p_r, root
-        real(sp), dimension(lanes) :: t_2, t_3, t_4, tbph_inv_bmod, tbth_inv_bmod, t18
-        real(sp), dimension(lanes) :: t20, t23, radius, tau, bmod, vpar, par, speed
-        real(sp) :: t8, t12, h_1, torflux
+        real(sp), dimension(lanes) :: t_2, t_3, t_4, tbph_inv_bmod, tbth_inv_bmod, t16
+        real(sp), dimension(lanes) :: t18, t21, radius, tau, bmod, t22, par, speed
+        real(sp) :: torflux, slope_2, h_1, slope
         real(dp), dimension(lanes) :: x_1b
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
-        integer(int32) :: t1, t3, t5, corner_3, t6, t10
+        integer(int32) :: t1, t3, t5, corner_3, t6, t9
         integer(int32), dimension(lanes) :: fast, on
         real(sp), dimension(lanes, 6) :: w_1_1, w_2_1, w_1_2, w_2_2, w_1_3, w_2_3
         integer, parameter :: row1 = ((6 + lanes - 1)/lanes)*lanes
@@ -2705,94 +2652,92 @@ contains
                     w_2_1(lane, 5)*across1(lane, 5, 1) + &
                     w_2_1(lane, 6)*across1(lane, 6, 1)
             end do
-            t6 = f%aphi_points - 2
-            t8 = real(f%aphi_grid(2), sp)
-            t10 = f%bcov_points - 2
-            t12 = real(f%bcov_grid(2), sp)
-            h_1 = real(f%inv_h_step(1), sp)
             torflux = real(f%torflux, sp)
+            t6 = f%aphi_points - 2
+            t9 = f%bcov_points - 2
+            slope_2 = real(f%bcov_grid(2), sp)
+            h_1 = real(f%inv_h_step(1), sp)
+            slope = real(f%aphi_grid(2), sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, at_4, c_1_2, c_2_2
-                    real(sp) :: c_3_2, c_4_2, tc5_x_3, p_b_2, p_y_1, tinv_bmod, t13
-                    real(sp) :: t14, t15, t16, c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_2
-                    real(sp) :: p_dy_1_1, p_b_1, t17, tinv_ro0, t19, t21, t22
-                    real(dp) :: t_5, t9, t_6
-                    integer(int32) :: cell_2, t7, at, cell_3, t11, atc
+                    real(sp) :: x, c_1, c_2, c_3, c_4, tc5_x, x_4, c_1_2, c_2_2, c_3_2
+                    real(sp) :: c_4_2, tc5_x_3, p_b_2, p_y_1, tinv_bmod, t11, t12, t13
+                    real(sp) :: t14, c_1_2b, c_2_2b, c_3_2b, c_4_2b, tc5_x_2, p_dy_1_1
+                    real(sp) :: p_b_1, t15, t17, t19, t20
+                    real(dp) :: t_5, t8, t_6
+                    integer(int32) :: cell_2, t7, at, cell_3, t10, atb
 
-                    t_5 = f%aphi_grid(3) * (s%z(lane, 1) - f%aphi_grid(1))
+                    t_5 = f%aphi_grid(2) * (s%z(lane, 1) - f%aphi_grid(1))
                     cell_2 = max(0, min(t6, int(t_5, int32)))
                     ! evaluate_profiles
                     t7 = cell_2 * 6
                     at = pick(t7, 0, on(lane))
-                    atb = real(t_5 - real(cell_2, dp), sp) * t8
+                    x = real(t_5 - real(cell_2, dp), sp)
                     c_1 = real(f_aphi(at + 2), sp)
                     c_2 = real(f_aphi(at + 3), sp)
                     c_3 = real(f_aphi(at + 4), sp)
                     c_4 = real(f_aphi(at + 5), sp)
-                    tc5_x = atb * real(f_aphi(at + 6), sp)
-                    t9 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                        real(atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))), dp))
-                    t_6 = f%bcov_grid(3) * (x_1b(lane) - f%bcov_grid(1))
-                    cell_3 = max(0, min(t10, int(t_6, int32)))
+                    tc5_x = real(f_aphi(at + 6), sp) * x
+                    t8 = s%z(lane, 4) - (f_aphi(at + 1) + &
+                        real(x * (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
+                    t_6 = f%bcov_grid(2) * (x_1b(lane) - f%bcov_grid(1))
+                    cell_3 = max(0, min(t9, int(t_6, int32)))
                     ! evaluate_profiles
-                    t11 = cell_3 * 12
-                    atc = pick(t11, 0, on(lane))
-                    at_4 = real(t_6 - real(cell_3, dp), sp) * t12
-                    c_1_2 = real(f_bcov(atc + 4), sp)
-                    c_2_2 = real(f_bcov(atc + 6), sp)
-                    c_3_2 = real(f_bcov(atc + 8), sp)
-                    c_4_2 = real(f_bcov(atc + 10), sp)
-                    tc5_x_3 = at_4 * real(f_bcov(atc + 12), sp)
-                    p_b_2 = real(f_bcov(atc + 2) + real(at_4 * &
-                        (c_1_2 + at_4 * (c_2_2 + at_4 * (c_3_2 + at_4 * &
+                    t10 = cell_3 * 12
+                    atb = pick(t10, 0, on(lane))
+                    x_4 = real(t_6 - real(cell_3, dp), sp)
+                    c_1_2 = real(f_bcov(atb + 4), sp)
+                    c_2_2 = real(f_bcov(atb + 6), sp)
+                    c_3_2 = real(f_bcov(atb + 8), sp)
+                    c_4_2 = real(f_bcov(atb + 10), sp)
+                    tc5_x_3 = x_4 * real(f_bcov(atb + 12), sp)
+                    p_b_2 = real(f_bcov(atb + 2) + real(x_4 * &
+                        (c_1_2 + x_4 * (c_2_2 + x_4 * (c_3_2 + x_4 * &
                         (c_4_2 + tc5_x_3)))), dp), sp)
                     p_y_1 = f%mean(1) + sums_1_1(lane)
                     ! midpoint_boozer_settled
                     tinv_bmod = 1.0_sp / p_y_1
                     tbph_inv_bmod(lane) = p_b_2 * tinv_bmod
-                    t13 = 1.0_sp / tbph_inv_bmod(lane)
-                    t14 = real(s%z(lane, 4) - t9, sp) * t13
-                    t15 = 1.0_sp / (2.0_sp * root(lane))
-                    t16 = tinv_bmod * t15
-                    ! evaluate_profiles
-                    c_1_2b = real(f_bcov(atc + 3), sp)
-                    c_2_2b = real(f_bcov(atc + 5), sp)
-                    c_3_2b = real(f_bcov(atc + 7), sp)
-                    c_4_2b = real(f_bcov(atc + 9), sp)
-                    tc5_x_2 = at_4 * real(f_bcov(atc + 11), sp)
+                    t11 = 1.0_sp / tbph_inv_bmod(lane)
+                    t12 = real(t8, sp) * t11
+                    t13 = 1.0_sp / (2.0_sp * root(lane))
+                    t14 = tinv_bmod * t13
+                    c_1_2b = real(f_bcov(atb + 3), sp)
+                    c_2_2b = real(f_bcov(atb + 5), sp)
+                    c_3_2b = real(f_bcov(atb + 7), sp)
+                    c_4_2b = real(f_bcov(atb + 9), sp)
+                    tc5_x_2 = real(f_bcov(atb + 11), sp) * x_4
                     p_dy_1_1 = sums_1_2(lane) * h_1
-                    p_b_1 = real(f_bcov(atc + 1) + real(at_4 * &
-                        (c_1_2b + at_4 * (c_2_2b + at_4 * &
-                        (c_3_2b + at_4 * (c_4_2b + tc5_x_2)))), dp), sp)
+                    p_b_1 = real(f_bcov(atb + 1) + real(x_4 * &
+                        (c_1_2b + x_4 * (c_2_2b + x_4 * (c_3_2b + x_4 * &
+                        (c_4_2b + tc5_x_2)))), dp), sp)
                     ! midpoint_boozer_settled
                     tbth_inv_bmod(lane) = p_b_1 * tinv_bmod
-                    t17 = c_1_2b + at_4 * (2.0_sp * c_2_2b + at_4 * &
-                        (3.0_sp * c_3_2b + at_4 * (4.0_sp * c_4_2b + 5.0_sp * &
-                        tc5_x_2))) - p_dy_1_1 * tbth_inv_bmod(lane)
-                    t18(lane) = t16 * t17
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
-                    t19 = c_1_2 + at_4 * (2.0_sp * c_2_2 + at_4 * &
-                        (3.0_sp * c_3_2 + at_4 * (4.0_sp * c_4_2 + 5.0_sp * &
-                        tc5_x_3))) - p_dy_1_1 * tbph_inv_bmod(lane)
-                    t20(lane) = t19 * t16
-                    t21 = (c_1 + atb * (2.0_sp * c_2 + atb * &
-                        (3.0_sp * c_3 + atb * (4.0_sp * c_4 + 5.0_sp * tc5_x)))) * &
-                        tinv_ro0 + t14 * t20(lane)
-                    t22 = t13 * t21
-                    t23(lane) = 1.0_sp / (t14 * t18(lane) - tbth_inv_bmod(lane) * t22 &
-                        + torflux * tinv_ro0) * (real(s%z(lane, 1) * &
-                        (f%torflux * s%inv_ro0(lane)) - s%pth(lane), sp) + &
-                        tbth_inv_bmod(lane) * t14)
-                    radius(lane) = p_r(lane) - t23(lane)
-                    tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                    bmod(lane) = p_y_1 - t15 * (p_dy_1_1 * t23(lane))
-                    vpar(lane) = t14 + t22 * t23(lane)
-                    par(lane) = 0.70710677_sp * vpar(lane)
-                    speed(lane) = sqrt(s%mu_sp(lane) * bmod(lane) + par(lane) * &
-                        par(lane))
+                    t15 = slope_2 * (c_1_2b + x_4 * (2.0_sp * c_2_2b + x_4 * &
+                        (3.0_sp * c_3_2b + x_4 * (4.0_sp * c_4_2b + 5.0_sp * &
+                        tc5_x_2)))) - p_dy_1_1 * tbth_inv_bmod(lane)
+                    t16(lane) = t14 * t15
+                    t17 = slope_2 * (c_1_2 + x_4 * (2.0_sp * c_2_2 + x_4 * &
+                        (3.0_sp * c_3_2 + x_4 * (4.0_sp * c_4_2 + 5.0_sp * &
+                        tc5_x_3)))) - p_dy_1_1 * tbph_inv_bmod(lane)
+                    t18(lane) = t17 * t14
+                    t19 = slope * (c_1 + x * (2.0_sp * c_2 + x * &
+                        (3.0_sp * c_3 + x * (4.0_sp * c_4 + 5.0_sp * tc5_x)))) + t12 &
+                        * t18(lane)
+                    t20 = t11 * t19
+                    t21(lane) = 1.0_sp / (torflux + (t12 * t16(lane) - &
+                        tbth_inv_bmod(lane) * t20)) * (real(f%torflux * s%z(lane, 1) &
+                        - s%pth(lane), sp) + tbth_inv_bmod(lane) * t12)
+                    radius(lane) = p_r(lane) - t21(lane)
+                    tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                        (s%dt_sp(lane) * s%ro0(lane)))
+                    bmod(lane) = p_y_1 - t13 * (p_dy_1_1 * t21(lane))
+                    ! gc_kick
+                    t22(lane) = s%inv_ro0(lane) * (t12 + t20 * t21(lane))
+                    par(lane) = 0.70710677_sp * t22(lane)
+                    speed(lane) = sqrt(bmod(lane) * (s%inv_ro0(lane) * &
+                        (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
                 end block
             end do
             call collide(c, radius, tau, s%id, index, take, speed, par, change, &
@@ -2800,22 +2745,22 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t24
+                    real(sp) :: change_parb
                     real(dp) :: s_mu
 
-                    ! gc_kick
-                    s%z(lane, 1) = pick(s%z(lane, 1) + real(-t23(lane), dp), &
+                    s%z(lane, 1) = pick(s%z(lane, 1) + real(-t21(lane), dp), &
                         s%z(lane, 1), on(lane))
-                    t24 = 1.4142135_sp * change_par(lane)
+                    change_parb = change_par(lane) * (1.4142135_sp * s%ro0(lane))
                     s%z(lane, 4) = pick(s%z(lane, 4) + &
-                        real((tbph_inv_bmod(lane) - t20(lane) * t23(lane)) * t24, dp), &
-                        s%z(lane, 4), on(lane))
+                        real((tbph_inv_bmod(lane) - t18(lane) * t21(lane)) * &
+                        change_parb, dp), s%z(lane, 4), on(lane))
                     s%pth(lane) = pick(s%pth(lane) + real((tbth_inv_bmod(lane) - &
-                        t18(lane) * t23(lane)) * t24, dp), s%pth(lane), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * vpar(lane))) / bmod(lane), &
-                        dp), 0.0_dp)
+                        t16(lane) * t21(lane)) * change_parb, dp), s%pth(lane), &
+                        on(lane))
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t22(lane))) / bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
                     s%mu_sp(lane) = pick(real(s_mu, sp), s%mu_sp(lane), on(lane))
                     good(lane) = pick(iand(fast(lane), &
@@ -2825,13 +2770,12 @@ contains
         end if
     end subroutine gc_kick_boozer_lanes
 
-    subroutine double_step_flux_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, z__3, &
-        z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, &
-        p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, p_da__2_1, &
-        p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_)
+    subroutine double_step_flux_look_up_1(on, f, pth_, z__1, z__2, z__3, z__4, p_y__1, &
+        p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, &
+        p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, p_da__2_1, p_da__3_1, &
+        p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -2864,21 +2808,19 @@ contains
 
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%aphi, f_aphi, [1])
-        call double_step_flux_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-            z__3, z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-            p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
-            p_da__1_1, p_da__2_1, p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, &
-            p_sigma_, p_label_, f_nodes, f_aphi)
+        call double_step_flux_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+            p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, &
+            p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, &
+            p_da__2_1, p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
+            p_label_, f_nodes, f_aphi)
     end subroutine double_step_flux_look_up_1
 
-    subroutine double_step_flux_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-        z__3, z__4, p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, &
-        p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, &
-        p_da__2_1, p_da__3_1, p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, &
-        p_label_, f_nodes, f_aphi)
+    subroutine double_step_flux_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_y__2, p_y__3, p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, &
+        p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, p_da__1_1, p_da__2_1, p_da__3_1, &
+        p_gap_, p_dgap__1, p_pph_, p_r_, p_rho_, p_sigma_, p_label_, f_nodes, f_aphi)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -2911,7 +2853,7 @@ contains
         real(dp), dimension(lanes) :: sums_1_1, sums_2_1, sums_3_1, sums_1_2, sums_2_2
         real(dp), dimension(lanes) :: sums_3_2, sums_1_3, sums_2_3, sums_3_3, sums_1_4
         real(dp), dimension(lanes) :: sums_2_4, sums_3_4, radius, x_1, tb, td, tf
-        real(dp) :: t7, t8, t9
+        real(dp) :: t7, t8, t9, t12, t13
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: t1, t4, t6, row, corner_3, t10
         integer(int32), dimension(lanes) :: t2, on_2
@@ -3122,11 +3064,13 @@ contains
             t8 = real(f%mean(2), dp)
             t9 = real(f%mean(3), dp)
             t10 = f%aphi_points - 2
+            t12 = f%aphi_grid(2) * f%aphi_grid(2)
+            t13 = f%aphi_grid(2) * t12
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: t_2, c_1, atb, c_2, tc2_two, c_3, c_4, tc5_x, tc3_six
-                    real(dp) :: t12, t13, p_pph_b
+                    real(dp) :: t_2, c_1, t_2b, c_2, tc2_two, c_3, c_4, tc5_x, tc3_six
+                    real(dp) :: t14
                     integer(int32) :: cell_2, t11, at
 
                     p_y__1(lane) = pick(sums_1_1(lane) + t7, p_y__1(lane), on_2(lane))
@@ -3150,52 +3094,49 @@ contains
                         p_dy__2_3(lane), on_2(lane))
                     p_dy__3_3(lane) = pick(f%inv_h_step(3) * sums_3_4(lane), &
                         p_dy__3_3(lane), on_2(lane))
-                    t_2 = f%aphi_grid(3) * (radius(lane) - f%aphi_grid(1))
+                    t_2 = f%aphi_grid(2) * (radius(lane) - f%aphi_grid(1))
                     cell_2 = max(0, min(t10, int(t_2, int32)))
                     ! evaluate_profiles
                     t11 = cell_2 * 6
                     at = pick(t11, 0, on_2(lane))
                     c_1 = f_aphi(at + 2)
-                    atb = f%aphi_grid(2) * (t_2 - real(cell_2, dp))
+                    t_2b = t_2 - real(cell_2, dp)
                     c_2 = f_aphi(at + 3)
                     tc2_two = 2.0_dp * c_2
                     c_3 = f_aphi(at + 4)
                     c_4 = f_aphi(at + 5)
-                    ! quintic_profile
-                    tc5_x = atb * f_aphi(at + 6)
-                    p_da__1_1(lane) = pick(c_1 + atb * &
-                        (tc2_two + atb * (3.0_dp * c_3 + atb * &
-                        (4.0_dp * c_4 + 5.0_dp * tc5_x))), p_da__1_1(lane), on_2(lane))
+                    tc5_x = t_2b * f_aphi(at + 6)
+                    p_da__1_1(lane) = pick(f%aphi_grid(2) * &
+                        (c_1 + t_2b * (tc2_two + t_2b * (3.0_dp * c_3 + t_2b * &
+                        (4.0_dp * c_4 + 5.0_dp * tc5_x)))), p_da__1_1(lane), on_2(lane))
                     tc3_six = 6.0_dp * c_3
-                    p_da__2_1(lane) = pick(tc2_two + atb * &
-                        (tc3_six + atb * (12.0_dp * c_4 + 20.0_dp * tc5_x)), &
+                    p_da__2_1(lane) = pick((tc2_two + t_2b * &
+                        (tc3_six + t_2b * (12.0_dp * c_4 + 20.0_dp * tc5_x))) * t12, &
                         p_da__2_1(lane), on_2(lane))
-                    p_da__3_1(lane) = pick(tc3_six + atb * &
-                        (24.0_dp * c_4 + 60.0_dp * tc5_x), p_da__3_1(lane), on_2(lane))
-                    ! look_up
-                    t12 = f%torflux * inv_ro0_dp_(lane)
-                    p_gap_(lane) = pick(radius(lane) * t12 - pth_(lane), p_gap_(lane), &
+                    p_da__3_1(lane) = pick((tc3_six + t_2b * &
+                        (24.0_dp * c_4 + 60.0_dp * tc5_x)) * t13, p_da__3_1(lane), &
                         on_2(lane))
-                    t13 = pick(-1.0_dp, 1.0_dp, t2(lane))
-                    p_dgap__1(lane) = pick(t13 * t12, p_dgap__1(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
-                        (atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))) + f_aphi(at + 1))
-                    p_pph_(lane) = pick(p_pph_b, p_pph_(lane), on_2(lane))
+                    ! look_up
+                    p_gap_(lane) = pick(f%torflux * radius(lane) - pth_(lane), &
+                        p_gap_(lane), on_2(lane))
+                    t14 = pick(-1.0_dp, 1.0_dp, t2(lane))
+                    p_dgap__1(lane) = pick(f%torflux * t14, p_dgap__1(lane), on_2(lane))
+                    p_pph_(lane) = pick(z__4(lane) - (t_2b * &
+                        (c_1 + t_2b * (c_2 + t_2b * (c_3 + t_2b * (c_4 + tc5_x)))) + &
+                        f_aphi(at + 1)), p_pph_(lane), on_2(lane))
                     p_r_(lane) = pick(z__1(lane), p_r_(lane), on_2(lane))
                     p_rho_(lane) = pick(x_1(lane), p_rho_(lane), on_2(lane))
-                    p_sigma_(lane) = pick(t13, p_sigma_(lane), on_2(lane))
+                    p_sigma_(lane) = pick(t14, p_sigma_(lane), on_2(lane))
                     p_label_(lane) = pick(0.0_dp, p_label_(lane), on_2(lane))
                 end block
             end do
         end if
     end subroutine double_step_flux_look_up_1_lanes
 
-    subroutine double_step_flux_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, found_)
+    subroutine double_step_flux_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -3206,7 +3147,6 @@ contains
         real(dp), dimension(lanes) :: p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3
         real(dp), dimension(lanes) :: p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap
         real(dp), dimension(lanes) :: p_dgap_1, p_pph, p_r, p_rho, p_sigma, p_label
-        real(dp), dimension(lanes) :: tinv_ro0
         integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
@@ -3219,16 +3159,15 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 found_(lane) = pick(0, found_(lane), on_2(lane))
-                tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
             do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_flux_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
-                    z__2, z__3, z__4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, &
-                    p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
-                    p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, &
-                    p_r, p_rho, p_sigma, p_label)
+                call double_step_flux_look_up_1(active, f, pth_, z__1, z__2, z__3, &
+                    z__4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, &
+                    p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, &
+                    p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r, p_rho, p_sigma, &
+                    p_label)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -3253,10 +3192,10 @@ contains
                             - p_sigma(lane) * (p_y_2(lane) * p_da_2_1(lane))) * &
                             (tinv_sqg * (1.0_dp / (2.0_dp * t2)))
                         t10 = t7 * (t3 * (p_dy_1_2(lane) * t8 - t4 * t9)) - t4 * &
-                            (t6 * (tinv_ro0(lane) * (p_da_1_1(lane) * p_sigma(lane)) &
-                            + t7 * (t3 * (p_dy_1_3(lane) * t8 - t5 * t9))))
-                        t11 = (p_gap(lane) + t4 * t7) / (t10 + tinv_ro0(lane) * &
-                            (f%torflux * p_sigma(lane)))
+                            (t6 * (p_da_1_1(lane) * p_sigma(lane) + t7 * &
+                            (t3 * (p_dy_1_3(lane) * t8 - t5 * t9))))
+                        t11 = (p_gap(lane) + t4 * t7) / (t10 + f%torflux * &
+                            p_sigma(lane))
                         z__1b = z__1(lane) - t11
                         on_3 = iand(active(lane), not(merge(-1, 0, abs(z__1b) < &
                             f%rmax)))
@@ -3304,8 +3243,8 @@ contains
         real(dp), dimension(lanes) :: sums_3_6, sums_1_7, sums_2_7, sums_3_7, sums_1_8
         real(dp), dimension(lanes) :: sums_2_8, sums_3_8, sums_1_9, sums_2_9, sums_3_9
         real(dp), dimension(lanes) :: sums_1_10, sums_2_10, sums_3_10, radius, tb, td
-        real(dp), dimension(lanes) :: tf, tinv_ro0, t108, t151
-        real(dp) :: t9, t10, t11, t46, t61, t98, t124, t133, t144
+        real(dp), dimension(lanes) :: tf, t151
+        real(dp) :: t9, t10, t11, t24, t46, t61, t64, t99, t124, t133, t144
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t4, t6, row, corner_3, t7
         integer(int32), dimension(lanes) :: t2, on, on_2, on_3, active, on_7, on_8
@@ -3331,7 +3270,7 @@ contains
                 on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
             if (any_lane(on_2)) then
-                call double_step_flux_settle_radius_1(on_2, f, s, s%pth, start_1, &
+                call double_step_flux_settle_radius_1(on_2, f, s%pth, start_1, &
                     s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
             end if
             !$omp simd simdlen(lanes)
@@ -3348,9 +3287,11 @@ contains
                 t9 = real(f%mean(3), dp)
                 t10 = real(f%mean(1), dp)
                 t11 = real(f%mean(2), dp)
+                t24 = f%aphi_grid(2) * f%aphi_grid(2)
                 t46 = f%inv_h_step(1) * f%inv_h_step(3)
                 t61 = f%inv_h_step(1) * f%inv_h_step(1)
-                t98 = f%inv_h_step(1) * f%inv_h_step(2)
+                t64 = f%aphi_grid(2) * t24
+                t99 = f%inv_h_step(1) * f%inv_h_step(2)
                 t124 = f%inv_h_step(2) * f%inv_h_step(2)
                 t133 = f%inv_h_step(2) * f%inv_h_step(3)
                 t144 = f%inv_h_step(3) * f%inv_h_step(3)
@@ -3362,8 +3303,6 @@ contains
                     d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
                     d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
                     last(lane) = 1.0_dp
-                    tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
-                    t108(lane) = f%torflux * s%inv_ro0(lane)
                     t151(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
@@ -3695,26 +3634,26 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
-                            real(dp) :: rate, t_2, at, c_1, c_2, c_3, c_4, tc5_x
-                            real(dp) :: p_pphb, p_y_3b, tinv_sqg, p_y_2b, tc2_two
-                            real(dp) :: p_da_1_1b, t12, t13, t14, t15, t16, t17, t18
-                            real(dp) :: t19, p_dy_1_2b, t20, t21, t22, p_dy_1_3b
-                            real(dp) :: tbph_r_torflux, taphi_r_bth_r, p_dy_1_1b, t23
-                            real(dp) :: t24, tc3_six, p_da_2_1b, t25, t26, t27, t28
+                            real(dp) :: rate, t_2, t_2b, c_1, c_2, c_3, c_4, tc5_x
+                            real(dp) :: p_y_3b, tinv_sqg, p_y_2b, tc2_two, p_da_1_1b
+                            real(dp) :: t12, t13, t14, t15, t16, t17, t18, p_dgap_1b
+                            real(dp) :: p_dy_1_2b, t19, t20, t21, p_dy_1_3b
+                            real(dp) :: tbph_r_torflux, taphi_r_bth_r, p_dy_1_1b, t22
+                            real(dp) :: t23, tc3_six, p_da_2_1b, t25, t26, t27, t28
                             real(dp) :: t29, t30, t31, t32, t33, t34, t35, t36, t37
                             real(dp) :: t38, t39, t40, t41, p_dy_3_3b, tbph_p_torflux
                             real(dp) :: p_dy_3_2b, taphi_r_bth_p, p_dy_3_1b, t42, t43
                             real(dp) :: t44, t45, p_d2y_3_3, t47, t48, t49, t50, t51
                             real(dp) :: p_d2y_3_2, t52, t53, t54, t55, t56, t57, t58
-                            real(dp) :: t59, t60, p_d2y_1_3, p_d2y_1_2, t62, t63, t64
-                            real(dp) :: t65, t66, t67, t68, t69, t70, t71, t72, t73
-                            real(dp) :: t74, t75, t76, t77, t78, t79, t80, t81, t82
-                            real(dp) :: t83, q_1, t84, t85, t86, t87, t88, t89, q_1b
-                            real(dp) :: t90, t91, t92, t93, q_1c, p_dy_2_3b
+                            real(dp) :: t59, t60, p_d2y_1_3, p_d2y_1_2, t62, t63, t65
+                            real(dp) :: t66, t67, t68, t69, t70, t71, t72, t73, t74
+                            real(dp) :: t75, t76, t77, t78, t79, t80, t81, t82, t83
+                            real(dp) :: t84, q_1, t85, t86, t87, t88, t89, t90, q_1b
+                            real(dp) :: t91, t92, t93, t94, q_1c, p_dy_2_3b
                             real(dp) :: tbph_t_torflux, p_dy_2_2b, taphi_r_bth_t
-                            real(dp) :: p_dy_2_1b, t94, t95, t96, t97, p_d2y_2_3
-                            real(dp) :: p_d2y_2_2, t99, t100, t101, t102, t103, t104
-                            real(dp) :: t105, t106, t107, t109, t110, t111, p_gapb
+                            real(dp) :: p_dy_2_1b, t95, t96, t97, t98, p_d2y_2_3
+                            real(dp) :: p_d2y_2_2, t100, t101, t102, t103, t104, t105
+                            real(dp) :: t106, t107, t108, t109, t110, t111, p_gapb
                             real(dp) :: t112, t113, t114, t115, t116, t117, t118, t119
                             real(dp) :: p_1, p_1b, p_1c, lu_1_1, q_5, q_5b, q_5c, p, pb
                             real(dp) :: pc, fv_1b, t120, q_4, q_4b, q_4c, p_4, p_4b
@@ -3731,72 +3670,72 @@ contains
                             real(dp) :: q_4e, p_4e, lu_2_4, p_4f, q_4f, lu_3_4, lu_3_3
                             real(dp) :: lu_4_3, pd, q_5d, pe, pf, q_5e, q_5f, p_1e
                             real(dp) :: p_1f, q_1f, fv_2b, fv_3b, rb, norm
-                            integer(int32) :: cell_2, t8, atb
+                            integer(int32) :: cell_2, t8, at
                             integer(int32) :: swap_2_1, swap_3_1, swap_4_1, swap_3_2
                             integer(int32) :: swap_4_2, swap_4_3, on_4, on_5, on_6
 
                             z_1(lane) = pick(r(lane), z_1(lane), active(lane))
                             z_4(lane) = pick(s%z(lane, 4) + 0.5_dp * d_3(lane), &
                                 z_4(lane), active(lane))
-                            t_2 = f%aphi_grid(3) * (radius(lane) - f%aphi_grid(1))
+                            t_2 = f%aphi_grid(2) * (radius(lane) - f%aphi_grid(1))
                             cell_2 = max(0, min(t7, int(t_2, int32)))
+                            t_2b = t_2 - real(cell_2, dp)
                             ! evaluate_profiles
-                            at = f%aphi_grid(2) * (t_2 - real(cell_2, dp))
                             t8 = cell_2 * 6
-                            atb = pick(t8, 0, active(lane))
-                            c_1 = f_aphi(atb + 2)
-                            c_2 = f_aphi(atb + 3)
-                            c_3 = f_aphi(atb + 4)
-                            c_4 = f_aphi(atb + 5)
-                            tc5_x = at * f_aphi(atb + 6)
-                            p_pphb = z_4(lane) - s%inv_ro0(lane) * &
-                                (at * (c_1 + at * (c_2 + at * &
-                                (c_3 + at * (c_4 + tc5_x)))) + f_aphi(atb + 1))
+                            at = pick(t8, 0, active(lane))
+                            c_1 = f_aphi(at + 2)
+                            c_2 = f_aphi(at + 3)
+                            c_3 = f_aphi(at + 4)
+                            c_4 = f_aphi(at + 5)
+                            tc5_x = t_2b * f_aphi(at + 6)
                             p_y_3b = sums_3_1(lane) + t9
                             tinv_sqg = 1.0_dp / (sums_1_1(lane) + t10)
                             p_y_2b = sums_2_1(lane) + t11
                             tc2_two = 2.0_dp * c_2
-                            p_da_1_1b = c_1 + at * (tc2_two + at * &
-                                (3.0_dp * c_3 + at * (4.0_dp * c_4 + 5.0_dp * tc5_x)))
+                            p_da_1_1b = f%aphi_grid(2) * (c_1 + t_2b * &
+                                (tc2_two + t_2b * (3.0_dp * c_3 + t_2b * &
+                                (4.0_dp * c_4 + 5.0_dp * tc5_x))))
                             ! midpoint_flux_step_system
                             t12 = tinv_sqg * (f%torflux * p_y_3b - p_y_2b * p_da_1_1b)
                             t13 = sqrt(t12)
                             t14 = 1.0_dp / t13
                             t15 = p_y_3b * t14
                             t16 = 1.0_dp / t15
-                            t17 = p_pphb * t16
+                            t17 = (z_4(lane) - (t_2b * (c_1 + t_2b * &
+                                (c_2 + t_2b * (c_3 + t_2b * (c_4 + tc5_x)))) + &
+                                f_aphi(at + 1))) * t16
                             t18 = pick(-1.0_dp, 1.0_dp, t2(lane))
-                            t19 = tinv_ro0(lane) * (f%torflux * t18)
+                            p_dgap_1b = f%torflux * t18
                             p_dy_1_2b = f%inv_h_step(1) * sums_2_2(lane)
-                            t20 = 1.0_dp / (2.0_dp * sqrt(r(lane) * t18))
-                            t21 = t18 * t20
-                            t22 = p_y_2b * t14
+                            t19 = 1.0_dp / (2.0_dp * sqrt(r(lane) * t18))
+                            t20 = t18 * t19
+                            t21 = p_y_2b * t14
                             p_dy_1_3b = f%inv_h_step(1) * sums_3_2(lane)
                             tbph_r_torflux = f%torflux * p_dy_1_3b
                             taphi_r_bth_r = p_dy_1_2b * p_da_1_1b
                             p_dy_1_1b = f%inv_h_step(1) * sums_1_2(lane)
-                            t23 = p_dy_1_1b * t12
-                            t24 = tbph_r_torflux - (taphi_r_bth_r + t23)
+                            t22 = p_dy_1_1b * t12
+                            t23 = tbph_r_torflux - (taphi_r_bth_r + t22)
                             tc3_six = 6.0_dp * c_3
-                            p_da_2_1b = tc2_two + at * (tc3_six + at * &
-                                (12.0_dp * c_4 + 20.0_dp * tc5_x))
+                            p_da_2_1b = (tc2_two + t_2b * (tc3_six + t_2b * &
+                                (12.0_dp * c_4 + 20.0_dp * tc5_x))) * t24
                             t25 = p_y_2b * p_da_2_1b
-                            t26 = t21 * t24 - t18 * t25
+                            t26 = t20 * t23 - t18 * t25
                             t27 = 1.0_dp / (2.0_dp * t13)
                             t28 = tinv_sqg * t27
                             t29 = t26 * t28
-                            t30 = t14 * (p_dy_1_2b * t21 - t22 * t29)
+                            t30 = t14 * (p_dy_1_2b * t20 - t21 * t29)
                             t31 = t17 * t30
-                            t32 = t14 * (p_dy_1_3b * t21 - t15 * t29)
+                            t32 = t14 * (p_dy_1_3b * t20 - t15 * t29)
                             t33 = t17 * t32
-                            t34 = t16 * (t33 + tinv_ro0(lane) * (t18 * p_da_1_1b))
-                            grad_1(lane) = pick(t19 + (t31 - t22 * t34), grad_1(lane), &
-                                active(lane))
+                            t34 = t16 * (t33 + t18 * p_da_1_1b)
+                            grad_1(lane) = pick(p_dgap_1b + (t31 - t21 * t34), &
+                                grad_1(lane), active(lane))
                             t35 = t17 * grad_1(lane)
                             t36 = s%mu(lane) * t29
                             t37 = t17 * t34
                             t38 = t36 - t37
-                            t39 = t22 * t38
+                            t39 = t21 * t38
                             t40 = t35 - t39
                             t41 = t16 * t16
                             p_dy_3_3b = f%inv_h_step(3) * sums_3_4(lane)
@@ -3816,125 +3755,126 @@ contains
                             t51 = t42 * t50
                             p_d2y_3_2 = sums_2_7(lane) * t46
                             t52 = tbph_r_torflux - taphi_r_bth_r
-                            t53 = t52 - t23
+                            t53 = t52 - t22
                             t54 = p_dy_3_1b * tinv_sqg
                             t55 = t47 * (2.0_dp * (t42 * t49) - &
-                                (p_dy_3_2b - tinv_sqg * (p_dy_3_1b * p_y_2b))) + t21 &
-                                * (f%torflux * p_d2y_3_3 - 2.0_dp * (t24 * t51) - &
+                                (p_dy_3_2b - tinv_sqg * (p_dy_3_1b * p_y_2b))) + t20 &
+                                * (f%torflux * p_d2y_3_3 - 2.0_dp * (t23 * t51) - &
                                 (p_d2y_3_2 * p_da_1_1b + t53 * t54 + sums_1_7(lane) * &
                                 t46 * t12))
-                            t56 = tinv_sqg * (t27 * t55 - p_dy_1_1b * (t21 * t43))
-                            t57 = t14 * (p_d2y_3_3 * t21 - &
+                            t56 = tinv_sqg * (t27 * t55 - p_dy_1_1b * (t20 * t43))
+                            t57 = t14 * (p_d2y_3_3 * t20 - &
                                 (t29 * t44 + t15 * t56 + t32 * t43))
-                            t58 = t14 * (p_dy_3_2b - t22 * t43)
-                            t59 = t14 * (p_d2y_3_2 * t21 - &
-                                (t29 * t58 + t22 * t56 + t30 * t43))
+                            t58 = t14 * (p_dy_3_2b - t21 * t43)
+                            t59 = t14 * (p_d2y_3_2 * t20 - &
+                                (t29 * t58 + t21 * t56 + t30 * t43))
                             t60 = t37 - t36
                             p_d2y_1_3 = sums_3_5(lane) * t61
                             p_d2y_1_2 = sums_2_5(lane) * t61
-                            t62 = t21 * (f%torflux * p_d2y_1_3 - &
+                            t62 = t20 * (f%torflux * p_d2y_1_3 - &
                                 (p_d2y_1_2 * p_da_1_1b + t52 * (p_dy_1_1b * tinv_sqg) &
                                 + t12 * (sums_1_5(lane) * t61 - tinv_sqg * &
                                 (p_dy_1_1b * p_dy_1_1b))))
-                            t63 = t20 * t20 * (t18 * t21)
-                            t64 = (p_dy_1_2b - tinv_sqg * (p_dy_1_1b * p_y_2b)) * &
-                                (p_da_2_1b * t21) + t18 * (p_y_2b * &
-                                (tc3_six + at * (24.0_dp * c_4 + 60.0_dp * tc5_x)))
-                            t65 = t21 * (t62 - t18 * (p_dy_1_2b * p_da_2_1b) - 2.0_dp &
-                                * (t24 * (t26 * t50))) - 2.0_dp * (t24 * t63) + t18 * &
-                                (2.0_dp * (t26 * (t48 * (tinv_sqg * t25))) - t64)
-                            t66 = tinv_sqg * (t27 * t65 - p_dy_1_1b * (t21 * t29))
-                            t67 = t58 - t16 * (t22 * t44)
-                            grad_3(lane) = pick(t17 * t67, grad_3(lane), active(lane))
-                            t68 = t40 * (t41 * (t33 * t44)) + t45 * &
+                            t63 = t19 * t19 * (t18 * t20)
+                            t65 = (p_dy_1_2b - tinv_sqg * (p_dy_1_1b * p_y_2b)) * &
+                                (p_da_2_1b * t20) + t18 * (p_y_2b * &
+                                ((tc3_six + t_2b * (24.0_dp * c_4 + 60.0_dp * tc5_x)) &
+                                * t64))
+                            t66 = t20 * (t62 - t18 * (p_dy_1_2b * p_da_2_1b) - 2.0_dp &
+                                * (t23 * (t26 * t50))) - 2.0_dp * (t23 * t63) + t18 * &
+                                (2.0_dp * (t26 * (t48 * (tinv_sqg * t25))) - t65)
+                            t67 = tinv_sqg * (t27 * t66 - p_dy_1_1b * (t20 * t29))
+                            t68 = t58 - t16 * (t21 * t44)
+                            grad_3(lane) = pick(t17 * t68, grad_3(lane), active(lane))
+                            t69 = t40 * (t41 * (t33 * t44)) + t45 * &
                                 (t16 * (t17 * t57)) + t17 * (t59 * t60) + s%mu(lane) &
-                                * (t56 * grad_1(lane) - t66 * grad_3(lane))
-                            t69 = t16 * (t17 * t44)
-                            t70 = t17 * t17
-                            t71 = t16 * t44
-                            t72 = s%mu(lane) * t43 - t70 * t71
-                            t73 = s%dt(lane) * (t38 * t69 - t34 * t72) - d_3(lane) * t34
-                            t74 = t21 * t21
-                            t75 = t22 * t66
-                            t76 = t29 * t30
-                            t77 = t17 * (t14 * (p_d2y_1_2 * t74 - 2.0_dp * &
-                                (p_dy_1_2b * t63) - (t75 + (t76 + t76))))
-                            t78 = d_3(lane) + s%dt(lane) * t72
-                            t79 = d_3(lane) * t30 + s%dt(lane) * &
-                                (t30 * t72 + t17 * (t34 * t67 - 2.0_dp * &
-                                (grad_1(lane) * t71)) + t67 * t60)
-                            t80 = t29 * t32
-                            t81 = t18 * t18 * (p_da_2_1b * tinv_ro0(lane)) - 2.0_dp * &
-                                (t32 * t34) + t17 * (t14 * (p_d2y_1_3 * t74 - 2.0_dp &
-                                * (p_dy_1_3b * t63) - (t80 + t80 + t15 * t66)))
-                            t82 = t16 * t81
-                            t83 = d_3(lane) * t22 + s%dt(lane) * (t22 * t72 - t70 * t67)
-                            q_1 = s%dt(lane) * t68 + t30 * t73 + t77 * t78 - t34 * &
-                                t79 - t82 * t83
-                            t84 = d_2(lane) * t15
-                            t85 = t34 * t84 + s%dt(lane) * (t60 - t37)
-                            t86 = s%dt(lane) * t17
-                            t87 = t84 - t86
-                            t88 = s%dt(lane) * (t19 + 2.0_dp * t31)
-                            t89 = t30 * t84 - t88
-                            q_1b = s%mu(lane) * (s%dt(lane) * t75) + d_2(lane) * &
-                                (t32 * grad_1(lane) - t82 * (t22 * t15)) - t30 * t85 &
-                                + t77 * t87 - t34 * t89
-                            t90 = d_1(lane) * t30
-                            t91 = s%dt(lane) * t34
-                            t92 = t90 + t91
-                            t93 = d_1(lane) * t22 - t86
-                            q_1c = d_1(lane) * (t77 - t34 * t30) - s%mu(lane) * &
-                                (s%dt(lane) * t66) - t34 * t92 - t82 * t93
+                                * (t56 * grad_1(lane) - t67 * grad_3(lane))
+                            t70 = t16 * (t17 * t44)
+                            t71 = t17 * t17
+                            t72 = t16 * t44
+                            t73 = s%mu(lane) * t43 - t71 * t72
+                            t74 = s%dt(lane) * (t38 * t70 - t34 * t73) - d_3(lane) * t34
+                            t75 = t20 * t20
+                            t76 = t21 * t67
+                            t77 = t29 * t30
+                            t78 = t17 * (t14 * (p_d2y_1_2 * t75 - 2.0_dp * &
+                                (p_dy_1_2b * t63) - (t76 + (t77 + t77))))
+                            t79 = d_3(lane) + s%dt(lane) * t73
+                            t80 = d_3(lane) * t30 + s%dt(lane) * &
+                                (t30 * t73 + t17 * (t34 * t68 - 2.0_dp * &
+                                (grad_1(lane) * t72)) + t68 * t60)
+                            t81 = t29 * t32
+                            t82 = p_da_2_1b * (t18 * t18) - 2.0_dp * (t32 * t34) + &
+                                t17 * (t14 * (p_d2y_1_3 * t75 - 2.0_dp * &
+                                (p_dy_1_3b * t63) - (t81 + t81 + t15 * t67)))
+                            t83 = t16 * t82
+                            t84 = d_3(lane) * t21 + s%dt(lane) * (t21 * t73 - t71 * t68)
+                            q_1 = s%dt(lane) * t69 + t30 * t74 + t78 * t79 - t34 * &
+                                t80 - t83 * t84
+                            t85 = d_2(lane) * t15
+                            t86 = t34 * t85 + s%dt(lane) * (t60 - t37)
+                            t87 = s%dt(lane) * t17
+                            t88 = t85 - t87
+                            t89 = s%dt(lane) * (p_dgap_1b + 2.0_dp * t31)
+                            t90 = t30 * t85 - t89
+                            q_1b = s%mu(lane) * (s%dt(lane) * t76) + d_2(lane) * &
+                                (t32 * grad_1(lane) - t83 * (t21 * t15)) - t30 * t86 &
+                                + t78 * t88 - t34 * t90
+                            t91 = d_1(lane) * t30
+                            t92 = s%dt(lane) * t34
+                            t93 = t91 + t92
+                            t94 = d_1(lane) * t21 - t87
+                            q_1c = d_1(lane) * (t78 - t34 * t30) - s%mu(lane) * &
+                                (s%dt(lane) * t67) - t34 * t93 - t83 * t94
                             p_dy_2_3b = f%inv_h_step(2) * sums_3_3(lane)
                             tbph_t_torflux = f%torflux * p_dy_2_3b
                             p_dy_2_2b = f%inv_h_step(2) * sums_2_3(lane)
                             taphi_r_bth_t = p_dy_2_2b * p_da_1_1b
                             p_dy_2_1b = f%inv_h_step(2) * sums_1_3(lane)
-                            t94 = p_dy_2_1b * t12
-                            t95 = tbph_t_torflux - (taphi_r_bth_t + t94)
-                            t96 = t28 * t95
-                            t97 = t14 * (p_dy_2_3b - t15 * t96)
-                            p_d2y_2_3 = sums_3_6(lane) * t98
-                            p_d2y_2_2 = sums_2_6(lane) * t98
-                            t99 = p_dy_2_1b * tinv_sqg
-                            t100 = t21 * (f%torflux * p_d2y_2_3 - 2.0_dp * &
-                                (t95 * (t24 * t50)) - (p_d2y_2_2 * p_da_1_1b + &
-                                sums_1_6(lane) * t98 * t12 + t53 * t99))
-                            t101 = tinv_sqg * (t27 * ((2.0_dp * (t95 * t49) - &
+                            t95 = p_dy_2_1b * t12
+                            t96 = tbph_t_torflux - (taphi_r_bth_t + t95)
+                            t97 = t28 * t96
+                            t98 = t14 * (p_dy_2_3b - t15 * t97)
+                            p_d2y_2_3 = sums_3_6(lane) * t99
+                            p_d2y_2_2 = sums_2_6(lane) * t99
+                            t100 = p_dy_2_1b * tinv_sqg
+                            t101 = t20 * (f%torflux * p_d2y_2_3 - 2.0_dp * &
+                                (t96 * (t23 * t50)) - (p_d2y_2_2 * p_da_1_1b + &
+                                sums_1_6(lane) * t99 * t12 + t53 * t100))
+                            t102 = tinv_sqg * (t27 * ((2.0_dp * (t96 * t49) - &
                                 (p_dy_2_2b - tinv_sqg * (p_dy_2_1b * p_y_2b))) * t47 &
-                                + t100) - p_dy_1_1b * (t21 * t96))
-                            t102 = t14 * (p_d2y_2_3 * t21 - &
-                                (t29 * t97 + t15 * t101 + t32 * t96))
-                            t103 = t14 * (p_dy_2_2b - t22 * t96)
-                            t104 = t14 * (p_d2y_2_2 * t21 - &
-                                (t29 * t103 + t22 * t101 + t30 * t96))
-                            t105 = t17 * t104
-                            t106 = t103 - t16 * (t22 * t97)
-                            grad_2(lane) = pick(t17 * t106, grad_2(lane), active(lane))
-                            t107 = t40 * (t41 * (t33 * t97)) + t45 * &
-                                (t16 * (t17 * t102)) - t38 * t105 + s%mu(lane) * &
-                                (t101 * grad_1(lane) - t66 * grad_2(lane))
-                            t109 = t16 * (t17 * t97)
-                            t110 = t16 * t97
-                            t111 = s%mu(lane) * t96 - t70 * t110
-                            p_gapb = radius(lane) * t108(lane) - s%pth(lane)
-                            t112 = t22 * t17
+                                + t101) - p_dy_1_1b * (t20 * t97))
+                            t103 = t14 * (p_d2y_2_3 * t20 - &
+                                (t29 * t98 + t15 * t102 + t32 * t97))
+                            t104 = t14 * (p_dy_2_2b - t21 * t97)
+                            t105 = t14 * (p_d2y_2_2 * t20 - &
+                                (t29 * t104 + t21 * t102 + t30 * t97))
+                            t106 = t17 * t105
+                            t107 = t104 - t16 * (t21 * t98)
+                            grad_2(lane) = pick(t17 * t107, grad_2(lane), active(lane))
+                            t108 = t40 * (t41 * (t33 * t98)) + t45 * &
+                                (t16 * (t17 * t103)) - t38 * t106 + s%mu(lane) * &
+                                (t102 * grad_1(lane) - t67 * grad_2(lane))
+                            t109 = t16 * (t17 * t98)
+                            t110 = t16 * t98
+                            t111 = s%mu(lane) * t97 - t71 * t110
+                            p_gapb = f%torflux * radius(lane) - s%pth(lane)
+                            t112 = t21 * t17
                             dpth(lane) = pick(p_gapb + t112, dpth(lane), active(lane))
                             t113 = t35 + 0.5_dp * (s%dt(lane) * &
                                 (t38 * t109 - t34 * t111)) - t34 * dpth(lane)
                             t114 = t112 + (p_gapb + 0.5_dp * (s%dt(lane) * t111))
                             t115 = t30 * dpth(lane)
                             t116 = 0.5_dp * (s%dt(lane) * (t30 * t111 + t17 * &
-                                (t34 * t106 - 2.0_dp * (t110 * grad_1(lane))) - t106 &
+                                (t34 * t107 - 2.0_dp * (t110 * grad_1(lane))) - t107 &
                                 * t38))
-                            t117 = t22 * grad_1(lane)
+                            t117 = t21 * grad_1(lane)
                             t118 = t115 + (t116 + t117)
-                            t119 = 0.5_dp * (s%dt(lane) * (t22 * t111 - t106 * t70)) &
-                                + t22 * dpth(lane)
-                            p_1 = 0.5_dp * (s%dt(lane) * t107) + t18 * t108(lane) * &
-                                grad_1(lane) + t30 * t113 + t114 * t77 - t34 * t118 - &
-                                t82 * t119
+                            t119 = 0.5_dp * (s%dt(lane) * (t21 * t111 - t107 * t71)) &
+                                + t21 * dpth(lane)
+                            p_1 = 0.5_dp * (s%dt(lane) * t108) + p_dgap_1b * &
+                                grad_1(lane) + t30 * t113 + t114 * t78 - t34 * t118 - &
+                                t83 * t119
                             ! factor
                             swap_2_1 = merge(-1, 0, abs(q_1c) > abs(p_1))
                             p_1b = pick(q_1c, p_1, swap_2_1)
@@ -3944,8 +3884,8 @@ contains
                             lu_1_1 = 1.0_dp / pick(q_1, p_1c, swap_4_1)
                             ! midpoint_flux_step_system
                             q_5 = d_3(lane) * grad_1(lane) + s%dt(lane) * &
-                                (grad_1(lane) * t72 - t38 * grad_3(lane))
-                            q_5b = grad_1(lane) * t84 - s%dt(lane) * t40
+                                (grad_1(lane) * t73 - t38 * grad_3(lane))
+                            q_5b = grad_1(lane) * t85 - s%dt(lane) * t40
                             q_5c = d_1(lane) * grad_1(lane) - s%dt(lane) * t38
                             p = 0.5_dp * (s%dt(lane) * (t111 * grad_1(lane) - t38 * &
                                 grad_2(lane))) + grad_1(lane) * dpth(lane)
@@ -3955,10 +3895,10 @@ contains
                             fv_1b = pick(q_5, pc, swap_4_1)
                             ! midpoint_flux_step_system
                             t120 = t16 * t32
-                            q_4 = grad_1(lane) + 0.5_dp * (t16 * (t79 - t83 * t120))
+                            q_4 = grad_1(lane) + 0.5_dp * (t16 * (t80 - t84 * t120))
                             q_4b = 0.5_dp * (t16 * (d_2(lane) * &
-                                (t15 * t30 - t22 * t32) - t88))
-                            q_4c = 0.5_dp * (t16 * (t90 - (t93 * t120 - t91)))
+                                (t15 * t30 - t21 * t32) - t89))
+                            q_4c = 0.5_dp * (t16 * (t91 - (t94 * t120 - t92)))
                             p_4 = 0.5_dp * (t16 * (t115 + (t117 + &
                                 (t116 - t119 * t120))))
                             ! factor
@@ -3966,51 +3906,51 @@ contains
                             p_4c = pick(q_4b, p_4b, swap_3_1)
                             lu_1_4 = pick(q_4, p_4c, swap_4_1)
                             ! midpoint_flux_step_system
-                            t121 = d_2(lane) * grad_1(lane) - t89 * (t16 * t17)
-                            t122 = s%mu(lane) * (s%dt(lane) * t101)
-                            t123 = t16 * (t17 * (t16 * (t32 * t97) - t102) + t34 * t97)
-                            q_2_2 = 0.5_dp * (t97 * t121 + t22 * (t122 + t123 * t84) &
-                                + t105 * t87 - t103 * t85)
+                            t121 = d_2(lane) * grad_1(lane) - t90 * (t16 * t17)
+                            t122 = s%mu(lane) * (s%dt(lane) * t102)
+                            t123 = t16 * (t17 * (t16 * (t32 * t98) - t103) + t34 * t98)
+                            q_2_2 = 0.5_dp * (t98 * t121 + t21 * (t122 + t123 * t85) &
+                                + t106 * t88 - t104 * t86)
                             q_2_2b = grad_1(lane) + 0.5_dp * &
-                                (d_1(lane) * (t105 - t34 * t103) + t123 * t93 - &
-                                (t122 + t109 * t92))
+                                (d_1(lane) * (t106 - t34 * t104) + t123 * t94 - &
+                                (t122 + t109 * t93))
                             p_d2y_4_3 = sums_3_8(lane) * t124
-                            t125 = t96 * t97
+                            t125 = t97 * t98
                             p_d2y_4_2 = sums_2_8(lane) * t124
                             t126 = tbph_t_torflux - taphi_r_bth_t
                             t127 = f%torflux * p_d2y_4_3 - 2.0_dp * &
-                                (t50 * (t95 * t95)) - (p_d2y_4_2 * p_da_1_1b + t99 * &
+                                (t50 * (t96 * t96)) - (p_d2y_4_2 * p_da_1_1b + t100 * &
                                 t126 + t12 * (sums_1_8(lane) * t124 - tinv_sqg * &
                                 (p_dy_2_1b * p_dy_2_1b)))
-                            t128 = tinv_sqg * (t27 * t127 - p_dy_2_1b * t96)
-                            t129 = t96 * t103
+                            t128 = tinv_sqg * (t27 * t127 - p_dy_2_1b * t97)
+                            t129 = t97 * t104
                             t130 = t45 * (t16 * (t17 * (t14 * &
                                 (p_d2y_4_3 - (t125 + t125 + t15 * t128))))) - t38 * &
-                                (t17 * (t14 * (p_d2y_4_2 - (t129 + t129 + t22 * t128))))
+                                (t17 * (t14 * (p_d2y_4_2 - (t129 + t129 + t21 * t128))))
                             t131 = t17 * t41
                             t132 = 0.5_dp * (s%dt(lane) * (t130 + s%mu(lane) * &
-                                (t128 * grad_1(lane) - t101 * grad_2(lane)) + t40 * &
-                                (t97 * t97 * t131))) + t103 * t113
-                            p_2 = 0.5_dp * (t132 + t17 * (t104 * t114 - t110 * t118) &
+                                (t128 * grad_1(lane) - t102 * grad_2(lane)) + t40 * &
+                                (t98 * t98 * t131))) + t104 * t113
+                            p_2 = 0.5_dp * (t132 + t17 * (t105 * t114 - t110 * t118) &
                                 + t123 * t119)
                             p_2b = pick(q_2_2b, p_2, swap_2_1)
                             p_2c = pick(q_2_2, p_2b, swap_3_1)
                             p_d2y_5_3 = sums_3_9(lane) * t133
                             p_d2y_5_2 = sums_2_9(lane) * t133
                             t134 = t27 * (f%torflux * p_d2y_5_3 - 2.0_dp * &
-                                (t95 * t51) - (p_d2y_5_2 * p_da_1_1b + t54 * &
-                                (t126 - t94) + sums_1_9(lane) * t133 * t12))
+                                (t96 * t51) - (p_d2y_5_2 * p_da_1_1b + t54 * &
+                                (t126 - t95) + sums_1_9(lane) * t133 * t12))
                             t135 = tinv_sqg * (t134 - p_dy_2_1b * t43)
-                            t136 = t40 * (t41 * (t17 * (t97 * t44))) + t45 * &
+                            t136 = t40 * (t41 * (t17 * (t98 * t44))) + t45 * &
                                 (t16 * (t17 * (t14 * (p_d2y_5_3 - &
-                                (t96 * t44 + t15 * t135 + t97 * t43)))))
-                            t137 = t14 * (p_d2y_5_2 - (t96 * t58 + t22 * t135 + t103 &
+                                (t97 * t44 + t15 * t135 + t98 * t43)))))
+                            t137 = t14 * (p_d2y_5_2 - (t97 * t58 + t21 * t135 + t104 &
                                 * t43))
                             t138 = t135 * grad_1(lane)
                             t139 = s%dt(lane) * (t136 + t17 * (t137 * t60) + &
-                                s%mu(lane) * (t138 - t101 * grad_3(lane))) + t103 * &
-                                t73 + t17 * (t104 * t78 - t110 * t79)
-                            q_2_2c = 0.5_dp * (t139 + t123 * t83)
+                                s%mu(lane) * (t138 - t102 * grad_3(lane))) + t104 * &
+                                t74 + t17 * (t105 * t79 - t110 * t80)
+                            q_2_2c = 0.5_dp * (t139 + t123 * t84)
                             ! factor
                             lu_1_2 = pick(q_2_2c, p_2c, swap_4_1)
                             q_1d = pick(p_1c, q_1, swap_4_1) * lu_1_1
@@ -4027,15 +3967,15 @@ contains
                             t141 = t16 * (t17 * (t16 * (t32 * t44) - t57) + t34 * t44)
                             t142 = s%mu(lane) * (s%dt(lane) * t56)
                             q_3 = 0.5_dp * (d_1(lane) * (t140 - t34 * t58) + t141 * &
-                                t93 - (t142 + t92 * t69))
+                                t94 - (t142 + t93 * t70))
                             t143 = 0.5_dp * (s%dt(lane) * (t136 - t38 * (t17 * t137) &
                                 + s%mu(lane) * (t138 - t56 * grad_2(lane)))) + t58 * &
-                                t113 + t17 * (t59 * t114 - t71 * t118)
+                                t113 + t17 * (t59 * t114 - t72 * t118)
                             p_3 = 0.5_dp * (t143 + t141 * t119)
                             p_3b = pick(q_3, p_3, swap_2_1)
                             q_3b = t15 * grad_1(lane) + 0.5_dp * &
-                                (t44 * t121 + t22 * (t142 + t141 * t84) + t87 * t140 &
-                                - t58 * t85)
+                                (t44 * t121 + t21 * (t142 + t141 * t85) + t88 * t140 &
+                                - t58 * t86)
                             p_d2y_6_3 = sums_3_10(lane) * t144
                             t145 = t43 * t44
                             p_d2y_6_2 = sums_2_10(lane) * t144
@@ -4048,12 +3988,12 @@ contains
                             t148 = t43 * t58
                             t149 = t45 * (t16 * (t17 * (t14 * &
                                 (p_d2y_6_3 - (t145 + t145 + t15 * t147))))) + t17 * &
-                                (t14 * (p_d2y_6_2 - (t148 + t148 + t22 * t147)) * t60)
+                                (t14 * (p_d2y_6_2 - (t148 + t148 + t21 * t147)) * t60)
                             t150 = s%dt(lane) * (t149 + s%mu(lane) * &
                                 (t147 * grad_1(lane) - t56 * grad_3(lane)) + t40 * &
-                                (t131 * (t44 * t44))) + t58 * t73 + t17 * &
-                                (t59 * t78 - t71 * t79)
-                            q_3c = 0.5_dp * (t150 + t141 * t83)
+                                (t131 * (t44 * t44))) + t58 * t74 + t17 * &
+                                (t59 * t79 - t72 * t80)
+                            q_3c = 0.5_dp * (t150 + t141 * t84)
                             ! factor
                             p_3c = pick(q_3b, p_3b, swap_3_1)
                             lu_1_3 = pick(q_3c, p_3c, swap_4_1)
@@ -4107,7 +4047,7 @@ contains
                             fv_1(lane) = pick(lu_1_1 * (fv_1b - lu_1_4 * fv_4(lane) - &
                                 lu_1_3 * fv_3(lane) - lu_1_2 * fv_2(lane)), &
                                 fv_1(lane), active(lane))
-                            grad_4(lane) = pick(t22 * t16, grad_4(lane), active(lane))
+                            grad_4(lane) = pick(t21 * t16, grad_4(lane), active(lane))
                             rb = r(lane) - fv_1(lane)
                             on_4 = iand(active(lane), not(merge(-1, 0, abs(rb) < &
                                 f%rmax)))
@@ -4165,8 +4105,8 @@ contains
                     end block
                 end do
                 if (any_lane(on_8)) then
-                    call double_step_flux_settle_radius_1(on_8, f, s, pth, z_1, z_2, &
-                        z_3, z_4, good)
+                    call double_step_flux_settle_radius_1(on_8, f, pth, z_1, z_2, z_3, &
+                        z_4, good)
                 end if
             end if
             !$omp simd simdlen(lanes)
@@ -4185,11 +4125,11 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_flux_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
-                        z_2, z_3, z_4, p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, &
-                        p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, &
-                        p_dy_3_3, p_da_1_1, p_da_2_1, p_da_3_1, p_gap, p_dgap_1, &
-                        p_pph, p_r, p_rho, p_sigma, p_label)
+                    call double_step_flux_look_up_1(on_10, f, pth, z_1, z_2, z_3, z_4, &
+                        p_y_1, p_y_2, p_y_3, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, &
+                        p_dy_2_2, p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_da_1_1, &
+                        p_da_2_1, p_da_3_1, p_gap, p_dgap_1, p_pph, p_r, p_rho, &
+                        p_sigma, p_label)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
@@ -4258,19 +4198,18 @@ contains
         real(sp), dimension(lanes) :: sums_3_6, sums_1_7, sums_2_7, sums_3_7, sums_1_8
         real(sp), dimension(lanes) :: sums_2_8, sums_3_8, sums_1_9, sums_2_9, sums_3_9
         real(sp), dimension(lanes) :: sums_1_10, sums_2_10, sums_3_10, t_2, t_3, t_4
-        real(sp), dimension(lanes) :: p_dgap_1b, tinv_ro0, t34, s_r_change_1
-        real(sp), dimension(lanes) :: s_increments_1_1, s_increments_2_1
+        real(sp), dimension(lanes) :: s_r_change_1, s_increments_1_1, s_increments_2_1
         real(sp), dimension(lanes) :: s_increments_3_1, s_increments_1_2
         real(sp), dimension(lanes) :: s_increments_2_2, s_increments_3_2
-        real(sp) :: rmin, rmax, h_1, h_2, h_3, t8, t9, t10, t11, t12, t13, t16, torflux
-        real(sp) :: t167
-        real(dp), dimension(lanes) :: r, t17
+        real(sp) :: rmin, rmax, h_1, h_2, h_3, t8, t9, t10, t11, t12, t13, slope, t16
+        real(sp) :: t17, torflux, t166
+        real(dp), dimension(lanes) :: r
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t3, t5, t7, row, corner_3, t14
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
-        integer(int32) :: t165
+        integer(int32) :: t164
         real(sp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(sp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3
         integer, parameter :: row1 = ((18 + lanes - 1)/lanes)*lanes
@@ -4335,10 +4274,12 @@ contains
             t11 = h_2 * h_2
             t12 = h_2 * h_3
             t13 = h_3 * h_3
+            slope = real(f%aphi_grid(2), sp)
             t14 = f%aphi_points - 2
-            t16 = real(f%aphi_grid(2), sp)
+            t16 = slope * slope
+            t17 = slope * t16
             torflux = real(f%torflux, sp)
-            t167 = real(f%reach, sp)
+            t166 = real(f%reach, sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 move_2(lane) = 0.0_sp
@@ -4346,11 +4287,6 @@ contains
                 move_4(lane) = 0.0_sp
                 last(lane) = 1.0_sp
                 refresh(lane) = -1
-                ! look_up
-                t17(lane) = f%torflux * s%inv_ro0(lane)
-                p_dgap_1b(lane) = s%inv_ro0_sp(lane) * torflux
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
-                t34(lane) = torflux * tinv_ro0(lane)
                 active(lane) = on(lane)
             end do
             do kit_2 = 1, 8
@@ -4367,6 +4303,7 @@ contains
 
                             r(lane) = pick(r(lane) + real(move_1(lane), dp), r(lane), &
                                 on_2(lane))
+                            ! look_up
                             p_r(lane) = pick(real(r(lane), sp), p_r(lane), on_2(lane))
                             p_rho(lane) = pick(sqrt(p_r(lane)), p_rho(lane), on_2(lane))
                             x_1 = real(p_rho(lane), dp)
@@ -4683,30 +4620,30 @@ contains
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         block
-                            real(sp) :: c_1, atb, c_2, tc2_two, c_3, c_4, tc5_x
-                            real(sp) :: tc3_six, tinv_sqg, t19, t20, t21, t22
-                            real(sp) :: tbph_t_torflux, taphi_r_bth_t, t23, t24, t25
-                            real(sp) :: t26, t27, t28, t29, t30, t31, t32, t33, t35
-                            real(sp) :: t36, tbph_r_torflux, taphi_r_bth_r, t37, t38
+                            real(sp) :: c_1, x, c_2, tc2_two, c_3, c_4, tc5_x, tc3_six
+                            real(sp) :: tinv_sqg, t19, t20, t21, t22, tbph_t_torflux
+                            real(sp) :: taphi_r_bth_t, t23, t24, t25, t26, t27, t28
+                            real(sp) :: t29, t30, t31, t32, t33, t34, t35
+                            real(sp) :: tbph_r_torflux, taphi_r_bth_r, t36, t37, t38
                             real(sp) :: t39, t40, t41, t42, t43, t44, t45, t46, t47
-                            real(sp) :: t48, t49, t50, t51, t52, t53, t54, t55, t56
-                            real(sp) :: tbph_p_torflux, taphi_r_bth_p, t57, t58, t59
-                            real(sp) :: t60, t61, t62, t63, t64, t65, t66, t67, t68
-                            real(sp) :: t69, t70, t71, t72, t73, t74, t75, t76, t77
-                            real(sp) :: t78, t79, t80, t81, t82, t83, t84, t85, t86
-                            real(sp) :: t87, t88, t89, t90, t91, t92, t93, t94, q_1
-                            real(sp) :: t95, t96, t97, t98, t99, q_1b, t100, t101, t102
-                            real(sp) :: t103, q_1c, t104, t105, t106, t107, t108, t109
-                            real(sp) :: t110, t111, t112, t113, t114, t115, t116, t117
-                            real(sp) :: t118, p_1, p_1b, p_1c, t119, t120, t121, q_2_2
-                            real(sp) :: q_2_2b, t122, t123, t124, t125, t126, t127
-                            real(sp) :: t128, t129, p_2, p_2b, p_2c, t130, t131, t132
-                            real(sp) :: t133, t134, t135, q_2_2c, q_1d, q_2_2d, q_1e
-                            real(sp) :: q_2_2e, p_1d, p_2d, p_2e, p_1e, t136, t137
-                            real(sp) :: t138, q_3, t139, p_3, p_3b, q_3b, t140, t141
-                            real(sp) :: t142, t143, t144, t145, q_3c, p_3c, q_3d, p_3d
+                            real(sp) :: t48, t49, t50, t51, t52, t53, t54, t55
+                            real(sp) :: tbph_p_torflux, taphi_r_bth_p, t56, t57, t58
+                            real(sp) :: t59, t60, t61, t62, t63, t64, t65, t66, t67
+                            real(sp) :: t68, t69, t70, t71, t72, t73, t74, t75, t76
+                            real(sp) :: t77, t78, t79, t80, t81, t82, t83, t84, t85
+                            real(sp) :: t86, t87, t88, t89, t90, t91, t92, t93, q_1
+                            real(sp) :: t94, t95, t96, t97, t98, q_1b, t99, t100, t101
+                            real(sp) :: t102, q_1c, t103, t104, t105, t106, t107, t108
+                            real(sp) :: t109, t110, t111, t112, t113, t114, t115, t116
+                            real(sp) :: t117, p_1, p_1b, p_1c, t118, t119, t120, q_2_2
+                            real(sp) :: q_2_2b, t121, t122, t123, t124, t125, t126
+                            real(sp) :: t127, t128, p_2, p_2b, p_2c, t129, t130, t131
+                            real(sp) :: t132, t133, t134, q_2_2c, q_1d, q_2_2d, q_1e
+                            real(sp) :: q_2_2e, p_1d, p_2d, p_2e, p_1e, t135, t136
+                            real(sp) :: t137, q_3, t138, p_3, p_3b, q_3b, t139, t140
+                            real(sp) :: t141, t142, t143, t144, q_3c, p_3c, q_3d, p_3d
                             real(sp) :: p_3e, q_3e, q_2_2f, q_3f, p_2f, p_3f, q_1f
-                            real(sp) :: p_1f, t146, q_4, q_4b, q_4c, p_4, p_4b, p_4c
+                            real(sp) :: p_1f, t145, q_4, q_4b, q_4c, p_4, p_4b, p_4c
                             real(sp) :: q_4d, q_4e, p_4d, p_4e, q_4f, p_4f
                             real(dp) :: t_5, t18
                             integer(int32) :: cell_2, t15, at
@@ -4772,41 +4709,37 @@ contains
                                 p_d2y_5_3(lane), on_2(lane))
                             p_d2y_6_3(lane) = pick(sums_3_10(lane) * t13, &
                                 p_d2y_6_3(lane), on_2(lane))
-                            t_5 = f%aphi_grid(3) * (r(lane) - f%aphi_grid(1))
+                            t_5 = f%aphi_grid(2) * (r(lane) - f%aphi_grid(1))
                             cell_2 = max(0, min(t14, int(t_5, int32)))
                             ! evaluate_profiles
                             t15 = cell_2 * 6
                             at = pick(t15, 0, on_2(lane))
                             c_1 = real(f_aphi(at + 2), sp)
-                            atb = real(t_5 - real(cell_2, dp), sp) * t16
+                            x = real(t_5 - real(cell_2, dp), sp)
                             c_2 = real(f_aphi(at + 3), sp)
                             tc2_two = 2.0_sp * c_2
                             c_3 = real(f_aphi(at + 4), sp)
                             c_4 = real(f_aphi(at + 5), sp)
-                            ! quintic_profile
-                            tc5_x = atb * real(f_aphi(at + 6), sp)
-                            p_da_1_1(lane) = pick(c_1 + atb * &
-                                (tc2_two + atb * (3.0_sp * c_3 + atb * &
-                                (4.0_sp * c_4 + 5.0_sp * tc5_x))), p_da_1_1(lane), &
+                            tc5_x = real(f_aphi(at + 6), sp) * x
+                            p_da_1_1(lane) = pick(slope * (c_1 + x * &
+                                (tc2_two + x * (3.0_sp * c_3 + x * &
+                                (4.0_sp * c_4 + 5.0_sp * tc5_x)))), p_da_1_1(lane), &
                                 on_2(lane))
                             tc3_six = 6.0_sp * c_3
-                            p_da_2_1(lane) = pick(tc2_two + atb * &
-                                (tc3_six + atb * (12.0_sp * c_4 + 20.0_sp * tc5_x)), &
-                                p_da_2_1(lane), on_2(lane))
-                            p_da_3_1(lane) = pick(tc3_six + atb * &
-                                (24.0_sp * c_4 + 60.0_sp * tc5_x), p_da_3_1(lane), &
-                                on_2(lane))
+                            p_da_2_1(lane) = pick((tc2_two + x * &
+                                (tc3_six + x * (12.0_sp * c_4 + 20.0_sp * tc5_x))) * &
+                                t16, p_da_2_1(lane), on_2(lane))
+                            p_da_3_1(lane) = pick((tc3_six + x * &
+                                (24.0_sp * c_4 + 60.0_sp * tc5_x)) * t17, &
+                                p_da_3_1(lane), on_2(lane))
                             ! look_up
-                            p_gap(lane) = pick(real(r(lane) * t17(lane) - s%pth(lane), &
+                            p_gap(lane) = pick(real(f%torflux * r(lane) - s%pth(lane), &
                                 sp), p_gap(lane), on_2(lane))
-                            p_dgap_1(lane) = pick(p_dgap_1b(lane), p_dgap_1(lane), &
-                                on_2(lane))
-                            t18 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                                real(atb * (c_1 + atb * (c_2 + atb * &
-                                (c_3 + atb * (c_4 + tc5_x)))), dp))
-                            p_pph(lane) = pick(real(s%z(lane, 4) + &
-                                real(0.5_sp * d_3(lane), dp) - t18, sp), p_pph(lane), &
-                                on_2(lane))
+                            p_dgap_1(lane) = pick(torflux, p_dgap_1(lane), on_2(lane))
+                            t18 = s%z(lane, 4) + real(0.5_sp * d_3(lane), dp) - &
+                                (f_aphi(at + 1) + real(x * (c_1 + x * &
+                                (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
+                            p_pph(lane) = pick(real(t18, sp), p_pph(lane), on_2(lane))
                             p_sigma(lane) = pick(1.0_sp, p_sigma(lane), on_2(lane))
                             ! midpoint_flux_step_system
                             tinv_sqg = 1.0_sp / p_y_1(lane)
@@ -4828,163 +4761,162 @@ contains
                             t31 = t26 * (p_dy_2_3(lane) - t27 * t25)
                             t32 = t28 * t31
                             t33 = s%mu_sp(lane) * t25 - t30 * t32
-                            t35 = 1.0_sp / (2.0_sp * p_rho(lane))
-                            t36 = p_y_2(lane) * t26
+                            t34 = 1.0_sp / (2.0_sp * p_rho(lane))
+                            t35 = p_y_2(lane) * t26
                             tbph_r_torflux = p_dy_1_3(lane) * torflux
                             taphi_r_bth_r = p_dy_1_2(lane) * p_da_1_1(lane)
-                            t37 = p_dy_1_1(lane) * t19
-                            t38 = tbph_r_torflux - (taphi_r_bth_r + t37)
-                            t39 = p_y_2(lane) * p_da_2_1(lane)
-                            t40 = t35 * t38 - t39
-                            t41 = t40 * t22
-                            t42 = t26 * (p_dy_1_2(lane) * t35 - t36 * t41)
-                            t43 = t29 * t42
-                            t44 = t26 * (p_dy_1_3(lane) * t35 - t27 * t41)
-                            t45 = t29 * t44
-                            t46 = t28 * (t45 + p_da_1_1(lane) * tinv_ro0(lane))
-                            grad_1(lane) = pick(t34(lane) + (t43 - t36 * t46), &
+                            t36 = p_dy_1_1(lane) * t19
+                            t37 = tbph_r_torflux - (taphi_r_bth_r + t36)
+                            t38 = p_y_2(lane) * p_da_2_1(lane)
+                            t39 = t34 * t37 - t38
+                            t40 = t39 * t22
+                            t41 = t26 * (p_dy_1_2(lane) * t34 - t35 * t40)
+                            t42 = t29 * t41
+                            t43 = t26 * (p_dy_1_3(lane) * t34 - t27 * t40)
+                            t44 = t29 * t43
+                            t45 = t28 * (p_da_1_1(lane) + t44)
+                            grad_1(lane) = pick(torflux + (t42 - t35 * t45), &
                                 grad_1(lane), on_2(lane))
-                            t47 = s%mu_sp(lane) * t41
-                            t48 = t29 * t46
-                            t49 = t47 - t48
-                            t50 = t26 * (p_dy_2_2(lane) - t36 * t25)
-                            t51 = t50 - t28 * (t36 * t31)
-                            grad_2(lane) = pick(t29 * t51, grad_2(lane), on_2(lane))
-                            t52 = t36 * t29
-                            dpth(lane) = pick(p_gap(lane) + t52, dpth(lane), on_2(lane))
+                            t46 = s%mu_sp(lane) * t40
+                            t47 = t29 * t45
+                            t48 = t46 - t47
+                            t49 = t26 * (p_dy_2_2(lane) - t35 * t25)
+                            t50 = t49 - t28 * (t35 * t31)
+                            grad_2(lane) = pick(t29 * t50, grad_2(lane), on_2(lane))
+                            t51 = t35 * t29
+                            dpth(lane) = pick(p_gap(lane) + t51, dpth(lane), on_2(lane))
                             fv_1(lane) = pick(0.5_sp * (s%dt_sp(lane) * &
-                                (t33 * grad_1(lane) - t49 * grad_2(lane))) + &
+                                (t33 * grad_1(lane) - t48 * grad_2(lane))) + &
                                 grad_1(lane) * dpth(lane), fv_1(lane), on_2(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
-                                s%dt_sp(lane) * t49, fv_2(lane), on_2(lane))
-                            t53 = d_2(lane) * t27
-                            t54 = t29 * grad_1(lane)
-                            t55 = t36 * t49
-                            t56 = t54 - t55
-                            fv_3(lane) = pick(grad_1(lane) * t53 - s%dt_sp(lane) * &
-                                t56, fv_3(lane), on_2(lane))
+                                s%dt_sp(lane) * t48, fv_2(lane), on_2(lane))
+                            t52 = d_2(lane) * t27
+                            t53 = t29 * grad_1(lane)
+                            t54 = t35 * t48
+                            t55 = t53 - t54
+                            fv_3(lane) = pick(grad_1(lane) * t52 - s%dt_sp(lane) * &
+                                t55, fv_3(lane), on_2(lane))
                             tbph_p_torflux = p_dy_3_3(lane) * torflux
                             taphi_r_bth_p = p_dy_3_2(lane) * p_da_1_1(lane)
-                            t57 = tbph_p_torflux - (taphi_r_bth_p + p_dy_3_1(lane) * &
+                            t56 = tbph_p_torflux - (taphi_r_bth_p + p_dy_3_1(lane) * &
                                 t19)
-                            t58 = t22 * t57
-                            t59 = t26 * (p_dy_3_3(lane) - t27 * t58)
-                            t60 = t28 * t59
-                            t61 = s%mu_sp(lane) * t58 - t30 * t60
-                            t62 = t26 * (p_dy_3_2(lane) - t36 * t58)
-                            t63 = t62 - t28 * (t36 * t59)
-                            grad_3(lane) = pick(t29 * t63, grad_3(lane), on_2(lane))
+                            t57 = t22 * t56
+                            t58 = t26 * (p_dy_3_3(lane) - t27 * t57)
+                            t59 = t28 * t58
+                            t60 = s%mu_sp(lane) * t57 - t30 * t59
+                            t61 = t26 * (p_dy_3_2(lane) - t35 * t57)
+                            t62 = t61 - t28 * (t35 * t58)
+                            grad_3(lane) = pick(t29 * t62, grad_3(lane), on_2(lane))
                             fv_4(lane) = pick(d_3(lane) * grad_1(lane) + &
-                                s%dt_sp(lane) * (grad_1(lane) * t61 - t49 * &
+                                s%dt_sp(lane) * (grad_1(lane) * t60 - t48 * &
                                 grad_3(lane)), fv_4(lane), on_2(lane))
-                            grad_4(lane) = pick(t36 * t28, grad_4(lane), on_2(lane))
-                            t64 = t28 * t28
-                            t65 = t55 - t54
-                            t66 = t21 * t21
-                            t67 = t66 * (p_y_2(lane) * tinv_sqg)
-                            t68 = tinv_sqg * t66
-                            t69 = t57 * t68
-                            t70 = tbph_r_torflux - taphi_r_bth_r
-                            t71 = t70 - t37
-                            t72 = p_dy_3_1(lane) * tinv_sqg
-                            t73 = p_da_2_1(lane) * (2.0_sp * (t57 * t67) - &
+                            grad_4(lane) = pick(t35 * t28, grad_4(lane), on_2(lane))
+                            t63 = t28 * t28
+                            t64 = t54 - t53
+                            t65 = t21 * t21
+                            t66 = t65 * (p_y_2(lane) * tinv_sqg)
+                            t67 = tinv_sqg * t65
+                            t68 = t56 * t67
+                            t69 = tbph_r_torflux - taphi_r_bth_r
+                            t70 = t69 - t36
+                            t71 = p_dy_3_1(lane) * tinv_sqg
+                            t72 = p_da_2_1(lane) * (2.0_sp * (t56 * t66) - &
                                 (p_dy_3_2(lane) - tinv_sqg * &
-                                (p_dy_3_1(lane) * p_y_2(lane)))) + t35 * &
-                                (p_d2y_3_3(lane) * torflux - 2.0_sp * (t38 * t69) - &
-                                (p_d2y_3_2(lane) * p_da_1_1(lane) + t71 * t72 + &
+                                (p_dy_3_1(lane) * p_y_2(lane)))) + t34 * &
+                                (p_d2y_3_3(lane) * torflux - 2.0_sp * (t37 * t68) - &
+                                (p_d2y_3_2(lane) * p_da_1_1(lane) + t70 * t71 + &
                                 p_d2y_3_1(lane) * t19))
-                            t74 = tinv_sqg * (t21 * t73 - p_dy_1_1(lane) * (t35 * t58))
-                            t75 = t26 * (p_d2y_3_3(lane) * t35 - &
-                                (t41 * t59 + t27 * t74 + t44 * t58))
-                            t76 = t26 * (p_d2y_3_2(lane) * t35 - &
-                                (t41 * t62 + t36 * t74 + t42 * t58))
-                            t77 = t48 - t47
-                            t78 = t35 * (p_d2y_1_3(lane) * torflux - &
-                                (p_d2y_1_2(lane) * p_da_1_1(lane) + t70 * &
+                            t73 = tinv_sqg * (t21 * t72 - p_dy_1_1(lane) * (t34 * t57))
+                            t74 = t26 * (p_d2y_3_3(lane) * t34 - &
+                                (t40 * t58 + t27 * t73 + t43 * t57))
+                            t75 = t26 * (p_d2y_3_2(lane) * t34 - &
+                                (t40 * t61 + t35 * t73 + t41 * t57))
+                            t76 = t47 - t46
+                            t77 = t34 * (p_d2y_1_3(lane) * torflux - &
+                                (p_d2y_1_2(lane) * p_da_1_1(lane) + t69 * &
                                 (p_dy_1_1(lane) * tinv_sqg) + t19 * &
                                 (p_d2y_1_1(lane) - tinv_sqg * &
                                 (p_dy_1_1(lane) * p_dy_1_1(lane))))) - p_dy_1_2(lane) &
                                 * p_da_2_1(lane)
-                            t79 = t35 * t35
-                            t80 = t35 * t79
-                            t81 = 2.0_sp * (t40 * (t66 * (tinv_sqg * t39))) - &
+                            t78 = t34 * t34
+                            t79 = t34 * t78
+                            t80 = 2.0_sp * (t39 * (t65 * (tinv_sqg * t38))) - &
                                 ((p_dy_1_2(lane) - tinv_sqg * &
                                 (p_dy_1_1(lane) * p_y_2(lane))) * &
-                                (p_da_2_1(lane) * t35) + p_y_2(lane) * &
-                                p_da_3_1(lane)) + (t35 * (t78 - 2.0_sp * &
-                                (t38 * (t40 * t68))) - 2.0_sp * (t38 * t80))
-                            t82 = tinv_sqg * (t21 * t81 - p_dy_1_1(lane) * (t35 * t41))
-                            t83 = t56 * (t64 * (t45 * t59)) + t65 * &
-                                (t28 * (t29 * t75)) + t29 * (t76 * t77) + &
-                                s%mu_sp(lane) * (t74 * grad_1(lane) - t82 * &
+                                (p_da_2_1(lane) * t34) + p_y_2(lane) * &
+                                p_da_3_1(lane)) + (t34 * (t77 - 2.0_sp * &
+                                (t37 * (t39 * t67))) - 2.0_sp * (t37 * t79))
+                            t81 = tinv_sqg * (t21 * t80 - p_dy_1_1(lane) * (t34 * t40))
+                            t82 = t55 * (t63 * (t44 * t58)) + t64 * &
+                                (t28 * (t29 * t74)) + t29 * (t75 * t76) + &
+                                s%mu_sp(lane) * (t73 * grad_1(lane) - t81 * &
                                 grad_3(lane))
-                            t84 = t28 * (t29 * t59)
-                            t85 = s%dt_sp(lane) * (t49 * t84 - t46 * t61) - d_3(lane) &
-                                * t46
-                            t86 = t36 * t82
-                            t87 = t41 * t42
-                            t88 = t29 * (t26 * (p_d2y_1_2(lane) * t79 - 2.0_sp * &
-                                (p_dy_1_2(lane) * t80) - (t86 + (t87 + t87))))
-                            t89 = d_3(lane) + s%dt_sp(lane) * t61
-                            t90 = d_3(lane) * t42 + s%dt_sp(lane) * &
-                                (t42 * t61 + t29 * (t46 * t63 - 2.0_sp * &
-                                (grad_1(lane) * t60)) + t63 * t77)
-                            t91 = t41 * t44
-                            t92 = p_da_2_1(lane) * tinv_ro0(lane) - 2.0_sp * &
-                                (t44 * t46) + t29 * (t26 * (p_d2y_1_3(lane) * t79 - &
-                                2.0_sp * (p_dy_1_3(lane) * t80) - &
-                                (t91 + t91 + t27 * t82)))
-                            t93 = t28 * t92
-                            t94 = d_3(lane) * t36 + s%dt_sp(lane) * &
-                                (t36 * t61 - t30 * t63)
-                            q_1 = s%dt_sp(lane) * t83 + t42 * t85 + t88 * t89 - t46 * &
-                                t90 - t93 * t94
-                            t95 = t46 * t53 + s%dt_sp(lane) * (t77 - t48)
-                            t96 = s%dt_sp(lane) * t29
-                            t97 = t53 - t96
-                            t98 = s%dt_sp(lane) * (t34(lane) + 2.0_sp * t43)
-                            t99 = t42 * t53 - t98
-                            q_1b = s%mu_sp(lane) * (s%dt_sp(lane) * t86) + d_2(lane) &
-                                * (t44 * grad_1(lane) - t93 * (t36 * t27)) - t42 * &
-                                t95 + t88 * t97 - t46 * t99
-                            t100 = d_1(lane) * t42
-                            t101 = s%dt_sp(lane) * t46
-                            t102 = t100 + t101
-                            t103 = d_1(lane) * t36 - t96
-                            q_1c = d_1(lane) * (t88 - t46 * t42) - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * t82) - t46 * t102 - t93 * t103
-                            t104 = p_dy_2_1(lane) * tinv_sqg
-                            t105 = p_da_2_1(lane) * (2.0_sp * (t24 * t67) - &
+                            t83 = t28 * (t29 * t58)
+                            t84 = s%dt_sp(lane) * (t48 * t83 - t45 * t60) - d_3(lane) &
+                                * t45
+                            t85 = t35 * t81
+                            t86 = t40 * t41
+                            t87 = t29 * (t26 * (p_d2y_1_2(lane) * t78 - 2.0_sp * &
+                                (p_dy_1_2(lane) * t79) - (t85 + (t86 + t86))))
+                            t88 = d_3(lane) + s%dt_sp(lane) * t60
+                            t89 = d_3(lane) * t41 + s%dt_sp(lane) * &
+                                (t41 * t60 + t29 * (t45 * t62 - 2.0_sp * &
+                                (grad_1(lane) * t59)) + t62 * t76)
+                            t90 = t40 * t43
+                            t91 = p_da_2_1(lane) - 2.0_sp * (t43 * t45) + t29 * &
+                                (t26 * (p_d2y_1_3(lane) * t78 - 2.0_sp * &
+                                (p_dy_1_3(lane) * t79) - (t90 + t90 + t27 * t81)))
+                            t92 = t28 * t91
+                            t93 = d_3(lane) * t35 + s%dt_sp(lane) * &
+                                (t35 * t60 - t30 * t62)
+                            q_1 = s%dt_sp(lane) * t82 + t41 * t84 + t87 * t88 - t45 * &
+                                t89 - t92 * t93
+                            t94 = t45 * t52 + s%dt_sp(lane) * (t76 - t47)
+                            t95 = s%dt_sp(lane) * t29
+                            t96 = t52 - t95
+                            t97 = s%dt_sp(lane) * (torflux + 2.0_sp * t42)
+                            t98 = t41 * t52 - t97
+                            q_1b = s%mu_sp(lane) * (s%dt_sp(lane) * t85) + d_2(lane) &
+                                * (t43 * grad_1(lane) - t92 * (t35 * t27)) - t41 * &
+                                t94 + t87 * t96 - t45 * t98
+                            t99 = d_1(lane) * t41
+                            t100 = s%dt_sp(lane) * t45
+                            t101 = t99 + t100
+                            t102 = d_1(lane) * t35 - t95
+                            q_1c = d_1(lane) * (t87 - t45 * t41) - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * t81) - t45 * t101 - t92 * t102
+                            t103 = p_dy_2_1(lane) * tinv_sqg
+                            t104 = p_da_2_1(lane) * (2.0_sp * (t24 * t66) - &
                                 (p_dy_2_2(lane) - tinv_sqg * &
-                                (p_dy_2_1(lane) * p_y_2(lane)))) + t35 * &
+                                (p_dy_2_1(lane) * p_y_2(lane)))) + t34 * &
                                 (p_d2y_2_3(lane) * torflux - 2.0_sp * &
-                                (t24 * (t38 * t68)) - (p_d2y_2_2(lane) * &
-                                p_da_1_1(lane) + p_d2y_2_1(lane) * t19 + t71 * t104))
-                            t106 = tinv_sqg * (t21 * t105 - p_dy_1_1(lane) * &
-                                (t35 * t25))
-                            t107 = t26 * (p_d2y_2_3(lane) * t35 - &
-                                (t41 * t31 + t27 * t106 + t44 * t25))
-                            t108 = t26 * (p_d2y_2_2(lane) * t35 - &
-                                (t41 * t50 + t36 * t106 + t42 * t25))
-                            t109 = t29 * t108
-                            t110 = t56 * (t64 * (t45 * t31)) + t65 * &
-                                (t28 * (t29 * t107)) - t49 * t109 + s%mu_sp(lane) * &
-                                (t106 * grad_1(lane) - t82 * grad_2(lane))
-                            t111 = t28 * (t29 * t31)
-                            t112 = t54 + 0.5_sp * (s%dt_sp(lane) * &
-                                (t49 * t111 - t46 * t33)) - t46 * dpth(lane)
-                            t113 = t52 + (p_gap(lane) + 0.5_sp * (s%dt_sp(lane) * t33))
-                            t114 = t42 * dpth(lane)
-                            t115 = 0.5_sp * (s%dt_sp(lane) * &
-                                (t42 * t33 + t29 * (t46 * t51 - 2.0_sp * &
-                                (t32 * grad_1(lane))) - t51 * t49))
-                            t116 = t36 * grad_1(lane)
-                            t117 = t114 + (t115 + t116)
-                            t118 = 0.5_sp * (s%dt_sp(lane) * (t36 * t33 - t51 * t30)) &
-                                + t36 * dpth(lane)
-                            p_1 = 0.5_sp * (s%dt_sp(lane) * t110) + p_dgap_1b(lane) * &
-                                grad_1(lane) + t42 * t112 + t113 * t88 - t46 * t117 - &
-                                t93 * t118
+                                (t24 * (t37 * t67)) - (p_d2y_2_2(lane) * &
+                                p_da_1_1(lane) + p_d2y_2_1(lane) * t19 + t70 * t103))
+                            t105 = tinv_sqg * (t21 * t104 - p_dy_1_1(lane) * &
+                                (t34 * t25))
+                            t106 = t26 * (p_d2y_2_3(lane) * t34 - &
+                                (t40 * t31 + t27 * t105 + t43 * t25))
+                            t107 = t26 * (p_d2y_2_2(lane) * t34 - &
+                                (t40 * t49 + t35 * t105 + t41 * t25))
+                            t108 = t29 * t107
+                            t109 = t55 * (t63 * (t44 * t31)) + t64 * &
+                                (t28 * (t29 * t106)) - t48 * t108 + s%mu_sp(lane) * &
+                                (t105 * grad_1(lane) - t81 * grad_2(lane))
+                            t110 = t28 * (t29 * t31)
+                            t111 = t53 + 0.5_sp * (s%dt_sp(lane) * &
+                                (t48 * t110 - t45 * t33)) - t45 * dpth(lane)
+                            t112 = t51 + (p_gap(lane) + 0.5_sp * (s%dt_sp(lane) * t33))
+                            t113 = t41 * dpth(lane)
+                            t114 = 0.5_sp * (s%dt_sp(lane) * &
+                                (t41 * t33 + t29 * (t45 * t50 - 2.0_sp * &
+                                (t32 * grad_1(lane))) - t50 * t48))
+                            t115 = t35 * grad_1(lane)
+                            t116 = t113 + (t114 + t115)
+                            t117 = 0.5_sp * (s%dt_sp(lane) * (t35 * t33 - t50 * t30)) &
+                                + t35 * dpth(lane)
+                            p_1 = 0.5_sp * (s%dt_sp(lane) * t109) + torflux * &
+                                grad_1(lane) + t41 * t111 + t112 * t87 - t45 * t116 - &
+                                t92 * t117
                             ! factor
                             swap_2_1(lane) = pick(merge(-1, 0, abs(q_1c) > abs(p_1)), &
                                 swap_2_1(lane), on_2(lane))
@@ -4997,50 +4929,50 @@ contains
                             lu_1_1(lane) = pick(1.0_sp / pick(q_1, p_1c, &
                                 swap_4_1(lane)), lu_1_1(lane), on_2(lane))
                             ! midpoint_flux_step_system
-                            t119 = d_2(lane) * grad_1(lane) - t99 * (t28 * t29)
-                            t120 = s%mu_sp(lane) * (s%dt_sp(lane) * t106)
-                            t121 = t28 * (t29 * (t28 * (t44 * t31) - t107) + t46 * t31)
-                            q_2_2 = 0.5_sp * (t31 * t119 + t36 * (t120 + t121 * t53) &
-                                + t109 * t97 - t50 * t95)
+                            t118 = d_2(lane) * grad_1(lane) - t98 * (t28 * t29)
+                            t119 = s%mu_sp(lane) * (s%dt_sp(lane) * t105)
+                            t120 = t28 * (t29 * (t28 * (t43 * t31) - t106) + t45 * t31)
+                            q_2_2 = 0.5_sp * (t31 * t118 + t35 * (t119 + t120 * t52) &
+                                + t108 * t96 - t49 * t94)
                             q_2_2b = grad_1(lane) + 0.5_sp * &
-                                (d_1(lane) * (t109 - t46 * t50) + t121 * t103 - &
-                                (t120 + t111 * t102))
-                            t122 = t25 * t31
-                            t123 = tbph_t_torflux - taphi_r_bth_t
-                            t124 = p_d2y_4_3(lane) * torflux - 2.0_sp * &
-                                (t68 * (t24 * t24)) - (p_d2y_4_2(lane) * &
-                                p_da_1_1(lane) + t104 * t123 + t19 * &
+                                (d_1(lane) * (t108 - t45 * t49) + t120 * t102 - &
+                                (t119 + t110 * t101))
+                            t121 = t25 * t31
+                            t122 = tbph_t_torflux - taphi_r_bth_t
+                            t123 = p_d2y_4_3(lane) * torflux - 2.0_sp * &
+                                (t67 * (t24 * t24)) - (p_d2y_4_2(lane) * &
+                                p_da_1_1(lane) + t103 * t122 + t19 * &
                                 (p_d2y_4_1(lane) - tinv_sqg * &
                                 (p_dy_2_1(lane) * p_dy_2_1(lane))))
-                            t125 = tinv_sqg * (t21 * t124 - p_dy_2_1(lane) * t25)
-                            t126 = t25 * t50
-                            t127 = t65 * (t28 * (t29 * (t26 * &
-                                (p_d2y_4_3(lane) - (t122 + t122 + t27 * t125))))) - &
-                                t49 * (t29 * (t26 * (p_d2y_4_2(lane) - &
-                                (t126 + t126 + t36 * t125))))
-                            t128 = t29 * t64
-                            t129 = 0.5_sp * (s%dt_sp(lane) * &
-                                (t127 + s%mu_sp(lane) * (t125 * grad_1(lane) - t106 * &
-                                grad_2(lane)) + t56 * (t31 * t31 * t128))) + t50 * t112
-                            p_2 = 0.5_sp * (t129 + t29 * (t108 * t113 - t32 * t117) + &
-                                t121 * t118)
+                            t124 = tinv_sqg * (t21 * t123 - p_dy_2_1(lane) * t25)
+                            t125 = t25 * t49
+                            t126 = t64 * (t28 * (t29 * (t26 * &
+                                (p_d2y_4_3(lane) - (t121 + t121 + t27 * t124))))) - &
+                                t48 * (t29 * (t26 * (p_d2y_4_2(lane) - &
+                                (t125 + t125 + t35 * t124))))
+                            t127 = t29 * t63
+                            t128 = 0.5_sp * (s%dt_sp(lane) * &
+                                (t126 + s%mu_sp(lane) * (t124 * grad_1(lane) - t105 * &
+                                grad_2(lane)) + t55 * (t31 * t31 * t127))) + t49 * t111
+                            p_2 = 0.5_sp * (t128 + t29 * (t107 * t112 - t32 * t116) + &
+                                t120 * t117)
                             p_2b = pick(q_2_2b, p_2, swap_2_1(lane))
                             p_2c = pick(q_2_2, p_2b, swap_3_1(lane))
-                            t130 = t21 * (p_d2y_5_3(lane) * torflux - 2.0_sp * &
-                                (t24 * t69) - (p_d2y_5_2(lane) * p_da_1_1(lane) + t72 &
-                                * (t123 - t23) + p_d2y_5_1(lane) * t19)) - &
-                                p_dy_2_1(lane) * t58
-                            t131 = tinv_sqg * t130
-                            t132 = t56 * (t64 * (t29 * (t31 * t59))) + t65 * &
+                            t129 = t21 * (p_d2y_5_3(lane) * torflux - 2.0_sp * &
+                                (t24 * t68) - (p_d2y_5_2(lane) * p_da_1_1(lane) + t71 &
+                                * (t122 - t23) + p_d2y_5_1(lane) * t19)) - &
+                                p_dy_2_1(lane) * t57
+                            t130 = tinv_sqg * t129
+                            t131 = t55 * (t63 * (t29 * (t31 * t58))) + t64 * &
                                 (t28 * (t29 * (t26 * (p_d2y_5_3(lane) - &
-                                (t25 * t59 + t27 * t131 + t31 * t58)))))
-                            t133 = t26 * (p_d2y_5_2(lane) - &
-                                (t25 * t62 + t36 * t131 + t50 * t58))
-                            t134 = t131 * grad_1(lane)
-                            t135 = s%dt_sp(lane) * (t132 + t29 * (t133 * t77) + &
-                                s%mu_sp(lane) * (t134 - t106 * grad_3(lane))) + t50 * &
-                                t85 + t29 * (t108 * t89 - t32 * t90)
-                            q_2_2c = 0.5_sp * (t135 + t121 * t94)
+                                (t25 * t58 + t27 * t130 + t31 * t57)))))
+                            t132 = t26 * (p_d2y_5_2(lane) - &
+                                (t25 * t61 + t35 * t130 + t49 * t57))
+                            t133 = t130 * grad_1(lane)
+                            t134 = s%dt_sp(lane) * (t131 + t29 * (t132 * t76) + &
+                                s%mu_sp(lane) * (t133 - t105 * grad_3(lane))) + t49 * &
+                                t84 + t29 * (t107 * t88 - t32 * t89)
+                            q_2_2c = 0.5_sp * (t134 + t120 * t93)
                             ! factor
                             lu_1_2(lane) = pick(pick(q_2_2c, p_2c, swap_4_1(lane)), &
                                 lu_1_2(lane), on_2(lane))
@@ -5062,37 +4994,37 @@ contains
                             lu_2_1(lane) = pick(pick(q_1d, p_1e, swap_4_2(lane)), &
                                 lu_2_1(lane), on_2(lane))
                             ! midpoint_flux_step_system
-                            t136 = t29 * t76
-                            t137 = t28 * (t29 * (t28 * (t44 * t59) - t75) + t46 * t59)
-                            t138 = s%mu_sp(lane) * (s%dt_sp(lane) * t74)
-                            q_3 = 0.5_sp * (d_1(lane) * (t136 - t46 * t62) + t137 * &
-                                t103 - (t138 + t102 * t84))
-                            t139 = 0.5_sp * (s%dt_sp(lane) * &
-                                (t132 - t49 * (t29 * t133) + s%mu_sp(lane) * &
-                                (t134 - t74 * grad_2(lane)))) + t62 * t112 + t29 * &
-                                (t76 * t113 - t60 * t117)
-                            p_3 = 0.5_sp * (t139 + t137 * t118)
+                            t135 = t29 * t75
+                            t136 = t28 * (t29 * (t28 * (t43 * t58) - t74) + t45 * t58)
+                            t137 = s%mu_sp(lane) * (s%dt_sp(lane) * t73)
+                            q_3 = 0.5_sp * (d_1(lane) * (t135 - t45 * t61) + t136 * &
+                                t102 - (t137 + t101 * t83))
+                            t138 = 0.5_sp * (s%dt_sp(lane) * &
+                                (t131 - t48 * (t29 * t132) + s%mu_sp(lane) * &
+                                (t133 - t73 * grad_2(lane)))) + t61 * t111 + t29 * &
+                                (t75 * t112 - t59 * t116)
+                            p_3 = 0.5_sp * (t138 + t136 * t117)
                             p_3b = pick(q_3, p_3, swap_2_1(lane))
                             q_3b = t27 * grad_1(lane) + 0.5_sp * &
-                                (t59 * t119 + t36 * (t138 + t137 * t53) + t97 * t136 &
-                                - t62 * t95)
-                            t140 = t58 * t59
-                            t141 = p_d2y_6_3(lane) * torflux - 2.0_sp * &
-                                (t68 * (t57 * t57)) - (p_d2y_6_2(lane) * &
-                                p_da_1_1(lane) + t72 * (tbph_p_torflux - &
+                                (t58 * t118 + t35 * (t137 + t136 * t52) + t96 * t135 &
+                                - t61 * t94)
+                            t139 = t57 * t58
+                            t140 = p_d2y_6_3(lane) * torflux - 2.0_sp * &
+                                (t67 * (t56 * t56)) - (p_d2y_6_2(lane) * &
+                                p_da_1_1(lane) + t71 * (tbph_p_torflux - &
                                 taphi_r_bth_p) + t19 * (p_d2y_6_1(lane) - tinv_sqg * &
                                 (p_dy_3_1(lane) * p_dy_3_1(lane))))
-                            t142 = tinv_sqg * (t21 * t141 - p_dy_3_1(lane) * t58)
-                            t143 = t58 * t62
-                            t144 = t65 * (t28 * (t29 * (t26 * &
-                                (p_d2y_6_3(lane) - (t140 + t140 + t27 * t142))))) + &
+                            t141 = tinv_sqg * (t21 * t140 - p_dy_3_1(lane) * t57)
+                            t142 = t57 * t61
+                            t143 = t64 * (t28 * (t29 * (t26 * &
+                                (p_d2y_6_3(lane) - (t139 + t139 + t27 * t141))))) + &
                                 t29 * (t26 * (p_d2y_6_2(lane) - &
-                                (t143 + t143 + t36 * t142)) * t77)
-                            t145 = s%dt_sp(lane) * (t144 + s%mu_sp(lane) * &
-                                (t142 * grad_1(lane) - t74 * grad_3(lane)) + t56 * &
-                                (t128 * (t59 * t59))) + t62 * t85 + t29 * &
-                                (t76 * t89 - t60 * t90)
-                            q_3c = 0.5_sp * (t145 + t137 * t94)
+                                (t142 + t142 + t35 * t141)) * t76)
+                            t144 = s%dt_sp(lane) * (t143 + s%mu_sp(lane) * &
+                                (t141 * grad_1(lane) - t73 * grad_3(lane)) + t55 * &
+                                (t127 * (t58 * t58))) + t61 * t84 + t29 * &
+                                (t75 * t88 - t59 * t89)
+                            q_3c = 0.5_sp * (t144 + t136 * t93)
                             ! factor
                             p_3c = pick(q_3b, p_3b, swap_3_1(lane))
                             lu_1_3(lane) = pick(pick(q_3c, p_3c, swap_4_1(lane)), &
@@ -5130,13 +5062,13 @@ contains
                             lu_4_3(lane) = pick(pick(p_3f, q_3f, swap_4_3(lane)) * &
                                 lu_3_3(lane), lu_4_3(lane), on_2(lane))
                             ! midpoint_flux_step_system
-                            t146 = t28 * t44
-                            q_4 = grad_1(lane) + 0.5_sp * (t28 * (t90 - t94 * t146))
+                            t145 = t28 * t43
+                            q_4 = grad_1(lane) + 0.5_sp * (t28 * (t89 - t93 * t145))
                             q_4b = 0.5_sp * (t28 * (d_2(lane) * &
-                                (t27 * t42 - t36 * t44) - t98))
-                            q_4c = 0.5_sp * (t28 * (t100 - (t103 * t146 - t101)))
-                            p_4 = 0.5_sp * (t28 * (t114 + (t116 + &
-                                (t115 - t118 * t146))))
+                                (t27 * t41 - t35 * t43) - t97))
+                            q_4c = 0.5_sp * (t28 * (t99 - (t102 * t145 - t100)))
+                            p_4 = 0.5_sp * (t28 * (t113 + (t115 + &
+                                (t114 - t117 * t145))))
                             ! factor
                             p_4b = pick(q_4c, p_4, swap_2_1(lane))
                             p_4c = pick(q_4b, p_4b, swap_3_1(lane))
@@ -5176,11 +5108,11 @@ contains
                         block
                             real(sp) :: q_r, by_1, step_1, step_2, step_3, tinv_sqg_2
                             real(sp) :: step_1_3, step_2_3, step_3_3, q_y_3, step_1_2
-                            real(sp) :: step_2_2, step_3_2, q_y_2, t147, q_da_1_1, t148
-                            real(sp) :: t149, t150, q_dy_2_3, q_dy_2_2, t151, t152
-                            real(sp) :: t153, t154, t155, t156, t157, q_dy_1_2, t158
-                            real(sp) :: t159, q_dy_1_3, t160, t161, t162, q_dy_3_3
-                            real(sp) :: q_dy_3_2, t163, t164
+                            real(sp) :: step_2_2, step_3_2, q_y_2, t146, q_da_1_1, t147
+                            real(sp) :: t148, t149, q_dy_2_3, q_dy_2_2, t150, t151
+                            real(sp) :: t152, t153, t154, t155, t156, q_dy_1_2, t157
+                            real(sp) :: t158, q_dy_1_3, t159, t160, t161, q_dy_3_3
+                            real(sp) :: q_dy_3_2, t162, t163
 
                             q_r = p_r(lane) + move_1(lane)
                             by_1 = move_1(lane) / (p_rho(lane) + sqrt(q_r))
@@ -5216,81 +5148,79 @@ contains
                                 step_1_2) + move_2(lane) * (p_dy_2_2(lane) + 0.5_sp * &
                                 step_2_2) + move_3(lane) * (p_dy_3_2(lane) + 0.5_sp * &
                                 step_3_2))
-                            t147 = p_da_3_1(lane) * move_1(lane)
+                            t146 = p_da_3_1(lane) * move_1(lane)
                             q_da_1_1 = p_da_1_1(lane) + move_1(lane) * &
-                                (p_da_2_1(lane) + 0.5_sp * t147)
+                                (p_da_2_1(lane) + 0.5_sp * t146)
                             ! midpoint_flux_step_residual
-                            t148 = tinv_sqg_2 * (torflux * q_y_3 - q_y_2 * q_da_1_1)
-                            t149 = sqrt(t148)
-                            t150 = tinv_sqg_2 * (1.0_sp / (2.0_sp * t149))
+                            t147 = tinv_sqg_2 * (torflux * q_y_3 - q_y_2 * q_da_1_1)
+                            t148 = sqrt(t147)
+                            t149 = tinv_sqg_2 * (1.0_sp / (2.0_sp * t148))
                             q_dy_2_3 = p_dy_2_3(lane) + step_2_3
                             q_dy_2_2 = p_dy_2_2(lane) + step_2_2
-                            t151 = t150 * (torflux * q_dy_2_3 - &
+                            t150 = t149 * (torflux * q_dy_2_3 - &
                                 (q_dy_2_2 * q_da_1_1 + (p_dy_2_1(lane) + step_2) * &
-                                t148))
-                            t152 = 1.0_sp / t149
-                            t153 = q_y_3 * t152
-                            t154 = 1.0_sp / t153
-                            t155 = (p_pph(lane) + (move_4(lane) - s%inv_ro0_sp(lane) &
-                                * (move_1(lane) * (p_da_1_1(lane) + 0.5_sp * &
-                                (move_1(lane) * (p_da_2_1(lane) + p_da_3_1(lane) * &
-                                (0.33333334_sp * move_1(lane)))))))) * t154
-                            t156 = t155 * t155
-                            t157 = t152 * (q_dy_2_3 - t153 * t151)
+                                t147))
+                            t151 = 1.0_sp / t148
+                            t152 = q_y_3 * t151
+                            t153 = 1.0_sp / t152
+                            t154 = (p_pph(lane) + (move_4(lane) - move_1(lane) * &
+                                (p_da_1_1(lane) + 0.5_sp * (move_1(lane) * &
+                                (p_da_2_1(lane) + p_da_3_1(lane) * &
+                                (0.33333334_sp * move_1(lane))))))) * t153
+                            t155 = t154 * t154
+                            t156 = t151 * (q_dy_2_3 - t152 * t150)
                             q_dy_1_2 = p_dy_1_2(lane) + step_1_2
-                            t158 = p_sigma(lane) * (1.0_sp / &
+                            t157 = p_sigma(lane) * (1.0_sp / &
                                 (2.0_sp * sqrt(p_sigma(lane) * q_r)))
-                            t159 = q_y_2 * t152
+                            t158 = q_y_2 * t151
                             q_dy_1_3 = p_dy_1_3(lane) + step_1_3
-                            t160 = (t158 * (torflux * q_dy_1_3 - &
+                            t159 = (t157 * (torflux * q_dy_1_3 - &
                                 (q_dy_1_2 * q_da_1_1 + (p_dy_1_1(lane) + step_1) * &
-                                t148)) - p_sigma(lane) * (q_y_2 * &
-                                (p_da_2_1(lane) + t147))) * t150
-                            t161 = t154 * (tinv_ro0(lane) * &
-                                (p_sigma(lane) * q_da_1_1) + t155 * &
-                                (t152 * (q_dy_1_3 * t158 - t153 * t160)))
-                            grad_1(lane) = pick(t155 * (t152 * &
-                                (q_dy_1_2 * t158 - t159 * t160)) - t159 * t161 + &
-                                tinv_ro0(lane) * (p_sigma(lane) * torflux), &
-                                grad_1(lane), on_3(lane))
-                            t162 = s%mu_sp(lane) * t160 - t155 * t161
-                            grad_2(lane) = pick(t155 * (t152 * &
-                                (q_dy_2_2 - t159 * t151) - t154 * (t159 * t157)), &
+                                t147)) - p_sigma(lane) * (q_y_2 * &
+                                (p_da_2_1(lane) + t146))) * t149
+                            t160 = t153 * (p_sigma(lane) * q_da_1_1 + t154 * &
+                                (t151 * (q_dy_1_3 * t157 - t152 * t159)))
+                            grad_1(lane) = pick(t154 * (t151 * &
+                                (q_dy_1_2 * t157 - t158 * t159)) - t158 * t160 + &
+                                p_sigma(lane) * torflux, grad_1(lane), on_3(lane))
+                            t161 = s%mu_sp(lane) * t159 - t154 * t160
+                            grad_2(lane) = pick(t154 * (t151 * &
+                                (q_dy_2_2 - t158 * t150) - t153 * (t158 * t156)), &
                                 grad_2(lane), on_3(lane))
                             dpth(lane) = pick(p_gap(lane) + p_dgap_1(lane) * &
-                                move_1(lane) + t159 * t155, dpth(lane), on_3(lane))
+                                move_1(lane) + t158 * t154, dpth(lane), on_3(lane))
                             fv_1(lane) = pick(0.5_sp * (s%dt_sp(lane) * &
-                                ((s%mu_sp(lane) * t151 - t156 * (t154 * t157)) * &
-                                grad_1(lane) - t162 * grad_2(lane))) + grad_1(lane) * &
+                                ((s%mu_sp(lane) * t150 - t155 * (t153 * t156)) * &
+                                grad_1(lane) - t161 * grad_2(lane))) + grad_1(lane) * &
                                 dpth(lane), fv_1(lane), on_3(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
-                                s%dt_sp(lane) * t162, fv_2(lane), on_3(lane))
-                            fv_3(lane) = pick(grad_1(lane) * (d_2(lane) * t153) - &
-                                s%dt_sp(lane) * (t155 * grad_1(lane) - t159 * t162), &
+                                s%dt_sp(lane) * t161, fv_2(lane), on_3(lane))
+                            fv_3(lane) = pick(grad_1(lane) * (d_2(lane) * t152) - &
+                                s%dt_sp(lane) * (t154 * grad_1(lane) - t158 * t161), &
                                 fv_3(lane), on_3(lane))
                             q_dy_3_3 = p_dy_3_3(lane) + step_3_3
                             q_dy_3_2 = p_dy_3_2(lane) + step_3_2
-                            t163 = t150 * (torflux * q_dy_3_3 - &
+                            t162 = t149 * (torflux * q_dy_3_3 - &
                                 (q_dy_3_2 * q_da_1_1 + (p_dy_3_1(lane) + step_3) * &
-                                t148))
-                            t164 = t152 * (q_dy_3_3 - t153 * t163)
-                            grad_3(lane) = pick(t155 * (t152 * &
-                                (q_dy_3_2 - t159 * t163) - t154 * (t159 * t164)), &
+                                t147))
+                            t163 = t151 * (q_dy_3_3 - t152 * t162)
+                            grad_3(lane) = pick(t154 * (t151 * &
+                                (q_dy_3_2 - t158 * t162) - t153 * (t158 * t163)), &
                                 grad_3(lane), on_3(lane))
                             fv_4(lane) = pick(d_3(lane) * grad_1(lane) + &
                                 s%dt_sp(lane) * (grad_1(lane) * &
-                                (s%mu_sp(lane) * t163 - t156 * (t154 * t164)) - t162 &
+                                (s%mu_sp(lane) * t162 - t155 * (t153 * t163)) - t161 &
                                 * grad_3(lane)), fv_4(lane), on_3(lane))
-                            grad_4(lane) = pick(t159 * t154, grad_4(lane), on_3(lane))
+                            grad_4(lane) = pick(t158 * t153, grad_4(lane), on_3(lane))
                         end block
                     end do
                 end if
-                t165 = merge(-1, 0, kit_2 > 1)
+                t164 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         real(sp) :: p, pb, fv_1b, pc, q_5, pd, pe, q_5b, q_5c, fv_2b
-                        real(sp) :: fv_3b, move_1b, guessb, norm, t166
+                        real(sp) :: fv_3b, move_1b, guessb, norm, t165
                         integer(int32) :: on_4, on_5
 
                         ! solve
@@ -5340,17 +5270,17 @@ contains
                         move_2(lane) = move_2(lane) - 0.5_sp * fv_2(lane)
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
-                        t166 = pick(norm / last(lane), 1.0_sp, t165)
+                        t165 = pick(norm / last(lane), 1.0_sp, t164)
                         on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
-                            9.9999994e-11_sp), iand(merge(-1, 0, t166 < 1.0_sp), &
-                            merge(-1, 0, norm * t166 < 1.0e-8_sp * (1.0_sp - t166)))))
+                            9.9999994e-11_sp), iand(merge(-1, 0, t165 < 1.0_sp), &
+                            merge(-1, 0, norm * t165 < 1.0e-8_sp * (1.0_sp - t165)))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
-                        refresh(lane) = ior(iand(t165, merge(-1, 0, t166 > 0.3_sp)), &
+                        refresh(lane) = ior(iand(t164, merge(-1, 0, t165 > 0.3_sp)), &
                             merge(-1, 0, max(0.5_sp * (h_1 * abs(move_1b)) / &
                             p_rho(lane), h_2 * abs(move_2(lane)), h_3 * &
-                            abs(move_3(lane))) > t167))
+                            abs(move_3(lane))) > t166))
                     end block
                 end do
             end do
@@ -5359,7 +5289,7 @@ contains
         do lane = 1, lanes
             block
                 real(sp) :: change, guessc
-                real(dp) :: rb, s_z_1, t168
+                real(dp) :: rb, s_z_1, t167
                 integer(int32) :: goodb
 
                 rb = r(lane) + real(move_1(lane), dp)
@@ -5377,11 +5307,11 @@ contains
                     goodb)
                 s%z(lane, 4) = pick(s%z(lane, 4) + real(d_3(lane), dp), s%z(lane, 4), &
                     goodb)
-                t168 = pick(s%pth(lane) + real(2.0_sp * &
+                t167 = pick(s%pth(lane) + real(2.0_sp * &
                     (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_sp * &
                     (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
                     fv_4(lane) * grad_4(lane))), dp), s%pth(lane), goodb)
-                s%pth(lane) = t168
+                s%pth(lane) = t167
                 s%r_mid(lane) = pick(rb, s%r_mid(lane), goodb)
                 s%r_change(lane, 1) = pick(change, s_r_change_1(lane), goodb)
                 s%r_change(lane, 2) = pick(s_r_change_1(lane), s%r_change(lane, 2), &
@@ -5452,9 +5382,9 @@ contains
         real(dp), intent(in) :: f_aphi(*)
         real(sp), dimension(lanes) :: change, change_par, sums_1_1, sums_2_1, sums_3_1
         real(sp), dimension(lanes) :: sums_1_2, sums_2_2, sums_3_2, p_r, root, t_2, t_3
-        real(sp), dimension(lanes) :: t_4, t13, t17, t20, t21, t23, radius, tau, bmod
-        real(sp), dimension(lanes) :: vpar, par, speed
-        real(sp) :: t8, torflux, h_1
+        real(sp), dimension(lanes) :: t_4, t12, t16, t20, t21, t23, radius, tau, bmod
+        real(sp), dimension(lanes) :: t24, par, speed
+        real(sp) :: torflux, slope, h_1, t17
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: t1, t3, t5, row, corner_3, t6
         integer(int32), dimension(lanes) :: fast, on
@@ -5622,70 +5552,70 @@ contains
                     w_2_1(lane, 5)*across1(lane, 15, 1) + &
                     w_2_1(lane, 6)*across1(lane, 18, 1)
             end do
-            t6 = f%aphi_points - 2
-            t8 = real(f%aphi_grid(2), sp)
             torflux = real(f%torflux, sp)
+            t6 = f%aphi_points - 2
+            slope = real(f%aphi_grid(2), sp)
             h_1 = real(f%inv_h_step(1), sp)
+            t17 = slope * slope
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: atb, c_1, c_2, c_3, c_4, tc5_x, p_y_3, tinv_sqg, p_y_2
-                    real(sp) :: tc2_two, p_da_1_1, t10, t11, t12, t14, t15, p_dy_1_2
-                    real(sp) :: t16, p_dy_1_3, t18, t19, tinv_ro0, t22
-                    real(dp) :: t_5, t9
+                    real(sp) :: x, c_1, c_2, c_3, c_4, tc5_x, p_y_3, tinv_sqg, p_y_2
+                    real(sp) :: tc2_two, p_da_1_1, t9, t10, t11, t13, t14, p_dy_1_2
+                    real(sp) :: t15, p_dy_1_3, t18, t19, t22
+                    real(dp) :: t_5, t8
                     integer(int32) :: cell_2, t7, at
 
-                    t_5 = f%aphi_grid(3) * (s%z(lane, 1) - f%aphi_grid(1))
+                    t_5 = f%aphi_grid(2) * (s%z(lane, 1) - f%aphi_grid(1))
                     cell_2 = max(0, min(t6, int(t_5, int32)))
                     ! evaluate_profiles
                     t7 = cell_2 * 6
                     at = pick(t7, 0, on(lane))
-                    atb = real(t_5 - real(cell_2, dp), sp) * t8
+                    x = real(t_5 - real(cell_2, dp), sp)
                     c_1 = real(f_aphi(at + 2), sp)
                     c_2 = real(f_aphi(at + 3), sp)
                     c_3 = real(f_aphi(at + 4), sp)
                     c_4 = real(f_aphi(at + 5), sp)
-                    tc5_x = atb * real(f_aphi(at + 6), sp)
-                    t9 = s%inv_ro0(lane) * (f_aphi(at + 1) + &
-                        real(atb * (c_1 + atb * (c_2 + atb * &
-                        (c_3 + atb * (c_4 + tc5_x)))), dp))
+                    tc5_x = real(f_aphi(at + 6), sp) * x
+                    t8 = s%z(lane, 4) - (f_aphi(at + 1) + &
+                        real(x * (c_1 + x * (c_2 + x * (c_3 + x * (c_4 + tc5_x)))), dp))
                     p_y_3 = f%mean(3) + sums_3_1(lane)
                     tinv_sqg = 1.0_sp / (f%mean(1) + sums_1_1(lane))
                     p_y_2 = f%mean(2) + sums_2_1(lane)
                     tc2_two = 2.0_sp * c_2
-                    p_da_1_1 = c_1 + atb * (tc2_two + atb * &
-                        (3.0_sp * c_3 + atb * (4.0_sp * c_4 + 5.0_sp * tc5_x)))
+                    p_da_1_1 = slope * (c_1 + x * (tc2_two + x * &
+                        (3.0_sp * c_3 + x * (4.0_sp * c_4 + 5.0_sp * tc5_x))))
                     ! midpoint_flux_settled
-                    t10 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1)
-                    t11 = sqrt(t10)
-                    t12 = 1.0_sp / t11
-                    t13(lane) = p_y_3 * t12
-                    t14 = 1.0_sp / t13(lane)
-                    t15 = real(s%z(lane, 4) - t9, sp) * t14
+                    t9 = tinv_sqg * (p_y_3 * torflux - p_y_2 * p_da_1_1)
+                    t10 = sqrt(t9)
+                    t11 = 1.0_sp / t10
+                    t12(lane) = p_y_3 * t11
+                    t13 = 1.0_sp / t12(lane)
+                    t14 = real(t8, sp) * t13
                     p_dy_1_2 = sums_2_2(lane) * h_1
-                    t16 = 1.0_sp / (2.0_sp * root(lane))
-                    t17(lane) = p_y_2 * t12
+                    t15 = 1.0_sp / (2.0_sp * root(lane))
+                    t16(lane) = p_y_2 * t11
                     p_dy_1_3 = sums_3_2(lane) * h_1
-                    t18 = t16 * (p_dy_1_3 * torflux - (p_dy_1_2 * p_da_1_1 + &
-                        sums_1_2(lane) * h_1 * t10)) - p_y_2 * &
-                        (tc2_two + atb * (6.0_sp * c_3 + atb * &
-                        (12.0_sp * c_4 + 20.0_sp * tc5_x)))
-                    t19 = t18 * (tinv_sqg * (1.0_sp / (2.0_sp * t11)))
-                    t20(lane) = t12 * (p_dy_1_2 * t16 - t17(lane) * t19)
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
-                    t21(lane) = t12 * (p_dy_1_3 * t16 - t13(lane) * t19)
-                    t22 = t14 * (p_da_1_1 * tinv_ro0 + t15 * t21(lane))
-                    t23(lane) = 1.0_sp / (t15 * t20(lane) - t17(lane) * t22 + torflux &
-                        * tinv_ro0) * (real(s%z(lane, 1) * &
-                        (f%torflux * s%inv_ro0(lane)) - s%pth(lane), sp) + t17(lane) &
-                        * t15)
+                    t18 = t15 * (p_dy_1_3 * torflux - (p_dy_1_2 * p_da_1_1 + &
+                        sums_1_2(lane) * h_1 * t9)) - p_y_2 * &
+                        ((tc2_two + x * (6.0_sp * c_3 + x * &
+                        (12.0_sp * c_4 + 20.0_sp * tc5_x))) * t17)
+                    t19 = t18 * (tinv_sqg * (1.0_sp / (2.0_sp * t10)))
+                    t20(lane) = t11 * (p_dy_1_2 * t15 - t16(lane) * t19)
+                    t21(lane) = t11 * (p_dy_1_3 * t15 - t12(lane) * t19)
+                    t22 = t13 * (p_da_1_1 + t14 * t21(lane))
+                    t23(lane) = 1.0_sp / (torflux + (t14 * t20(lane) - t16(lane) * &
+                        t22)) * (real(f%torflux * s%z(lane, 1) - s%pth(lane), sp) + &
+                        t16(lane) * t14)
                     radius(lane) = p_r(lane) - t23(lane)
-                    tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                    bmod(lane) = t11 - t19 * t23(lane)
-                    vpar(lane) = t15 + t22 * t23(lane)
-                    par(lane) = 0.70710677_sp * vpar(lane)
-                    speed(lane) = sqrt(s%mu_sp(lane) * bmod(lane) + par(lane) * &
-                        par(lane))
+                    tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                        (s%dt_sp(lane) * s%ro0(lane)))
+                    bmod(lane) = t10 - t19 * t23(lane)
+                    ! gc_kick
+                    t24(lane) = s%inv_ro0(lane) * (t14 + t22 * t23(lane))
+                    par(lane) = 0.70710677_sp * t24(lane)
+                    speed(lane) = sqrt(bmod(lane) * (s%inv_ro0(lane) * &
+                        (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
                 end block
             end do
             call collide(c, radius, tau, s%id, index, take, speed, par, change, &
@@ -5693,22 +5623,21 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t24
+                    real(sp) :: change_parb
                     real(dp) :: s_mu
 
-                    ! gc_kick
                     s%z(lane, 1) = pick(s%z(lane, 1) + real(-t23(lane), dp), &
                         s%z(lane, 1), on(lane))
-                    t24 = 1.4142135_sp * change_par(lane)
+                    change_parb = change_par(lane) * (1.4142135_sp * s%ro0(lane))
                     s%z(lane, 4) = pick(s%z(lane, 4) + &
-                        real((t13(lane) - t21(lane) * t23(lane)) * t24, dp), &
+                        real((t12(lane) - t21(lane) * t23(lane)) * change_parb, dp), &
                         s%z(lane, 4), on(lane))
-                    s%pth(lane) = pick(s%pth(lane) + real((t17(lane) - t20(lane) * &
-                        t23(lane)) * t24, dp), s%pth(lane), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * vpar(lane))) / bmod(lane), &
-                        dp), 0.0_dp)
+                    s%pth(lane) = pick(s%pth(lane) + real((t16(lane) - t20(lane) * &
+                        t23(lane)) * change_parb, dp), s%pth(lane), on(lane))
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t24(lane))) / bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
                     s%mu_sp(lane) = pick(real(s_mu, sp), s%mu_sp(lane), on(lane))
                     good(lane) = pick(iand(fast(lane), &
@@ -5729,45 +5658,36 @@ contains
                 real(dp) :: t1, tt_sq, t2
 
                 w(lane, 1) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666666666666664_dp - 0.008333333333333333_dp * &
-                    t(lane)) - 0.08333333333333333_dp) + 0.08333333333333333_dp) - &
-                    0.041666666666666664_dp) + 0.008333333333333333_dp
-                t1 = 0.041666666666666664_dp * t(lane)
+                    (t(lane) * (5.0_dp - t(lane)) - 10.0_dp) + 10.0_dp) - 5.0_dp) + &
+                    1.0_dp
+                t1 = 5.0_dp * t(lane)
                 w(lane, 2) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t1 - 0.16666666666666666_dp) + &
-                    0.16666666666666666_dp) + 0.16666666666666666_dp) - &
-                    0.4166666666666667_dp) + 0.21666666666666667_dp
+                    (t(lane) * (t1 - 20.0_dp) + 20.0_dp) + 20.0_dp) - 50.0_dp) + 26.0_dp
                 tt_sq = t(lane) * t(lane)
-                t2 = 0.08333333333333333_dp * t(lane)
-                w(lane, 3) = tt_sq * (tt_sq * (0.25_dp - t2) - 0.5_dp) + 0.55_dp
+                t2 = 10.0_dp * t(lane)
+                w(lane, 3) = tt_sq * (tt_sq * (30.0_dp - t2) - 60.0_dp) + 66.0_dp
                 w(lane, 4) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (t2 - 0.16666666666666666_dp) - &
-                    0.16666666666666666_dp) + 0.16666666666666666_dp) + &
-                    0.4166666666666667_dp) + 0.21666666666666667_dp
+                    (t(lane) * (t2 - 20.0_dp) - 20.0_dp) + 20.0_dp) + 50.0_dp) + 26.0_dp
                 w(lane, 5) = t(lane) * (t(lane) * (t(lane) * &
-                    (t(lane) * (0.041666666666666664_dp - t1) + &
-                    0.08333333333333333_dp) + 0.08333333333333333_dp) + &
-                    0.041666666666666664_dp) + 0.008333333333333333_dp
-                w(lane, 6) = 0.008333333333333333_dp * &
-                    (t(lane) * (t(lane) * (t(lane) * tt_sq)))
+                    (t(lane) * (5.0_dp - t1) + 10.0_dp) + 10.0_dp) + 5.0_dp) + 1.0_dp
+                w(lane, 6) = t(lane) * (t(lane) * (t(lane) * tt_sq))
             end block
         end do
     end subroutine bspline5_values_dp
 
-    subroutine double_step_meiss_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, z__3, &
-        z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
-        p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
-        p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
-        p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, &
-        p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, &
-        p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, &
-        p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, &
-        p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, &
-        p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, &
-        p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_)
+    subroutine double_step_meiss_look_up_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, p_dy__2_1, &
+        p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
+        p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, &
+        p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, &
+        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
+        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
+        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
+        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
+        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
+        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -5844,34 +5764,33 @@ contains
 
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%profiles, f_profiles, [1])
-        call double_step_meiss_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-            z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, &
-            p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, &
-            p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, &
-            p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, &
-            p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, &
-            p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, &
-            p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, &
-            p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, &
-            p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, &
-            p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
-            p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
+        call double_step_meiss_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+            p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
+            p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, &
+            p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, &
+            p_dy__2_5, p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, &
+            p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, &
+            p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, &
+            p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, &
+            p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, &
+            p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, &
+            p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, p_dgap__3, p_pph_, &
+            p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
     end subroutine double_step_meiss_look_up_1
 
-    subroutine double_step_meiss_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-        z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
-        p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
-        p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
-        p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, &
-        p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, &
-        p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, &
-        p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, &
-        p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, &
-        p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, &
-        p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
+    subroutine double_step_meiss_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, p_dy__2_1, &
+        p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
+        p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, &
+        p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, &
+        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
+        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
+        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
+        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
+        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
+        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, f_nodes, f_profiles)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -6314,19 +6233,16 @@ contains
                     p_d2y__4_5(lane) = pick(0.0_dp, p_d2y__4_5(lane), on_2(lane))
                     p_d2y__5_5(lane) = pick(0.0_dp, p_d2y__5_5(lane), on_2(lane))
                     p_d2y__6_5(lane) = pick(0.0_dp, p_d2y__6_5(lane), on_2(lane))
-                    p_gap_b = inv_ro0_dp_(lane) * (sums_1_1(lane) + &
-                        (first + (weight(lane, 2) * rest_2 + weight(lane, 3) * rest_3 &
-                        + weight(lane, 4) * rest_4 + weight(lane, 5) * rest_5 + &
-                        weight(lane, 6) * rest_6))) - pth_(lane)
+                    p_gap_b = sums_1_1(lane) + (120.0_dp * first + &
+                        (weight(lane, 2) * rest_2 + weight(lane, 3) * rest_3 + &
+                        weight(lane, 4) * rest_4 + weight(lane, 5) * rest_5 + &
+                        weight(lane, 6) * rest_6)) - pth_(lane)
                     p_gap_(lane) = pick(p_gap_b, p_gap_(lane), on_2(lane))
-                    p_dgap__1(lane) = pick(inv_ro0_dp_(lane) * p_dy__1_1b, &
-                        p_dgap__1(lane), on_2(lane))
-                    p_dgap__2(lane) = pick(inv_ro0_dp_(lane) * p_dy__2_1b, &
-                        p_dgap__2(lane), on_2(lane))
-                    p_dgap__3(lane) = pick(inv_ro0_dp_(lane) * p_dy__3_1b, &
-                        p_dgap__3(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
-                        (sums_2_1(lane) + (firstb + (weight(lane, 2) * rest_2b + &
+                    p_dgap__1(lane) = pick(p_dy__1_1b, p_dgap__1(lane), on_2(lane))
+                    p_dgap__2(lane) = pick(p_dy__2_1b, p_dgap__2(lane), on_2(lane))
+                    p_dgap__3(lane) = pick(p_dy__3_1b, p_dgap__3(lane), on_2(lane))
+                    p_pph_b = z__4(lane) - (sums_2_1(lane) + &
+                        (120.0_dp * firstb + (weight(lane, 2) * rest_2b + &
                         weight(lane, 3) * rest_3b + weight(lane, 4) * rest_4b + &
                         weight(lane, 5) * rest_5b + weight(lane, 6) * rest_6b)))
                     p_pph_(lane) = pick(p_pph_b, p_pph_(lane), on_2(lane))
@@ -6338,11 +6254,10 @@ contains
         end if
     end subroutine double_step_meiss_look_up_1_lanes
 
-    subroutine double_step_meiss_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, found_)
+    subroutine double_step_meiss_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -6363,7 +6278,6 @@ contains
         real(dp), dimension(lanes) :: p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5
         real(dp), dimension(lanes) :: p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1
         real(dp), dimension(lanes) :: p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label
-        real(dp), dimension(lanes) :: tinv_ro0
         integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
@@ -6376,23 +6290,22 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 found_(lane) = pick(0, found_(lane), on_2(lane))
-                tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
             do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_meiss_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
-                    z__2, z__3, z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
-                    p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
-                    p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
-                    p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
-                    p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
-                    p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, &
-                    p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, &
-                    p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, &
-                    p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
-                    p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
-                    p_dgap_3, p_pph, p_r, p_sigma, p_label)
+                call double_step_meiss_look_up_1(active, f, pth_, z__1, z__2, z__3, &
+                    z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, &
+                    p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, &
+                    p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, &
+                    p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, &
+                    p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, &
+                    p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, &
+                    p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, &
+                    p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, &
+                    p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, &
+                    p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, &
+                    p_r, p_sigma, p_label)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -6402,9 +6315,9 @@ contains
                         tinv_hph = 1.0_dp / p_y_4(lane)
                         t1 = p_pph(lane) * tinv_hph
                         t2 = (p_gap(lane) + p_y_3(lane) * t1) / &
-                            (p_dy_1_1(lane) * tinv_ro0(lane) - p_y_3(lane) * &
-                            (tinv_hph * (p_dy_1_2(lane) * tinv_ro0(lane) + &
-                            p_dy_1_4(lane) * t1)) + p_dy_1_3(lane) * t1)
+                            (p_dy_1_1(lane) - p_y_3(lane) * &
+                            (tinv_hph * (p_dy_1_2(lane) + p_dy_1_4(lane) * t1)) + &
+                            p_dy_1_3(lane) * t1)
                         z__1b = z__1(lane) - t2
                         on_3 = iand(active(lane), not(merge(-1, 0, abs(z__1b) < &
                             f%rmax)))
@@ -6465,8 +6378,7 @@ contains
         real(dp), dimension(lanes) :: sums_4_7, sums_5_7, sums_1_8, sums_2_8, sums_3_8
         real(dp), dimension(lanes) :: sums_4_8, sums_5_8, sums_1_9, sums_2_9, sums_3_9
         real(dp), dimension(lanes) :: sums_4_9, sums_5_9, sums_1_10, sums_2_10
-        real(dp), dimension(lanes) :: sums_3_10, sums_4_10, sums_5_10, tb, td, tf
-        real(dp), dimension(lanes) :: tinv_ro0, t65
+        real(dp), dimension(lanes) :: sums_3_10, sums_4_10, sums_5_10, tb, td, tf, t65
         real(dp) :: t6, t8, t15, t17, t36, t50, t53, t62
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t3, t5, row, corner_3
@@ -6493,7 +6405,7 @@ contains
                 on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
             if (any_lane(on_2)) then
-                call double_step_meiss_settle_radius_1(on_2, f, s, s%pth, start_1, &
+                call double_step_meiss_settle_radius_1(on_2, f, s%pth, start_1, &
                     s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
             end if
             !$omp simd simdlen(lanes)
@@ -6522,7 +6434,6 @@ contains
                     d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
                     d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
                     last(lane) = 1.0_dp
-                    tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                     t65(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
@@ -6972,20 +6883,19 @@ contains
                             real(dp) :: rate, first, rest_2, rest_3, rest_4, rest_5
                             real(dp) :: rest_6, p_pphb, p_y_4b, tinv_hph, t9, t10
                             real(dp) :: firstb, rest_2b, rest_3b, rest_4b, rest_5b
-                            real(dp) :: rest_6b, tath_rr_inv_ro0, p_dy_1_3b, t11
-                            real(dp) :: p_dy_1_4b, t12, t13, t14, p_d2y_3_5b, t16
-                            real(dp) :: p_dy_1_1b, tath_r_inv_ro0, p_y_3b, p_d2y_1_5b
-                            real(dp) :: p_dy_3_3b, t18, p_dy_3_1b, p_dy_3_4b, t19, t20
-                            real(dp) :: t21, t22, t23, tath_rp_inv_ro0, t24, t25, t26
-                            real(dp) :: t27, t28, t29, t30, q_1, t31, t32, t33, q_1b
-                            real(dp) :: t34, t35, q_1c, p_d2y_2_5b, p_dy_2_3b, t37
-                            real(dp) :: p_dy_2_1b, p_dy_2_4b, t38, t39, t40, t41
-                            real(dp) :: tath_rt_inv_ro0, t42, t43, p_gapb, t44, t45
-                            real(dp) :: p_1, p_1b, p_1c, lu_1_1, q_5, q_5b, q_5c, p, pb
-                            real(dp) :: pc, fv_1b, t46, q_4, q_4b, q_4c, p_4, p_4b
-                            real(dp) :: p_4c, lu_1_4, t47, t48, t49, q_2_2, q_2_2b, t51
-                            real(dp) :: t52, p_2, p_2b, p_2c, t54, t55, t56
-                            real(dp) :: tath_tp_inv_ro0, t57, q_2_2c, lu_1_2, q_1d
+                            real(dp) :: rest_6b, p_d2y_1_1b, p_dy_1_3b, p_dy_1_4b, t11
+                            real(dp) :: t12, t13, t14, p_d2y_3_5b, t16, p_dy_1_1b
+                            real(dp) :: p_y_3b, p_d2y_1_5b, p_dy_3_3b, t18, p_dy_3_1b
+                            real(dp) :: p_dy_3_4b, t19, t20, t21, t22, t23, p_d2y_3_1b
+                            real(dp) :: t24, t25, t26, t27, t28, t29, t30, q_1, t31
+                            real(dp) :: t32, t33, q_1b, t34, t35, q_1c, p_d2y_2_5b
+                            real(dp) :: p_dy_2_3b, t37, p_dy_2_1b, p_dy_2_4b, t38, t39
+                            real(dp) :: t40, t41, p_d2y_2_1b, t42, t43, p_gapb, t44
+                            real(dp) :: t45, p_1, p_1b, p_1c, lu_1_1, q_5, q_5b, q_5c
+                            real(dp) :: p, pb, pc, fv_1b, t46, q_4, q_4b, q_4c, p_4
+                            real(dp) :: p_4b, p_4c, lu_1_4, t47, t48, t49, q_2_2
+                            real(dp) :: q_2_2b, t51, t52, p_2, p_2b, p_2c, t54, t55
+                            real(dp) :: t56, p_d2y_5_1b, t57, q_2_2c, lu_1_2, q_1d
                             real(dp) :: q_2_2d, q_1e, q_2_2e, p_1d, p_2d, p_2e, t58
                             real(dp) :: t59, q_3, t60, p_3, p_3b, t61, q_3b, t63, t64
                             real(dp) :: q_3c, p_3c, lu_1_3, q_3d, p_3d, p_3e, q_3e
@@ -7009,10 +6919,10 @@ contains
                             rest_4 = f_profiles(at + 4) - first
                             rest_5 = f_profiles(at + 5) - first
                             rest_6 = f_profiles(at + 6) - first
-                            p_pphb = z_4(lane) - s%inv_ro0(lane) * &
-                                (sums_2_1(lane) + (first + (weight(lane, 2) * rest_2 &
-                                + weight(lane, 3) * rest_3 + weight(lane, 4) * rest_4 &
-                                + weight(lane, 5) * rest_5 + weight(lane, 6) * rest_6)))
+                            p_pphb = z_4(lane) - (sums_2_1(lane) + &
+                                (120.0_dp * first + (weight(lane, 2) * rest_2 + &
+                                weight(lane, 3) * rest_3 + weight(lane, 4) * rest_4 + &
+                                weight(lane, 5) * rest_5 + weight(lane, 6) * rest_6)))
                             p_y_4b = sums_4_1(lane) + t8
                             ! midpoint_canonical_step_system
                             tinv_hph = 1.0_dp / p_y_4b
@@ -7026,74 +6936,71 @@ contains
                             rest_4b = f_profiles(atb + 4) - firstb
                             rest_5b = f_profiles(atb + 5) - firstb
                             rest_6b = f_profiles(atb + 6) - firstb
-                            tath_rr_inv_ro0 = (sums_1_5(lane) * t6 + t6 * &
+                            p_d2y_1_1b = sums_1_5(lane) * t6 + t6 * &
                                 (w_3_1(lane, 2) * rest_2b + w_3_1(lane, 3) * rest_3b &
                                 + w_3_1(lane, 4) * rest_4b + w_3_1(lane, 5) * rest_5b &
-                                + w_3_1(lane, 6) * rest_6b)) * tinv_ro0(lane)
+                                + w_3_1(lane, 6) * rest_6b)
                             p_dy_1_3b = f%inv_h_step(1) * sums_3_2(lane)
-                            t11 = (f%inv_h_step(1) * sums_2_2(lane) + f%inv_h_step(1) &
-                                * (w_2_1(lane, 2) * rest_2 + w_2_1(lane, 3) * rest_3 &
-                                + w_2_1(lane, 4) * rest_4 + w_2_1(lane, 5) * rest_5 + &
-                                w_2_1(lane, 6) * rest_6)) * tinv_ro0(lane)
                             p_dy_1_4b = f%inv_h_step(1) * sums_4_2(lane)
                             ! midpoint_canonical_step_system
-                            t12 = tinv_hph * (t11 + p_dy_1_4b * t9)
+                            t11 = f%inv_h_step(1) * sums_2_2(lane) + f%inv_h_step(1) &
+                                * (w_2_1(lane, 2) * rest_2 + w_2_1(lane, 3) * rest_3 &
+                                + w_2_1(lane, 4) * rest_4 + w_2_1(lane, 5) * rest_5 + &
+                                w_2_1(lane, 6) * rest_6) + p_dy_1_4b * t9
+                            t12 = tinv_hph * t11
                             t13 = p_dy_1_3b * t12
-                            t14 = t10 + (tath_rr_inv_ro0 - t13)
+                            t14 = t10 + (p_d2y_1_1b - t13)
                             p_d2y_3_5b = sums_5_7(lane) * t15
                             t16 = p_dy_1_3b * t9
                             p_dy_1_1b = f%inv_h_step(1) * sums_1_2(lane) + &
                                 f%inv_h_step(1) * (w_2_1(lane, 2) * rest_2b + &
                                 w_2_1(lane, 3) * rest_3b + w_2_1(lane, 4) * rest_4b + &
                                 w_2_1(lane, 5) * rest_5b + w_2_1(lane, 6) * rest_6b)
-                            tath_r_inv_ro0 = p_dy_1_1b * tinv_ro0(lane)
                             p_y_3b = sums_3_1(lane) + t17
-                            grad_1(lane) = pick(t16 + (tath_r_inv_ro0 - p_y_3b * t12), &
+                            grad_1(lane) = pick(t16 + (p_dy_1_1b - p_y_3b * t12), &
                                 grad_1(lane), active(lane))
                             p_d2y_1_5b = sums_5_5(lane) * t6
                             p_dy_3_3b = f%inv_h_step(3) * sums_3_4(lane)
                             t18 = p_dy_3_3b * t9
                             p_dy_3_1b = f%inv_h_step(3) * sums_1_4(lane)
                             p_dy_3_4b = f%inv_h_step(3) * sums_4_4(lane)
-                            t19 = tinv_hph * (f%inv_h_step(3) * sums_2_4(lane) * &
-                                tinv_ro0(lane) + p_dy_3_4b * t9)
-                            grad_3(lane) = pick(t18 + (p_dy_3_1b * tinv_ro0(lane) - &
-                                p_y_3b * t19), grad_3(lane), active(lane))
-                            t20 = tinv_hph * (sums_2_7(lane) * t15 * tinv_ro0(lane) - &
-                                p_dy_3_4b * t12 - p_dy_1_4b * t19 + sums_4_7(lane) * &
-                                t15 * t9)
+                            t19 = tinv_hph * (f%inv_h_step(3) * sums_2_4(lane) + &
+                                p_dy_3_4b * t9)
+                            grad_3(lane) = pick(t18 + (p_dy_3_1b - p_y_3b * t19), &
+                                grad_3(lane), active(lane))
+                            t20 = tinv_hph * (sums_2_7(lane) * t15 - p_dy_3_4b * t12 &
+                                - p_dy_1_4b * t19 + sums_4_7(lane) * t15 * t9)
                             t21 = s%mu(lane) * (f%inv_h_step(1) * sums_5_2(lane)) - &
                                 t9 * t12
                             t22 = t9 * grad_1(lane) - p_y_3b * t21
                             t23 = sums_3_7(lane) * t15 * t9
-                            tath_rp_inv_ro0 = sums_1_7(lane) * t15 * tinv_ro0(lane)
+                            p_d2y_3_1b = sums_1_7(lane) * t15
                             t24 = s%mu(lane) * (f%inv_h_step(3) * sums_5_4(lane)) - &
                                 t9 * t19
                             t25 = s%mu(lane) * (p_d2y_3_5b * grad_1(lane) - &
                                 p_d2y_1_5b * grad_3(lane)) - t20 * t22 - t21 * &
-                                (t23 + (tath_rp_inv_ro0 - p_dy_1_3b * t19)) + t24 * t14
+                                (t23 + (p_d2y_3_1b - p_dy_1_3b * t19)) + t24 * t14
                             t26 = p_dy_3_3b * t21
                             t27 = d_3(lane) * p_dy_1_3b + s%dt(lane) * &
                                 (p_dy_1_3b * t24 - t19 * grad_1(lane) - &
                                 (t26 - t12 * grad_3(lane)))
-                            t28 = (sums_2_5(lane) * t6 + t6 * &
+                            t28 = sums_2_5(lane) * t6 + t6 * &
                                 (w_3_1(lane, 2) * rest_2 + w_3_1(lane, 3) * rest_3 + &
                                 w_3_1(lane, 4) * rest_4 + w_3_1(lane, 5) * rest_5 + &
-                                w_3_1(lane, 6) * rest_6)) * tinv_ro0(lane)
-                            t29 = tinv_hph * (t28 - 2.0_dp * (p_dy_1_4b * t12) + &
-                                sums_4_5(lane) * t6 * t9)
+                                w_3_1(lane, 6) * rest_6) - 2.0_dp * (p_dy_1_4b * t12)
+                            t29 = tinv_hph * (t28 + sums_4_5(lane) * t6 * t9)
                             t30 = d_3(lane) * p_y_3b + s%dt(lane) * &
                                 (p_y_3b * t24 - t9 * grad_3(lane))
                             q_1 = d_3(lane) * t14 + s%dt(lane) * t25 - t12 * t27 - &
                                 t29 * t30
                             t31 = d_2(lane) * (p_y_4b * (t10 + &
-                                (tath_rr_inv_ro0 - p_y_3b * t29 - t13)) + p_dy_1_4b * &
+                                (p_d2y_1_1b - p_y_3b * t29 - t13)) + p_dy_1_4b * &
                                 grad_1(lane)) - s%dt(lane) * &
                                 (t9 * t14 - (s%mu(lane) * (p_y_3b * p_d2y_1_5b) + &
                                 p_dy_1_3b * t21))
                             t32 = d_2(lane) * p_y_4b
                             t33 = p_dy_1_3b * t32 - s%dt(lane) * &
-                                (tath_r_inv_ro0 + 2.0_dp * t16)
+                                (p_dy_1_1b + 2.0_dp * t16)
                             q_1b = t31 - t12 * t33
                             t34 = d_1(lane) * p_dy_1_3b + s%dt(lane) * t12
                             t35 = d_1(lane) * p_y_3b - s%dt(lane) * t9
@@ -7104,26 +7011,24 @@ contains
                             t37 = p_dy_2_3b * t9
                             p_dy_2_1b = f%inv_h_step(2) * sums_1_3(lane)
                             p_dy_2_4b = f%inv_h_step(2) * sums_4_3(lane)
-                            t38 = tinv_hph * (f%inv_h_step(2) * sums_2_3(lane) * &
-                                tinv_ro0(lane) + p_dy_2_4b * t9)
-                            grad_2(lane) = pick(t37 + (p_dy_2_1b * tinv_ro0(lane) - &
-                                p_y_3b * t38), grad_2(lane), active(lane))
-                            t39 = tinv_hph * (sums_2_6(lane) * t36 * tinv_ro0(lane) - &
-                                p_dy_1_4b * t38 + sums_4_6(lane) * t36 * t9 - &
-                                p_dy_2_4b * t12)
+                            t38 = tinv_hph * (f%inv_h_step(2) * sums_2_3(lane) + &
+                                p_dy_2_4b * t9)
+                            grad_2(lane) = pick(t37 + (p_dy_2_1b - p_y_3b * t38), &
+                                grad_2(lane), active(lane))
+                            t39 = tinv_hph * (sums_2_6(lane) * t36 - p_dy_1_4b * t38 &
+                                + sums_4_6(lane) * t36 * t9 - p_dy_2_4b * t12)
                             t40 = s%mu(lane) * (f%inv_h_step(2) * sums_5_3(lane)) - &
                                 t9 * t38
                             t41 = sums_3_6(lane) * t36 * t9
-                            tath_rt_inv_ro0 = sums_1_6(lane) * t36 * tinv_ro0(lane)
+                            p_d2y_2_1b = sums_1_6(lane) * t36
                             t42 = s%mu(lane) * (p_d2y_2_5b * grad_1(lane) - &
                                 p_d2y_1_5b * grad_2(lane)) - t39 * t22 + t40 * t14 - &
-                                t21 * (t41 + (tath_rt_inv_ro0 - p_dy_1_3b * t38))
+                                t21 * (t41 + (p_d2y_2_1b - p_dy_1_3b * t38))
                             t43 = p_dy_2_3b * t21
-                            p_gapb = s%inv_ro0(lane) * (sums_1_1(lane) + &
-                                (firstb + (weight(lane, 2) * rest_2b + &
-                                weight(lane, 3) * rest_3b + weight(lane, 4) * rest_4b &
-                                + weight(lane, 5) * rest_5b + weight(lane, 6) * &
-                                rest_6b))) - s%pth(lane)
+                            p_gapb = sums_1_1(lane) + (120.0_dp * firstb + &
+                                (weight(lane, 2) * rest_2b + weight(lane, 3) * &
+                                rest_3b + weight(lane, 4) * rest_4b + weight(lane, 5) &
+                                * rest_5b + weight(lane, 6) * rest_6b)) - s%pth(lane)
                             dpth(lane) = pick(p_gapb + p_y_3b * t9, dpth(lane), &
                                 active(lane))
                             t44 = 0.5_dp * (s%dt(lane) * (p_dy_1_3b * t40 - t38 * &
@@ -7132,8 +7037,7 @@ contains
                             t45 = 0.5_dp * (s%dt(lane) * (p_y_3b * t40 - t9 * &
                                 grad_2(lane))) + p_y_3b * dpth(lane)
                             p_1 = 0.5_dp * (s%dt(lane) * t42) - t12 * t44 - t29 * t45 &
-                                + dpth(lane) * t14 + grad_1(lane) * &
-                                (s%inv_ro0(lane) * p_dy_1_1b + t16)
+                                + grad_1(lane) * (p_dy_1_1b + t16) + dpth(lane) * t14
                             ! factor
                             swap_2_1 = merge(-1, 0, abs(q_1c) > abs(p_1))
                             p_1b = pick(q_1c, p_1, swap_2_1)
@@ -7168,9 +7072,9 @@ contains
                             lu_1_4 = pick(q_4, p_4c, swap_4_1)
                             ! midpoint_canonical_step_system
                             t47 = p_dy_2_3b * t12
-                            t48 = tath_rt_inv_ro0 + t41 - t47
+                            t48 = p_d2y_2_1b + t41 - t47
                             t49 = d_2(lane) * (p_y_4b * (t41 + &
-                                (tath_rt_inv_ro0 - p_y_3b * t39) - t47) + p_dy_2_4b * &
+                                (p_d2y_2_1b - p_y_3b * t39) - t47) + p_dy_2_4b * &
                                 grad_1(lane)) - s%dt(lane) * &
                                 (t9 * t48 - (t43 + s%mu(lane) * (p_y_3b * p_d2y_2_5b)))
                             q_2_2 = 0.5_dp * (t49 - t38 * t33)
@@ -7179,26 +7083,24 @@ contains
                                 (s%dt(lane) * p_d2y_2_5b) - t39 * t35 - t38 * t34)
                             t51 = s%mu(lane) * (sums_5_8(lane) * t50 * grad_1(lane) - &
                                 p_d2y_2_5b * grad_2(lane)) - tinv_hph * &
-                                (sums_2_8(lane) * t50 * tinv_ro0(lane) - 2.0_dp * &
-                                (p_dy_2_4b * t38) + sums_4_8(lane) * t50 * t9) * t22
+                                (sums_2_8(lane) * t50 - 2.0_dp * (p_dy_2_4b * t38) + &
+                                sums_4_8(lane) * t50 * t9) * t22
                             t52 = 0.5_dp * (s%dt(lane) * (t51 + t40 * t48 - t21 * &
-                                (sums_1_8(lane) * t50 * tinv_ro0(lane) - p_dy_2_3b * &
-                                t38 + sums_3_8(lane) * t50 * t9)))
-                            p_2 = 0.5_dp * (t52 - t39 * t45 - t38 * t44 + dpth(lane) &
-                                * t48 + grad_1(lane) * (s%inv_ro0(lane) * p_dy_2_1b + &
-                                t37))
+                                (sums_1_8(lane) * t50 - p_dy_2_3b * t38 + &
+                                sums_3_8(lane) * t50 * t9))) - t39 * t45
+                            p_2 = 0.5_dp * (t52 - t38 * t44 + grad_1(lane) * &
+                                (p_dy_2_1b + t37) + dpth(lane) * t48)
                             p_2b = pick(q_2_2b, p_2, swap_2_1)
                             p_2c = pick(q_2_2, p_2b, swap_3_1)
                             t54 = sums_5_9(lane) * t53 * grad_1(lane)
-                            t55 = tinv_hph * (sums_2_9(lane) * t53 * tinv_ro0(lane) - &
-                                p_dy_3_4b * t38 - p_dy_2_4b * t19 + sums_4_9(lane) * &
-                                t53 * t9) * t22
+                            t55 = tinv_hph * (sums_2_9(lane) * t53 - p_dy_3_4b * t38 &
+                                - p_dy_2_4b * t19 + sums_4_9(lane) * t53 * t9) * t22
                             t56 = sums_3_9(lane) * t53 * t9
-                            tath_tp_inv_ro0 = sums_1_9(lane) * t53 * tinv_ro0(lane)
+                            p_d2y_5_1b = sums_1_9(lane) * t53
                             t57 = d_3(lane) * t48 + s%dt(lane) * &
                                 (s%mu(lane) * (t54 - p_d2y_2_5b * grad_3(lane)) - t55 &
-                                + t24 * t48 - t21 * (t56 + (tath_tp_inv_ro0 - &
-                                p_dy_2_3b * t19)))
+                                + t24 * t48 - t21 * (t56 + (p_d2y_5_1b - p_dy_2_3b * &
+                                t19)))
                             q_2_2c = 0.5_dp * (t57 - t39 * t30 - t38 * t27)
                             ! factor
                             lu_1_2 = pick(q_2_2c, p_2c, swap_4_1)
@@ -7213,29 +7115,27 @@ contains
                             swap_4_2 = merge(-1, 0, abs(q_2_2d) > abs(p_2e))
                             ! midpoint_canonical_step_system
                             t58 = p_dy_3_3b * t12
-                            t59 = t23 + (tath_rp_inv_ro0 - t58)
+                            t59 = t23 + (p_d2y_3_1b - t58)
                             q_3 = 0.5_dp * (d_1(lane) * t59 - s%mu(lane) * &
                                 (s%dt(lane) * p_d2y_3_5b) - t20 * t35 - t19 * t34)
                             t60 = 0.5_dp * (s%dt(lane) * (s%mu(lane) * &
                                 (t54 - p_d2y_3_5b * grad_2(lane)) - t55 + t40 * t59 - &
-                                t21 * (t56 + (tath_tp_inv_ro0 - p_dy_3_3b * t38))))
-                            p_3 = 0.5_dp * (t60 - t20 * t45 - t19 * t44 + dpth(lane) &
-                                * t59 + grad_1(lane) * (s%inv_ro0(lane) * p_dy_3_1b + &
-                                t18))
+                                t21 * (t56 + (p_d2y_5_1b - p_dy_3_3b * t38))))
+                            p_3 = 0.5_dp * (t60 - t20 * t45 - t19 * t44 + &
+                                grad_1(lane) * (p_dy_3_1b + t18) + dpth(lane) * t59)
                             p_3b = pick(q_3, p_3, swap_2_1)
                             t61 = d_2(lane) * (p_y_4b * (t23 + &
-                                (tath_rp_inv_ro0 - p_y_3b * t20 - t58)) + p_dy_3_4b * &
+                                (p_d2y_3_1b - p_y_3b * t20 - t58)) + p_dy_3_4b * &
                                 grad_1(lane)) - s%dt(lane) * &
                                 (t9 * t59 - (t26 + s%mu(lane) * (p_y_3b * p_d2y_3_5b)))
                             q_3b = p_y_4b * grad_1(lane) + 0.5_dp * (t61 - t19 * t33)
                             t63 = s%mu(lane) * (sums_5_10(lane) * t62 * grad_1(lane) &
                                 - p_d2y_3_5b * grad_3(lane)) - tinv_hph * &
-                                (sums_2_10(lane) * t62 * tinv_ro0(lane) - 2.0_dp * &
-                                (p_dy_3_4b * t19) + sums_4_10(lane) * t62 * t9) * t22
+                                (sums_2_10(lane) * t62 - 2.0_dp * (p_dy_3_4b * t19) + &
+                                sums_4_10(lane) * t62 * t9) * t22
                             t64 = d_3(lane) * t59 + s%dt(lane) * &
-                                (t63 - t21 * (sums_1_10(lane) * t62 * tinv_ro0(lane) &
-                                - p_dy_3_3b * t19 + sums_3_10(lane) * t62 * t9) + t24 &
-                                * t59)
+                                (t63 - t21 * (sums_1_10(lane) * t62 - p_dy_3_3b * t19 &
+                                + sums_3_10(lane) * t62 * t9) + t24 * t59)
                             q_3c = 0.5_dp * (t64 - t20 * t30 - t19 * t27)
                             ! factor
                             p_3c = pick(q_3b, p_3b, swap_3_1)
@@ -7349,7 +7249,7 @@ contains
                     end block
                 end do
                 if (any_lane(on_8)) then
-                    call double_step_meiss_settle_radius_1(on_8, f, s, pth, z_1, z_2, &
+                    call double_step_meiss_settle_radius_1(on_8, f, pth, z_1, z_2, &
                         z_3, z_4, good)
                 end if
             end if
@@ -7369,19 +7269,19 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_meiss_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
-                        z_2, z_3, z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, &
-                        p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, &
-                        p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, &
-                        p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, &
-                        p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, &
-                        p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, &
-                        p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, &
-                        p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, &
-                        p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, &
-                        p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
-                        p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
-                        p_dgap_3, p_pph, p_r, p_sigma, p_label)
+                    call double_step_meiss_look_up_1(on_10, f, pth, z_1, z_2, z_3, &
+                        z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
+                        p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
+                        p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
+                        p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
+                        p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
+                        p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, &
+                        p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, &
+                        p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, &
+                        p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, &
+                        p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, &
+                        p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, &
+                        p_pph, p_r, p_sigma, p_label)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
@@ -7449,18 +7349,18 @@ contains
         real(sp), dimension(lanes) :: sums_5_7, sums_1_8, sums_2_8, sums_3_8, sums_4_8
         real(sp), dimension(lanes) :: sums_5_8, sums_1_9, sums_2_9, sums_3_9, sums_4_9
         real(sp), dimension(lanes) :: sums_5_9, sums_1_10, sums_2_10, sums_3_10
-        real(sp), dimension(lanes) :: sums_4_10, sums_5_10, t_2, t_3, t_4, tinv_ro0
-        real(sp), dimension(lanes) :: s_r_change_1, s_increments_1_1, s_increments_2_1
+        real(sp), dimension(lanes) :: sums_4_10, sums_5_10, t_2, t_3, t_4, s_r_change_1
+        real(sp), dimension(lanes) :: s_increments_1_1, s_increments_2_1
         real(sp), dimension(lanes) :: s_increments_3_1, s_increments_1_2
         real(sp), dimension(lanes) :: s_increments_2_2, s_increments_3_2
-        real(sp) :: rmin, rmax, h_1, h_2, h_3, t9, t10, t11, t12, t13, t14, t15, t78
+        real(sp) :: rmin, rmax, h_1, h_2, h_3, t9, t10, t11, t12, t13, t14, t15, t74
         real(dp), dimension(lanes) :: r, tb
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t3, t5, t7, row, corner_3
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
-        integer(int32) :: t76
+        integer(int32) :: t72
         real(sp), dimension(lanes, 6) :: w_1_1, w_2_1, w_3_1, w_1_2, w_2_2, w_3_2
         real(sp), dimension(lanes, 6) :: w_1_3, w_2_3, w_3_3
         integer, parameter :: row1 = ((30 + lanes - 1)/lanes)*lanes
@@ -7526,7 +7426,7 @@ contains
             t13 = h_2 * h_2
             t14 = h_2 * h_3
             t15 = h_3 * h_3
-            t78 = real(f%reach, sp)
+            t74 = real(f%reach, sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 move_2(lane) = 0.0_sp
@@ -7534,7 +7434,6 @@ contains
                 move_4(lane) = 0.0_sp
                 last(lane) = 1.0_sp
                 refresh(lane) = -1
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
                 active(lane) = on(lane)
             end do
             do kit_2 = 1, 8
@@ -7987,25 +7886,23 @@ contains
                         block
                             real(sp) :: rest_2, rest_3, rest_4, rest_5, rest_6, rest_2b
                             real(sp) :: rest_3b, rest_4b, rest_5b, rest_6b, tinv_hph
-                            real(sp) :: t20, t21, tath_r_inv_ro0, t22, t23, t24, t25
-                            real(sp) :: t26, t27, t28, t29, t30, t31, t32
-                            real(sp) :: tath_rr_inv_ro0, t33, t34, t35, t36
-                            real(sp) :: tath_rp_inv_ro0, t37, t38, t39, t40, t41, q_1
-                            real(sp) :: t42, t43, q_1b, t44, t45, q_1c, t46, t47
-                            real(sp) :: tath_rt_inv_ro0, t48, t49, t50, t51, p_1, p_1b
-                            real(sp) :: p_1c, t52, t53, t54, q_2_2, q_2_2b, t55, t56
-                            real(sp) :: p_2, p_2b, p_2c, t57, t58, t59, tath_tp_inv_ro0
-                            real(sp) :: t60, q_2_2c, q_1d, q_2_2d, q_1e, q_2_2e, p_1d
-                            real(sp) :: p_2d, p_2e, p_1e, t61, t62, q_3, t63, p_3, p_3b
-                            real(sp) :: t64, q_3b, t65, t66, q_3c, p_3c, q_3d, p_3d
-                            real(sp) :: p_3e, q_3e, q_2_2f, q_3f, p_2f, p_3f, q_1f
-                            real(sp) :: p_1f, t67, q_4, q_4b, q_4c, p_4, p_4b, p_4c
-                            real(sp) :: q_4d, q_4e, p_4d, p_4e, q_4f, p_4f
+                            real(sp) :: t18, t19, t20, t21, t22, t23, t24, t25, t26
+                            real(sp) :: t27, t28, t29, t30, t31, t32, t33, t34, t35
+                            real(sp) :: t36, t37, t38, t39, q_1, t40, t41, q_1b, t42
+                            real(sp) :: t43, q_1c, t44, t45, t46, t47, t48, t49, p_1
+                            real(sp) :: p_1b, p_1c, t50, t51, t52, q_2_2, q_2_2b, t53
+                            real(sp) :: t54, p_2, p_2b, p_2c, t55, t56, t57, t58
+                            real(sp) :: q_2_2c, q_1d, q_2_2d, q_1e, q_2_2e, p_1d, p_2d
+                            real(sp) :: p_2e, p_1e, t59, t60, q_3, t61, p_3, p_3b, t62
+                            real(sp) :: q_3b, t63, q_3c, p_3c, q_3d, p_3d, p_3e, q_3e
+                            real(sp) :: q_2_2f, q_3f, p_2f, p_3f, q_1f, p_1f, t64, q_4
+                            real(sp) :: q_4b, q_4c, p_4, p_4b, p_4c, q_4d, q_4e, p_4d
+                            real(sp) :: p_4e, q_4f, p_4f
                             real(dp) :: first, change_2, change_3, change_4, change_5
                             real(dp) :: change_6, firstb, change_2b, change_3b
                             real(dp) :: change_4b, change_5b, change_6b, t16, weight_2
                             real(dp) :: tt_sq, t17, weight_3, weight_4, weight_5
-                            real(dp) :: weight_6, t18, t19
+                            real(dp) :: tt_pow5, potential_1, potential_2
                             integer(int32) :: at, t8, atb
 
                             p_y_3(lane) = pick(f%mean(3) + sums_3_1(lane), &
@@ -8140,139 +8037,120 @@ contains
                             p_d2y_6_5(lane) = pick(sums_5_10(lane) * t15, &
                                 p_d2y_6_5(lane), on_2(lane))
                             ! bspline5_values_dp
-                            t16 = 0.041666666666666664_dp * tb(lane)
+                            t16 = 5.0_dp * tb(lane)
                             weight_2 = tb(lane) * (tb(lane) * &
-                                (tb(lane) * (tb(lane) * (t16 - &
-                                0.16666666666666666_dp) + 0.16666666666666666_dp) + &
-                                0.16666666666666666_dp) - 0.4166666666666667_dp) + &
-                                0.21666666666666667_dp
+                                (tb(lane) * (tb(lane) * (t16 - 20.0_dp) + 20.0_dp) + &
+                                20.0_dp) - 50.0_dp) + 26.0_dp
                             tt_sq = tb(lane) * tb(lane)
-                            t17 = 0.08333333333333333_dp * tb(lane)
-                            weight_3 = tt_sq * (tt_sq * (0.25_dp - t17) - 0.5_dp) + &
-                                0.55_dp
+                            t17 = 10.0_dp * tb(lane)
+                            weight_3 = tt_sq * (tt_sq * (30.0_dp - t17) - 60.0_dp) + &
+                                66.0_dp
                             weight_4 = tb(lane) * (tb(lane) * &
-                                (tb(lane) * (tb(lane) * (t17 - &
-                                0.16666666666666666_dp) - 0.16666666666666666_dp) + &
-                                0.16666666666666666_dp) + 0.4166666666666667_dp) + &
-                                0.21666666666666667_dp
+                                (tb(lane) * (tb(lane) * (t17 - 20.0_dp) - 20.0_dp) + &
+                                20.0_dp) + 50.0_dp) + 26.0_dp
                             weight_5 = tb(lane) * (tb(lane) * &
-                                (tb(lane) * (tb(lane) * (0.041666666666666664_dp - &
-                                t16) + 0.08333333333333333_dp) + &
-                                0.08333333333333333_dp) + 0.041666666666666664_dp) + &
-                                0.008333333333333333_dp
-                            weight_6 = 0.008333333333333333_dp * &
-                                (tb(lane) * (tb(lane) * (tb(lane) * tt_sq)))
-                            ! look_up
-                            t18 = s%inv_ro0(lane) * (first + &
+                                (tb(lane) * (tb(lane) * (5.0_dp - t16) + 10.0_dp) + &
+                                10.0_dp) + 5.0_dp) + 1.0_dp
+                            tt_pow5 = tb(lane) * (tb(lane) * (tb(lane) * tt_sq))
+                            potential_1 = 120.0_dp * first + &
                                 (weight_2 * change_2 + weight_3 * change_3 + weight_4 &
-                                * change_4 + weight_5 * change_5 + weight_6 * &
-                                change_6) + real(sums_1_1(lane), dp))
-                            p_gap(lane) = pick(real(t18 - s%pth(lane), sp), &
+                                * change_4 + weight_5 * change_5 + tt_pow5 * &
+                                change_6) + real(sums_1_1(lane), dp)
+                            p_gap(lane) = pick(real(potential_1 - s%pth(lane), sp), &
                                 p_gap(lane), on_2(lane))
-                            t19 = s%inv_ro0(lane) * (firstb + &
+                            potential_2 = 120.0_dp * firstb + &
                                 (weight_2 * change_2b + weight_3 * change_3b + &
-                                weight_4 * change_4b + weight_5 * change_5b + &
-                                weight_6 * change_6b) + real(sums_2_1(lane), dp))
+                                weight_4 * change_4b + weight_5 * change_5b + tt_pow5 &
+                                * change_6b) + real(sums_2_1(lane), dp)
                             p_pph(lane) = pick(real(s%z(lane, 4) + &
-                                real(0.5_sp * d_3(lane), dp) - t19, sp), p_pph(lane), &
-                                on_2(lane))
+                                real(0.5_sp * d_3(lane), dp) - potential_2, sp), &
+                                p_pph(lane), on_2(lane))
                             p_r(lane) = pick(real(r(lane), sp), p_r(lane), on_2(lane))
                             ! midpoint_canonical_step_system
                             tinv_hph = 1.0_sp / p_y_4(lane)
-                            t20 = p_pph(lane) * tinv_hph
-                            t21 = p_dy_1_3(lane) * t20
-                            tath_r_inv_ro0 = p_dy_1_1(lane) * tinv_ro0(lane)
-                            t22 = tinv_hph * (p_dy_1_2(lane) * tinv_ro0(lane) + &
-                                p_dy_1_4(lane) * t20)
-                            grad_1(lane) = pick(t21 + (tath_r_inv_ro0 - p_y_3(lane) * &
-                                t22), grad_1(lane), on_2(lane))
-                            t23 = tinv_hph * (p_dy_2_2(lane) * tinv_ro0(lane) + &
-                                p_dy_2_4(lane) * t20)
-                            t24 = s%mu_sp(lane) * p_dy_2_5(lane) - t20 * t23
-                            t25 = p_dy_2_3(lane) * t20
-                            grad_2(lane) = pick(t25 + (p_dy_2_1(lane) * &
-                                tinv_ro0(lane) - p_y_3(lane) * t23), grad_2(lane), &
-                                on_2(lane))
-                            t26 = s%mu_sp(lane) * p_dy_1_5(lane) - t20 * t22
-                            dpth(lane) = pick(p_gap(lane) + p_y_3(lane) * t20, &
+                            t18 = p_pph(lane) * tinv_hph
+                            t19 = p_dy_1_3(lane) * t18
+                            t20 = tinv_hph * (p_dy_1_2(lane) + p_dy_1_4(lane) * t18)
+                            grad_1(lane) = pick(t19 + (p_dy_1_1(lane) - p_y_3(lane) * &
+                                t20), grad_1(lane), on_2(lane))
+                            t21 = tinv_hph * (p_dy_2_2(lane) + p_dy_2_4(lane) * t18)
+                            t22 = s%mu_sp(lane) * p_dy_2_5(lane) - t18 * t21
+                            t23 = p_dy_2_3(lane) * t18
+                            grad_2(lane) = pick(t23 + (p_dy_2_1(lane) - p_y_3(lane) * &
+                                t21), grad_2(lane), on_2(lane))
+                            t24 = s%mu_sp(lane) * p_dy_1_5(lane) - t18 * t20
+                            dpth(lane) = pick(p_gap(lane) + p_y_3(lane) * t18, &
                                 dpth(lane), on_2(lane))
                             fv_1(lane) = pick(0.5_sp * (s%dt_sp(lane) * &
-                                (grad_1(lane) * t24 - grad_2(lane) * t26)) + &
+                                (grad_1(lane) * t22 - grad_2(lane) * t24)) + &
                                 grad_1(lane) * dpth(lane), fv_1(lane), on_2(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
-                                s%dt_sp(lane) * t26, fv_2(lane), on_2(lane))
-                            t27 = d_2(lane) * p_y_4(lane)
-                            t28 = t20 * grad_1(lane) - p_y_3(lane) * t26
-                            fv_3(lane) = pick(grad_1(lane) * t27 - s%dt_sp(lane) * &
-                                t28, fv_3(lane), on_2(lane))
-                            t29 = tinv_hph * (p_dy_3_2(lane) * tinv_ro0(lane) + &
-                                p_dy_3_4(lane) * t20)
-                            t30 = s%mu_sp(lane) * p_dy_3_5(lane) - t20 * t29
-                            t31 = p_dy_3_3(lane) * t20
-                            grad_3(lane) = pick(t31 + (p_dy_3_1(lane) * &
-                                tinv_ro0(lane) - p_y_3(lane) * t29), grad_3(lane), &
-                                on_2(lane))
+                                s%dt_sp(lane) * t24, fv_2(lane), on_2(lane))
+                            t25 = d_2(lane) * p_y_4(lane)
+                            t26 = t18 * grad_1(lane) - p_y_3(lane) * t24
+                            fv_3(lane) = pick(grad_1(lane) * t25 - s%dt_sp(lane) * &
+                                t26, fv_3(lane), on_2(lane))
+                            t27 = tinv_hph * (p_dy_3_2(lane) + p_dy_3_4(lane) * t18)
+                            t28 = s%mu_sp(lane) * p_dy_3_5(lane) - t18 * t27
+                            t29 = p_dy_3_3(lane) * t18
+                            grad_3(lane) = pick(t29 + (p_dy_3_1(lane) - p_y_3(lane) * &
+                                t27), grad_3(lane), on_2(lane))
                             fv_4(lane) = pick(d_3(lane) * grad_1(lane) + &
-                                s%dt_sp(lane) * (grad_1(lane) * t30 - t26 * &
+                                s%dt_sp(lane) * (grad_1(lane) * t28 - t24 * &
                                 grad_3(lane)), fv_4(lane), on_2(lane))
                             grad_4(lane) = pick(p_y_3(lane) * tinv_hph, grad_4(lane), &
                                 on_2(lane))
-                            t32 = p_d2y_1_3(lane) * t20
-                            tath_rr_inv_ro0 = p_d2y_1_1(lane) * tinv_ro0(lane)
-                            t33 = p_dy_1_3(lane) * t22
-                            t34 = t32 + (tath_rr_inv_ro0 - t33)
-                            t35 = tinv_hph * (p_d2y_3_2(lane) * tinv_ro0(lane) - &
-                                p_dy_3_4(lane) * t22 - p_dy_1_4(lane) * t29 + &
-                                p_d2y_3_4(lane) * t20)
-                            t36 = p_d2y_3_3(lane) * t20
-                            tath_rp_inv_ro0 = p_d2y_3_1(lane) * tinv_ro0(lane)
-                            t37 = s%mu_sp(lane) * (p_d2y_3_5(lane) * grad_1(lane) - &
-                                p_d2y_1_5(lane) * grad_3(lane)) - t35 * t28 - t26 * &
-                                (t36 + (tath_rp_inv_ro0 - p_dy_1_3(lane) * t29)) + &
-                                t30 * t34
-                            t38 = p_dy_3_3(lane) * t26
-                            t39 = d_3(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * &
-                                (p_dy_1_3(lane) * t30 - t29 * grad_1(lane) - &
-                                (t38 - t22 * grad_3(lane)))
-                            t40 = tinv_hph * (p_d2y_1_2(lane) * tinv_ro0(lane) - &
-                                2.0_sp * (p_dy_1_4(lane) * t22) + p_d2y_1_4(lane) * t20)
-                            t41 = d_3(lane) * p_y_3(lane) + s%dt_sp(lane) * &
-                                (p_y_3(lane) * t30 - t20 * grad_3(lane))
-                            q_1 = d_3(lane) * t34 + s%dt_sp(lane) * t37 - t22 * t39 - &
-                                t40 * t41
-                            t42 = d_2(lane) * (p_y_4(lane) * &
-                                (t32 + (tath_rr_inv_ro0 - p_y_3(lane) * t40 - t33)) + &
+                            t30 = p_d2y_1_3(lane) * t18
+                            t31 = p_dy_1_3(lane) * t20
+                            t32 = t30 + (p_d2y_1_1(lane) - t31)
+                            t33 = tinv_hph * (p_d2y_3_2(lane) - p_dy_3_4(lane) * t20 &
+                                - p_dy_1_4(lane) * t27 + p_d2y_3_4(lane) * t18)
+                            t34 = p_d2y_3_3(lane) * t18
+                            t35 = s%mu_sp(lane) * (p_d2y_3_5(lane) * grad_1(lane) - &
+                                p_d2y_1_5(lane) * grad_3(lane)) - t33 * t26 - t24 * &
+                                (t34 + (p_d2y_3_1(lane) - p_dy_1_3(lane) * t27)) + &
+                                t28 * t32
+                            t36 = p_dy_3_3(lane) * t24
+                            t37 = d_3(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * &
+                                (p_dy_1_3(lane) * t28 - t27 * grad_1(lane) - &
+                                (t36 - t20 * grad_3(lane)))
+                            t38 = tinv_hph * (p_d2y_1_2(lane) - 2.0_sp * &
+                                (p_dy_1_4(lane) * t20) + p_d2y_1_4(lane) * t18)
+                            t39 = d_3(lane) * p_y_3(lane) + s%dt_sp(lane) * &
+                                (p_y_3(lane) * t28 - t18 * grad_3(lane))
+                            q_1 = d_3(lane) * t32 + s%dt_sp(lane) * t35 - t20 * t37 - &
+                                t38 * t39
+                            t40 = d_2(lane) * (p_y_4(lane) * &
+                                (t30 + (p_d2y_1_1(lane) - p_y_3(lane) * t38 - t31)) + &
                                 p_dy_1_4(lane) * grad_1(lane)) - s%dt_sp(lane) * &
-                                (t20 * t34 - (s%mu_sp(lane) * &
-                                (p_y_3(lane) * p_d2y_1_5(lane)) + p_dy_1_3(lane) * t26))
-                            t43 = p_dy_1_3(lane) * t27 - s%dt_sp(lane) * &
-                                (tath_r_inv_ro0 + 2.0_sp * t21)
-                            q_1b = t42 - t22 * t43
-                            t44 = d_1(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * t22
-                            t45 = d_1(lane) * p_y_3(lane) - s%dt_sp(lane) * t20
-                            q_1c = d_1(lane) * t34 - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * p_d2y_1_5(lane)) - t22 * t44 - t40 * &
-                                t45
-                            t46 = tinv_hph * (p_d2y_2_2(lane) * tinv_ro0(lane) - &
-                                p_dy_1_4(lane) * t23 + p_d2y_2_4(lane) * t20 - &
-                                p_dy_2_4(lane) * t22)
-                            t47 = p_d2y_2_3(lane) * t20
-                            tath_rt_inv_ro0 = p_d2y_2_1(lane) * tinv_ro0(lane)
-                            t48 = s%mu_sp(lane) * (p_d2y_2_5(lane) * grad_1(lane) - &
-                                p_d2y_1_5(lane) * grad_2(lane)) - t46 * t28 + t24 * &
-                                t34 - t26 * (t47 + (tath_rt_inv_ro0 - p_dy_1_3(lane) &
-                                * t23))
-                            t49 = p_dy_2_3(lane) * t26
-                            t50 = 0.5_sp * (s%dt_sp(lane) * &
-                                (p_dy_1_3(lane) * t24 - t23 * grad_1(lane) - &
-                                (t49 - t22 * grad_2(lane)))) + p_y_3(lane) * &
+                                (t18 * t32 - (s%mu_sp(lane) * &
+                                (p_y_3(lane) * p_d2y_1_5(lane)) + p_dy_1_3(lane) * t24))
+                            t41 = p_dy_1_3(lane) * t25 - s%dt_sp(lane) * &
+                                (p_dy_1_1(lane) + 2.0_sp * t19)
+                            q_1b = t40 - t20 * t41
+                            t42 = d_1(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * t20
+                            t43 = d_1(lane) * p_y_3(lane) - s%dt_sp(lane) * t18
+                            q_1c = d_1(lane) * t32 - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * p_d2y_1_5(lane)) - t20 * t42 - t38 * &
+                                t43
+                            t44 = tinv_hph * (p_d2y_2_2(lane) - p_dy_1_4(lane) * t21 &
+                                + p_d2y_2_4(lane) * t18 - p_dy_2_4(lane) * t20)
+                            t45 = p_d2y_2_3(lane) * t18
+                            t46 = s%mu_sp(lane) * (p_d2y_2_5(lane) * grad_1(lane) - &
+                                p_d2y_1_5(lane) * grad_2(lane)) - t44 * t26 + t22 * &
+                                t32 - t24 * (t45 + (p_d2y_2_1(lane) - p_dy_1_3(lane) &
+                                * t21))
+                            t47 = p_dy_2_3(lane) * t24
+                            t48 = 0.5_sp * (s%dt_sp(lane) * &
+                                (p_dy_1_3(lane) * t22 - t21 * grad_1(lane) - &
+                                (t47 - t20 * grad_2(lane)))) + p_y_3(lane) * &
                                 grad_1(lane) + p_dy_1_3(lane) * dpth(lane)
-                            t51 = 0.5_sp * (s%dt_sp(lane) * &
-                                (p_y_3(lane) * t24 - t20 * grad_2(lane))) + &
+                            t49 = 0.5_sp * (s%dt_sp(lane) * &
+                                (p_y_3(lane) * t22 - t18 * grad_2(lane))) + &
                                 p_y_3(lane) * dpth(lane)
-                            p_1 = 0.5_sp * (s%dt_sp(lane) * t48) - t22 * t50 - t40 * &
-                                t51 + dpth(lane) * t34 + grad_1(lane) * &
-                                (s%inv_ro0_sp(lane) * p_dy_1_1(lane) + t21)
+                            p_1 = 0.5_sp * (s%dt_sp(lane) * t46) - t20 * t48 - t38 * &
+                                t49 + grad_1(lane) * (p_dy_1_1(lane) + t19) + &
+                                dpth(lane) * t32
                             ! factor
                             swap_2_1(lane) = pick(merge(-1, 0, abs(q_1c) > abs(p_1)), &
                                 swap_2_1(lane), on_2(lane))
@@ -8285,42 +8163,38 @@ contains
                             lu_1_1(lane) = pick(1.0_sp / pick(q_1, p_1c, &
                                 swap_4_1(lane)), lu_1_1(lane), on_2(lane))
                             ! midpoint_canonical_step_system
-                            t52 = p_dy_2_3(lane) * t22
-                            t53 = tath_rt_inv_ro0 + t47 - t52
-                            t54 = d_2(lane) * (p_y_4(lane) * &
-                                (t47 + (tath_rt_inv_ro0 - p_y_3(lane) * t46) - t52) + &
+                            t50 = p_dy_2_3(lane) * t20
+                            t51 = p_d2y_2_1(lane) + t45 - t50
+                            t52 = d_2(lane) * (p_y_4(lane) * &
+                                (t45 + (p_d2y_2_1(lane) - p_y_3(lane) * t44) - t50) + &
                                 p_dy_2_4(lane) * grad_1(lane)) - s%dt_sp(lane) * &
-                                (t20 * t53 - (t49 + s%mu_sp(lane) * &
+                                (t18 * t51 - (t47 + s%mu_sp(lane) * &
                                 (p_y_3(lane) * p_d2y_2_5(lane))))
-                            q_2_2 = 0.5_sp * (t54 - t23 * t43)
+                            q_2_2 = 0.5_sp * (t52 - t21 * t41)
                             q_2_2b = grad_1(lane) + 0.5_sp * &
-                                (d_1(lane) * t53 - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * p_d2y_2_5(lane)) - t46 * t45 - t23 * &
-                                t44)
-                            t55 = s%mu_sp(lane) * (p_d2y_4_5(lane) * grad_1(lane) - &
+                                (d_1(lane) * t51 - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * p_d2y_2_5(lane)) - t44 * t43 - t21 * &
+                                t42)
+                            t53 = s%mu_sp(lane) * (p_d2y_4_5(lane) * grad_1(lane) - &
                                 p_d2y_2_5(lane) * grad_2(lane)) - tinv_hph * &
-                                (p_d2y_4_2(lane) * tinv_ro0(lane) - 2.0_sp * &
-                                (p_dy_2_4(lane) * t23) + p_d2y_4_4(lane) * t20) * t28
-                            t56 = 0.5_sp * (s%dt_sp(lane) * &
-                                (t55 + t24 * t53 - t26 * (p_d2y_4_1(lane) * &
-                                tinv_ro0(lane) - p_dy_2_3(lane) * t23 + &
-                                p_d2y_4_3(lane) * t20))) - t46 * t51
-                            p_2 = 0.5_sp * (t56 - t23 * t50 + dpth(lane) * t53 + &
-                                grad_1(lane) * (s%inv_ro0_sp(lane) * p_dy_2_1(lane) + &
-                                t25))
+                                (p_d2y_4_2(lane) - 2.0_sp * (p_dy_2_4(lane) * t21) + &
+                                p_d2y_4_4(lane) * t18) * t26 + t22 * t51
+                            t54 = 0.5_sp * (s%dt_sp(lane) * &
+                                (t53 - t24 * (p_d2y_4_1(lane) - p_dy_2_3(lane) * t21 &
+                                + p_d2y_4_3(lane) * t18))) - t44 * t49 - t21 * t48 + &
+                                grad_1(lane) * (p_dy_2_1(lane) + t23)
+                            p_2 = 0.5_sp * (t54 + dpth(lane) * t51)
                             p_2b = pick(q_2_2b, p_2, swap_2_1(lane))
                             p_2c = pick(q_2_2, p_2b, swap_3_1(lane))
-                            t57 = p_d2y_5_5(lane) * grad_1(lane)
-                            t58 = tinv_hph * (p_d2y_5_2(lane) * tinv_ro0(lane) - &
-                                p_dy_3_4(lane) * t23 - p_dy_2_4(lane) * t29 + &
-                                p_d2y_5_4(lane) * t20) * t28
-                            t59 = p_d2y_5_3(lane) * t20
-                            tath_tp_inv_ro0 = p_d2y_5_1(lane) * tinv_ro0(lane)
-                            t60 = d_3(lane) * t53 + s%dt_sp(lane) * &
-                                (s%mu_sp(lane) * (t57 - p_d2y_2_5(lane) * &
-                                grad_3(lane)) - t58 + t30 * t53 - t26 * &
-                                (t59 + (tath_tp_inv_ro0 - p_dy_2_3(lane) * t29)))
-                            q_2_2c = 0.5_sp * (t60 - t46 * t41 - t23 * t39)
+                            t55 = p_d2y_5_5(lane) * grad_1(lane)
+                            t56 = tinv_hph * (p_d2y_5_2(lane) - p_dy_3_4(lane) * t21 &
+                                - p_dy_2_4(lane) * t27 + p_d2y_5_4(lane) * t18) * t26
+                            t57 = p_d2y_5_3(lane) * t18
+                            t58 = d_3(lane) * t51 + s%dt_sp(lane) * &
+                                (s%mu_sp(lane) * (t55 - p_d2y_2_5(lane) * &
+                                grad_3(lane)) - t56 + t28 * t51 - t24 * &
+                                (t57 + (p_d2y_5_1(lane) - p_dy_2_3(lane) * t27)))
+                            q_2_2c = 0.5_sp * (t58 - t44 * t39 - t21 * t37)
                             ! factor
                             lu_1_2(lane) = pick(pick(q_2_2c, p_2c, swap_4_1(lane)), &
                                 lu_1_2(lane), on_2(lane))
@@ -8342,35 +8216,34 @@ contains
                             lu_2_1(lane) = pick(pick(q_1d, p_1e, swap_4_2(lane)), &
                                 lu_2_1(lane), on_2(lane))
                             ! midpoint_canonical_step_system
-                            t61 = p_dy_3_3(lane) * t22
-                            t62 = t36 + (tath_rp_inv_ro0 - t61)
-                            q_3 = 0.5_sp * (d_1(lane) * t62 - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * p_d2y_3_5(lane)) - t35 * t45 - t29 * &
-                                t44)
-                            t63 = 0.5_sp * (s%dt_sp(lane) * &
-                                (s%mu_sp(lane) * (t57 - p_d2y_3_5(lane) * &
-                                grad_2(lane)) - t58 + t24 * t62 - t26 * &
-                                (t59 + (tath_tp_inv_ro0 - p_dy_3_3(lane) * t23))))
-                            p_3 = 0.5_sp * (t63 - t35 * t51 - t29 * t50 + dpth(lane) &
-                                * t62 + grad_1(lane) * (s%inv_ro0_sp(lane) * &
-                                p_dy_3_1(lane) + t31))
+                            t59 = p_dy_3_3(lane) * t20
+                            t60 = t34 + (p_d2y_3_1(lane) - t59)
+                            q_3 = 0.5_sp * (d_1(lane) * t60 - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * p_d2y_3_5(lane)) - t33 * t43 - t27 * &
+                                t42)
+                            t61 = 0.5_sp * (s%dt_sp(lane) * &
+                                (s%mu_sp(lane) * (t55 - p_d2y_3_5(lane) * &
+                                grad_2(lane)) - t56 + t22 * t60 - t24 * &
+                                (t57 + (p_d2y_5_1(lane) - p_dy_3_3(lane) * t21))))
+                            p_3 = 0.5_sp * (t61 - t33 * t49 - t27 * t48 + &
+                                grad_1(lane) * (p_dy_3_1(lane) + t29) + dpth(lane) * &
+                                t60)
                             p_3b = pick(q_3, p_3, swap_2_1(lane))
-                            t64 = d_2(lane) * (p_y_4(lane) * &
-                                (t36 + (tath_rp_inv_ro0 - p_y_3(lane) * t35 - t61)) + &
+                            t62 = d_2(lane) * (p_y_4(lane) * &
+                                (t34 + (p_d2y_3_1(lane) - p_y_3(lane) * t33 - t59)) + &
                                 p_dy_3_4(lane) * grad_1(lane)) - s%dt_sp(lane) * &
-                                (t20 * t62 - (t38 + s%mu_sp(lane) * &
+                                (t18 * t60 - (t36 + s%mu_sp(lane) * &
                                 (p_y_3(lane) * p_d2y_3_5(lane))))
                             q_3b = p_y_4(lane) * grad_1(lane) + 0.5_sp * &
-                                (t64 - t29 * t43)
-                            t65 = s%mu_sp(lane) * (p_d2y_6_5(lane) * grad_1(lane) - &
+                                (t62 - t27 * t41)
+                            t63 = s%mu_sp(lane) * (p_d2y_6_5(lane) * grad_1(lane) - &
                                 p_d2y_3_5(lane) * grad_3(lane)) - tinv_hph * &
-                                (p_d2y_6_2(lane) * tinv_ro0(lane) - 2.0_sp * &
-                                (p_dy_3_4(lane) * t29) + p_d2y_6_4(lane) * t20) * t28
-                            t66 = d_3(lane) * t62 + s%dt_sp(lane) * &
-                                (t65 - t26 * (p_d2y_6_1(lane) * tinv_ro0(lane) - &
-                                p_dy_3_3(lane) * t29 + p_d2y_6_3(lane) * t20) + t30 * &
-                                t62) - t35 * t41
-                            q_3c = 0.5_sp * (t66 - t29 * t39)
+                                (p_d2y_6_2(lane) - 2.0_sp * (p_dy_3_4(lane) * t27) + &
+                                p_d2y_6_4(lane) * t18) * t26 - t24 * &
+                                (p_d2y_6_1(lane) - p_dy_3_3(lane) * t27 + &
+                                p_d2y_6_3(lane) * t18)
+                            q_3c = 0.5_sp * (d_3(lane) * t60 + s%dt_sp(lane) * &
+                                (t63 + t28 * t60) - t33 * t39 - t27 * t37)
                             ! factor
                             p_3c = pick(q_3b, p_3b, swap_3_1(lane))
                             lu_1_3(lane) = pick(pick(q_3c, p_3c, swap_4_1(lane)), &
@@ -8408,16 +8281,16 @@ contains
                             lu_4_3(lane) = pick(pick(p_3f, q_3f, swap_4_3(lane)) * &
                                 lu_3_3(lane), lu_4_3(lane), on_2(lane))
                             ! midpoint_canonical_step_system
-                            t67 = tinv_hph * (p_dy_1_4(lane) * tinv_hph)
-                            q_4 = grad_1(lane) + 0.5_sp * (tinv_hph * t39 - &
-                                (t28 * (s%dt_sp(lane) * (tinv_hph * &
-                                (p_dy_3_4(lane) * tinv_hph))) + t67 * t41))
-                            q_4b = 0.5_sp * (tinv_hph * t43 - t67 * (p_y_3(lane) * t27))
-                            q_4c = 0.5_sp * (tinv_hph * t44 - t67 * t45)
-                            p_4 = 0.5_sp * ((-0.5_sp) * (t28 * &
+                            t64 = tinv_hph * (p_dy_1_4(lane) * tinv_hph)
+                            q_4 = grad_1(lane) + 0.5_sp * (tinv_hph * t37 - &
+                                (t26 * (s%dt_sp(lane) * (tinv_hph * &
+                                (p_dy_3_4(lane) * tinv_hph))) + t64 * t39))
+                            q_4b = 0.5_sp * (tinv_hph * t41 - t64 * (p_y_3(lane) * t25))
+                            q_4c = 0.5_sp * (tinv_hph * t42 - t64 * t43)
+                            p_4 = 0.5_sp * ((-0.5_sp) * (t26 * &
                                 (s%dt_sp(lane) * (tinv_hph * &
-                                (p_dy_2_4(lane) * tinv_hph)))) - t67 * t51 + tinv_hph &
-                                * t50)
+                                (p_dy_2_4(lane) * tinv_hph)))) - t64 * t49 + tinv_hph &
+                                * t48)
                             ! factor
                             p_4b = pick(q_4c, p_4, swap_2_1(lane))
                             p_4c = pick(q_4b, p_4b, swap_3_1(lane))
@@ -8457,8 +8330,8 @@ contains
                         block
                             real(sp) :: step_1, step_1_3, step_2_3, step_3_3, q_y_3
                             real(sp) :: step_1_4, step_2_4, step_3_4, q_y_4, tinv_hph_2
-                            real(sp) :: step_1_2, step_2_2, step_3_2, t68, t69, t70
-                            real(sp) :: t71, step_2, t72, t73, step_3, q_gap, t74, t75
+                            real(sp) :: step_1_2, step_2_2, step_3_2, q_pph, t65, t66
+                            real(sp) :: t67, step_2, t68, t69, step_3, t70, t71
 
                             ! expand
                             step_1 = p_d2y_1_1(lane) * move_1(lane) + p_d2y_2_1(lane) &
@@ -8499,77 +8372,70 @@ contains
                             step_3_2 = p_d2y_3_2(lane) * move_1(lane) + &
                                 p_d2y_5_2(lane) * move_2(lane) + p_d2y_6_2(lane) * &
                                 move_3(lane)
-                            t68 = move_4(lane) - s%inv_ro0_sp(lane) * &
+                            q_pph = p_pph(lane) + (move_4(lane) - &
                                 (move_1(lane) * (p_dy_1_2(lane) + 0.5_sp * step_1_2) &
                                 + move_2(lane) * (p_dy_2_2(lane) + 0.5_sp * step_2_2) &
-                                + move_3(lane) * (p_dy_3_2(lane) + 0.5_sp * step_3_2))
+                                + move_3(lane) * (p_dy_3_2(lane) + 0.5_sp * step_3_2)))
                             ! midpoint_canonical_step_residual
-                            t69 = (p_pph(lane) + t68) * tinv_hph_2
-                            t70 = tinv_hph_2 * (tinv_ro0(lane) * &
-                                (p_dy_1_2(lane) + step_1_2) + &
-                                (p_dy_1_4(lane) + step_1_4) * t69)
-                            grad_1(lane) = pick(tinv_ro0(lane) * &
-                                (p_dy_1_1(lane) + step_1) - q_y_3 * t70 + &
-                                (p_dy_1_3(lane) + step_1_3) * t69, grad_1(lane), &
+                            t65 = q_pph * tinv_hph_2
+                            t66 = tinv_hph_2 * (p_dy_1_2(lane) + step_1_2 + &
+                                (p_dy_1_4(lane) + step_1_4) * t65)
+                            grad_1(lane) = pick(p_dy_1_1(lane) + step_1 - q_y_3 * t66 &
+                                + (p_dy_1_3(lane) + step_1_3) * t65, grad_1(lane), &
                                 on_3(lane))
-                            t71 = tinv_hph_2 * (tinv_ro0(lane) * &
-                                (p_dy_2_2(lane) + step_2_2) + &
-                                (p_dy_2_4(lane) + step_2_4) * t69)
+                            t67 = tinv_hph_2 * (p_dy_2_2(lane) + step_2_2 + &
+                                (p_dy_2_4(lane) + step_2_4) * t65)
                             step_2 = p_d2y_2_1(lane) * move_1(lane) + p_d2y_4_1(lane) &
                                 * move_2(lane) + p_d2y_5_1(lane) * move_3(lane)
-                            grad_2(lane) = pick(tinv_ro0(lane) * &
-                                (p_dy_2_1(lane) + step_2) - q_y_3 * t71 + &
-                                (p_dy_2_3(lane) + step_2_3) * t69, grad_2(lane), &
+                            grad_2(lane) = pick(p_dy_2_1(lane) + step_2 - q_y_3 * t67 &
+                                + (p_dy_2_3(lane) + step_2_3) * t65, grad_2(lane), &
                                 on_3(lane))
-                            t72 = s%mu_sp(lane) * (p_dy_1_5(lane) + &
+                            t68 = s%mu_sp(lane) * (p_dy_1_5(lane) + &
                                 (p_d2y_1_5(lane) * move_1(lane) + p_d2y_2_5(lane) * &
-                                move_2(lane) + p_d2y_3_5(lane) * move_3(lane))) - t69 &
-                                * t70
-                            t73 = s%dt_sp(lane) * (grad_1(lane) * &
+                                move_2(lane) + p_d2y_3_5(lane) * move_3(lane))) - t65 &
+                                * t66
+                            t69 = s%dt_sp(lane) * (grad_1(lane) * &
                                 (s%mu_sp(lane) * (p_dy_2_5(lane) + &
                                 (p_d2y_2_5(lane) * move_1(lane) + p_d2y_4_5(lane) * &
-                                move_2(lane) + p_d2y_5_5(lane) * move_3(lane))) - t69 &
-                                * t71) - grad_2(lane) * t72)
+                                move_2(lane) + p_d2y_5_5(lane) * move_3(lane))) - t65 &
+                                * t67) - grad_2(lane) * t68)
                             step_3 = p_d2y_3_1(lane) * move_1(lane) + p_d2y_5_1(lane) &
                                 * move_2(lane) + p_d2y_6_1(lane) * move_3(lane)
-                            q_gap = p_gap(lane) + s%inv_ro0_sp(lane) * &
+                            dpth(lane) = pick(p_gap(lane) + &
                                 (move_1(lane) * (p_dy_1_1(lane) + 0.5_sp * step_1) + &
                                 move_2(lane) * (p_dy_2_1(lane) + 0.5_sp * step_2) + &
-                                move_3(lane) * (p_dy_3_1(lane) + 0.5_sp * step_3))
-                            dpth(lane) = pick(q_gap + q_y_3 * t69, dpth(lane), &
-                                on_3(lane))
-                            fv_1(lane) = pick(0.5_sp * t73 + grad_1(lane) * &
+                                move_3(lane) * (p_dy_3_1(lane) + 0.5_sp * step_3)) + &
+                                q_y_3 * t65, dpth(lane), on_3(lane))
+                            fv_1(lane) = pick(0.5_sp * t69 + grad_1(lane) * &
                                 dpth(lane), fv_1(lane), on_3(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
-                                s%dt_sp(lane) * t72, fv_2(lane), on_3(lane))
+                                s%dt_sp(lane) * t68, fv_2(lane), on_3(lane))
                             fv_3(lane) = pick(grad_1(lane) * (d_2(lane) * q_y_4) - &
-                                s%dt_sp(lane) * (t69 * grad_1(lane) - q_y_3 * t72), &
+                                s%dt_sp(lane) * (t65 * grad_1(lane) - q_y_3 * t68), &
                                 fv_3(lane), on_3(lane))
-                            t74 = tinv_hph_2 * (tinv_ro0(lane) * &
-                                (p_dy_3_2(lane) + step_3_2) + &
-                                (p_dy_3_4(lane) + step_3_4) * t69)
-                            grad_3(lane) = pick(tinv_ro0(lane) * &
-                                (p_dy_3_1(lane) + step_3) - q_y_3 * t74 + &
-                                (p_dy_3_3(lane) + step_3_3) * t69, grad_3(lane), &
+                            t70 = tinv_hph_2 * (p_dy_3_2(lane) + step_3_2 + &
+                                (p_dy_3_4(lane) + step_3_4) * t65)
+                            grad_3(lane) = pick(p_dy_3_1(lane) + step_3 - q_y_3 * t70 &
+                                + (p_dy_3_3(lane) + step_3_3) * t65, grad_3(lane), &
                                 on_3(lane))
-                            t75 = s%dt_sp(lane) * (grad_1(lane) * &
+                            t71 = s%dt_sp(lane) * (grad_1(lane) * &
                                 (s%mu_sp(lane) * (p_dy_3_5(lane) + &
                                 (p_d2y_3_5(lane) * move_1(lane) + p_d2y_5_5(lane) * &
-                                move_2(lane) + p_d2y_6_5(lane) * move_3(lane))) - t69 &
-                                * t74) - t72 * grad_3(lane))
-                            fv_4(lane) = pick(d_3(lane) * grad_1(lane) + t75, &
+                                move_2(lane) + p_d2y_6_5(lane) * move_3(lane))) - t65 &
+                                * t70) - t68 * grad_3(lane))
+                            fv_4(lane) = pick(d_3(lane) * grad_1(lane) + t71, &
                                 fv_4(lane), on_3(lane))
                             grad_4(lane) = pick(q_y_3 * tinv_hph_2, grad_4(lane), &
                                 on_3(lane))
                         end block
                     end do
                 end if
-                t76 = merge(-1, 0, kit_2 > 1)
+                t72 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         real(sp) :: p, pb, fv_1b, pc, q_5, pd, pe, q_5b, q_5c, fv_2b
-                        real(sp) :: fv_3b, move_1b, guessb, norm, t77
+                        real(sp) :: fv_3b, move_1b, guessb, norm, t73
                         integer(int32) :: on_4, on_5
 
                         ! solve
@@ -8619,16 +8485,16 @@ contains
                         move_2(lane) = move_2(lane) - 0.5_sp * fv_2(lane)
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
-                        t77 = pick(norm / last(lane), 1.0_sp, t76)
+                        t73 = pick(norm / last(lane), 1.0_sp, t72)
                         on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
-                            9.9999994e-11_sp), iand(merge(-1, 0, t77 < 1.0_sp), &
-                            merge(-1, 0, norm * t77 < 1.0e-8_sp * (1.0_sp - t77)))))
+                            9.9999994e-11_sp), iand(merge(-1, 0, t73 < 1.0_sp), &
+                            merge(-1, 0, norm * t73 < 1.0e-8_sp * (1.0_sp - t73)))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
-                        refresh(lane) = ior(iand(t76, merge(-1, 0, t77 > 0.3_sp)), &
+                        refresh(lane) = ior(iand(t72, merge(-1, 0, t73 > 0.3_sp)), &
                             merge(-1, 0, max(h_1 * abs(move_1b), h_2 * &
-                            abs(move_2(lane)), h_3 * abs(move_3(lane))) > t78))
+                            abs(move_2(lane)), h_3 * abs(move_3(lane))) > t74))
                     end block
                 end do
             end do
@@ -8637,7 +8503,7 @@ contains
         do lane = 1, lanes
             block
                 real(sp) :: change, guessc
-                real(dp) :: rb, s_z_1, t79
+                real(dp) :: rb, s_z_1, t75
                 integer(int32) :: goodb
 
                 rb = r(lane) + real(move_1(lane), dp)
@@ -8655,11 +8521,11 @@ contains
                     goodb)
                 s%z(lane, 4) = pick(s%z(lane, 4) + real(d_3(lane), dp), s%z(lane, 4), &
                     goodb)
-                t79 = pick(s%pth(lane) + real(2.0_sp * &
+                t75 = pick(s%pth(lane) + real(2.0_sp * &
                     (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_sp * &
                     (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
                     fv_4(lane) * grad_4(lane))), dp), s%pth(lane), goodb)
-                s%pth(lane) = t79
+                s%pth(lane) = t75
                 s%r_mid(lane) = pick(rb, s%r_mid(lane), goodb)
                 s%r_change(lane, 1) = pick(change, s_r_change_1(lane), goodb)
                 s%r_change(lane, 2) = pick(s_r_change_1(lane), s%r_change(lane, 2), &
@@ -8731,7 +8597,7 @@ contains
         real(sp), dimension(lanes) :: change, change_par, sums_1_1, sums_2_1, sums_3_1
         real(sp), dimension(lanes) :: sums_4_1, sums_5_1, sums_1_2, sums_2_2, sums_3_2
         real(sp), dimension(lanes) :: sums_4_2, sums_5_2, t_2, t_3, t_4, p_y_3, p_y_4
-        real(sp), dimension(lanes) :: p_dy_1_4, p_dy_1_3, t15, radius, tau, bmod, vpar
+        real(sp), dimension(lanes) :: p_dy_1_4, p_dy_1_3, t13, radius, tau, bmod, t14
         real(sp), dimension(lanes) :: par, speed
         real(sp) :: h_1
         real(dp), dimension(lanes) :: tb
@@ -8932,11 +8798,11 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t6, tinv_ro0, tinv_hph, t8, t12, t13
+                    real(sp) :: t6, tinv_hph, t8, t11, t12
                     real(dp) :: first, change_2, change_3, change_4, change_5, change_6
                     real(dp) :: firstb, change_2b, change_3b, change_4b, change_5b
                     real(dp) :: change_6b, t9, weight_2, tt_sq, t10, weight_3, weight_4
-                    real(dp) :: weight_5, weight_6, t11, t14
+                    real(dp) :: weight_5, tt_pow5, potential_2, potential_1
                     integer(int32) :: at, t7, atb
 
                     at = pick(at_1(lane), 0, on(lane))
@@ -8951,7 +8817,6 @@ contains
                         real(change_3, sp) + w_2_1(lane, 4) * real(change_4, sp) + &
                         w_2_1(lane, 5) * real(change_5, sp) + w_2_1(lane, 6) * &
                         real(change_6, sp)
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
                     p_y_3(lane) = f%mean(3) + sums_3_1(lane)
                     p_y_4(lane) = f%mean(4) + sums_4_1(lane)
                     tinv_hph = 1.0_sp / p_y_4(lane)
@@ -8969,45 +8834,43 @@ contains
                         real(change_6b, sp)
                     p_dy_1_4(lane) = sums_4_2(lane) * h_1
                     ! bspline5_values_dp
-                    t9 = 0.041666666666666664_dp * tb(lane)
+                    t9 = 5.0_dp * tb(lane)
                     weight_2 = tb(lane) * (tb(lane) * (tb(lane) * &
-                        (tb(lane) * (t9 - 0.16666666666666666_dp) + &
-                        0.16666666666666666_dp) + 0.16666666666666666_dp) - &
-                        0.4166666666666667_dp) + 0.21666666666666667_dp
+                        (tb(lane) * (t9 - 20.0_dp) + 20.0_dp) + 20.0_dp) - 50.0_dp) + &
+                        26.0_dp
                     tt_sq = tb(lane) * tb(lane)
-                    t10 = 0.08333333333333333_dp * tb(lane)
-                    weight_3 = tt_sq * (tt_sq * (0.25_dp - t10) - 0.5_dp) + 0.55_dp
+                    t10 = 10.0_dp * tb(lane)
+                    weight_3 = tt_sq * (tt_sq * (30.0_dp - t10) - 60.0_dp) + 66.0_dp
                     weight_4 = tb(lane) * (tb(lane) * (tb(lane) * &
-                        (tb(lane) * (t10 - 0.16666666666666666_dp) - &
-                        0.16666666666666666_dp) + 0.16666666666666666_dp) + &
-                        0.4166666666666667_dp) + 0.21666666666666667_dp
+                        (tb(lane) * (t10 - 20.0_dp) - 20.0_dp) + 20.0_dp) + 50.0_dp) &
+                        + 26.0_dp
                     weight_5 = tb(lane) * (tb(lane) * (tb(lane) * &
-                        (tb(lane) * (0.041666666666666664_dp - t9) + &
-                        0.08333333333333333_dp) + 0.08333333333333333_dp) + &
-                        0.041666666666666664_dp) + 0.008333333333333333_dp
-                    weight_6 = 0.008333333333333333_dp * &
-                        (tb(lane) * (tb(lane) * (tb(lane) * tt_sq)))
-                    t11 = s%inv_ro0(lane) * (firstb + (weight_2 * change_2b + &
+                        (tb(lane) * (5.0_dp - t9) + 10.0_dp) + 10.0_dp) + 5.0_dp) + &
+                        1.0_dp
+                    tt_pow5 = tb(lane) * (tb(lane) * (tb(lane) * tt_sq))
+                    potential_2 = 120.0_dp * firstb + (weight_2 * change_2b + &
                         weight_3 * change_3b + weight_4 * change_4b + weight_5 * &
-                        change_5b + weight_6 * change_6b) + real(sums_2_1(lane), dp))
-                    t12 = real(s%z(lane, 4) - t11, sp) * tinv_hph
-                    t13 = tinv_hph * ((sums_2_2(lane) * h_1 + h_1 * t8) * tinv_ro0 + &
-                        p_dy_1_4(lane) * t12)
+                        change_5b + tt_pow5 * change_6b) + real(sums_2_1(lane), dp)
+                    t11 = real(s%z(lane, 4) - potential_2, sp) * tinv_hph
+                    t12 = tinv_hph * (sums_2_2(lane) * h_1 + h_1 * t8 + &
+                        p_dy_1_4(lane) * t11)
                     p_dy_1_3(lane) = sums_3_2(lane) * h_1
-                    t14 = s%inv_ro0(lane) * (first + (weight_2 * change_2 + weight_3 &
+                    potential_1 = 120.0_dp * first + (weight_2 * change_2 + weight_3 &
                         * change_3 + weight_4 * change_4 + weight_5 * change_5 + &
-                        weight_6 * change_6) + real(sums_1_1(lane), dp))
-                    t15(lane) = 1.0_sp / ((sums_1_2(lane) * h_1 + h_1 * t6) * &
-                        tinv_ro0 - p_y_3(lane) * t13 + p_dy_1_3(lane) * t12) * &
-                        (real(t14 - s%pth(lane), sp) + p_y_3(lane) * t12)
-                    radius(lane) = real(s%z(lane, 1), sp) - t15(lane)
-                    tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
+                        tt_pow5 * change_6) + real(sums_1_1(lane), dp)
+                    t13(lane) = 1.0_sp / (sums_1_2(lane) * h_1 + h_1 * t6 - &
+                        p_y_3(lane) * t12 + p_dy_1_3(lane) * t11) * &
+                        (real(potential_1 - s%pth(lane), sp) + p_y_3(lane) * t11)
+                    radius(lane) = real(s%z(lane, 1), sp) - t13(lane)
+                    tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                        (s%dt_sp(lane) * s%ro0(lane)))
                     bmod(lane) = f%mean(5) + sums_5_1(lane) - sums_5_2(lane) * h_1 * &
-                        t15(lane)
-                    vpar(lane) = t12 + t13 * t15(lane)
-                    par(lane) = 0.70710677_sp * vpar(lane)
-                    speed(lane) = sqrt(s%mu_sp(lane) * bmod(lane) + par(lane) * &
-                        par(lane))
+                        t13(lane)
+                    ! gc_kick
+                    t14(lane) = s%inv_ro0(lane) * (t11 + t12 * t13(lane))
+                    par(lane) = 0.70710677_sp * t14(lane)
+                    speed(lane) = sqrt(bmod(lane) * (s%inv_ro0(lane) * &
+                        (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
                 end block
             end do
             call collide(c, radius, tau, s%id, index, take, speed, par, change, &
@@ -9015,22 +8878,22 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t16
+                    real(sp) :: change_parb
                     real(dp) :: s_mu
 
-                    ! gc_kick
-                    s%z(lane, 1) = pick(s%z(lane, 1) + real(-t15(lane), dp), &
+                    s%z(lane, 1) = pick(s%z(lane, 1) + real(-t13(lane), dp), &
                         s%z(lane, 1), on(lane))
-                    t16 = 1.4142135_sp * change_par(lane)
+                    change_parb = change_par(lane) * (1.4142135_sp * s%ro0(lane))
                     s%z(lane, 4) = pick(s%z(lane, 4) + &
-                        real((p_y_4(lane) - p_dy_1_4(lane) * t15(lane)) * t16, dp), &
-                        s%z(lane, 4), on(lane))
+                        real((p_y_4(lane) - p_dy_1_4(lane) * t13(lane)) * change_parb, &
+                        dp), s%z(lane, 4), on(lane))
                     s%pth(lane) = pick(s%pth(lane) + real((p_y_3(lane) - &
-                        p_dy_1_3(lane) * t15(lane)) * t16, dp), s%pth(lane), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * vpar(lane))) / bmod(lane), &
-                        dp), 0.0_dp)
+                        p_dy_1_3(lane) * t13(lane)) * change_parb, dp), s%pth(lane), &
+                        on(lane))
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t14(lane))) / bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
                     s%mu_sp(lane) = pick(real(s_mu, sp), s%mu_sp(lane), on(lane))
                     good(lane) = pick(iand(fast(lane), &
@@ -9040,21 +8903,20 @@ contains
         end if
     end subroutine gc_kick_meiss_lanes
 
-    subroutine double_step_albert_look_up_1(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-        z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
-        p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, &
-        p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, &
-        p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, &
-        p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, &
-        p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, &
-        p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, &
-        p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, &
-        p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, &
-        p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, &
-        p_dlabel__2, p_dlabel__3)
+    subroutine double_step_albert_look_up_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, p_dy__2_1, &
+        p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
+        p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, &
+        p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, &
+        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
+        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
+        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
+        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
+        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
+        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, &
+        p_dlabel__3)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -9134,36 +8996,35 @@ contains
 
         call c_f_pointer(f%nodes, f_nodes, [1])
         call c_f_pointer(f%profiles, f_profiles, [1])
-        call double_step_albert_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, z__2, &
-            z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, &
-            p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, &
-            p_dy__1_3, p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, &
-            p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, &
-            p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, &
-            p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, &
-            p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, &
-            p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, &
-            p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, &
-            p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
-            p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, &
-            p_dlabel__3, f_nodes, f_profiles)
+        call double_step_albert_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+            p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, &
+            p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, &
+            p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, &
+            p_dy__2_5, p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, &
+            p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, &
+            p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, &
+            p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, &
+            p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, &
+            p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, &
+            p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, p_dgap__3, p_pph_, &
+            p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, p_dlabel__3, f_nodes, &
+            f_profiles)
     end subroutine double_step_albert_look_up_1
 
-    subroutine double_step_albert_look_up_1_lanes(on, f, inv_ro0_dp_, pth_, z__1, &
-        z__2, z__3, z__4, p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, &
-        p_dy__1_1, p_dy__2_1, p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, &
-        p_dy__2_3, p_dy__3_3, p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, &
-        p_dy__3_5, p_dy__1_6, p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, &
-        p_d2y__1_1, p_d2y__2_1, p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, &
-        p_d2y__1_2, p_d2y__2_2, p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, &
-        p_d2y__1_3, p_d2y__2_3, p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, &
-        p_d2y__1_4, p_d2y__2_4, p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, &
-        p_d2y__1_5, p_d2y__2_5, p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, &
-        p_gap_, p_dgap__1, p_dgap__2, p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, &
-        p_dlabel__1, p_dlabel__2, p_dlabel__3, f_nodes, f_profiles)
+    subroutine double_step_albert_look_up_1_lanes(on, f, pth_, z__1, z__2, z__3, z__4, &
+        p_y__1, p_y__2, p_y__3, p_y__4, p_y__5, p_y__6, p_y__7, p_dy__1_1, p_dy__2_1, &
+        p_dy__3_1, p_dy__1_2, p_dy__2_2, p_dy__3_2, p_dy__1_3, p_dy__2_3, p_dy__3_3, &
+        p_dy__1_4, p_dy__2_4, p_dy__3_4, p_dy__1_5, p_dy__2_5, p_dy__3_5, p_dy__1_6, &
+        p_dy__2_6, p_dy__3_6, p_dy__1_7, p_dy__2_7, p_dy__3_7, p_d2y__1_1, p_d2y__2_1, &
+        p_d2y__3_1, p_d2y__4_1, p_d2y__5_1, p_d2y__6_1, p_d2y__1_2, p_d2y__2_2, &
+        p_d2y__3_2, p_d2y__4_2, p_d2y__5_2, p_d2y__6_2, p_d2y__1_3, p_d2y__2_3, &
+        p_d2y__3_3, p_d2y__4_3, p_d2y__5_3, p_d2y__6_3, p_d2y__1_4, p_d2y__2_4, &
+        p_d2y__3_4, p_d2y__4_4, p_d2y__5_4, p_d2y__6_4, p_d2y__1_5, p_d2y__2_5, &
+        p_d2y__3_5, p_d2y__4_5, p_d2y__5_5, p_d2y__6_5, p_gap_, p_dgap__1, p_dgap__2, &
+        p_dgap__3, p_pph_, p_r_, p_sigma_, p_label_, p_dlabel__1, p_dlabel__2, &
+        p_dlabel__3, f_nodes, f_profiles)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        real(dp), intent(in) :: inv_ro0_dp_(lanes)
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(in) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -9508,8 +9369,7 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(dp) :: first, rest_2, rest_3, rest_4, rest_5, rest_6
-                    real(dp) :: p_dgap__1b, p_pph_b
+                    real(dp) :: first, rest_2, rest_3, rest_4, rest_5, rest_6, p_pph_b
                     integer(int32) :: at
 
                     p_y__1(lane) = pick(0.0_dp, p_y__1(lane), on_2(lane))
@@ -9597,14 +9457,14 @@ contains
                     p_d2y__4_5(lane) = pick(0.0_dp, p_d2y__4_5(lane), on_2(lane))
                     p_d2y__5_5(lane) = pick(0.0_dp, p_d2y__5_5(lane), on_2(lane))
                     p_d2y__6_5(lane) = pick(0.0_dp, p_d2y__6_5(lane), on_2(lane))
-                    p_dgap__1b = f%potential_slope * inv_ro0_dp_(lane)
-                    p_gap_(lane) = pick(z__1(lane) * p_dgap__1b - pth_(lane), &
+                    p_gap_(lane) = pick(f%potential_slope * z__1(lane) - pth_(lane), &
                         p_gap_(lane), on_2(lane))
-                    p_dgap__1(lane) = pick(p_dgap__1b, p_dgap__1(lane), on_2(lane))
+                    p_dgap__1(lane) = pick(f%potential_slope, p_dgap__1(lane), &
+                        on_2(lane))
                     p_dgap__2(lane) = pick(0.0_dp, p_dgap__2(lane), on_2(lane))
                     p_dgap__3(lane) = pick(0.0_dp, p_dgap__3(lane), on_2(lane))
-                    p_pph_b = z__4(lane) - inv_ro0_dp_(lane) * &
-                        (sums_1_1(lane) + (first + (weight(lane, 2) * rest_2 + &
+                    p_pph_b = z__4(lane) - (sums_1_1(lane) + &
+                        (120.0_dp * first + (weight(lane, 2) * rest_2 + &
                         weight(lane, 3) * rest_3 + weight(lane, 4) * rest_4 + &
                         weight(lane, 5) * rest_5 + weight(lane, 6) * rest_6)))
                     p_pph_(lane) = pick(p_pph_b, p_pph_(lane), on_2(lane))
@@ -9623,11 +9483,10 @@ contains
         end if
     end subroutine double_step_albert_look_up_1_lanes
 
-    subroutine double_step_albert_settle_radius_1(on, f, s, pth_, z__1, z__2, z__3, &
-        z__4, found_)
+    subroutine double_step_albert_settle_radius_1(on, f, pth_, z__1, z__2, z__3, z__4, &
+        found_)
         integer(int32), intent(in) :: on(lanes)
         type(gc_field_t), intent(in) :: f
-        type(gc_state_t_lanes), intent(in) :: s
         real(dp), intent(in) :: pth_(lanes)
         real(dp), intent(inout) :: z__1(lanes)
         real(dp), intent(in) :: z__2(lanes)
@@ -9648,7 +9507,7 @@ contains
         real(dp), dimension(lanes) :: p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5
         real(dp), dimension(lanes) :: p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1
         real(dp), dimension(lanes) :: p_dgap_2, p_dgap_3, p_pph, p_r, p_sigma, p_label
-        real(dp), dimension(lanes) :: p_dlabel_1, p_dlabel_2, p_dlabel_3, tinv_ro0
+        real(dp), dimension(lanes) :: p_dlabel_1, p_dlabel_2, p_dlabel_3
         integer(int32) :: kit_2
         integer(int32), dimension(lanes) :: on_2, active
         integer :: lane
@@ -9661,24 +9520,22 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 found_(lane) = pick(0, found_(lane), on_2(lane))
-                tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
                 active(lane) = on_2(lane)
             end do
             do kit_2 = 1, 32
                 if (.not. any_lane(active)) exit
-                call double_step_albert_look_up_1(active, f, s%inv_ro0, pth_, z__1, &
-                    z__2, z__3, z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
-                    p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
-                    p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
-                    p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
-                    p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
-                    p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, &
-                    p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, &
-                    p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, &
-                    p_d2y_4_4, p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
-                    p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
-                    p_dgap_3, p_pph, p_r, p_sigma, p_label, p_dlabel_1, p_dlabel_2, &
-                    p_dlabel_3)
+                call double_step_albert_look_up_1(active, f, pth_, z__1, z__2, z__3, &
+                    z__4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, p_dy_1_1, &
+                    p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, p_dy_1_3, &
+                    p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, p_dy_1_5, &
+                    p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, p_dy_1_7, &
+                    p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, p_d2y_4_1, &
+                    p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, &
+                    p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, &
+                    p_d2y_5_3, p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, &
+                    p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, &
+                    p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, p_pph, &
+                    p_r, p_sigma, p_label, p_dlabel_1, p_dlabel_2, p_dlabel_3)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
@@ -9688,9 +9545,9 @@ contains
                         tinv_hph = 1.0_dp / p_y_4(lane)
                         t1 = p_pph(lane) * tinv_hph
                         t2 = (p_gap(lane) + p_y_3(lane) * t1) / &
-                            (p_dy_1_1(lane) * tinv_ro0(lane) - p_y_3(lane) * &
-                            (tinv_hph * (p_dy_1_2(lane) * tinv_ro0(lane) + &
-                            p_dy_1_4(lane) * t1)) + p_dy_1_3(lane) * t1)
+                            (p_dy_1_1(lane) - p_y_3(lane) * &
+                            (tinv_hph * (p_dy_1_2(lane) + p_dy_1_4(lane) * t1)) + &
+                            p_dy_1_3(lane) * t1)
                         z__1b = z__1(lane) - t2
                         on_3 = iand(active(lane), not(merge(-1, 0, abs(z__1b) < &
                             f%rmax)))
@@ -9751,8 +9608,7 @@ contains
         real(dp), dimension(lanes) :: sums_4_6, sums_1_7, sums_2_7, sums_3_7, sums_4_7
         real(dp), dimension(lanes) :: sums_1_8, sums_2_8, sums_3_8, sums_4_8, sums_1_9
         real(dp), dimension(lanes) :: sums_2_9, sums_3_9, sums_4_9, sums_1_10
-        real(dp), dimension(lanes) :: sums_2_10, sums_3_10, sums_4_10, tb, td, tf
-        real(dp), dimension(lanes) :: tinv_ro0, tath_r_inv_ro0, p_dgap_1b, t64
+        real(dp), dimension(lanes) :: sums_2_10, sums_3_10, sums_4_10, tb, td, tf, t64
         real(dp) :: t6, t7, t14, t16, t35, t49, t52, t61
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t1, t3, t5, row, corner_3
@@ -9780,7 +9636,7 @@ contains
                 on_2(lane) = iand(on(lane), merge(-1, 0, s%history(lane) > 0))
             end do
             if (any_lane(on_2)) then
-                call double_step_albert_settle_radius_1(on_2, f, s, s%pth, start_1, &
+                call double_step_albert_settle_radius_1(on_2, f, s%pth, start_1, &
                     s%z(:, 2), s%z(:, 3), s%z(:, 4), good)
             end if
             !$omp simd simdlen(lanes)
@@ -9809,9 +9665,6 @@ contains
                     d_2(lane) = pick(0.0_dp, d_2(lane), on_3(lane))
                     d_3(lane) = pick(0.0_dp, d_3(lane), on_3(lane))
                     last(lane) = 1.0_dp
-                    tinv_ro0(lane) = 1.0_dp / (1.0_dp / s%inv_ro0(lane))
-                    tath_r_inv_ro0(lane) = f%potential_slope * tinv_ro0(lane)
-                    p_dgap_1b(lane) = f%potential_slope * s%inv_ro0(lane)
                     t64(lane) = real(s%scale(lane), dp)
                     active(lane) = on_3(lane)
                 end do
@@ -10197,7 +10050,7 @@ contains
                         block
                             real(dp) :: rate, first, rest_2, rest_3, rest_4, rest_5
                             real(dp) :: rest_6, p_pphb, v_3, tinv_hph, t8, t9, dv_1_2
-                            real(dp) :: t10, dv_1_3, t11, t12, t13, d2v_3_4, t15, v_2
+                            real(dp) :: dv_1_3, t10, t11, t12, t13, d2v_3_4, t15, v_2
                             real(dp) :: d2v_1_4, dv_3_2, t17, dv_3_3, t18, t19, t20
                             real(dp) :: t21, t22, t23, t24, t25, t26, t27, t28, t29
                             real(dp) :: q_1, t30, t31, t32, q_1b, t33, t34, q_1c
@@ -10229,40 +10082,40 @@ contains
                             rest_4 = f_profiles(at + 4) - first
                             rest_5 = f_profiles(at + 5) - first
                             rest_6 = f_profiles(at + 6) - first
-                            p_pphb = z_4(lane) - s%inv_ro0(lane) * &
-                                (sums_1_1(lane) + (first + (weight(lane, 2) * rest_2 &
-                                + weight(lane, 3) * rest_3 + weight(lane, 4) * rest_4 &
-                                + weight(lane, 5) * rest_5 + weight(lane, 6) * rest_6)))
+                            p_pphb = z_4(lane) - (sums_1_1(lane) + &
+                                (120.0_dp * first + (weight(lane, 2) * rest_2 + &
+                                weight(lane, 3) * rest_3 + weight(lane, 4) * rest_4 + &
+                                weight(lane, 5) * rest_5 + weight(lane, 6) * rest_6)))
                             v_3 = sums_3_1(lane) + t7
                             ! midpoint_canonical_step_system
                             tinv_hph = 1.0_dp / v_3
                             t8 = p_pphb * tinv_hph
                             t9 = sums_2_5(lane) * t6 * t8
                             dv_1_2 = f%inv_h_step(1) * sums_2_2(lane)
-                            t10 = (f%inv_h_step(1) * sums_1_2(lane) + f%inv_h_step(1) &
+                            dv_1_3 = f%inv_h_step(1) * sums_3_2(lane)
+                            t10 = f%inv_h_step(1) * sums_1_2(lane) + f%inv_h_step(1) &
                                 * (w_1_2_1_3(lane, 2) * rest_2 + w_1_2_1_3(lane, 3) * &
                                 rest_3 + w_1_2_1_3(lane, 4) * rest_4 + &
                                 w_1_2_1_3(lane, 5) * rest_5 + w_1_2_1_3(lane, 6) * &
-                                rest_6)) * tinv_ro0(lane)
-                            dv_1_3 = f%inv_h_step(1) * sums_3_2(lane)
-                            t11 = tinv_hph * (t10 + dv_1_3 * t8)
+                                rest_6) + dv_1_3 * t8
+                            t11 = tinv_hph * t10
                             t12 = dv_1_2 * t11
                             t13 = t9 - t12
                             d2v_3_4 = sums_4_7(lane) * t14
                             t15 = dv_1_2 * t8
                             v_2 = sums_2_1(lane) + t16
-                            grad_1(lane) = pick(t15 + (tath_r_inv_ro0(lane) - v_2 * &
-                                t11), grad_1(lane), active(lane))
+                            grad_1(lane) = pick(t15 + (f%potential_slope - v_2 * t11), &
+                                grad_1(lane), active(lane))
                             d2v_1_4 = sums_4_5(lane) * t6
                             dv_3_2 = f%inv_h_step(3) * sums_2_4(lane)
                             t17 = dv_3_2 * t8
                             dv_3_3 = f%inv_h_step(3) * sums_3_4(lane)
-                            t18 = tinv_hph * (f%inv_h_step(3) * sums_1_4(lane) * &
-                                tinv_ro0(lane) + dv_3_3 * t8)
+                            t18 = tinv_hph * (f%inv_h_step(3) * sums_1_4(lane) + &
+                                dv_3_3 * t8)
                             grad_3(lane) = pick(t17 - v_2 * t18, grad_3(lane), &
                                 active(lane))
-                            t19 = tinv_hph * (sums_1_7(lane) * t14 * tinv_ro0(lane) - &
-                                dv_3_3 * t11 - dv_1_3 * t18 + sums_3_7(lane) * t14 * t8)
+                            t19 = tinv_hph * (sums_1_7(lane) * t14 - dv_3_3 * t11 - &
+                                dv_1_3 * t18 + sums_3_7(lane) * t14 * t8)
                             t20 = s%mu(lane) * (f%inv_h_step(1) * sums_4_2(lane)) - &
                                 t8 * t11
                             t21 = t8 * grad_1(lane) - v_2 * t20
@@ -10276,13 +10129,12 @@ contains
                             t26 = d_3(lane) * dv_1_2 + s%dt(lane) * &
                                 (dv_1_2 * t23 - t18 * grad_1(lane) - &
                                 (t25 - t11 * grad_3(lane)))
-                            t27 = (sums_1_5(lane) * t6 + t6 * &
+                            t27 = sums_1_5(lane) * t6 + t6 * &
                                 (w_1_3_1_3(lane, 2) * rest_2 + w_1_3_1_3(lane, 3) * &
                                 rest_3 + w_1_3_1_3(lane, 4) * rest_4 + &
                                 w_1_3_1_3(lane, 5) * rest_5 + w_1_3_1_3(lane, 6) * &
-                                rest_6)) * tinv_ro0(lane)
-                            t28 = tinv_hph * (t27 - 2.0_dp * (dv_1_3 * t11) + &
-                                sums_3_5(lane) * t6 * t8)
+                                rest_6) - 2.0_dp * (dv_1_3 * t11)
+                            t28 = tinv_hph * (t27 + sums_3_5(lane) * t6 * t8)
                             t29 = d_3(lane) * v_2 + s%dt(lane) * &
                                 (v_2 * t23 - t8 * grad_3(lane))
                             q_1 = d_3(lane) * t13 + t24 - t11 * t26 - t28 * t29
@@ -10292,7 +10144,7 @@ contains
                                 t20))
                             t31 = d_2(lane) * v_3
                             t32 = dv_1_2 * t31 - s%dt(lane) * &
-                                (tath_r_inv_ro0(lane) + 2.0_dp * t15)
+                                (f%potential_slope + 2.0_dp * t15)
                             q_1b = t30 - t11 * t32
                             t33 = d_1(lane) * dv_1_2 + s%dt(lane) * t11
                             t34 = d_1(lane) * v_2 - s%dt(lane) * t8
@@ -10302,12 +10154,12 @@ contains
                             dv_2_2 = f%inv_h_step(2) * sums_2_3(lane)
                             t36 = dv_2_2 * t8
                             dv_2_3 = f%inv_h_step(2) * sums_3_3(lane)
-                            t37 = tinv_hph * (f%inv_h_step(2) * sums_1_3(lane) * &
-                                tinv_ro0(lane) + dv_2_3 * t8)
+                            t37 = tinv_hph * (f%inv_h_step(2) * sums_1_3(lane) + &
+                                dv_2_3 * t8)
                             grad_2(lane) = pick(t36 - v_2 * t37, grad_2(lane), &
                                 active(lane))
-                            t38 = tinv_hph * (sums_1_6(lane) * t35 * tinv_ro0(lane) - &
-                                dv_1_3 * t37 + sums_3_6(lane) * t35 * t8 - dv_2_3 * t11)
+                            t38 = tinv_hph * (sums_1_6(lane) * t35 - dv_1_3 * t37 + &
+                                sums_3_6(lane) * t35 * t8 - dv_2_3 * t11)
                             t39 = s%mu(lane) * (f%inv_h_step(2) * sums_4_3(lane)) - &
                                 t8 * t37
                             t40 = sums_2_6(lane) * t35 * t8
@@ -10315,15 +10167,15 @@ contains
                                 (d2v_2_4 * grad_1(lane) - d2v_1_4 * grad_2(lane)) - &
                                 t38 * t21 + t39 * t13 - t20 * (t40 - dv_1_2 * t37))
                             t42 = dv_2_2 * t20
-                            dpth(lane) = pick(r(lane) * p_dgap_1b(lane) - s%pth(lane) &
-                                + v_2 * t8, dpth(lane), active(lane))
+                            dpth(lane) = pick(f%potential_slope * r(lane) - &
+                                s%pth(lane) + v_2 * t8, dpth(lane), active(lane))
                             t43 = 0.5_dp * (s%dt(lane) * (dv_1_2 * t39 - t37 * &
                                 grad_1(lane) - (t42 - t11 * grad_2(lane)))) + v_2 * &
                                 grad_1(lane) + dv_1_2 * dpth(lane)
                             t44 = 0.5_dp * (s%dt(lane) * (v_2 * t39 - t8 * &
                                 grad_2(lane))) + v_2 * dpth(lane)
-                            p_1 = 0.5_dp * t41 - t11 * t43 - t28 * t44 + dpth(lane) * &
-                                t13 + grad_1(lane) * (p_dgap_1b(lane) + t15)
+                            p_1 = 0.5_dp * t41 - t11 * t43 - t28 * t44 + grad_1(lane) &
+                                * (f%potential_slope + t15) + dpth(lane) * t13
                             ! factor
                             swap_2_1 = merge(-1, 0, abs(q_1c) > abs(p_1))
                             p_1b = pick(q_1c, p_1, swap_2_1)
@@ -10368,18 +10220,17 @@ contains
                                 (s%dt(lane) * d2v_2_4) - t38 * t34 - t37 * t33)
                             t50 = s%mu(lane) * (sums_4_8(lane) * t49 * grad_1(lane) - &
                                 d2v_2_4 * grad_2(lane)) - tinv_hph * &
-                                (sums_1_8(lane) * t49 * tinv_ro0(lane) - 2.0_dp * &
-                                (dv_2_3 * t37) + sums_3_8(lane) * t49 * t8) * t21
+                                (sums_1_8(lane) * t49 - 2.0_dp * (dv_2_3 * t37) + &
+                                sums_3_8(lane) * t49 * t8) * t21
                             t51 = 0.5_dp * (s%dt(lane) * (t50 + t39 * t47 - t20 * &
                                 (sums_2_8(lane) * t49 * t8 - dv_2_2 * t37))) - t38 * &
                                 t44 - t37 * t43
-                            p_2 = 0.5_dp * (t51 + dpth(lane) * t47 + grad_1(lane) * t36)
+                            p_2 = 0.5_dp * (t51 + grad_1(lane) * t36 + dpth(lane) * t47)
                             p_2b = pick(q_2_2b, p_2, swap_2_1)
                             p_2c = pick(q_2_2, p_2b, swap_3_1)
                             t53 = sums_4_9(lane) * t52 * grad_1(lane)
-                            t54 = tinv_hph * (sums_1_9(lane) * t52 * tinv_ro0(lane) - &
-                                dv_3_3 * t37 - dv_2_3 * t18 + sums_3_9(lane) * t52 * &
-                                t8) * t21
+                            t54 = tinv_hph * (sums_1_9(lane) * t52 - dv_3_3 * t37 - &
+                                dv_2_3 * t18 + sums_3_9(lane) * t52 * t8) * t21
                             t55 = sums_2_9(lane) * t52 * t8
                             t56 = d_3(lane) * t47 + s%dt(lane) * &
                                 (s%mu(lane) * (t53 - d2v_2_4 * grad_3(lane)) - t54 + &
@@ -10404,8 +10255,8 @@ contains
                             t59 = 0.5_dp * (s%dt(lane) * (s%mu(lane) * &
                                 (t53 - d2v_3_4 * grad_2(lane)) - t54 + t39 * t58 - &
                                 t20 * (t55 - dv_3_2 * t37))) - t19 * t44
-                            p_3 = 0.5_dp * (t59 - t18 * t43 + dpth(lane) * t58 + &
-                                grad_1(lane) * t17)
+                            p_3 = 0.5_dp * (t59 - t18 * t43 + grad_1(lane) * t17 + &
+                                dpth(lane) * t58)
                             p_3b = pick(q_3, p_3, swap_2_1)
                             t60 = d_2(lane) * (v_3 * (t22 - (t57 + v_2 * t19)) + &
                                 dv_3_3 * grad_1(lane)) - s%dt(lane) * &
@@ -10413,8 +10264,8 @@ contains
                             q_3b = v_3 * grad_1(lane) + 0.5_dp * (t60 - t18 * t32)
                             t62 = s%mu(lane) * (sums_4_10(lane) * t61 * grad_1(lane) &
                                 - d2v_3_4 * grad_3(lane)) - tinv_hph * &
-                                (sums_1_10(lane) * t61 * tinv_ro0(lane) - 2.0_dp * &
-                                (dv_3_3 * t18) + sums_3_10(lane) * t61 * t8) * t21
+                                (sums_1_10(lane) * t61 - 2.0_dp * (dv_3_3 * t18) + &
+                                sums_3_10(lane) * t61 * t8) * t21
                             t63 = d_3(lane) * t58 + s%dt(lane) * &
                                 (t62 - t20 * (sums_2_10(lane) * t61 * t8 - dv_3_2 * &
                                 t18) + t23 * t58) - t19 * t29
@@ -10531,7 +10382,7 @@ contains
                     end block
                 end do
                 if (any_lane(on_8)) then
-                    call double_step_albert_settle_radius_1(on_8, f, s, pth, z_1, z_2, &
+                    call double_step_albert_settle_radius_1(on_8, f, pth, z_1, z_2, &
                         z_3, z_4, good)
                 end if
             end if
@@ -10551,20 +10402,20 @@ contains
                         z_2(lane) = pick(z_2(lane) + 3.14159265358979_dp, z_2(lane), &
                             on_10(lane))
                     end do
-                    call double_step_albert_look_up_1(on_10, f, s%inv_ro0, pth, z_1, &
-                        z_2, z_3, z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, &
-                        p_y_7, p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, &
-                        p_dy_3_2, p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, &
-                        p_dy_3_4, p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, &
-                        p_dy_3_6, p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, &
-                        p_d2y_3_1, p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, &
-                        p_d2y_2_2, p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, &
-                        p_d2y_1_3, p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, &
-                        p_d2y_6_3, p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, &
-                        p_d2y_5_4, p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, &
-                        p_d2y_4_5, p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, &
-                        p_dgap_3, p_pph, p_r, p_sigma, p_label, p_dlabel_1, &
-                        p_dlabel_2, p_dlabel_3)
+                    call double_step_albert_look_up_1(on_10, f, pth, z_1, z_2, z_3, &
+                        z_4, p_y_1, p_y_2, p_y_3, p_y_4, p_y_5, p_y_6, p_y_7, &
+                        p_dy_1_1, p_dy_2_1, p_dy_3_1, p_dy_1_2, p_dy_2_2, p_dy_3_2, &
+                        p_dy_1_3, p_dy_2_3, p_dy_3_3, p_dy_1_4, p_dy_2_4, p_dy_3_4, &
+                        p_dy_1_5, p_dy_2_5, p_dy_3_5, p_dy_1_6, p_dy_2_6, p_dy_3_6, &
+                        p_dy_1_7, p_dy_2_7, p_dy_3_7, p_d2y_1_1, p_d2y_2_1, p_d2y_3_1, &
+                        p_d2y_4_1, p_d2y_5_1, p_d2y_6_1, p_d2y_1_2, p_d2y_2_2, &
+                        p_d2y_3_2, p_d2y_4_2, p_d2y_5_2, p_d2y_6_2, p_d2y_1_3, &
+                        p_d2y_2_3, p_d2y_3_3, p_d2y_4_3, p_d2y_5_3, p_d2y_6_3, &
+                        p_d2y_1_4, p_d2y_2_4, p_d2y_3_4, p_d2y_4_4, p_d2y_5_4, &
+                        p_d2y_6_4, p_d2y_1_5, p_d2y_2_5, p_d2y_3_5, p_d2y_4_5, &
+                        p_d2y_5_5, p_d2y_6_5, p_gap, p_dgap_1, p_dgap_2, p_dgap_3, &
+                        p_pph, p_r, p_sigma, p_label, p_dlabel_1, p_dlabel_2, &
+                        p_dlabel_3)
                     !$omp simd simdlen(lanes)
                     do lane = 1, lanes
                         pth(lane) = pick(pth(lane) + (p_gap(lane) + p_y_3(lane) * &
@@ -10634,19 +10485,19 @@ contains
         real(sp), dimension(lanes) :: sums_2_8, sums_3_8, sums_4_8, sums_5_8, sums_1_9
         real(sp), dimension(lanes) :: sums_2_9, sums_3_9, sums_4_9, sums_5_9, sums_1_10
         real(sp), dimension(lanes) :: sums_2_10, sums_3_10, sums_4_10, sums_5_10, t_2
-        real(sp), dimension(lanes) :: t_3, t_4, p_dgap_1b, tinv_ro0, tath_r_inv_ro0
-        real(sp), dimension(lanes) :: s_r_change_1, s_increments_1_1, s_increments_2_1
-        real(sp), dimension(lanes) :: s_increments_3_1, s_increments_1_2
-        real(sp), dimension(lanes) :: s_increments_2_2, s_increments_3_2
+        real(sp), dimension(lanes) :: t_3, t_4, s_r_change_1, s_increments_1_1
+        real(sp), dimension(lanes) :: s_increments_2_1, s_increments_3_1
+        real(sp), dimension(lanes) :: s_increments_1_2, s_increments_2_2
+        real(sp), dimension(lanes) :: s_increments_3_2
         real(sp) :: rmin, rmax, p_dy_1_1b, h_1, h_2, h_3, t8, t9, t10, t11, t12, t13
-        real(sp) :: t14, t80
-        real(dp), dimension(lanes) :: r, tb, t15
+        real(sp) :: t14, t77
+        real(dp), dimension(lanes) :: r, tb
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
         integer(int32) :: kit_2, t3, t5, t7, row, corner_3
         integer(int32), dimension(lanes) :: repeated, swap_2_1, swap_3_1, swap_4_1
         integer(int32), dimension(lanes) :: swap_3_2, swap_4_2, swap_4_3, refresh
         integer(int32), dimension(lanes) :: again, on, active, on_2, on_3, on_6
-        integer(int32) :: t78
+        integer(int32) :: t75
         real(sp), dimension(lanes, 6) :: w_1_1_1_3, w_1_2_1_3, w_1_3_1_3, w_1_1_2_3
         real(sp), dimension(lanes, 6) :: w_1_2_2_3, w_1_3_2_3, w_1_1_3_3, w_1_2_3_3
         real(sp), dimension(lanes, 6) :: w_1_3_3_3
@@ -10715,7 +10566,7 @@ contains
             t12 = h_2 * h_2
             t13 = h_2 * h_3
             t14 = h_3 * h_3
-            t80 = real(f%reach, sp)
+            t77 = real(f%reach, sp)
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 move_2(lane) = 0.0_sp
@@ -10723,10 +10574,6 @@ contains
                 move_4(lane) = 0.0_sp
                 last(lane) = 1.0_sp
                 refresh(lane) = -1
-                t15(lane) = f%potential_slope * s%inv_ro0(lane)
-                p_dgap_1b(lane) = s%inv_ro0_sp(lane) * p_dy_1_1b
-                tinv_ro0(lane) = 1.0_sp / s%ro0_sp(lane)
-                tath_r_inv_ro0(lane) = p_dy_1_1b * tinv_ro0(lane)
                 active(lane) = on(lane)
             end do
             do kit_2 = 1, 8
@@ -11178,20 +11025,20 @@ contains
                     do lane = 1, lanes
                         block
                             real(sp) :: rest_2, rest_3, rest_4, rest_5, rest_6
-                            real(sp) :: tinv_hph, t21, t22, t23, t24, t25, t26, t27
-                            real(sp) :: t28, t29, t30, t31, t32, t33, t34, t35, t36
-                            real(sp) :: t37, t38, t39, t40, t41, t42, q_1, t43, t44
-                            real(sp) :: q_1b, t45, t46, q_1c, t47, t48, t49, t50, t51
-                            real(sp) :: t52, p_1, p_1b, p_1c, t53, t54, t55, q_2_2
-                            real(sp) :: q_2_2b, t56, t57, p_2, p_2b, p_2c, t58, t59
-                            real(sp) :: t60, t61, q_2_2c, q_1d, q_2_2d, q_1e, q_2_2e
-                            real(sp) :: p_1d, p_2d, p_2e, p_1e, t62, t63, q_3, t64, p_3
-                            real(sp) :: p_3b, t65, q_3b, t66, t67, q_3c, p_3c, q_3d
-                            real(sp) :: p_3d, p_3e, q_3e, q_2_2f, q_3f, p_2f, p_3f
-                            real(sp) :: q_1f, p_1f, t68, q_4, q_4b, q_4c, p_4, p_4b
-                            real(sp) :: p_4c, q_4d, q_4e, p_4d, p_4e, q_4f, p_4f
+                            real(sp) :: tinv_hph, t20, t21, t22, t23, t24, t25, t26
+                            real(sp) :: t27, t28, t29, t30, t31, t32, t33, t34, t35
+                            real(sp) :: t36, t37, t38, t39, t40, t41, q_1, t42, t43
+                            real(sp) :: q_1b, t44, t45, q_1c, t46, t47, t48, t49, t50
+                            real(sp) :: t51, p_1, p_1b, p_1c, t52, t53, t54, q_2_2
+                            real(sp) :: q_2_2b, t55, t56, p_2, p_2b, p_2c, t57, t58
+                            real(sp) :: t59, t60, q_2_2c, q_1d, q_2_2d, q_1e, q_2_2e
+                            real(sp) :: p_1d, p_2d, p_2e, p_1e, t61, t62, q_3, t63, p_3
+                            real(sp) :: p_3b, t64, q_3b, t65, q_3c, p_3c, q_3d, p_3d
+                            real(sp) :: p_3e, q_3e, q_2_2f, q_3f, p_2f, p_3f, q_1f
+                            real(sp) :: p_1f, t66, q_4, q_4b, q_4c, p_4, p_4b, p_4c
+                            real(sp) :: q_4d, q_4e, p_4d, p_4e, q_4f, p_4f
                             real(dp) :: first, change_2, change_3, change_4, change_5
-                            real(dp) :: change_6, t16, tt_sq, t17, t18, t19, t20
+                            real(dp) :: change_6, t15, tt_sq, t16, t17, t18, t19
                             integer(int32) :: at
 
                             p_y_3(lane) = pick(f%mean(2) + sums_2_1(lane), &
@@ -11294,37 +11141,30 @@ contains
                                 p_d2y_5_5(lane), on_2(lane))
                             p_d2y_6_5(lane) = pick(sums_4_10(lane) * t14, &
                                 p_d2y_6_5(lane), on_2(lane))
-                            p_gap(lane) = pick(real(r(lane) * t15(lane) - s%pth(lane), &
-                                sp), p_gap(lane), on_2(lane))
-                            p_dgap_1(lane) = pick(p_dgap_1b(lane), p_dgap_1(lane), &
-                                on_2(lane))
+                            p_gap(lane) = pick(real(f%potential_slope * r(lane) - &
+                                s%pth(lane), sp), p_gap(lane), on_2(lane))
+                            p_dgap_1(lane) = pick(p_dy_1_1b, p_dgap_1(lane), on_2(lane))
                             ! bspline5_values_dp
-                            t16 = 0.041666666666666664_dp * tb(lane)
+                            t15 = 5.0_dp * tb(lane)
                             tt_sq = tb(lane) * tb(lane)
-                            t17 = 0.08333333333333333_dp * tb(lane)
-                            t18 = (tb(lane) * (tb(lane) * (tb(lane) * &
-                                (tb(lane) * (t16 - 0.16666666666666666_dp) + &
-                                0.16666666666666666_dp) + 0.16666666666666666_dp) - &
-                                0.4166666666666667_dp) + 0.21666666666666667_dp) * &
-                                change_2 + (tt_sq * (tt_sq * (0.25_dp - t17) - &
-                                0.5_dp) + 0.55_dp) * change_3
-                            t19 = t18 + (tb(lane) * (tb(lane) * &
-                                (tb(lane) * (tb(lane) * (t17 - &
-                                0.16666666666666666_dp) - 0.16666666666666666_dp) + &
-                                0.16666666666666666_dp) + 0.4166666666666667_dp) + &
-                                0.21666666666666667_dp) * change_4 + &
+                            t16 = 10.0_dp * tb(lane)
+                            t17 = (tb(lane) * (tb(lane) * (tb(lane) * &
+                                (tb(lane) * (t15 - 20.0_dp) + 20.0_dp) + 20.0_dp) - &
+                                50.0_dp) + 26.0_dp) * change_2 + &
+                                (tt_sq * (tt_sq * (30.0_dp - t16) - 60.0_dp) + &
+                                66.0_dp) * change_3
+                            t18 = t17 + (tb(lane) * (tb(lane) * &
+                                (tb(lane) * (tb(lane) * (t16 - 20.0_dp) - 20.0_dp) + &
+                                20.0_dp) + 50.0_dp) + 26.0_dp) * change_4 + &
                                 (tb(lane) * (tb(lane) * (tb(lane) * &
-                                (tb(lane) * (0.041666666666666664_dp - t16) + &
-                                0.08333333333333333_dp) + 0.08333333333333333_dp) + &
-                                0.041666666666666664_dp) + 0.008333333333333333_dp) * &
-                                change_5
+                                (tb(lane) * (5.0_dp - t15) + 10.0_dp) + 10.0_dp) + &
+                                5.0_dp) + 1.0_dp) * change_5
                             ! look_up
-                            t20 = s%z(lane, 4) + real(0.5_sp * d_3(lane), dp) - &
-                                s%inv_ro0(lane) * (first + (t19 + &
-                                0.008333333333333333_dp * (tb(lane) * &
-                                (tb(lane) * (tb(lane) * tt_sq))) * change_6) + &
+                            t19 = s%z(lane, 4) + real(0.5_sp * d_3(lane), dp) - &
+                                (120.0_dp * first + (t18 + tb(lane) * &
+                                (tb(lane) * (tb(lane) * tt_sq)) * change_6) + &
                                 real(sums_1_1(lane), dp))
-                            p_pph(lane) = pick(real(t20, sp), p_pph(lane), on_2(lane))
+                            p_pph(lane) = pick(real(t19, sp), p_pph(lane), on_2(lane))
                             p_r(lane) = pick(real(r(lane), sp), p_r(lane), on_2(lane))
                             ! evaluate_field
                             p_label(lane) = pick(f%mean(5) + sums_5_1(lane), &
@@ -11349,92 +11189,87 @@ contains
                                 p_d2label_6(lane), on_2(lane))
                             ! midpoint_canonical_step_system
                             tinv_hph = 1.0_sp / p_y_4(lane)
-                            t21 = p_pph(lane) * tinv_hph
-                            t22 = p_dy_1_3(lane) * t21
-                            t23 = tinv_hph * (p_dy_1_2(lane) * tinv_ro0(lane) + &
-                                p_dy_1_4(lane) * t21)
-                            grad_1(lane) = pick(t22 + (tath_r_inv_ro0(lane) - &
-                                p_y_3(lane) * t23), grad_1(lane), on_2(lane))
-                            t24 = tinv_hph * (p_dy_2_2(lane) * tinv_ro0(lane) + &
-                                p_dy_2_4(lane) * t21)
-                            t25 = s%mu_sp(lane) * p_dy_2_5(lane) - t21 * t24
-                            t26 = p_dy_2_3(lane) * t21
-                            grad_2(lane) = pick(t26 - p_y_3(lane) * t24, grad_2(lane), &
+                            t20 = p_pph(lane) * tinv_hph
+                            t21 = p_dy_1_3(lane) * t20
+                            t22 = tinv_hph * (p_dy_1_2(lane) + p_dy_1_4(lane) * t20)
+                            grad_1(lane) = pick(t21 + (p_dy_1_1b - p_y_3(lane) * t22), &
+                                grad_1(lane), on_2(lane))
+                            t23 = tinv_hph * (p_dy_2_2(lane) + p_dy_2_4(lane) * t20)
+                            t24 = s%mu_sp(lane) * p_dy_2_5(lane) - t20 * t23
+                            t25 = p_dy_2_3(lane) * t20
+                            grad_2(lane) = pick(t25 - p_y_3(lane) * t23, grad_2(lane), &
                                 on_2(lane))
-                            t27 = s%mu_sp(lane) * p_dy_1_5(lane) - t21 * t23
-                            dpth(lane) = pick(p_gap(lane) + p_y_3(lane) * t21, &
+                            t26 = s%mu_sp(lane) * p_dy_1_5(lane) - t20 * t22
+                            dpth(lane) = pick(p_gap(lane) + p_y_3(lane) * t20, &
                                 dpth(lane), on_2(lane))
                             fv_1(lane) = pick(0.5_sp * (s%dt_sp(lane) * &
-                                (grad_1(lane) * t25 - grad_2(lane) * t27)) + &
+                                (grad_1(lane) * t24 - grad_2(lane) * t26)) + &
                                 grad_1(lane) * dpth(lane), fv_1(lane), on_2(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
-                                s%dt_sp(lane) * t27, fv_2(lane), on_2(lane))
-                            t28 = d_2(lane) * p_y_4(lane)
-                            t29 = t21 * grad_1(lane) - p_y_3(lane) * t27
-                            fv_3(lane) = pick(grad_1(lane) * t28 - s%dt_sp(lane) * &
-                                t29, fv_3(lane), on_2(lane))
-                            t30 = tinv_hph * (p_dy_3_2(lane) * tinv_ro0(lane) + &
-                                p_dy_3_4(lane) * t21)
-                            t31 = s%mu_sp(lane) * p_dy_3_5(lane) - t21 * t30
-                            t32 = p_dy_3_3(lane) * t21
-                            grad_3(lane) = pick(t32 - p_y_3(lane) * t30, grad_3(lane), &
+                                s%dt_sp(lane) * t26, fv_2(lane), on_2(lane))
+                            t27 = d_2(lane) * p_y_4(lane)
+                            t28 = t20 * grad_1(lane) - p_y_3(lane) * t26
+                            fv_3(lane) = pick(grad_1(lane) * t27 - s%dt_sp(lane) * &
+                                t28, fv_3(lane), on_2(lane))
+                            t29 = tinv_hph * (p_dy_3_2(lane) + p_dy_3_4(lane) * t20)
+                            t30 = s%mu_sp(lane) * p_dy_3_5(lane) - t20 * t29
+                            t31 = p_dy_3_3(lane) * t20
+                            grad_3(lane) = pick(t31 - p_y_3(lane) * t29, grad_3(lane), &
                                 on_2(lane))
                             fv_4(lane) = pick(d_3(lane) * grad_1(lane) + &
-                                s%dt_sp(lane) * (grad_1(lane) * t31 - t27 * &
+                                s%dt_sp(lane) * (grad_1(lane) * t30 - t26 * &
                                 grad_3(lane)), fv_4(lane), on_2(lane))
                             grad_4(lane) = pick(p_y_3(lane) * tinv_hph, grad_4(lane), &
                                 on_2(lane))
-                            t33 = p_d2y_1_3(lane) * t21
-                            t34 = p_dy_1_3(lane) * t23
-                            t35 = t33 - t34
-                            t36 = tinv_hph * (p_d2y_3_2(lane) * tinv_ro0(lane) - &
-                                p_dy_3_4(lane) * t23 - p_dy_1_4(lane) * t30 + &
-                                p_d2y_3_4(lane) * t21)
-                            t37 = p_d2y_3_3(lane) * t21
-                            t38 = s%dt_sp(lane) * (s%mu_sp(lane) * &
+                            t32 = p_d2y_1_3(lane) * t20
+                            t33 = p_dy_1_3(lane) * t22
+                            t34 = t32 - t33
+                            t35 = tinv_hph * (p_d2y_3_2(lane) - p_dy_3_4(lane) * t22 &
+                                - p_dy_1_4(lane) * t29 + p_d2y_3_4(lane) * t20)
+                            t36 = p_d2y_3_3(lane) * t20
+                            t37 = s%dt_sp(lane) * (s%mu_sp(lane) * &
                                 (p_d2y_3_5(lane) * grad_1(lane) - p_d2y_1_5(lane) * &
-                                grad_3(lane)) - t36 * t29 - t27 * &
-                                (t37 - p_dy_1_3(lane) * t30) + t31 * t35)
-                            t39 = p_dy_3_3(lane) * t27
-                            t40 = d_3(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * &
-                                (p_dy_1_3(lane) * t31 - t30 * grad_1(lane) - &
-                                (t39 - t23 * grad_3(lane)))
-                            t41 = tinv_hph * (p_d2y_1_2(lane) * tinv_ro0(lane) - &
-                                2.0_sp * (p_dy_1_4(lane) * t23) + p_d2y_1_4(lane) * t21)
-                            t42 = d_3(lane) * p_y_3(lane) + s%dt_sp(lane) * &
-                                (p_y_3(lane) * t31 - t21 * grad_3(lane))
-                            q_1 = d_3(lane) * t35 + t38 - t23 * t40 - t41 * t42
-                            t43 = d_2(lane) * (p_y_4(lane) * &
-                                (t33 - (t34 + p_y_3(lane) * t41)) + p_dy_1_4(lane) * &
+                                grad_3(lane)) - t35 * t28 - t26 * &
+                                (t36 - p_dy_1_3(lane) * t29) + t30 * t34)
+                            t38 = p_dy_3_3(lane) * t26
+                            t39 = d_3(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * &
+                                (p_dy_1_3(lane) * t30 - t29 * grad_1(lane) - &
+                                (t38 - t22 * grad_3(lane)))
+                            t40 = tinv_hph * (p_d2y_1_2(lane) - 2.0_sp * &
+                                (p_dy_1_4(lane) * t22) + p_d2y_1_4(lane) * t20)
+                            t41 = d_3(lane) * p_y_3(lane) + s%dt_sp(lane) * &
+                                (p_y_3(lane) * t30 - t20 * grad_3(lane))
+                            q_1 = d_3(lane) * t34 + t37 - t22 * t39 - t40 * t41
+                            t42 = d_2(lane) * (p_y_4(lane) * &
+                                (t32 - (t33 + p_y_3(lane) * t40)) + p_dy_1_4(lane) * &
                                 grad_1(lane)) - s%dt_sp(lane) * &
-                                (t21 * t35 - (s%mu_sp(lane) * &
-                                (p_y_3(lane) * p_d2y_1_5(lane)) + p_dy_1_3(lane) * t27))
-                            t44 = p_dy_1_3(lane) * t28 - s%dt_sp(lane) * &
-                                (tath_r_inv_ro0(lane) + 2.0_sp * t22)
-                            q_1b = t43 - t23 * t44
-                            t45 = d_1(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * t23
-                            t46 = d_1(lane) * p_y_3(lane) - s%dt_sp(lane) * t21
-                            q_1c = d_1(lane) * t35 - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * p_d2y_1_5(lane)) - t23 * t45 - t41 * &
-                                t46
-                            t47 = tinv_hph * (p_d2y_2_2(lane) * tinv_ro0(lane) - &
-                                p_dy_1_4(lane) * t24 + p_d2y_2_4(lane) * t21 - &
-                                p_dy_2_4(lane) * t23)
-                            t48 = p_d2y_2_3(lane) * t21
-                            t49 = s%dt_sp(lane) * (s%mu_sp(lane) * &
+                                (t20 * t34 - (s%mu_sp(lane) * &
+                                (p_y_3(lane) * p_d2y_1_5(lane)) + p_dy_1_3(lane) * t26))
+                            t43 = p_dy_1_3(lane) * t27 - s%dt_sp(lane) * &
+                                (p_dy_1_1b + 2.0_sp * t21)
+                            q_1b = t42 - t22 * t43
+                            t44 = d_1(lane) * p_dy_1_3(lane) + s%dt_sp(lane) * t22
+                            t45 = d_1(lane) * p_y_3(lane) - s%dt_sp(lane) * t20
+                            q_1c = d_1(lane) * t34 - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * p_d2y_1_5(lane)) - t22 * t44 - t40 * &
+                                t45
+                            t46 = tinv_hph * (p_d2y_2_2(lane) - p_dy_1_4(lane) * t23 &
+                                + p_d2y_2_4(lane) * t20 - p_dy_2_4(lane) * t22)
+                            t47 = p_d2y_2_3(lane) * t20
+                            t48 = s%dt_sp(lane) * (s%mu_sp(lane) * &
                                 (p_d2y_2_5(lane) * grad_1(lane) - p_d2y_1_5(lane) * &
-                                grad_2(lane)) - t47 * t29 + t25 * t35 - t27 * &
-                                (t48 - p_dy_1_3(lane) * t24))
-                            t50 = p_dy_2_3(lane) * t27
-                            t51 = 0.5_sp * (s%dt_sp(lane) * &
-                                (p_dy_1_3(lane) * t25 - t24 * grad_1(lane) - &
-                                (t50 - t23 * grad_2(lane)))) + p_y_3(lane) * &
+                                grad_2(lane)) - t46 * t28 + t24 * t34 - t26 * &
+                                (t47 - p_dy_1_3(lane) * t23))
+                            t49 = p_dy_2_3(lane) * t26
+                            t50 = 0.5_sp * (s%dt_sp(lane) * &
+                                (p_dy_1_3(lane) * t24 - t23 * grad_1(lane) - &
+                                (t49 - t22 * grad_2(lane)))) + p_y_3(lane) * &
                                 grad_1(lane) + p_dy_1_3(lane) * dpth(lane)
-                            t52 = 0.5_sp * (s%dt_sp(lane) * &
-                                (p_y_3(lane) * t25 - t21 * grad_2(lane))) + &
+                            t51 = 0.5_sp * (s%dt_sp(lane) * &
+                                (p_y_3(lane) * t24 - t20 * grad_2(lane))) + &
                                 p_y_3(lane) * dpth(lane)
-                            p_1 = 0.5_sp * t49 - t23 * t51 - t41 * t52 + dpth(lane) * &
-                                t35 + grad_1(lane) * (p_dgap_1b(lane) + t22)
+                            p_1 = 0.5_sp * t48 - t22 * t50 - t40 * t51 + grad_1(lane) &
+                                * (p_dy_1_1b + t21) + dpth(lane) * t34
                             ! factor
                             swap_2_1(lane) = pick(merge(-1, 0, abs(q_1c) > abs(p_1)), &
                                 swap_2_1(lane), on_2(lane))
@@ -11447,38 +11282,37 @@ contains
                             lu_1_1(lane) = pick(1.0_sp / pick(q_1, p_1c, &
                                 swap_4_1(lane)), lu_1_1(lane), on_2(lane))
                             ! midpoint_canonical_step_system
-                            t53 = p_dy_2_3(lane) * t23
-                            t54 = t48 - t53
-                            t55 = d_2(lane) * (p_y_4(lane) * &
-                                (t48 - p_y_3(lane) * t47 - t53) + p_dy_2_4(lane) * &
+                            t52 = p_dy_2_3(lane) * t22
+                            t53 = t47 - t52
+                            t54 = d_2(lane) * (p_y_4(lane) * &
+                                (t47 - p_y_3(lane) * t46 - t52) + p_dy_2_4(lane) * &
                                 grad_1(lane)) - s%dt_sp(lane) * &
-                                (t21 * t54 - (t50 + s%mu_sp(lane) * &
+                                (t20 * t53 - (t49 + s%mu_sp(lane) * &
                                 (p_y_3(lane) * p_d2y_2_5(lane))))
-                            q_2_2 = 0.5_sp * (t55 - t24 * t44)
+                            q_2_2 = 0.5_sp * (t54 - t23 * t43)
                             q_2_2b = grad_1(lane) + 0.5_sp * &
-                                (d_1(lane) * t54 - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * p_d2y_2_5(lane)) - t47 * t46 - t24 * &
-                                t45)
-                            t56 = s%mu_sp(lane) * (p_d2y_4_5(lane) * grad_1(lane) - &
+                                (d_1(lane) * t53 - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * p_d2y_2_5(lane)) - t46 * t45 - t23 * &
+                                t44)
+                            t55 = s%mu_sp(lane) * (p_d2y_4_5(lane) * grad_1(lane) - &
                                 p_d2y_2_5(lane) * grad_2(lane)) - tinv_hph * &
-                                (p_d2y_4_2(lane) * tinv_ro0(lane) - 2.0_sp * &
-                                (p_dy_2_4(lane) * t24) + p_d2y_4_4(lane) * t21) * t29
-                            t57 = 0.5_sp * (s%dt_sp(lane) * &
-                                (t56 + t25 * t54 - t27 * (p_d2y_4_3(lane) * t21 - &
-                                p_dy_2_3(lane) * t24))) - t47 * t52 - t24 * t51
-                            p_2 = 0.5_sp * (t57 + dpth(lane) * t54 + grad_1(lane) * t26)
+                                (p_d2y_4_2(lane) - 2.0_sp * (p_dy_2_4(lane) * t23) + &
+                                p_d2y_4_4(lane) * t20) * t28 + t24 * t53
+                            t56 = 0.5_sp * (s%dt_sp(lane) * &
+                                (t55 - t26 * (p_d2y_4_3(lane) * t20 - p_dy_2_3(lane) &
+                                * t23))) - t46 * t51 - t23 * t50 + grad_1(lane) * t25
+                            p_2 = 0.5_sp * (t56 + dpth(lane) * t53)
                             p_2b = pick(q_2_2b, p_2, swap_2_1(lane))
                             p_2c = pick(q_2_2, p_2b, swap_3_1(lane))
-                            t58 = p_d2y_5_5(lane) * grad_1(lane)
-                            t59 = tinv_hph * (p_d2y_5_2(lane) * tinv_ro0(lane) - &
-                                p_dy_3_4(lane) * t24 - p_dy_2_4(lane) * t30 + &
-                                p_d2y_5_4(lane) * t21) * t29
-                            t60 = p_d2y_5_3(lane) * t21
-                            t61 = d_3(lane) * t54 + s%dt_sp(lane) * &
-                                (s%mu_sp(lane) * (t58 - p_d2y_2_5(lane) * &
-                                grad_3(lane)) - t59 + t31 * t54 - t27 * &
-                                (t60 - p_dy_2_3(lane) * t30))
-                            q_2_2c = 0.5_sp * (t61 - t47 * t42 - t24 * t40)
+                            t57 = p_d2y_5_5(lane) * grad_1(lane)
+                            t58 = tinv_hph * (p_d2y_5_2(lane) - p_dy_3_4(lane) * t23 &
+                                - p_dy_2_4(lane) * t29 + p_d2y_5_4(lane) * t20) * t28
+                            t59 = p_d2y_5_3(lane) * t20
+                            t60 = d_3(lane) * t53 + s%dt_sp(lane) * &
+                                (s%mu_sp(lane) * (t57 - p_d2y_2_5(lane) * &
+                                grad_3(lane)) - t58 + t30 * t53 - t26 * &
+                                (t59 - p_dy_2_3(lane) * t29))
+                            q_2_2c = 0.5_sp * (t60 - t46 * t41 - t23 * t39)
                             ! factor
                             lu_1_2(lane) = pick(pick(q_2_2c, p_2c, swap_4_1(lane)), &
                                 lu_1_2(lane), on_2(lane))
@@ -11500,33 +11334,32 @@ contains
                             lu_2_1(lane) = pick(pick(q_1d, p_1e, swap_4_2(lane)), &
                                 lu_2_1(lane), on_2(lane))
                             ! midpoint_canonical_step_system
-                            t62 = p_dy_3_3(lane) * t23
-                            t63 = t37 - t62
-                            q_3 = 0.5_sp * (d_1(lane) * t63 - s%mu_sp(lane) * &
-                                (s%dt_sp(lane) * p_d2y_3_5(lane)) - t36 * t46 - t30 * &
-                                t45)
-                            t64 = 0.5_sp * (s%dt_sp(lane) * &
-                                (s%mu_sp(lane) * (t58 - p_d2y_3_5(lane) * &
-                                grad_2(lane)) - t59 + t25 * t63 - t27 * &
-                                (t60 - p_dy_3_3(lane) * t24))) - t36 * t52
-                            p_3 = 0.5_sp * (t64 - t30 * t51 + dpth(lane) * t63 + &
-                                grad_1(lane) * t32)
+                            t61 = p_dy_3_3(lane) * t22
+                            t62 = t36 - t61
+                            q_3 = 0.5_sp * (d_1(lane) * t62 - s%mu_sp(lane) * &
+                                (s%dt_sp(lane) * p_d2y_3_5(lane)) - t35 * t45 - t29 * &
+                                t44)
+                            t63 = 0.5_sp * (s%dt_sp(lane) * &
+                                (s%mu_sp(lane) * (t57 - p_d2y_3_5(lane) * &
+                                grad_2(lane)) - t58 + t24 * t62 - t26 * &
+                                (t59 - p_dy_3_3(lane) * t23))) - t35 * t51
+                            p_3 = 0.5_sp * (t63 - t29 * t50 + grad_1(lane) * t31 + &
+                                dpth(lane) * t62)
                             p_3b = pick(q_3, p_3, swap_2_1(lane))
-                            t65 = d_2(lane) * (p_y_4(lane) * &
-                                (t37 - (t62 + p_y_3(lane) * t36)) + p_dy_3_4(lane) * &
+                            t64 = d_2(lane) * (p_y_4(lane) * &
+                                (t36 - (t61 + p_y_3(lane) * t35)) + p_dy_3_4(lane) * &
                                 grad_1(lane)) - s%dt_sp(lane) * &
-                                (t21 * t63 - (t39 + s%mu_sp(lane) * &
+                                (t20 * t62 - (t38 + s%mu_sp(lane) * &
                                 (p_y_3(lane) * p_d2y_3_5(lane))))
                             q_3b = p_y_4(lane) * grad_1(lane) + 0.5_sp * &
-                                (t65 - t30 * t44)
-                            t66 = s%mu_sp(lane) * (p_d2y_6_5(lane) * grad_1(lane) - &
+                                (t64 - t29 * t43)
+                            t65 = s%mu_sp(lane) * (p_d2y_6_5(lane) * grad_1(lane) - &
                                 p_d2y_3_5(lane) * grad_3(lane)) - tinv_hph * &
-                                (p_d2y_6_2(lane) * tinv_ro0(lane) - 2.0_sp * &
-                                (p_dy_3_4(lane) * t30) + p_d2y_6_4(lane) * t21) * t29
-                            t67 = d_3(lane) * t63 + s%dt_sp(lane) * &
-                                (t66 - t27 * (p_d2y_6_3(lane) * t21 - p_dy_3_3(lane) &
-                                * t30) + t31 * t63) - t36 * t42 - t30 * t40
-                            q_3c = 0.5_sp * t67
+                                (p_d2y_6_2(lane) - 2.0_sp * (p_dy_3_4(lane) * t29) + &
+                                p_d2y_6_4(lane) * t20) * t28 - t26 * &
+                                (p_d2y_6_3(lane) * t20 - p_dy_3_3(lane) * t29)
+                            q_3c = 0.5_sp * (d_3(lane) * t62 + s%dt_sp(lane) * &
+                                (t65 + t30 * t62) - t35 * t41 - t29 * t39)
                             ! factor
                             p_3c = pick(q_3b, p_3b, swap_3_1(lane))
                             lu_1_3(lane) = pick(pick(q_3c, p_3c, swap_4_1(lane)), &
@@ -11564,16 +11397,16 @@ contains
                             lu_4_3(lane) = pick(pick(p_3f, q_3f, swap_4_3(lane)) * &
                                 lu_3_3(lane), lu_4_3(lane), on_2(lane))
                             ! midpoint_canonical_step_system
-                            t68 = tinv_hph * (p_dy_1_4(lane) * tinv_hph)
-                            q_4 = grad_1(lane) + 0.5_sp * (tinv_hph * t40 - &
-                                (t29 * (s%dt_sp(lane) * (tinv_hph * &
-                                (p_dy_3_4(lane) * tinv_hph))) + t68 * t42))
-                            q_4b = 0.5_sp * (tinv_hph * t44 - t68 * (p_y_3(lane) * t28))
-                            q_4c = 0.5_sp * (tinv_hph * t45 - t68 * t46)
-                            p_4 = 0.5_sp * ((-0.5_sp) * (t29 * &
+                            t66 = tinv_hph * (p_dy_1_4(lane) * tinv_hph)
+                            q_4 = grad_1(lane) + 0.5_sp * (tinv_hph * t39 - &
+                                (t28 * (s%dt_sp(lane) * (tinv_hph * &
+                                (p_dy_3_4(lane) * tinv_hph))) + t66 * t41))
+                            q_4b = 0.5_sp * (tinv_hph * t43 - t66 * (p_y_3(lane) * t27))
+                            q_4c = 0.5_sp * (tinv_hph * t44 - t66 * t45)
+                            p_4 = 0.5_sp * ((-0.5_sp) * (t28 * &
                                 (s%dt_sp(lane) * (tinv_hph * &
-                                (p_dy_2_4(lane) * tinv_hph)))) - t68 * t52 + tinv_hph &
-                                * t51)
+                                (p_dy_2_4(lane) * tinv_hph)))) - t66 * t51 + tinv_hph &
+                                * t50)
                             ! factor
                             p_4b = pick(q_4c, p_4, swap_2_1(lane))
                             p_4c = pick(q_4b, p_4b, swap_3_1(lane))
@@ -11614,8 +11447,8 @@ contains
                         block
                             real(sp) :: step_1_3, step_2_3, step_3_3, q_y_3, step_1_4
                             real(sp) :: step_2_4, step_3_4, q_y_4, tinv_hph_2, step_1_2
-                            real(sp) :: step_2_2, step_3_2, t69, t70, t71, t72, t73
-                            real(sp) :: t74, t75, t76, t77
+                            real(sp) :: step_2_2, step_3_2, q_pph, t67, t68, t69, t70
+                            real(sp) :: t71, t72, t73, t74
 
                             ! expand
                             step_1_3 = p_d2y_1_3(lane) * move_1(lane) + &
@@ -11654,77 +11487,74 @@ contains
                             step_3_2 = p_d2y_3_2(lane) * move_1(lane) + &
                                 p_d2y_5_2(lane) * move_2(lane) + p_d2y_6_2(lane) * &
                                 move_3(lane)
-                            t69 = move_4(lane) - s%inv_ro0_sp(lane) * &
+                            q_pph = p_pph(lane) + (move_4(lane) - &
                                 (move_1(lane) * (p_dy_1_2(lane) + 0.5_sp * step_1_2) &
                                 + move_2(lane) * (p_dy_2_2(lane) + 0.5_sp * step_2_2) &
-                                + move_3(lane) * (p_dy_3_2(lane) + 0.5_sp * step_3_2))
+                                + move_3(lane) * (p_dy_3_2(lane) + 0.5_sp * step_3_2)))
                             ! midpoint_canonical_step_residual
-                            t70 = (p_pph(lane) + t69) * tinv_hph_2
-                            t71 = tinv_hph_2 * (tinv_ro0(lane) * &
-                                (p_dy_1_2(lane) + step_1_2) + &
-                                (p_dy_1_4(lane) + step_1_4) * t70)
-                            grad_1(lane) = pick(p_dy_1_1(lane) * tinv_ro0(lane) - &
-                                q_y_3 * t71 + (p_dy_1_3(lane) + step_1_3) * t70, &
-                                grad_1(lane), on_3(lane))
-                            t72 = tinv_hph_2 * (tinv_ro0(lane) * &
-                                (p_dy_2_2(lane) + step_2_2) + &
-                                (p_dy_2_4(lane) + step_2_4) * t70)
-                            grad_2(lane) = pick(p_dy_2_1(lane) * tinv_ro0(lane) - &
-                                q_y_3 * t72 + (p_dy_2_3(lane) + step_2_3) * t70, &
-                                grad_2(lane), on_3(lane))
-                            t73 = s%mu_sp(lane) * (p_dy_1_5(lane) + &
+                            t67 = q_pph * tinv_hph_2
+                            t68 = tinv_hph_2 * (p_dy_1_2(lane) + step_1_2 + &
+                                (p_dy_1_4(lane) + step_1_4) * t67)
+                            grad_1(lane) = pick(p_dy_1_1(lane) - q_y_3 * t68 + &
+                                (p_dy_1_3(lane) + step_1_3) * t67, grad_1(lane), &
+                                on_3(lane))
+                            t69 = tinv_hph_2 * (p_dy_2_2(lane) + step_2_2 + &
+                                (p_dy_2_4(lane) + step_2_4) * t67)
+                            grad_2(lane) = pick(p_dy_2_1(lane) - q_y_3 * t69 + &
+                                (p_dy_2_3(lane) + step_2_3) * t67, grad_2(lane), &
+                                on_3(lane))
+                            t70 = s%mu_sp(lane) * (p_dy_1_5(lane) + &
                                 (p_d2y_1_5(lane) * move_1(lane) + p_d2y_2_5(lane) * &
-                                move_2(lane) + p_d2y_3_5(lane) * move_3(lane))) - t70 &
-                                * t71
-                            t74 = s%dt_sp(lane) * (grad_1(lane) * &
+                                move_2(lane) + p_d2y_3_5(lane) * move_3(lane))) - t67 &
+                                * t68
+                            t71 = s%dt_sp(lane) * (grad_1(lane) * &
                                 (s%mu_sp(lane) * (p_dy_2_5(lane) + &
                                 (p_d2y_2_5(lane) * move_1(lane) + p_d2y_4_5(lane) * &
-                                move_2(lane) + p_d2y_5_5(lane) * move_3(lane))) - t70 &
-                                * t72) - grad_2(lane) * t73)
+                                move_2(lane) + p_d2y_5_5(lane) * move_3(lane))) - t67 &
+                                * t69) - grad_2(lane) * t70)
                             dpth(lane) = pick(p_gap(lane) + p_dgap_1(lane) * &
-                                move_1(lane) + q_y_3 * t70, dpth(lane), on_3(lane))
-                            fv_1(lane) = pick(0.5_sp * t74 + grad_1(lane) * &
+                                move_1(lane) + q_y_3 * t67, dpth(lane), on_3(lane))
+                            fv_1(lane) = pick(0.5_sp * t71 + grad_1(lane) * &
                                 dpth(lane), fv_1(lane), on_3(lane))
                             fv_2(lane) = pick(d_1(lane) * grad_1(lane) - &
-                                s%dt_sp(lane) * t73, fv_2(lane), on_3(lane))
+                                s%dt_sp(lane) * t70, fv_2(lane), on_3(lane))
                             fv_3(lane) = pick(grad_1(lane) * (d_2(lane) * q_y_4) - &
-                                s%dt_sp(lane) * (t70 * grad_1(lane) - q_y_3 * t73), &
+                                s%dt_sp(lane) * (t67 * grad_1(lane) - q_y_3 * t70), &
                                 fv_3(lane), on_3(lane))
-                            t75 = tinv_hph_2 * (tinv_ro0(lane) * &
-                                (p_dy_3_2(lane) + step_3_2) + &
-                                (p_dy_3_4(lane) + step_3_4) * t70)
-                            grad_3(lane) = pick(p_dy_3_1(lane) * tinv_ro0(lane) - &
-                                q_y_3 * t75 + (p_dy_3_3(lane) + step_3_3) * t70, &
-                                grad_3(lane), on_3(lane))
-                            t76 = s%dt_sp(lane) * (grad_1(lane) * &
+                            t72 = tinv_hph_2 * (p_dy_3_2(lane) + step_3_2 + &
+                                (p_dy_3_4(lane) + step_3_4) * t67)
+                            grad_3(lane) = pick(p_dy_3_1(lane) - q_y_3 * t72 + &
+                                (p_dy_3_3(lane) + step_3_3) * t67, grad_3(lane), &
+                                on_3(lane))
+                            t73 = s%dt_sp(lane) * (grad_1(lane) * &
                                 (s%mu_sp(lane) * (p_dy_3_5(lane) + &
                                 (p_d2y_3_5(lane) * move_1(lane) + p_d2y_5_5(lane) * &
-                                move_2(lane) + p_d2y_6_5(lane) * move_3(lane))) - t70 &
-                                * t75) - t73 * grad_3(lane))
-                            fv_4(lane) = pick(d_3(lane) * grad_1(lane) + t76, &
+                                move_2(lane) + p_d2y_6_5(lane) * move_3(lane))) - t67 &
+                                * t72) - t70 * grad_3(lane))
+                            fv_4(lane) = pick(d_3(lane) * grad_1(lane) + t73, &
                                 fv_4(lane), on_3(lane))
                             grad_4(lane) = pick(q_y_3 * tinv_hph_2, grad_4(lane), &
                                 on_3(lane))
-                            t77 = move_1(lane) * (p_dlabel_1(lane) + 0.5_sp * &
+                            t74 = move_1(lane) * (p_dlabel_1(lane) + 0.5_sp * &
                                 (p_d2label_1(lane) * move_1(lane) + p_d2label_2(lane) &
                                 * move_2(lane) + p_d2label_3(lane) * move_3(lane))) + &
                                 move_2(lane) * (p_dlabel_2(lane) + 0.5_sp * &
                                 (p_d2label_2(lane) * move_1(lane) + p_d2label_4(lane) &
                                 * move_2(lane) + p_d2label_5(lane) * move_3(lane)))
                             label(lane) = pick(p_label(lane) + &
-                                (t77 + move_3(lane) * (p_dlabel_3(lane) + 0.5_sp * &
+                                (t74 + move_3(lane) * (p_dlabel_3(lane) + 0.5_sp * &
                                 (p_d2label_3(lane) * move_1(lane) + p_d2label_5(lane) &
                                 * move_2(lane) + p_d2label_6(lane) * move_3(lane)))), &
                                 label(lane), on_3(lane))
                         end block
                     end do
                 end if
-                t78 = merge(-1, 0, kit_2 > 1)
+                t75 = merge(-1, 0, kit_2 > 1)
                 !$omp simd simdlen(lanes)
                 do lane = 1, lanes
                     block
                         real(sp) :: p, pb, fv_1b, pc, q_5, pd, pe, q_5b, q_5c, fv_2b
-                        real(sp) :: fv_3b, move_1b, guessb, norm, t79
+                        real(sp) :: fv_3b, move_1b, guessb, norm, t76
                         integer(int32) :: on_4, on_5
 
                         ! solve
@@ -11774,16 +11604,16 @@ contains
                         move_2(lane) = move_2(lane) - 0.5_sp * fv_2(lane)
                         move_3(lane) = move_3(lane) - 0.5_sp * fv_3(lane)
                         move_4(lane) = move_4(lane) - 0.5_sp * fv_4(lane)
-                        t79 = pick(norm / last(lane), 1.0_sp, t78)
+                        t76 = pick(norm / last(lane), 1.0_sp, t75)
                         on_5 = iand(active(lane), ior(merge(-1, 0, norm < &
-                            9.9999994e-11_sp), iand(merge(-1, 0, t79 < 1.0_sp), &
-                            merge(-1, 0, norm * t79 < 1.0e-8_sp * (1.0_sp - t79)))))
+                            9.9999994e-11_sp), iand(merge(-1, 0, t76 < 1.0_sp), &
+                            merge(-1, 0, norm * t76 < 1.0e-8_sp * (1.0_sp - t76)))))
                         good(lane) = pick(-1, good(lane), on_5)
                         active(lane) = iand(active(lane), not(on_5))
                         last(lane) = norm
-                        refresh(lane) = ior(iand(t78, merge(-1, 0, t79 > 0.3_sp)), &
+                        refresh(lane) = ior(iand(t75, merge(-1, 0, t76 > 0.3_sp)), &
                             merge(-1, 0, max(h_1 * abs(move_1b), h_2 * &
-                            abs(move_2(lane)), h_3 * abs(move_3(lane))) > t80))
+                            abs(move_2(lane)), h_3 * abs(move_3(lane))) > t77))
                     end block
                 end do
             end do
@@ -11792,7 +11622,7 @@ contains
         do lane = 1, lanes
             block
                 real(sp) :: change, guessc
-                real(dp) :: rb, s_z_1, t81
+                real(dp) :: rb, s_z_1, t78
                 integer(int32) :: goodb
 
                 rb = r(lane) + real(move_1(lane), dp)
@@ -11810,11 +11640,11 @@ contains
                     goodb)
                 s%z(lane, 4) = pick(s%z(lane, 4) + real(d_3(lane), dp), s%z(lane, 4), &
                     goodb)
-                t81 = pick(s%pth(lane) + real(2.0_sp * &
+                t78 = pick(s%pth(lane) + real(2.0_sp * &
                     (dpth(lane) - fv_1(lane) * grad_1(lane) - 0.5_sp * &
                     (fv_2(lane) * grad_2(lane) + fv_3(lane) * grad_3(lane) + &
                     fv_4(lane) * grad_4(lane))), dp), s%pth(lane), goodb)
-                s%pth(lane) = t81
+                s%pth(lane) = t78
                 s%r_mid(lane) = pick(rb, s%r_mid(lane), goodb)
                 s%r_change(lane, 1) = pick(change, s_r_change_1(lane), goodb)
                 s%r_change(lane, 2) = pick(s_r_change_1(lane), s%r_change(lane, 2), &
@@ -11886,7 +11716,7 @@ contains
         real(sp), dimension(lanes) :: change, change_par, sums_1_1, sums_2_1, sums_3_1
         real(sp), dimension(lanes) :: sums_4_1, sums_5_1, sums_1_2, sums_2_2, sums_3_2
         real(sp), dimension(lanes) :: sums_4_2, t_2, t_3, t_4, v_5, tau, v_2, v_3
-        real(sp), dimension(lanes) :: dv_1_3, dv_1_2, t13, bmod, vpar, par, speed
+        real(sp), dimension(lanes) :: dv_1_3, dv_1_2, t13, bmod, t14, par, speed
         real(sp) :: h_1, p_dy_1_1
         real(dp), dimension(lanes) :: tb
         integer(int32), dimension(lanes) :: at_1, at_2, at_3, corner
@@ -12085,14 +11915,14 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: tinv_ro0, tinv_hph, t6, t11, t12
+                    real(sp) :: tinv_hph, t6, t11, t12
                     real(dp) :: first, change_2, change_3, change_4, change_5, change_6
                     real(dp) :: t7, tt_sq, t8, t9, t10
                     integer(int32) :: at
 
                     v_5(lane) = f%mean(5) + sums_5_1(lane)
-                    tau(lane) = 1.4142135_sp * (s%dt_sp(lane) * real(steps(lane), sp))
-                    tinv_ro0 = 1.0_sp / s%ro0_sp(lane)
+                    tau(lane) = 1.4142135_sp * (real(steps(lane), sp) * &
+                        (s%dt_sp(lane) * s%ro0(lane)))
                     v_2(lane) = f%mean(2) + sums_2_1(lane)
                     v_3(lane) = f%mean(3) + sums_3_1(lane)
                     tinv_hph = 1.0_sp / v_3(lane)
@@ -12110,40 +11940,35 @@ contains
                         + w_1_2_1_3(lane, 6) * real(change_6, sp)
                     dv_1_3(lane) = sums_3_2(lane) * h_1
                     ! bspline5_values_dp
-                    t7 = 0.041666666666666664_dp * tb(lane)
+                    t7 = 5.0_dp * tb(lane)
                     tt_sq = tb(lane) * tb(lane)
-                    t8 = 0.08333333333333333_dp * tb(lane)
+                    t8 = 10.0_dp * tb(lane)
                     t9 = (tb(lane) * (tb(lane) * (tb(lane) * &
-                        (tb(lane) * (t7 - 0.16666666666666666_dp) + &
-                        0.16666666666666666_dp) + 0.16666666666666666_dp) - &
-                        0.4166666666666667_dp) + 0.21666666666666667_dp) * change_2 + &
-                        (tt_sq * (tt_sq * (0.25_dp - t8) - 0.5_dp) + 0.55_dp) * change_3
+                        (tb(lane) * (t7 - 20.0_dp) + 20.0_dp) + 20.0_dp) - 50.0_dp) + &
+                        26.0_dp) * change_2 + (tt_sq * (tt_sq * (30.0_dp - t8) - &
+                        60.0_dp) + 66.0_dp) * change_3
                     t10 = t9 + (tb(lane) * (tb(lane) * &
-                        (tb(lane) * (tb(lane) * (t8 - 0.16666666666666666_dp) - &
-                        0.16666666666666666_dp) + 0.16666666666666666_dp) + &
-                        0.4166666666666667_dp) + 0.21666666666666667_dp) * change_4 + &
+                        (tb(lane) * (tb(lane) * (t8 - 20.0_dp) - 20.0_dp) + 20.0_dp) &
+                        + 50.0_dp) + 26.0_dp) * change_4 + &
                         (tb(lane) * (tb(lane) * (tb(lane) * &
-                        (tb(lane) * (0.041666666666666664_dp - t7) + &
-                        0.08333333333333333_dp) + 0.08333333333333333_dp) + &
-                        0.041666666666666664_dp) + 0.008333333333333333_dp) * change_5
-                    t11 = real(s%z(lane, 4) - s%inv_ro0(lane) * &
-                        (first + (t10 + 0.008333333333333333_dp * &
-                        (tb(lane) * (tb(lane) * (tb(lane) * tt_sq))) * change_6) + &
-                        real(sums_1_1(lane), dp)), sp) * tinv_hph
-                    t12 = tinv_hph * ((sums_1_2(lane) * h_1 + h_1 * t6) * tinv_ro0 + &
-                        dv_1_3(lane) * t11)
+                        (tb(lane) * (5.0_dp - t7) + 10.0_dp) + 10.0_dp) + 5.0_dp) + &
+                        1.0_dp) * change_5
+                    t11 = real(s%z(lane, 4) - (120.0_dp * first + &
+                        (t10 + tb(lane) * (tb(lane) * (tb(lane) * tt_sq)) * change_6) &
+                        + real(sums_1_1(lane), dp)), sp) * tinv_hph
+                    t12 = tinv_hph * (sums_1_2(lane) * h_1 + h_1 * t6 + dv_1_3(lane) &
+                        * t11)
                     dv_1_2(lane) = sums_2_2(lane) * h_1
-                    ! midpoint_canonical_settled
-                    t13(lane) = 1.0_sp / (p_dy_1_1 * tinv_ro0 - v_2(lane) * t12 + &
-                        dv_1_2(lane) * t11) * (real(s%z(lane, 1) * &
-                        (f%potential_slope * s%inv_ro0(lane)) - s%pth(lane), sp) + &
-                        v_2(lane) * t11)
+                    t13(lane) = 1.0_sp / (p_dy_1_1 - v_2(lane) * t12 + dv_1_2(lane) * &
+                        t11) * (real(f%potential_slope * s%z(lane, 1) - s%pth(lane), &
+                        sp) + v_2(lane) * t11)
                     bmod(lane) = f%mean(4) + sums_4_1(lane) - sums_4_2(lane) * h_1 * &
                         t13(lane)
-                    vpar(lane) = t11 + t12 * t13(lane)
-                    par(lane) = 0.70710677_sp * vpar(lane)
-                    speed(lane) = sqrt(s%mu_sp(lane) * bmod(lane) + par(lane) * &
-                        par(lane))
+                    ! gc_kick
+                    t14(lane) = s%inv_ro0(lane) * (t11 + t12 * t13(lane))
+                    par(lane) = 0.70710677_sp * t14(lane)
+                    speed(lane) = sqrt(bmod(lane) * (s%inv_ro0(lane) * &
+                        (s%mu_sp(lane) * s%inv_ro0(lane))) + par(lane) * par(lane))
                 end block
             end do
             call collide(c, v_5, tau, s%id, index, take, speed, par, change, &
@@ -12151,22 +11976,21 @@ contains
             !$omp simd simdlen(lanes)
             do lane = 1, lanes
                 block
-                    real(sp) :: t14
+                    real(sp) :: change_parb
                     real(dp) :: s_mu
 
-                    ! gc_kick
                     s%z(lane, 1) = pick(s%z(lane, 1) + real(-t13(lane), dp), &
                         s%z(lane, 1), on(lane))
-                    t14 = 1.4142135_sp * change_par(lane)
+                    change_parb = change_par(lane) * (1.4142135_sp * s%ro0(lane))
                     s%z(lane, 4) = pick(s%z(lane, 4) + &
-                        real((v_3(lane) - dv_1_3(lane) * t13(lane)) * t14, dp), &
-                        s%z(lane, 4), on(lane))
+                        real((v_3(lane) - dv_1_3(lane) * t13(lane)) * change_parb, &
+                        dp), s%z(lane, 4), on(lane))
                     s%pth(lane) = pick(s%pth(lane) + real((v_2(lane) - dv_1_2(lane) * &
-                        t13(lane)) * t14, dp), s%pth(lane), on(lane))
-                    s_mu = max(s%mu(lane) + real((change(lane) * &
-                        (change(lane) + 2.0_sp * speed(lane)) - change_par(lane) * &
-                        (change_par(lane) + 1.4142135_sp * vpar(lane))) / bmod(lane), &
-                        dp), 0.0_dp)
+                        t13(lane)) * change_parb, dp), s%pth(lane), on(lane))
+                    s_mu = max(s%mu(lane) + real(s%ro0(lane) * s%ro0(lane) * &
+                        (change(lane) * (change(lane) + 2.0_sp * speed(lane)) - &
+                        change_par(lane) * (change_par(lane) + 1.4142135_sp * &
+                        t14(lane))) / bmod(lane), dp), 0.0_dp)
                     s%mu(lane) = pick(s_mu, s%mu(lane), on(lane))
                     s%mu_sp(lane) = pick(real(s_mu, sp), s%mu_sp(lane), on(lane))
                     good(lane) = pick(iand(fast(lane), &
