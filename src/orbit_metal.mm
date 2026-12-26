@@ -32,7 +32,7 @@ struct Method {
   size_t state;
 };
 static const Method kMethods[] = {
-    {kMidpoint, "gc", {"boozer_single", "flux_single", "meiss_single", "albert_single"},
+    {kMidpoint, "gc", {"boozer", "flux", "meiss", "albert"},
      sizeof(gc_state_t)},
     {kFullOrbit, "fo", {"boris", "pauli"}, sizeof(fo_state_t)},
     {kExplicit, "rk4", {"boozer", "flux", "meiss", "albert", "reference"},

@@ -12,7 +12,9 @@ module orbit_gc_program
 
     integer, parameter :: wp = sp
     integer, parameter :: BOOZER = 0, FLUX = 1, MEISS = 2, ALBERT = 3
-    real(wp), parameter :: TOLERANCE = 1.0e-8_dp, ENERGY_JUMP = 1.0e-2_wp
+    real(wp), parameter :: TOLERANCE = 1.0e-8_dp, ENERGY_JUMP = 5.0e-3_wp
+    !> Corrections of the Newton iteration below which they may be rounding errors.
+    real(wp), parameter :: ROUNDING = 1.0e-6_dp
 
     !> Quintic splines of the field. nodes are B-spline coefficients over 120**3 (quantity, x_1, x_2,
     !> x_3), profiles those over 120 of the part of the potentials that depends on x_1 only. aphi and bcov
@@ -491,7 +493,8 @@ contains
                 move(2:4) = move(2:4) - 0.5_wp*fv(2:4)
                 d = d - fv(2:4)
                 if (norm < 0.01_wp*TOLERANCE .or. &
-                    (rate < 1.0_wp .and. rate*norm < TOLERANCE*(1.0_wp - rate))) then
+                    (rate < 1.0_wp .and. rate*norm < TOLERANCE*(1.0_wp - rate)) .or. &
+                    (rate > 0.1_wp .and. norm < ROUNDING)) then
                     good = .true.
                     exit
                 end if
@@ -578,7 +581,7 @@ contains
         real(dp) :: start(4), z(4), r, pth
         type(gc_point_t) :: p
        real(wp) :: d(3), fv(4), dpth, grad(4), lu(4, 4), norm, last, rate, before, after
-        logical :: swap(4, 4)
+        logical :: swap(4, 4), turned
         integer :: kit
 
         good = .false.
@@ -626,7 +629,8 @@ contains
                 end if
             end if
             if (good) then
-                if (z(1) < 0.0_dp) then
+                turned = z(1) < 0.0_dp
+                if (turned) then
                     ! The same point in the chart with a positive radius, where p_theta
                     ! has another value.
                     z(1) = -z(1)
@@ -639,8 +643,10 @@ contains
                 end if
                 s%z = z
                 s%pth = pth
-                s%r_mid = z(1)
-                s%history = 0
+                s%r_mid = r
+                s%increments(:, 1) = real(d, sp)
+                s%history = merge(0, 1, turned)
+                if (turned) s%r_mid = z(1)
             end if
         end if
     end subroutine double_step
@@ -736,12 +742,12 @@ contains
     end subroutine gc_kick
 
     !> The steps of one call of the kernel of a device, with collisions after every
-    !> c%interval steps of the trace and after its last one. Without `doubles` a marker
-    !> that needs double_step goes to the CPU: emulated on the device it would hold up all
-    !> threads of its group.
-    pure subroutine gc_advance(kind, nq, np, doubles, collisions, f, c, m, range, s)
+    !> c%interval steps of the trace and after its last one. A marker that needs double_step
+    !> goes to the CPU. Devices are slow in double precision, and one such marker would hold
+    !> up all others.
+    pure subroutine gc_advance(kind, nq, np, collisions, f, c, m, range, s)
         integer, intent(in) :: kind, nq, np
-        logical, intent(in) :: doubles, collisions
+        logical, intent(in) :: collisions
         type(gc_field_t), intent(in) :: f
         type(collisions_t), intent(in) :: c
         type(gc_marker_t), intent(inout) :: m
@@ -759,7 +765,6 @@ contains
         taken = 0
         do k = 1, allowed
             call midpoint_step(kind, nq, np, f, s, take, good)
-          if (doubles .and. .not. good) call double_step(kind, nq, np, f, s, take, good)
             if (.not. good) then
                 range%stopped = STEP_REJECTED
                 exit

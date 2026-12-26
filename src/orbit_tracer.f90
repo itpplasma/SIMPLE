@@ -13,7 +13,7 @@ module orbit_tracer
     public :: orbit_tracer_t, marker_source_t
     public :: gc_marker_t, fo_marker_t, collisions_t
     public :: create_gc_tracer, finish_fo_tracer, in_single, rounded_table
-    public :: trace_on_lanes, kick_marker, lanes
+    public :: trace_on_lanes, lanes
 #ifdef SIMPLE_ENABLE_GPU
     public :: trace_on_device
 #endif
@@ -578,26 +578,6 @@ contains
         end if
     end subroutine store
 
-    !> Collisions number `index` of marker number `slot` of the source, over `steps` steps.
-    !> False if its trace ends.
-    logical function kick_marker(t, source, slot, steps, index)
-        type(orbit_tracer_t), intent(in) :: t
-        class(marker_source_t), intent(inout) :: source
-        integer, intent(in) :: slot, steps
-        integer(i8), intent(in) :: index
-        type(block_t) :: b
-        integer(int32), dimension(lanes) :: take, good, status
-
-        take = LANE_OFF
-        take(1) = LANE_ON
-        call fill_idle(t, b)
-        call load(t, b, 1, source, slot)
-   call kick_block(t, b, spread(steps, 1, lanes), spread(index, 1, lanes), take, good, &
-                        status)
-        call store(t, b, 1, source, slot)
-        kick_marker = good(1) /= 0
-    end function kick_marker
-
 #ifdef SIMPLE_ENABLE_GPU
     !> Trace markers on the GPU until the sources, one per thread with `slots` markers at
     !> once, have none left. ierr is the error code of the device.
@@ -606,12 +586,14 @@ contains
         class(marker_source_t), intent(inout) :: sources(:)
         integer, intent(in) :: slots
         integer, intent(out) :: ierr
-        !> Steps in double precision after the device gave a marker back.
+        !> Steps on the CPU after the device gave a marker back. They double each time the
+        !> marker comes back at once, as it does while it stays next to the axis.
         integer, parameter :: HOST_STEPS = 64
         type(gc_marker_t), allocatable, target :: gc(:)
         type(fo_marker_t), allocatable, target :: fo(:)
         type(trace_range_t), allocatable :: range(:)
         integer(i8), allocatable :: left(:, :), done(:, :)
+        integer, allocatable :: host_steps_of(:, :)
         logical, allocatable :: fresh(:, :)
         type(c_ptr) :: device, field, markers
         integer(i8) :: interval
@@ -622,6 +604,7 @@ contains
         threads = size(sources)
         interval = t%collisions%interval
         allocate (left(slots, threads), done(slots, threads), fresh(slots, threads))
+        allocate (host_steps_of(slots, threads))
         allocate (range(slots*threads))
         if (t%full_orbit) then
             allocate (gc(0), fo(slots*threads))
@@ -679,6 +662,7 @@ contains
 
             done(l, i) = 0
             fresh(l, i) = .true.
+            host_steps_of(l, i) = HOST_STEPS
             left(l, i) = sources(i)%next(l)
         end subroutine refill
 
@@ -707,8 +691,9 @@ contains
 
         subroutine unpack_markers(i, from, to)
             integer, intent(in) :: i, from, to
-            integer :: k, l
+            integer :: back(to - from + 1), k, l, returned
 
+            returned = 0
             do k = from, to
                 l = range(k)%slot - slots*(i - 1) + 1
                 if (t%full_orbit) then
@@ -719,33 +704,79 @@ contains
                 done(l, i) = done(l, i) + range(k)%steps
                 left(l, i) = left(l, i) - range(k)%steps
                 fresh(l, i) = range(k)%stopped == STEP_REJECTED
-                if (fresh(l, i)) call take_over(i, l)
                 if (range(k)%stopped == TRACE_ENDED) left(l, i) = 0
+                if (range(k)%steps >= HOST_STEPS) host_steps_of(l, i) = HOST_STEPS
+                if (.not. fresh(l, i)) cycle
+                returned = returned + 1
+                back(returned) = l
+            end do
+            do k = 1, returned, lanes
+                call take_over(i, back(k:min(k + lanes - 1, returned)))
+            end do
+            do k = from, to
+                l = range(k)%slot - slots*(i - 1) + 1
                 if (left(l, i) > 0 .and. .not. stopped) cycle
                 call sources(i)%finish(l, done(l, i))
                 call refill(i, l)
             end do
         end subroutine unpack_markers
 
-        !> Continue a marker in double precision where the device cannot.
-        subroutine take_over(i, l)
-            integer, intent(in) :: i, l
-            integer(i8) :: index
-            integer :: k
+        !> Continue the markers `back` of thread i on the lanes of the CPU.
+        subroutine take_over(i, back)
+            integer, intent(in) :: i, back(:)
+            type(block_t) :: b
+            integer(int32), dimension(lanes) :: moving, good, due, steps, status
+            integer(i8) :: index(lanes)
+            integer :: run(lanes), j, l
 
-            do k = 1, HOST_STEPS
-                if (left(l, i) <= 0) return
-                if (.not. sources(i)%step(l)) then
-                    left(l, i) = 0
-                    return
-                end if
-                done(l, i) = done(l, i) + 1
-                left(l, i) = left(l, i) - 1
-                if (interval == 0) cycle
-                if (mod(done(l, i), interval) /= 0 .and. left(l, i) > 0) cycle
-                index = (done(l, i) - 1)/interval
-             if (.not. kick_marker(t, sources(i), l, int(done(l, i) - index*interval), &
-                                      index)) left(l, i) = 0
+            call fill_idle(t, b)
+            run = 0
+            do j = 1, size(back)
+                l = back(j)
+                call load(t, b, j, sources(i), l)
+                run(j) = int(min(left(l, i), int(host_steps_of(l, i), i8)))
+                host_steps_of(l, i) = min(2*host_steps_of(l, i), int(device_steps))
+            end do
+            index = 0
+            steps = 0
+            do while (any(run > 0))
+                moving = merge(LANE_ON, LANE_OFF, run > 0)
+                good = moving
+                call step_block(t, b, moving, good)
+                due = LANE_OFF
+                do j = 1, size(back)
+                    if (moving(j) == 0) cycle
+                    l = back(j)
+                    if (good(j) == 0) then
+                        call store(t, b, j, sources(i), l)
+                        if (.not. sources(i)%step(l)) then
+                            left(l, i) = 0
+                            run(j) = 0
+                            cycle
+                        end if
+                        call load(t, b, j, sources(i), l)
+                    end if
+                    done(l, i) = done(l, i) + 1
+                    left(l, i) = left(l, i) - 1
+                    run(j) = run(j) - 1
+                    if (interval > 0) then
+                        index(j) = (done(l, i) - 1)/interval
+                        steps(j) = int(done(l, i) - index(j)*interval, int32)
+                        if (steps(j) == interval .or. left(l, i) == 0) due(j) = LANE_ON
+                    end if
+                   if (run(j) == 0 .and. due(j) == 0) call store(t, b, j, sources(i), l)
+                end do
+                if (all(due == 0)) cycle
+                call kick_block(t, b, steps, index, due, good, status)
+                do j = 1, size(back)
+                    if (due(j) == 0) cycle
+                    l = back(j)
+                    if (good(j) == 0) then
+                        left(l, i) = 0
+                        run(j) = 0
+                    end if
+                    if (run(j) == 0) call store(t, b, j, sources(i), l)
+                end do
             end do
         end subroutine take_over
 

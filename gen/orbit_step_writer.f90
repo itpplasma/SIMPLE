@@ -66,7 +66,6 @@ contains
         character(6), parameter :: KINDS(4) = ['boozer', 'flux  ', 'meiss ', 'albert']
         integer, parameter :: QUANTITIES(4) = [1, 3, 5, 5], POTENTIALS(4) = [0, 0, 2, 1]
         character(:), allocatable :: kind
-        type(str_t), allocatable :: bind(:)
         integer :: k
 
         call open_files(w, stem, 'gc')
@@ -83,7 +82,7 @@ contains
                                    str('gc_kick=gc_kick'//kind)]
             w%instance%kinds = [str('wp=dp')]
             w%instance%out_of_line = .true.
-            call add_procedure(w, 'double_step', kind)
+            call add_procedure(w, 'double_step', kind, device=.false.)
             w%instance%kinds = [str('wp=sp')]
             w%instance%out_of_line = .false.
             call add_procedure(w, 'gc_step', kind, device=.false.)
@@ -91,12 +90,7 @@ contains
             w%instance%external = [w%instance%external, &
                                    str('midpoint_step=midpoint_step'//kind)]
             call add_procedure(w, 'midpoint_step', kind, lanes=.false.)
-            ! A device without double precision leaves these steps to the CPU.
-            bind = w%instance%bind
-            w%instance%bind = [bind, bound('doubles', 1)]
             call add_device_loops(w, 'gc_advance', kind)
-            w%instance%bind = [bind, bound('doubles', 0)]
-            call add_device_loops(w, 'gc_advance', kind//'_single')
         end do
         call close_files(w)
     end subroutine write_guiding_centre
