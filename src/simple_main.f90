@@ -97,7 +97,6 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
         integer, allocatable :: marker(:)
         !> Failed steps of the marker on a lane that the adaptive method took.
         integer, allocatable :: recoveries(:)
-        real(dp), allocatable :: traj(:, :), times(:)
     contains
         procedure :: next => next_marker
         procedure :: step => double_step
@@ -108,6 +107,8 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     real(dp), save :: weighted_loss = 0.0_dp
     !> Last marker given to a lane.
     integer, save :: last_started = 0
+    !> Passing and trapped markers whose steps on the lanes ended after each output time.
+    integer, allocatable, save :: confined_until(:, :)
     integer, save :: map_boundary_exit_code = ORBIT_EXIT_LCFS
     real(dp), save :: chartmap_cart_scale_to_m = -1.0d0
     real(dp), save :: invariant_edge_radius = 1.0_dp
@@ -170,6 +171,9 @@ contains
         use params, only: restart
         use timing, only: init_timer, print_phase_time
         use version, only: simple_version
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+        use cuda_devices, only: prepare_devices
+#endif
 
         character(256) :: config_file
         type(tracer_t) :: norb
@@ -185,6 +189,10 @@ contains
 
         call load_config(config_file)
         call validate_mpi_config
+#ifdef SIMPLE_ENABLE_CUDA_NATIVE
+        if (trim(gpu_mode) == 'production') &
+            call prepare_devices(mpi_owned_count(mpi_rank, ntestpart))
+#endif
         call init_run(norb)
         call init_sampling_field
         call sample_start
@@ -1244,6 +1252,7 @@ contains
         logical, intent(out) :: traced
         type(orbit_tracer_t), target :: tracer
         type(worker_t) :: worker
+        integer :: i
 
         if (orbit_model == ORBIT_GC) then
             call create_gc_tracer(tracer, sympl_rmax, fixed_step_method() == RK4, &
@@ -1254,6 +1263,7 @@ contains
         end if
         if (.not. traced) return
         last_started = mpi_rank + 1 - mpi_ranks
+        allocate (confined_until(ntimstep, 2), source=0)
         if (trim(gpu_mode) == 'production') then
             call trace_on_devices(tracer, norb)
         else
@@ -1263,6 +1273,12 @@ contains
             call trace_on_lanes(tracer, worker)
             !$omp end parallel
         end if
+        do i = ntimstep - 1, 1, -1
+            confined_until(i, :) = confined_until(i, :) + confined_until(i + 1, :)
+        end do
+        confpart_pass = confpart_pass + confined_until(:, 1)
+        confpart_trap = confpart_trap + confined_until(:, 2)
+        deallocate (confined_until)
     end subroutine trace_parallel_simd
 
     subroutine allocate_worker(worker, norb, slots)
@@ -1272,7 +1288,6 @@ contains
 
         allocate (worker%orbit(slots), source=norb)
         allocate (worker%marker(slots), worker%recoveries(slots))
-        allocate (worker%traj(5, ntimstep), worker%times(ntimstep))
         if (orbit_model == ORBIT_GC) then
             allocate (worker%gc(slots))
         else
@@ -1372,7 +1387,7 @@ contains
                 call compute_pitch_angle_params(z, passing, trap_par(i), perp_inv(i))
                 if (nsteps > 0 .and. .not. (passing .and. should_skip(i)) .and. &
                     .not. self%stopped()) exit
-                call trace_orbit(orbit, i, self%traj, self%times)
+                call trace_orbit(orbit, i)
                 call progress_tick
             end do
             self%marker(lane) = i
@@ -1576,12 +1591,11 @@ contains
         integer(8), intent(in) :: steps
 
         if (orbit_model == ORBIT_GC) then
-          call trace_orbit(self%orbit(lane), self%marker(lane), self%traj, self%times, &
-                             self%gc(lane), steps)
+            call trace_orbit(self%orbit(lane), self%marker(lane), &
+                             resume=self%gc(lane), resume_steps=steps)
         else
             call state_of_marker(self%fo(lane), self%orbit(lane)%fo)
-          call trace_orbit(self%orbit(lane), self%marker(lane), self%traj, self%times, &
-                             resume_steps=steps)
+            call trace_orbit(self%orbit(lane), self%marker(lane), resume_steps=steps)
         end if
         if (steps < sum(ntau_macro(2:ntimstep)) .and. times_lost(self%marker(lane)) > &
            (real(steps, dp) + 1.5_dp)*dtaumin/v0) call count_event(EVT_LEFT_VECTOR_PATH)
@@ -2289,7 +2303,7 @@ contains
     end function classify_orbit_exit
 
     !> Trace marker ipart. resume is its state after resume_steps accepted steps, whose
-    !> trajectory is not known.
+    !> trajectory is not known. The trajectory is not needed then and may be left out.
     subroutine trace_orbit(anorb, ipart, orbit_traj, orbit_times, resume, resume_steps)
         use classification, only: trace_orbit_with_classifiers, &
                                   classification_result_t, &
@@ -2300,8 +2314,8 @@ contains
 
         type(tracer_t), intent(inout) :: anorb
         integer, intent(in) :: ipart
-        real(dp), intent(out) :: orbit_traj(:, :) ! (5, ntimstep)
-        real(dp), intent(out) :: orbit_times(:) ! (ntimstep)
+        real(dp), intent(out), optional :: orbit_traj(:, :) ! (5, ntimstep)
+        real(dp), intent(out), optional :: orbit_times(:) ! (ntimstep)
         type(gc_marker_t), intent(in), optional :: resume
         integer(8), intent(in), optional :: resume_steps
 
@@ -2324,8 +2338,10 @@ contains
         hold_streak = 0
         recoveries = 0
         exit_step = -1d0
-        orbit_traj = quiet_nan()
-        orbit_times = quiet_nan()
+        if (present(orbit_traj)) then
+            orbit_traj = quiet_nan()
+            orbit_times = quiet_nan()
+        end if
 
         if (swcoll) call reset_seed_if_deterministic(particle_stream_id(ipart))
 
@@ -2339,8 +2355,10 @@ contains
 
         call ref_to_integ(zstart(1:3, ipart), z(1:3))
         z(4:5) = zstart(4:5, ipart)
-        orbit_traj(:, 1) = z
-        orbit_times(1) = 0.0_dp
+        if (present(orbit_traj)) then
+            orbit_traj(:, 1) = z
+            orbit_times(1) = 0.0_dp
+        end if
         zend(:, ipart) = 0d0
 
         if (wall_enabled) then
@@ -2400,7 +2418,14 @@ contains
         end if
         if (nbi_tally_enabled) call nbi_tally_begin(ipart, z)
         if (ntv_tally_enabled) call ntv_tally_begin(ipart, z)
-        do it = 1, ntimstep
+        if (present(resume_steps)) then
+            it_final = count(kt_macro <= kt)
+            kt_end = kt_macro(it_final)
+            !$omp atomic update
+            confined_until(it_final, merge(1, 2, passing)) = &
+                confined_until(it_final, merge(1, 2, passing)) + 1
+        end if
+        do it = it_final + 1, ntimstep
             if (it >= 2) kt_end = kt_end + ntau_macro(it)
             if (kt < kt_end) then
                 stopped = weighted_losses() > max_weighted_loss
@@ -2443,8 +2468,10 @@ contains
                 physical_exit = orbit_exit_code(ipart) == ORBIT_EXIT_LCFS .or. &
                                 orbit_exit_code(ipart) == ORBIT_EXIT_WALL
                 if (physical_exit) then
-                    orbit_traj(:, it) = z
-                    orbit_times(it) = exit_step*dtaumin/v0
+                    if (present(orbit_traj)) then
+                        orbit_traj(:, it) = z
+                        orbit_times(it) = exit_step*dtaumin/v0
+                    end if
                     if (orbit_exit_code(ipart) == ORBIT_EXIT_LCFS .and. &
                         orbit_model == ORBIT_GC .and. integmode > 0 .and. &
                         ierr_orbit == SYMPLECTIC_STEP_BOUNDARY) then
@@ -2461,8 +2488,10 @@ contains
             end if
 
             ! Store trajectory data (after macrostep so time is correct)
-            orbit_traj(:, it) = z
-            orbit_times(it) = kt*dtaumin/v0
+            if (present(orbit_traj)) then
+                orbit_traj(:, it) = z
+                orbit_times(it) = kt*dtaumin/v0
+            end if
 
             if (first_unresolved_it == 0) call increase_confined_count(it, passing)
             it_final = it
@@ -2479,14 +2508,6 @@ contains
                 orbit_exit_code(ipart) = ORBIT_EXIT_NUMERICAL_EVENT
             if (recovery_storm) orbit_exit_code(ipart) = ORBIT_EXIT_RECOVERY_STORM
             if (stopped) orbit_exit_code(ipart) = ORBIT_EXIT_STOPPED
-        end if
-
-        ! Fill remaining timesteps with NaN if particle left domain early
-        if (it_final < ntimstep) then
-            do it = it_final + 1, ntimstep
-                orbit_traj(:, it) = quiet_nan()
-                orbit_times(it) = quiet_nan()
-            end do
         end if
 
         if (nbi_tally_enabled) then
