@@ -604,6 +604,11 @@ if (ENABLE_OPENMP)
         LABELS "integration"
         TIMEOUT 120)
 
+    add_executable(test_recovery_step.x test_recovery_step.f90)
+    target_link_libraries(test_recovery_step.x simple)
+    add_test(NAME test_recovery_step COMMAND test_recovery_step.x)
+    set_tests_properties(test_recovery_step PROPERTIES LABELS "unit" TIMEOUT 60)
+
     # Full-orbit (FO) Boris pusher: energy bound, near-axis crossing, no spurious
     # loss, on the reactor-scale Boozer field (wout.nc symlinked above).
     add_executable(test_fo_boris.x test_fo_boris.f90)

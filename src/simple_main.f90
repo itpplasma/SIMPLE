@@ -156,7 +156,6 @@ use params, only: thermal_stop_factor, ORBIT_EXIT_THERMALIZED, notrace_passing, 
     integer, parameter :: INPUT_CHARTMAP = 3
     integer, parameter :: INPUT_VMECPP = 4
 
-    integer, parameter :: RK_RECOVERY_STEP_LIMIT = 10000
     real(dp), parameter :: MOMENTUM_SANITY_FRACTION = 0.005_dp
     ! Error of the bounce frequency of each marker in its last trace.
     real(dp), allocatable, save :: bounce_part(:)
@@ -2317,7 +2316,7 @@ contains
     !> after `fraction` of the step, and 2 for a failure.
     subroutine recover_step(orbit, si_start, f_start, z, fraction, status, &
                             reference_boundary)
-        use alpha_lifetime_sub, only: orbit_timestep_axis
+        use orbit_rk4_general, only: orbit_timestep_recovery
         type(tracer_t), intent(inout) :: orbit
         type(symplectic_integrator_t), intent(in) :: si_start
         type(field_can_t), intent(in) :: f_start
@@ -2328,8 +2327,7 @@ contains
 
         call symplectic_recovery_coordinates(si_start, f_start, z_start)
         z = z_start
-        call orbit_timestep_axis(z, dtaumin, dtaumin, relerr, status, &
-                                 RK_RECOVERY_STEP_LIMIT)
+        call orbit_timestep_recovery(z, dtaumin, relerr, status)
         z_end = z
         call validate_rk_step_or_reference_boundary(z_start, z_end, orbit%fper, &
                                  si_start%pabs, z, fraction, status, reference_boundary)

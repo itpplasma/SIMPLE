@@ -11,7 +11,7 @@ module orbit_rk4_general
 
     implicit none
     private
-    public :: orbit_timestep_gc, set_gc_rk4
+    public :: orbit_timestep_gc, orbit_timestep_recovery, set_gc_rk4
 
     integer, parameter, public :: GC_RK45 = 0, GC_RK4_FIELD = 1, GC_RK4_CARTESIAN = 2
     integer :: scheme = GC_RK45
@@ -61,6 +61,26 @@ contains
             call orbit_timestep_rk4_general(z, dtau, ierr)
         end if
     end subroutine orbit_timestep_gc
+
+    !> One step in place of a failed one, with RK45. Next to a point where the equations are
+    !> singular no step meets relerr. A step of RK4 passes it, as in a run with RK4.
+    !> ierr as in orbit_timestep_gc
+    subroutine orbit_timestep_recovery(z, dtau, relerr, ierr)
+        use alpha_lifetime_sub, only: orbit_timestep_axis
+        real(dp), intent(inout) :: z(5)
+        real(dp), intent(in) :: dtau, relerr
+        integer, intent(out) :: ierr
+        integer, parameter :: STEP_LIMIT = 10000
+        real(dp) :: z_start(5), interval, tolerance
+
+        z_start = z
+        interval = dtau
+        tolerance = relerr
+        call orbit_timestep_axis(z, interval, interval, tolerance, ierr, STEP_LIMIT)
+        if (ierr /= 2) return
+        z = z_start
+        call orbit_timestep_rk4_general(z, dtau, ierr)
+    end subroutine orbit_timestep_recovery
 
     subroutine orbit_timestep_rk4_general(z, h, ierr)
         use finite_check, only: is_finite
