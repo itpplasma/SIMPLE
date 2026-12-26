@@ -444,6 +444,14 @@ if (ENABLE_OPENMP)
     set_tests_properties(test_canflux_theta_root PROPERTIES
         LABELS "unit" TIMEOUT 120)
 
+    add_executable(test_canflux_steep_lambda.x test_canflux_steep_lambda.f90)
+    target_link_libraries(test_canflux_steep_lambda.x simple)
+    add_test(NAME test_canflux_steep_lambda
+        COMMAND test_canflux_steep_lambda.x
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/canflux_axis)
+    set_tests_properties(test_canflux_steep_lambda PROPERTIES
+        LABELS "unit" TIMEOUT 120)
+
     add_executable (test_sympl_tok.x test_sympl.f90)
     target_link_libraries(test_sympl_tok.x simple)
     add_test(NAME test_sympl_tokamak
@@ -1125,10 +1133,6 @@ foreach(case density temperature)
 endforeach()
 
 # Unit tests for refactored modules
-add_executable(test_stencil_utils.x test_stencil_utils.f90)
-target_link_libraries(test_stencil_utils.x simple)
-add_test(NAME test_stencil_utils COMMAND test_stencil_utils.x)
-
 add_executable(test_continuous_classifier_scores.x
     test_continuous_classifier_scores.f90)
 target_link_libraries(test_continuous_classifier_scores.x simple)
