@@ -12,34 +12,41 @@ pure subroutine spectre_chart_geometry(zeta, r, dr1, dr2, dr3, z, dz1, dz2, dz3,
         real(dp), intent(in) :: zeta, r, dr1, dr2, dr3, z, dz1, dz2, dz3
     real(dp), intent(out) :: x1, x2, x3, e11, e21, e31, e12, e22, e32, e13, e23, e33, jac, d11, d21, &
                                  d31, d12, d22, d32, d13, d23, d33
-        real(dp) :: t1, t2, t3, t4, t5
+    real(dp) :: cos_zeta, cos_zeta_r, sin_zeta, sin_zeta_r, sin_zeta_dr1, total, dr1_dz2_m_dr2_dz1, &
+                    dr2_dz3_m_dr3_dz2, inv_dr1_dz2_m_dr2_dz1, inv_r, prod
 
-        t1 = cos(zeta)
-        t2 = r*t1
-        t3 = sin(zeta)
-        t4 = -dr1*dz2*r + dr2*dz1*r
-        t5 = -dr1*dz2 + dr2*dz1
-        x1 = t2
-        x2 = r*t3
+        cos_zeta = cos(zeta)
+        cos_zeta_r = cos_zeta*r
+        sin_zeta = sin(zeta)
+        sin_zeta_r = sin_zeta*r
+        sin_zeta_dr1 = sin_zeta*dr1
+        total = cos_zeta_r + sin_zeta*dr3
+        dr1_dz2_m_dr2_dz1 = dr1*dz2 - dr2*dz1
+        dr2_dz3_m_dr3_dz2 = dr2*dz3 - dr3*dz2
+        inv_dr1_dz2_m_dr2_dz1 = 1.0_dp/dr1_dz2_m_dr2_dz1
+        inv_r = 1.0_dp/r
+        prod = inv_r*inv_dr1_dz2_m_dr2_dz1
+        x1 = cos_zeta_r
+        x2 = sin_zeta_r
         x3 = z
-        e11 = dr1*t1
-        e21 = dr1*t3
+        e11 = cos_zeta*dr1
+        e21 = sin_zeta_dr1
         e31 = dz1
-        e12 = dr2*t1
-        e22 = dr2*t3
+        e12 = cos_zeta*dr2
+        e22 = sin_zeta*dr2
         e32 = dz2
-        e13 = dr3*t1 - r*t3
-        e23 = dr3*t3 + t2
+        e13 = cos_zeta*dr3 - sin_zeta_r
+        e23 = total
         e33 = dz3
-        jac = t4
-        d11 = (dr2*dz3*t3 - dr3*dz2*t3 - dz2*r*t1)/t4
-        d21 = (-dr2*dz3*t1 + dr3*dz2*t1 - dz2*r*t3)/t4
-        d31 = dr2*r/t4
-        d12 = (-dr1*dz3*t3 + dr3*dz1*t3 + dz1*r*t1)/t4
-        d22 = (dr1*dz3*t1 - dr3*dz1*t1 + dz1*r*t3)/t4
-        d32 = -dr1*r/t4
-        d13 = -t3*t5/t4
-        d23 = t1*t5/t4
+        jac = -dr1_dz2_m_dr2_dz1*r
+        d11 = prod*(cos_zeta_r*dz2 - sin_zeta*dr2_dz3_m_dr3_dz2)
+        d21 = prod*(cos_zeta*dr2_dz3_m_dr3_dz2 + sin_zeta_r*dz2)
+        d31 = -inv_dr1_dz2_m_dr2_dz1*dr2
+        d12 = prod*(sin_zeta_dr1*dz3 - total*dz1)
+        d22 = -prod*(cos_zeta*(dr1*dz3 - dr3*dz1) + sin_zeta_r*dz1)
+        d32 = inv_dr1_dz2_m_dr2_dz1*dr1
+        d13 = -inv_r*sin_zeta
+        d23 = cos_zeta*inv_r
         d33 = 0
 
     end subroutine spectre_chart_geometry
@@ -54,19 +61,18 @@ pure subroutine spectre_curl_field(e11, e21, e31, e12, e22, e32, e13, e23, e33, 
         implicit none
     real(dp), intent(in) :: e11, e21, e31, e12, e22, e32, e13, e23, e33, jac, dat1, dat3, daz1, daz2
         real(dp), intent(out) :: b1, b2, b3, bmod
-        real(dp) :: t1, t2, t3, t4, t5, t6, t7
+     real(dp) :: daz2_m_dat3, total, total_2, total_3, sqrt_inv_jac_sq_norm_sq, inv_prod
 
-        t1 = jac**2
-        t2 = daz2 - dat3
-        t3 = dat1*e13 - daz1*e12 + e11*t2
-        t4 = dat1*e23 - daz1*e22 + e21*t2
-        t5 = dat1*e33 - daz1*e32 + e31*t2
-        t6 = sqrt(t3**2/t1 + t4**2/t1 + t5**2/t1)
-        t7 = sqrt(t1)*t6
-        b1 = t3/t7
-        b2 = t4/t7
-        b3 = t5/t7
-        bmod = t6
+        daz2_m_dat3 = daz2 - dat3
+        total = daz2_m_dat3*e11 + dat1*e13 - daz1*e12
+        total_2 = daz2_m_dat3*e21 + dat1*e23 - daz1*e22
+        total_3 = daz2_m_dat3*e31 + dat1*e33 - daz1*e32
+        sqrt_inv_jac_sq_norm_sq = sqrt((total**2 + total_2**2 + total_3**2)/jac**2)
+        inv_prod = 1.0_dp/(sqrt_inv_jac_sq_norm_sq*sqrt(jac**2))
+        b1 = total*inv_prod
+        b2 = total_2*inv_prod
+        b3 = total_3*inv_prod
+        bmod = sqrt_inv_jac_sq_norm_sq
 
     end subroutine spectre_curl_field
 
@@ -81,19 +87,20 @@ pure subroutine spectre_larmor_lift(xg1, xg2, xg3, b1, b2, b3, e11, e12, e13, e2
     real(dp), intent(in) :: xg1, xg2, xg3, b1, b2, b3, e11, e12, e13, e21, e22, e23, bmod, vpar, &
                                 vperp, alpha, ro0
         real(dp), intent(out) :: x1, x2, x3, v1, v2, v3
-        real(dp) :: t1, t2, t3, t4, t5
+        real(dp) :: cos_alpha, sin_alpha, total, total_2, ro0_vperp_inv_bmod, total_3
 
-        t1 = cos(alpha)
-        t2 = sin(alpha)
-        t3 = e13*t1 + e23*t2
-        t4 = e12*t1 + e22*t2
-        t5 = e11*t1 + e21*t2
-        x1 = xg1 + ro0*(b2*vperp*t3 - b3*vperp*t4)/bmod
-        x2 = xg2 + ro0*(-b1*vperp*t3 + b3*vperp*t5)/bmod
-        x3 = xg3 + ro0*(b1*vperp*t4 - b2*vperp*t5)/bmod
-        v1 = b1*vpar + vperp*t5
-        v2 = b2*vpar + vperp*t4
-        v3 = b3*vpar + vperp*t3
+        cos_alpha = cos(alpha)
+        sin_alpha = sin(alpha)
+        total = cos_alpha*e13 + sin_alpha*e23
+        total_2 = cos_alpha*e12 + sin_alpha*e22
+        ro0_vperp_inv_bmod = ro0*vperp/bmod
+        total_3 = cos_alpha*e11 + sin_alpha*e21
+        x1 = xg1 + ro0_vperp_inv_bmod*(total*b2 - total_2*b3)
+        x2 = xg2 - ro0_vperp_inv_bmod*(total*b1 - total_3*b3)
+        x3 = xg3 + ro0_vperp_inv_bmod*(total_2*b1 - total_3*b2)
+        v1 = total_3*vperp + b1*vpar
+        v2 = total_2*vperp + b2*vpar
+        v3 = total*vperp + b3*vpar
 
     end subroutine spectre_larmor_lift
 
@@ -107,14 +114,15 @@ pure subroutine spectre_gc_projection(x1, x2, x3, v1, v2, v3, b1, b2, b3, bmod, 
         implicit none
         real(dp), intent(in) :: x1, x2, x3, v1, v2, v3, b1, b2, b3, bmod, ro0
         real(dp), intent(out) :: xg1, xg2, xg3, vpar, vperp2
-        real(dp) :: t1
+        real(dp) :: inv_bmod, b1_v1_p_b2_v2_p_b3_v3
 
-        t1 = b1*v1 + b2*v2 + b3*v3
-        xg1 = (-b2*ro0*v3 + b3*ro0*v2 + bmod*x1)/bmod
-        xg2 = (b1*ro0*v3 - b3*ro0*v1 + bmod*x2)/bmod
-        xg3 = (-b1*ro0*v2 + b2*ro0*v1 + bmod*x3)/bmod
-        vpar = t1
-        vperp2 = v1**2 + v2**2 + v3**2 - t1**2
+        inv_bmod = 1.0_dp/bmod
+        b1_v1_p_b2_v2_p_b3_v3 = b1*v1 + b2*v2 + b3*v3
+        xg1 = inv_bmod*(bmod*x1 - ro0*(b2*v3 - b3*v2))
+        xg2 = inv_bmod*(bmod*x2 + ro0*(b1*v3 - b3*v1))
+        xg3 = inv_bmod*(bmod*x3 - ro0*(b1*v2 - b2*v1))
+        vpar = b1_v1_p_b2_v2_p_b3_v3
+        vperp2 = v1**2 + v2**2 + v3**2 - b1_v1_p_b2_v2_p_b3_v3**2
 
     end subroutine spectre_gc_projection
 
@@ -128,14 +136,14 @@ pure subroutine spectre_flux_gradient(b1, b2, b3, bmod, jac, d11, d21, d31, d12,
         implicit none
         real(dp), intent(in) :: b1, b2, b3, bmod, jac, d11, d21, d31, d12, d22, d32
         real(dp), intent(out) :: g1, g2, g3
-        real(dp) :: t1, t2, t3
+        real(dp) :: b1_d12_p_b2_d22_p_b3_d32, b1_d11_p_b2_d21_p_b3_d31, bmod_sqrt_jac_sq
 
-        t1 = sqrt(jac**2)
-        t2 = b1*d12 + b2*d22 + b3*d32
-        t3 = b1*d11 + b2*d21 + b3*d31
-        g1 = bmod*t1*(-d11*t2 + d12*t3)
-        g2 = bmod*t1*(-d21*t2 + d22*t3)
-        g3 = bmod*t1*(-d31*t2 + d32*t3)
+        b1_d12_p_b2_d22_p_b3_d32 = b1*d12 + b2*d22 + b3*d32
+        b1_d11_p_b2_d21_p_b3_d31 = b1*d11 + b2*d21 + b3*d31
+        bmod_sqrt_jac_sq = bmod*sqrt(jac**2)
+    g1 = -bmod_sqrt_jac_sq*(b1_d12_p_b2_d22_p_b3_d32*d11 - b1_d11_p_b2_d21_p_b3_d31*d12)
+    g2 = -bmod_sqrt_jac_sq*(b1_d12_p_b2_d22_p_b3_d32*d21 - b1_d11_p_b2_d21_p_b3_d31*d22)
+    g3 = -bmod_sqrt_jac_sq*(b1_d12_p_b2_d22_p_b3_d32*d31 - b1_d11_p_b2_d21_p_b3_d31*d32)
 
     end subroutine spectre_flux_gradient
 
