@@ -8,7 +8,8 @@ Their energy is constant, so its change is the error of the step. With --finer F
 are traced with F times the steps, and the losses are compared marker by marker.
 
     python tools/step_survey.py fetch CACHE
-    python tools/step_survey.py run CACHE build/simple.x --devices 0:20 --beta 0 3
+    python tools/step_survey.py run CACHE build/simple.x --devices 0:20 --beta 0 3 > LOG
+    python tools/step_survey.py summary LOG
 
 `fetch` stores one file per beta (1.6 GB in total) in CACHE, outside the repository, and checks
 its SHA-256. `run` prints one line per device, coordinate system, accepted error and time. It
@@ -259,9 +260,43 @@ def run(args):
                             print(
                                 f"{record['plasma_config_id']} beta {100 * data['betatot']:.1f} % "
                                 f"nfp {data['nfp']} A {data['aspect']:.1f} {coordinates:6s} "
-                                f"error {error:.0e} time {time:.0e} {result}",
+                                f"error {error:.1e} time {time:.0e} {result}",
                                 flush=True,
                             )
+
+
+def summary(args):
+    """Table of DOC/config.md from the output of `run`."""
+    line = re.compile(
+        r"beta .* (\w+) +error (\S+) time (\S+) steps +(\d+) lost +(\d+)"
+        r"(?: mean \S+ rms \S+ \w+ (\S+))?(?: finer \d+ lost +\d+ \(\+(\d+) -(\d+),)?"
+    )
+    groups, failed = {}, {}
+    for text in (text for name in args.logs for text in open(name)):
+        found = line.search(text)
+        if found:
+            groups.setdefault(found.groups()[:3], []).append(found.groups()[3:])
+        elif "FAILED" in text:
+            key = re.search(r"(\w+) +error (\S+) time (\S+)", text).groups()
+            failed[key] = failed.get(key, 0) + 1
+    print(
+        "| Coordinates | Accepted | Time | Runs | Stopped | N, median, largest | "
+        "Energy change / accepted, median, 95 %, largest | More lost than with finer steps |"
+    )
+    print("|---|---|---|---|---|---|---|---|")
+    for key, rows in sorted(groups.items()):
+        steps = np.array([int(row[0]) for row in rows])
+        change = np.array([float(row[2]) for row in rows if row[2]])
+        pairs = np.array([[int(row[3]), int(row[4])] for row in rows if row[3]])
+        more = "-"
+        if len(pairs):
+            unit = 100 / (len(pairs) * args.markers)
+            more = f"{np.sum(pairs[:, 0] - pairs[:, 1]) * unit:+.2f} ± {np.sqrt(pairs.sum()) * unit:.2f} %"
+        print(
+            f"| {key[0]} | {float(key[1]) or 0.25 / np.sqrt(args.markers):.1e} | {key[2]} s | "
+            f"{len(rows)} | {failed.get(key, 0)} | {np.median(steps):.0f}, {steps.max()} | "
+            f"{np.median(change):.2f}, {np.quantile(change, 0.95):.2f}, {change.max():.2f} | {more} |"
+        )
 
 
 def main():
@@ -270,6 +305,9 @@ def main():
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("fetch").add_argument("cache")
+    table = commands.add_parser("summary")
+    table.add_argument("logs", nargs="+")
+    table.add_argument("--markers", type=int, default=1024)
     survey = commands.add_parser("run")
     survey.add_argument("cache")
     survey.add_argument("simple_x", type=lambda path: str(Path(path).resolve()))
@@ -296,7 +334,10 @@ def main():
     survey.add_argument("--markers", type=int, default=1024)
     survey.add_argument("--radius", type=float, default=0.3)
     args = parser.parse_args()
-    fetch(args.cache) if args.command == "fetch" else run(args)
+    if args.command == "summary":
+        summary(args)
+    else:
+        fetch(args.cache) if args.command == "fetch" else run(args)
 
 
 if __name__ == "__main__":
