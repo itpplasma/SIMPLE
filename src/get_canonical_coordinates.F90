@@ -100,7 +100,7 @@ contains
         i_ctr = 0
 !$omp parallel private(y, dy, i_theta, i_phi, is, r1, r2, r, dG_c_dt, dG_c_dp, Acov, hcov, Bmod)
 !$omp do
-        do i_theta = 1, n_theta_c
+        do i_theta = 1, n_theta_c - 1
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
 !$omp critical
             i_ctr = i_ctr + 1
@@ -108,7 +108,7 @@ contains
 !$omp end critical
 #endif
             vartheta_c = h_theta_c*real(i_theta - 1, dp)
-            do i_phi = 1, n_phi_c
+            do i_phi = 1, n_phi_c - 1
                 varphi_c = h_phi_c*real(i_phi - 1, dp)
 
                 y = 0.0_dp
@@ -132,7 +132,7 @@ contains
         i_ctr = 0
 !$omp barrier
 !$omp do
-        do i_theta = 1, n_theta_c
+        do i_theta = 1, n_theta_c - 1
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
 !$omp critical
             i_ctr = i_ctr + 1
@@ -140,7 +140,7 @@ contains
 !$omp end critical
 #endif
             vartheta_c = h_theta_c*real(i_theta - 1, dp)
-            do i_phi = 1, n_phi_c
+            do i_phi = 1, n_phi_c - 1
                 varphi_c = h_phi_c*real(i_phi - 1, dp)
 
                 do is = 2, ns_c
@@ -170,6 +170,11 @@ contains
 
 !$omp end parallel
 
+        call close_period(G_c)
+        call close_period(sqg_c)
+        call close_period(B_vartheta_c)
+        call close_period(B_varphi_c)
+
         ns_s_c = ns_s
         ns_tp_c = ns_tp
 
@@ -183,6 +188,15 @@ contains
         deallocate (sqg_c, B_vartheta_c, B_varphi_c, G_c)
 
     end subroutine get_canonical_coordinates
+
+    !> Copies the first points in both angles to the last. Computed on their own they differ
+    !> by rounding, and the periodic spline would have a jump there.
+    pure subroutine close_period(values)
+        real(dp), intent(inout) :: values(:, :, :)
+
+        values(:, size(values, 2), :) = values(:, 1, :)
+        values(:, :, size(values, 3)) = values(:, :, 1)
+    end subroutine close_period
 
     subroutine build_canflux_aphi_batch_spline
         use vector_potentail_mod, only: ns, hs, sA_phi
