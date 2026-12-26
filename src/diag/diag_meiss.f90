@@ -4,7 +4,7 @@ module diag_meiss
 !> Provides visualization and analysis tools for canonical coordinate transformations
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
-    use field_can_meiss, only: rh_can, n_r, xmin, xmax
+    use field_can_meiss, only: line_rates, n_r, xmin, xmax, h_th, h_phi
     use fortplot, only: figure, plot, savefig, xlabel, ylabel, title
 
     implicit none
@@ -15,7 +15,7 @@ module diag_meiss
 contains
 
     subroutine plot_rh_can_vs_rc(i_th_in, i_phi_in, filename)
-        !> Plot rh_can over r_c for fixed i_th and i_phi indices
+        !> Plot line_rates over r_c for fixed i_th and i_phi indices
         !>
         !> @param i_th_in  Theta grid index (default: 1)
         !> @param i_phi_in Phi grid index (default: 1)
@@ -28,7 +28,7 @@ contains
         integer :: i_th, i_phi
         integer :: i, n_points
         real(dp), dimension(:), allocatable :: r_c_array, dz1_vals, dz2_vals
-        real(dp), dimension(2) :: z, dz
+        real(dp), dimension(2) :: dz
         character(len=100) :: output_file, output_file1, output_file2
         character(len=50) :: plot_title
 
@@ -56,12 +56,10 @@ contains
      r_c_array(i) = xmin(1) + (xmax(1) - xmin(1))*real(i - 1, dp)/real(n_points - 1, dp)
         end do
 
-        ! Initialize z (lam_phi=0, chi_gauge=0 for diagnostic purposes)
-        z = [0.0_dp, 0.0_dp]
-
-        ! Compute both components of rh_can
+        ! d lambda/dr and d chi/dr at lambda = 0
         do i = 1, n_points
-            call rh_can(r_c_array(i), z, dz, i_th, i_phi)
+            dz = line_rates(r_c_array(i), xmin(2) + h_th*(i_th - 1), &
+                            xmin(3) + h_phi*(i_phi - 1))
             dz1_vals(i) = dz(1)  ! dz(1) = -hr/hp
             dz2_vals(i) = dz(2)  ! dz(2) = Ar + Ap*dz(1)
         end do

@@ -14,7 +14,8 @@ program test_field_can_meiss
            xmin, xmax, h_r, h_phi, h_th, ah_cov_on_slice, n_r, n_phi, n_th, &
            spl_transform_batch, transformation_relerr, ref_to_integ_meiss, &
            integ_to_ref_meiss
-    use field_can_meiss, only: floored_hph
+    use field_can_meiss, only: floored_hph, init_transformation, lam_phi, chi_gauge, &
+                               gradient
     use interpolate, only: evaluate_batch_splines_3d
     use params, only: canonical_grid_nr, canonical_grid_ntheta, &
         canonical_grid_nphi, canonical_ode_relerr, field_input, coord_input, &
@@ -66,8 +67,45 @@ program test_field_can_meiss
     call test_evaluate_meiss
 
     call test_repeated_initialization
+    call test_map_derivatives
 
 contains
+
+    !> The derivatives of lambda and chi against differences between maps on grids
+    !> shifted by +-SHIFT, which never use the derivatives.
+    subroutine test_map_derivatives
+        !> Error SHIFT**2/6 times the third derivatives, of the order 10**3 times lambda.
+        real(dp), parameter :: SHIFT = 1.0e-3_dp, TOLERANCE = 1.0e-4_dp
+        real(dp) :: over(4, 8, 9, 10), steps(4, 8, 9, 10)
+        integer :: axis, i
+
+        call init_meiss(magfie, 8, 9, 10)
+        call init_transformation
+        over = gradient
+        do axis = 2, 3
+            steps(2*axis - 3:2*axis - 2, :, :, :) = &
+                (shifted(axis, SHIFT) - shifted(axis, -SHIFT))/(2.0_dp*SHIFT)
+        end do
+        do i = 1, 4
+            print *, 'derivative', i, maxval(abs(over(i, :, :, :))), &
+                maxval(abs(over(i, :, :, :) - steps(i, :, :, :)))
+            if (maxval(abs(over(i, :, :, :) - steps(i, :, :, :))) > &
+                TOLERANCE*maxval(abs(steps(i, :, :, :)))) &
+                error stop 'wrong derivative of the Meiss map'
+        end do
+    end subroutine test_map_derivatives
+
+    function shifted(axis, shift) result(map)
+        integer, intent(in) :: axis
+        real(dp), intent(in) :: shift
+        real(dp) :: map(2, 8, 9, 10)
+
+        call init_meiss(magfie, 8, 9, 10)
+        xmin(axis) = xmin(axis) + shift
+        call init_transformation
+        map(1, :, :, :) = lam_phi
+        map(2, :, :, :) = chi_gauge
+    end function shifted
 
     subroutine test_floored_hph
         ! The floor of h_phi must keep its sign, or lambda' = -h_r/h_phi
@@ -156,7 +194,7 @@ contains
                 th = xmin(2) + h_th*(i_th - 1)
                 do i_r = 1, n_r
                     r = xmin(1) + h_r*(i_r - 1)
-                    call ah_cov_on_slice(r, phi, i_th, Ar, Ap, hr, hp)
+                    call ah_cov_on_slice(r, phi, th, Ar, Ap, hr, hp)
                     write (funit, *) r, phi, th, Ar, Ap, 0d0, hr, hp, 0d0, 0d0
                 end do
             end do
