@@ -140,16 +140,18 @@ run with 256 steps, after 5 ms in canonical flux coordinates, only in the run + 
 | | Euler, `integmode = 2` | | | | 13+5 | 5+2 | 1+2 |
 | | RK4 | | 2+1 | 4+2 | 2+2 | 3+1 | 3+1 |
 
-An Euler step is 1.5 times cheaper than a midpoint step, but the same error takes 4 to 10 times as many steps.
-Time for 512 alphas, 1 ms and 128 steps in the first field on 8 threads of a Ryzen 9 5950X:
+An Euler step is not cheaper than a midpoint step in double precision, and the same error takes 4 to 10 times as many steps.
+Tracing time in s for 1024 alphas and 10 ms in a W7-X field of reactor size on 8 threads of a Ryzen 9 5950X,
+without / with collisions, 256 steps, `relerr = 2.5d-8` for RK45:
 
-| Method | canonical flux | Boozer |
-|---|---|---|
-| midpoint, single precision (default) | 0.36 s | 0.20 s |
-| midpoint, double precision | 1.65 s | 1.24 s |
-| Euler, `integmode = 1` and `2` | 1.1 s | 0.9 s |
-| RK4 | 1.3 s | 1.0 s |
-| RK45, `relerr = 1d-6` | 1.8 s | 1.3 s |
+| Method | Boozer | canonical flux | Meiss | Albert |
+|---|---|---|---|---|
+| midpoint, single precision (default) | 3.5 / 4.3 | 7.2 / 6.2 | 6.6 / 8.2 | 6.8 / 8.4 |
+| RK4, `integmode = 23` | 4.6 / 8.5 | 6.2 / 12.3 | 15.7 / 16.1 | 8.0 / 15.9 |
+| midpoint, double precision | 31 / 55 | 37 / 60 | 69 / 98 | 53 / 80 |
+| Euler, `integmode = 1` | 33 / 37 | 41 / 45 | 61 / 76 | 55 / 58 |
+| Euler, `integmode = 2` | 37 / 36 | 43 / 51 | 67 / 76 | 57 / 61 |
+| RK45, `integmode = 0` | 103 / 75 | 64 / 90 | 98 / 105 | 86 / 109 |
 
 Beyond guiding centres, 128 alphas for 0.5 ms in W7-X take 0.22 s as guiding centres (midpoint, double precision, 128 steps),
 0.73 s as Pauli particles (512 steps) and 6.2 s as full orbits (4096 steps).
