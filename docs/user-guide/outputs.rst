@@ -37,9 +37,15 @@ Text files
    without collisions, walls, tallies or classification and at least 100
    markers, unless ``check_losses = .false.``.
 ``loss_error_radial.dat``
-   The same columns for runs in Boozer coordinates from a VMEC file. The change
-   is that by the radial covariant field component, which Boozer coordinates
-   leave out. Not written if it changes the radial drift by less than 0.1 %.
+   The same columns for runs in Boozer coordinates from an equilibrium file. The
+   change is that by tracing in canonical flux coordinates. Not written if the
+   radial field component and the radial current of the file change the radial
+   drift by less than 0.1 %.
+``loss_error_equilibrium.dat``
+   The same columns for runs from an equilibrium file. The change is that by
+   removing the radial current of the file, which an equilibrium does not have.
+   Not written if this current changes the radial drift by less than 0.3 % of the
+   grad-B drift.
 ``unresolved_fraction.dat``
    One row per macrostep: time, fraction of unresolved markers, ``ntestpart``.
 ``times_lost.dat``
@@ -134,6 +140,10 @@ cutoff in chart radius. A positive value skips chords whose accepted endpoint
 is at or below that radius. Zero means every accepted chord is queried. The
 value is ``-1`` when no wall is configured or the default cutoff has no
 ``rho_lcfs`` attribute to use.
+
+``equilibrium_radial_current`` is the radial drift by the radial current of the
+equilibrium file relative to the grad-B drift (root mean square over the
+plasma). An equilibrium has none. Above 0.01 the losses can be wrong.
 
 Repeating a run
 ~~~~~~~~~~~~~~~

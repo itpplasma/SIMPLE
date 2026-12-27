@@ -11,7 +11,7 @@ setting at a time and compare loss statistics, not single trajectories.
 |---|---|---|
 | `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
 | `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
-| `check_losses` | `.true.` | trace some markers again with $2N$ steps, and in Boozer coordinates with the radial field component, and write the effect on the losses to `loss_error.dat` and `loss_error_radial.dat` |
+| `check_losses` | `.true.` | trace some markers again with $2N$ steps, without the radial current of the equilibrium file, and from Boozer in canonical flux coordinates, and write the effects on the losses to `loss_error*.dat` |
 | `rk_table` | `'rk4'` | coefficients of the explicit steps of `integmode = 23` ([table](#explicit-methods)) |
 | `relerr` | 0 | relative tolerance of the Newton solves and of RK45. 0 stands for `1d-13` in the Newton solves and for the largest tolerance that the trace time allows in RK45 |
 
@@ -78,15 +78,46 @@ coordinates, the lost fraction with the first $N$ differs from that with $8N$ by
 at most 3.5 %. The comparison doubles the steps in 10 % of them, which leaves 0.34 % and at most 2.0 %. Chance alone
 gives 0.25 %, and the statistical error of 2048 alphas is up to 1.1 %.
 
-**Radial field component.** Boozer coordinates leave out the covariant component $B_s$, which vanishes without pressure
-gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
-file, SIMPLE traces such a selection of markers with $2N$ steps, or twice as many as these need, in canonical
-flux coordinates, which keep $B_s$, and writes `loss_error_radial.dat` with $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$
-and twice its error. In ten equilibria with $\beta$ of 1 to 5 % this $\Delta$ agrees with complete runs of 4096 alphas
-for 100 ms in both coordinates, for example $-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with
-the largest change. The bound alone does not predict the change. In a survey of 80 such equilibria the losses changed by
-up to 12 percentage points, by up to 3.2 where the bound was 1 to 3 %, and by at most 1.3 where it was below 1 %. A
-Boozer chartmap does not contain $B_s$, so only the bound is printed there.
+**Radial current of the equilibrium file.** An equilibrium has no current across its flux surfaces. The field of a
+file with too few Fourier modes has one,
+
+$$R = \partial_\theta B_\varphi - \partial_\varphi B_\theta = \mu_0\sqrt g\,J^s \neq 0,
+\qquad \delta\dot s = \frac{v_\parallel^2}{\Omega B\sqrt g}\,R,$$
+
+with the gyrofrequency $\Omega$ and the wrong radial drift $\delta\dot s$ of every orbit. All codes that read the file
+are affected, and the losses need not agree between coordinates, because Boozer coordinates exist only for $R = 0$. At
+the start and at the end of each run SIMPLE prints the root mean square of $\delta\dot s$ relative to that of the grad-B
+drift, stores it in `results.nc` as `equilibrium_radial_current`, and warns above 1 %. No setting turns the
+warning off. Above 0.3 % SIMPLE solves $R = 0$ for the angle $\theta + \lambda$ of straight field lines on the surfaces
+of the file, prints the error of the field
+
+$$\frac{\lVert\delta\mathbf B\rVert}{\lVert\mathbf B\rVert} =
+\sqrt{\frac{W(\lambda) - W(\lambda^*)}{W(\lambda^*)}},\qquad W = \int B^2\,dV,$$
+
+traces such a selection of markers in the solved field $\lambda^*$, in the coordinates of the run, and writes
+`loss_error_equilibrium.dat` with $\Delta$ and its error. The equation is exact, because $\lambda^*$ minimises $W$ at
+given surfaces and $\iota$. The error of the surfaces themselves is not in it. Alphas of 3.5 MeV lost of 2048 within 10 ms:
+
+| Equilibrium | Poloidal modes | Radial current | Lost, flux | Lost, Boozer | Without the current, flux | Without the current, Boozer |
+|---|---|---|---|---|---|---|
+| Landreman-Paul QA, published file | 5 | 3.6 % | 151 | 152 | 112 ± 6 | 111 ± 6 |
+| solved with more modes | 8 | 0.3 % | 113 | 113 | | |
+| solved with more modes | 11 | 0.3 % | 114 | 114 | | |
+| quasi-axisymmetric, $\beta = 0.5$ %, published modes | 5 | 2.7 % | 243 | 263 | 189 ± 7 | 199 ± 12 |
+| solved with more modes | 8 | 0.5 % | 198 | 198 | | |
+| solved with more modes | 11 | 0.3 % | 205 | 205 | | |
+
+The file is repaired by solving the equilibrium with more poloidal and toroidal modes, not with more surfaces.
+
+**Canonical flux instead of Boozer coordinates.** Boozer coordinates leave out the covariant component $B_s$, which
+vanishes without pressure gradient. SIMPLE prints a bound of the relative change of the radial drift. If this bound or
+the radial current exceeds 0.1 % in a run from an equilibrium file, SIMPLE traces such a selection of markers with
+$2N$ steps, or twice as many as these need, in canonical flux coordinates, and writes `loss_error_radial.dat` with
+$\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$ and twice its error. $\Delta$ contains
+the effect of $B_s$ and that of $R$ on the transformation, which the table above separates. In ten equilibria with
+$\beta$ of 1 to 5 % it agrees with complete runs of 4096 alphas for 100 ms in both coordinates, for example
+$-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with the largest change. A Boozer chartmap
+contains neither $B_s$ nor $R$, so only the bound is printed there.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
 resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,

@@ -13,7 +13,7 @@ program test_explicit_tables
     integer :: m, i, j, k, steps
     logical :: failed
 
-    failed = maxval(abs(table(:4, 4) - [1, 2, 2, 1]/6.0_dp)) > 1.0e-15_dp .or. stages /= 4
+  failed = maxval(abs(table(:4, 4) - [1, 2, 2, 1]/6.0_dp)) > 1.0e-15_dp .or. stages /= 4
     if (failed) print *, 'the default is not RK4'
     do m = 1, size(METHODS)
         call set_table(METHODS(m))
@@ -28,7 +28,7 @@ program test_explicit_tables
         end if
 
         ! Rounding grows with products of two coefficients, up to 207 in vern6.
-        if (worst_condition(ORDER(m)) > 1.0e-14_dp*max(1.0_dp, maxval(abs(table))**2)) then
+     if (worst_condition(ORDER(m)) > 1.0e-14_dp*max(1.0_dp, maxval(abs(table))**2)) then
             print *, 'order conditions violated by', worst_condition(ORDER(m))
             failed = .true.
         end if
@@ -81,14 +81,14 @@ contains
         b = table(:stages, stages)
         c = sum(a, 2)
         ac = matmul(a, c)
-        worst = max(abs(sum(b) - 1), abs(sum(b*c) - 1.0_dp/2), abs(sum(b*c**2) - 1.0_dp/3), &
+   worst = max(abs(sum(b) - 1), abs(sum(b*c) - 1.0_dp/2), abs(sum(b*c**2) - 1.0_dp/3), &
                     abs(sum(b*ac) - 1.0_dp/6))
         if (order >= 4) worst = max(worst, abs(sum(b*c**3) - 1.0_dp/4), &
-            abs(sum(b*c*ac) - 1.0_dp/8), abs(sum(b*matmul(a, c**2)) - 1.0_dp/12), &
-            abs(sum(b*matmul(a, ac)) - 1.0_dp/24))
+                 abs(sum(b*c*ac) - 1.0_dp/8), abs(sum(b*matmul(a, c**2)) - 1.0_dp/12), &
+                                    abs(sum(b*matmul(a, ac)) - 1.0_dp/24))
         if (order >= 5) worst = max(worst, abs(sum(b*c**4) - 1.0_dp/5), &
-            abs(sum(b*matmul(a, matmul(a, ac))) - 1.0_dp/120), &
-            abs(sum(b*c*matmul(a, ac)) - 1.0_dp/30))
+                                    abs(sum(b*matmul(a, matmul(a, ac))) - 1.0_dp/120), &
+                                    abs(sum(b*c*matmul(a, ac)) - 1.0_dp/30))
     end function worst_condition
 
     !> z' = z z* (i z + cos t (z - exp(i t))), whose solution from z = 1 is exp(i t).

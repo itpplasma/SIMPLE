@@ -104,8 +104,8 @@ contains
 
     subroutine report_radial_component(rho)
         real(dp), intent(in) :: rho
-        !> In a survey of 80 equilibria the losses of alphas in 100 ms changed by up to
-        !> 12 percentage points above it and by at most 1.3 below.
+        !> A drift changed by 1 % by the radial current of an equilibrium file changes the
+        !> losses. The same change by B_s is taken to matter as much.
         real(dp), parameter :: LARGE = 0.01_dp
         real(dp) :: drift, energy
 
