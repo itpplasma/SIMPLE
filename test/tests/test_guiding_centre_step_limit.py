@@ -6,9 +6,11 @@ usage: test_guiding_centre_step_limit.py SIMPLE_X TOKAMAK_CHARTMAP
 The chartmap is the analytic tokamak of generate_test_boozer_chartmap.f90 with
 |B| = B0/(1 + eps cos(theta)). The rate omega/v = sqrt(|d2B/dl2|/(2B)) is computed here
 from the |B| and the field components in the file by Fourier derivatives, and h omega = 0.4
-gives the smallest npoiper2 of symplectic Euler. RK4 loses the fraction omega T (h omega)**5/72
-of an oscillation over the trace time T, so its smallest npoiper2 grows with T**(1/5).
-The error of RK45 grows linearly in T: relerr omega T <= 0.01.
+gives the smallest npoiper2 of symplectic Euler. RK4 multiplies an oscillation by
+R(i y) = sum (i y)**k/k! up to k = 4 with y = h omega, so that half of the energy that is put back
+over the trace time T is omega T | |R|**2 - 1 |/(2 y) = omega T y**5/144 for small y. With the bound
+0.0231 y**4 + 0.0334 y**6 of the bounce frequency its mean over the markers stays below step_error.
+The error of RK45 grows linearly in T: relerr omega T <= log(1 + step_error)/12.7.
 
 The midpoint rule needs the fewest steps at which the mean relative error of the bounce frequencies
 of the markers, each at 11 values of the radial coordinate, is at most step_error, by default 1/(4 sqrt(n)) for n markers. A step
@@ -16,6 +18,7 @@ maps an unstable extremum z' = +-omega z to z (1 +- x/2)/(1 -+ x/2) with x = h o
 error is ln((1 + x/2)/(1 - x/2))/x - 1 <= x**2/9 for x <= 1. A marker with x > 1 counts as 1.
 """
 
+import math
 import re
 import subprocess
 import sys
@@ -164,6 +167,31 @@ def check_automatic_steps(simple_x, chartmap):
     assert rejected.returncode != 0 and "step_error" in rejected.stdout, rejected.stdout
 
 
+def check_explicit_steps(simple_x, chartmap):
+    pitch = 0.3
+    rates = np.sqrt(1 - pitch**2) * rates_at(chartmap, np.linspace(0.01, 0.99, 11) ** 2)
+    turn = 2 * np.pi * major_radius(chartmap)
+    start = np.tile([0.25, 0.0, 0.0, 1.0, pitch], (len(rates), 1))
+    start[:, 1] = 2 * np.pi * np.arange(len(rates)) / len(rates)
+
+    def mean_error(steps, time):
+        y = np.maximum(rates * turn / steps, 1e-6)
+        growth = sum((1j * y) ** k / math.factorial(k) for k in range(5))
+        back = rates * ALPHA_SPEED * time * abs(abs(growth) ** 2 - 1) / (2 * y)
+        error = 0.0231 * y**4 + 0.0334 * y**6 + back
+        return np.where(y <= 1, np.minimum(error, 1), 1).mean()
+
+    # SIMPLE stops at one step before the trace, so the times can be long.
+    for time, error in ((1e-3, 3e-2), (10.0, 3e-2), (10.0, 1e-3)):
+        extra = f"startmode = 2\nntestpart = {len(start)}\nstep_error = {error}"
+        steps = named_steps(run(simple_x, chartmap, 1, 23, time, extra=extra, start=start))
+        assert mean_error(1.03 * steps + 1, time) <= error <= mean_error(0.97 * steps - 1, time), (
+            time,
+            error,
+            steps,
+        )
+
+
 def main():
     simple_x, chartmap = (str(Path(a).resolve()) for a in sys.argv[1:3])
     expected = 2 * np.pi * major_radius(chartmap) / 0.4 * largest_rate(chartmap)
@@ -187,21 +215,16 @@ def main():
         assert quiet.returncode == 0, quiet.stdout[-3000:]
         assert "symplectic Euler" not in quiet.stdout, quiet.stdout[-3000:]
 
-    # 32 times the trace time needs twice as many RK4 steps. SIMPLE stops before the trace,
-    # so the times can be long enough for numbers that differ by more than the rounding.
-    short, long = (named_steps(run(simple_x, chartmap, 1, 23, t)) for t in (10.0, 320.0))
+    check_explicit_steps(simple_x, chartmap)
     phase = 0.4 * expected * ALPHA_SPEED * 10.0 / (2 * np.pi * major_radius(chartmap))
-    assert abs(short - 0.4 * expected * phase**0.2 / 3) <= 1 + 0.04 * short, (
-        short,
-        phase,
-    )
-    assert abs(long - 2 * short) <= 1, (short, long)
     # RK45 controls its own step and needs a tolerance that falls with the trace time.
     loose = run(simple_x, chartmap, 1, integmode=0, time=10.0, relerr=1e-3)
     named = re.search(r"losses are wrong .*relerr <= +(\S+)", loose.stdout)
     assert loose.returncode != 0 and named, loose.stdout[-3000:]
-    assert abs(float(named.group(1)) * phase / 0.01 - 1) < 0.1, (named.group(1), phase)
-    tolerance = 0.95 * 0.01 / (phase * 1e-7)
+    # Two markers have the default step_error 1/(4 sqrt(2)).
+    largest = np.log(1 + 0.25 / np.sqrt(2)) / (1.75 * (2 + np.hypot(1, 2 + np.pi)))
+    assert abs(float(named.group(1)) * phase / largest - 1) < 0.1, (named.group(1), phase)
+    tolerance = 0.95 * min(largest, 1e-6 * phase * 1e-7) / (phase * 1e-7)
     adaptive = run(simple_x, chartmap, 1, integmode=0, relerr=tolerance)
     assert "losses are wrong" not in adaptive.stdout, adaptive.stdout[-3000:]
     assert adaptive.returncode == 0, adaptive.stdout[-3000:]

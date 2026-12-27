@@ -13,7 +13,7 @@ setting at a time and compare loss statistics, not single trajectories.
 | `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
 | `check_losses` | `.true.` | trace some markers again with $2N$ steps, without the radial current of the equilibrium file, and from Boozer in canonical flux coordinates, and write the effects on the losses to `loss_error*.dat` |
 | `rk_table` | `'rk4'` | coefficients of the explicit steps of `integmode = 23` ([table](#explicit-methods)) |
-| `relerr` | 0 | relative tolerance of the Newton solves and of RK45. 0 stands for `1d-13` in the Newton solves and for the largest tolerance that the trace time allows in RK45 |
+| `relerr` | 0 | relative tolerance of the Newton solves and of the adaptive methods. 0 stands for `1d-13` in the Newton solves and for the largest tolerance that `step_error` and the trace time allow in the adaptive methods |
 
 ### Automatic step
 
@@ -298,35 +298,49 @@ state in double precision. The coefficients of `vern6` reach 207 and
 cancel, so its rounding error is 15 to 50 times that of the others, $2\cdot 10^{-5}$ in the position after 10 µs. It
 lost 566 of 2048 alphas within 1 s in ARIES-CS, where the others lost 550 or 551. SIMPLE warns if it traces for more than 10 ms.
 
-The error of the invariants grows with the trace time, unlike that of the midpoint rule. Two conditions set
-`npoiper2 = 0`:
+The error of the invariants grows with the trace time, unlike that of the midpoint rule. `npoiper2 = 0` takes the fewest
+steps that meet two conditions with the accepted error $\varepsilon$ = `step_error`:
 
-1. An oscillation $\mathrm e^{\mathrm i\omega t}$ is multiplied by $R(\mathrm i y)$ with $y = h\omega$ in each step,
-   where $R$ is the stability polynomial of the method and $\omega$ the rate above. Over the trace time $T$ its energy changes by
+1. **From the field.** A step multiplies the oscillation $\mathrm e^{\mathrm i\omega t}$ by $R(\mathrm i y)$ with
+   $y = h\omega$, the stability polynomial $R$ of the method and the rate $\omega$ above. The mean over the markers obeys
 
-$$\frac{\omega T}{y}\,\bigl||R(\mathrm i y)|^2 - 1\bigr| \le \frac{3^5}{72},$$
+$$\left\langle\min\left(1,\; e_R(y) + \frac{\omega T}{2y}\,\bigl||R(\mathrm i y)|^2 - 1\bigr|\right)\right\rangle \le \varepsilon .$$
 
-   and its frequency by at most that of RK4 at $y = 1$. For RK4, $|R|^2 - 1 = -y^6/72$ gives
-   $h\omega\,(\omega T)^{1/5} \le 3$. SIMPLE stops at larger steps.
-2. A pilot without the restoration measures the energy error $\delta$ of the steps in the field of the run. Restoring the
-   energy leaves the shift $\delta\,\rho R/(\iota a^2)$ in $s$, with the gyroradius $\rho$, and at most $0.5\,\delta$ counts.
-   Its mean over the markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$.
+   $e_R$ bounds the relative error of the bounce frequency at any trace time $T$, with the energy restored after each step.
+   The second term is the energy that is put back during the run. It shifts a marker in $s$ by at most half of it
+   (condition 2).
+2. **From the orbits.** A pilot without the restoration measures the energy error $\delta$ of the steps in the field of
+   the run, where harmonics of the oscillation count as well. Restoring the energy leaves the shift
+   $\delta\,\rho R/(\iota a^2)$ in $s$, with the gyroradius $\rho$, and at most $0.5\,\delta$ counts. Its mean over the
+   markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$.
 
-For the first condition with RK4: loss of 1024 alphas with RK4
-minus the loss with 128 to 1024 midpoint steps, in percentage points, from 102 runs in 13
-devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one case each):
+SIMPLE stops if a given `npoiper2` violates the first condition.
 
-| $h\omega\,(\omega T)^{1/5}$ | cases | mean | largest |
+| `rk_table` | bound $e_R(y)$ | up to $y$ |
+|---|---|---|
+| `bogacki-shampine3` | $0.119\,y^2 + 0.305\,y^4$ | 1 |
+| `rk4` | $0.0231\,y^4 + 0.0334\,y^6$ | 1 |
+| `cash-karp5` | $0.00252\,y^4 + 0.0049\,y^6$ | 1.5 |
+| `dopri5` | $0.00696\,y^4 + 0.0133\,y^6$ | 1.5 |
+| `tsit5` | $0.00341\,y^4 + 0.00649\,y^6$ | 1.5 |
+| `vern6` | $5.1\cdot10^{-5}y^6 + 6.25\cdot10^{-5}y^8 + 2.5\cdot10^{-10}$ | 1.5 |
+| `vern7` | $9.08\cdot10^{-6}y^6 + 1.77\cdot10^{-5}y^8$ | 1.5 |
+| `dop853` | $2.94\cdot10^{-7}y^8 + 2.52\cdot10^{-7}y^{10}$ | 1.5 |
+
+A marker with a larger $y$ counts as wrong. `test_explicit_tables` compares the bounds with long traces of an oscillation.
+The bounds are proved in [simple-formal](https://github.com/itpplasma/simple-formal) (`bounceRate_rk4` and the others) for a
+linear oscillation around a minimum of $B$. The shift in $s$ is not part of the proof, which is why the pilot measures it.
+
+Steps per turn for 2048 alphas ($\varepsilon = 0.0055$) in Boozer coordinates after 10 ms:
+
+| Field | Method | condition 1 | both |
 |---|---|---|---|
-| 0 to 1 | 146 | 0.0 | +0.5 |
-| 1 to 2 | 102 | 0.0 | +0.7 |
-| 2 to 3 | 64 | 0.0 | +1.0 |
-| 3 to 3.5 | 19 | -0.1 | +0.4 |
-| 3.5 to 4 | 21 | +0.9 | +10.3 |
-| 4 to 5 | 34 | +1.9 | +12.8 |
-| 5 to 6 | 24 | +4.2 | +20.4 |
-
-Use twice the limit for an error below 1 %, as for the midpoint rule.
+| W7-X, reactor size | `rk4` | 90 | 292 |
+| | `dopri5` | 46 | 126 |
+| | `dop853` | 15 | 51 |
+| ARIES-CS | `rk4` | 19 | 50 |
+| | `dopri5` | 10 | 26 |
+| | `dop853` | 4 | 12 |
 
 ### Comparison of the integrators
 
@@ -402,15 +416,26 @@ coordinates, with 256 steps:
 `integ_coords = 1` differentiates the VMEC field numerically. `integ_coords = 5` splines the same field and
 is the faster and more accurate choice.
 
-### RK45 and Euler
+### Adaptive methods and Euler
 
-RK45 (`integmode = 0`) chooses its own step. Its error of the invariants grows linearly with the trace
-time, so the tolerance has to fall with it. SIMPLE stops unless
+RK45 (`integmode = 0`), Gauss-Radau (20), Bulirsch-Stoer (21), Cash-Karp in canonical variables (22) and TDRK (25)
+choose their steps from the tolerance `relerr`, within intervals of the largest accurate step of `cash-karp5`. Runs with
+collisions, a wall, orbit output or classification keep 256 intervals. `loss_error.dat` compares the losses with those at
+1/32 of the tolerance.
 
-$$\mathtt{relerr}\;\omega T \le 0.01,$$
+The error of a step in the angles and the pitch $\lambda$ is at most `relerr` times $|y| + |h\,\dot y| + 1$. The angles are
+kept below $\pi$ at the start of each interval. For steps up to $h\omega = 1$ RK45 changes the energy of an oscillation over the
+trace time by less than the part $\varepsilon$ of the energy of the marker if
 
-which is `relerr <= 1e-7` for 10 ms, `1e-8` for 100 ms and `1e-9` for 1 s for 3.5 MeV alphas in most
-devices. The GPU run that loads only the compact table does not check this. Loss of 1024 alphas
+$$\mathtt{relerr}\;\omega T \le \frac{\ln(1+\varepsilon)}{1.75\left(2 + \sqrt{1 + (2+\pi)^2}\right)}
+= \frac{\ln(1+\varepsilon)}{12.7} .$$
+
+This holds where the marker would oscillate over 1 rad and more with its whole energy, not in short ripples, where the
+comparison of the losses is the only check. The proof is `tolerance_of_code` in
+[simple-formal](https://github.com/itpplasma/simple-formal). Methods in canonical variables need a tolerance smaller by the
+ratio of $p_\varphi$ to its kinetic part, since the flux cancels in the parallel velocity. They use the same
+limit without a proof. `relerr = 0` takes it, at most `1e-6`, and SIMPLE stops at a larger tolerance. The GPU run that loads only
+the compact table does not check this. Loss of 1024 alphas
 with RK45 minus the loss with 1024 midpoint steps, in percentage points, from 12 devices, tolerances
 from $10^{-3}$ to $10^{-10}$ and 1 to 100 ms:
 

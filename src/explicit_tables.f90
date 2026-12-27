@@ -5,7 +5,8 @@ module explicit_tables
 
     implicit none
     private
-    public :: set_table, stages, table, explicit_table, kernel_weights, largest_step, &
+    public :: set_table, stages, table, explicit_table, kernel_weights, &
+              frequency_error, energy_rate, &
               METHODS, MOST_STAGES
 
     integer, parameter :: MOST_STAGES = 12
@@ -177,34 +178,43 @@ contains
         end do
     end function kernel_weights
 
-    !> Largest y = h omega of a trace over the phase P = omega T of an oscillation.
-    !> A step multiplies exp(i omega t) by R(i y) instead of exp(i y), with the stability
-    !> polynomial R of the table. The energy changes by P (|R|**2 - 1)/y in total, limited to
-    !> 3**5/72, and the frequency by a part that is limited to that of RK4 at y = 1. For RK4
-    !> with P > 3**5 this is y P**(1/5) <= 3, for which the losses of the equilibria in
-    !> docs/reference/numerical-settings.md do not depend on the step.
-    pure real(dp) function largest_step(method, phase) result(y)
+    !> Bound of the relative error of the frequency of an oscillation, measured at its
+    !> turning points, for y = h omega. After each step the momentum restores the energy.
+    !> A marker counts as wrong beyond the y for which the bound is proven.
+    elemental real(dp) function frequency_error(method, y) result(error)
         character(*), intent(in) :: method
-        real(dp), intent(in) :: phase
-        real(dp), parameter :: MOST_CHANGE = 3.0_dp**5/72.0_dp, RATIO = 1.002_dp
-        real(dp), parameter :: LONGEST = 4.0_dp
-        real(dp) :: powers(0:MOST_STAGES), next, detuning
-        complex(dp) :: r
+        real(dp), intent(in) :: y
 
-        powers = stability(method)
-        r = polynomial(stability('rk4'), 1.0_dp)
-        detuning = abs(atan2(aimag(r), real(r)) - 1.0_dp)
-        y = 1.0e-4_dp
-        do while (y < LONGEST)
-            next = y*RATIO
-            r = polynomial(powers, next)
-            if (abs(change(powers, next))*max(phase, 3.0_dp**5) > MOST_CHANGE*next) exit
-            ! R(i y) exp(-i y) turns by the error of one step.
-            r = r*exp(cmplx(0.0_dp, -next, dp))
-            if (abs(atan2(aimag(r), real(r))) > detuning*next) exit
-            y = next
-        end do
-    end function largest_step
+        error = 1.0_dp
+        if (y > merge(1.0_dp, 1.5_dp, method == 'rk4' .or. &
+                      method == 'bogacki-shampine3')) return
+        select case (method)
+        case ('bogacki-shampine3')
+            error = y**2*(0.119_dp + 0.305_dp*y**2)
+        case ('rk4')
+            error = y**4*(0.0231_dp + 0.0334_dp*y**2)
+        case ('cash-karp5')
+            error = y**4*(2.52e-3_dp + 4.9e-3_dp*y**2)
+        case ('dopri5')
+            error = y**4*(6.96e-3_dp + 1.33e-2_dp*y**2)
+        case ('tsit5')
+            error = y**4*(3.41e-3_dp + 6.49e-3_dp*y**2)
+        case ('vern6')
+            error = y**6*(5.1e-5_dp + 6.25e-5_dp*y**2) + 2.5e-10_dp
+        case ('vern7')
+            error = y**6*(9.08e-6_dp + 1.77e-5_dp*y**2)
+        case ('dop853')
+            error = y**8*(2.94e-7_dp + 2.52e-7_dp*y**2)
+        end select
+    end function frequency_error
+
+    !> Relative energy change of an oscillation per unit of its phase, for y = h omega.
+    elemental real(dp) function energy_rate(method, y)
+        character(*), intent(in) :: method
+        real(dp), intent(in) :: y
+
+        energy_rate = abs(change(stability(method), y))/y
+    end function energy_rate
 
     !> |R(i y)|**2 - 1 without the cancellation of its leading terms.
     pure real(dp) function change(powers, y)
@@ -227,16 +237,6 @@ contains
             change = change*y + square(i)
         end do
     end function change
-
-    pure complex(dp) function polynomial(powers, y) result(r)
-        real(dp), intent(in) :: powers(0:), y
-        integer :: i
-
-        r = 0.0_dp
-        do i = MOST_STAGES, 0, -1
-            r = r*cmplx(0.0_dp, y, dp) + powers(i)
-        end do
-    end function polynomial
 
     !> Coefficients of R(z) = 1 + z b (1 + z A + z**2 A**2 + ...) 1.
     pure function stability(method) result(powers)

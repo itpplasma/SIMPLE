@@ -14,7 +14,7 @@ module gc_step_check
 
     implicit none
     private
-    public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
+    public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, EULER_STEP_RATE
     public :: max_bounce_rate, max_separation_rate
     public :: bounce_phases, bounce_error, steps_for_bounce, steps_for_separation
     public :: field_table_error
@@ -29,10 +29,6 @@ module gc_step_check
     ! Largest h omega at which symplectic Euler, of first order, loses as many alphas as the
     ! midpoint rule within 5 ms (docs/reference/numerical-settings.md, comparison of the integrators).
     real(dp), parameter :: EULER_STEP_RATE = 0.06_dp
-
-    ! Largest relerr omega T of RK45. Its error of the invariants grows by up to relerr
-    ! per step, linearly in the time T (docs/reference/numerical-settings.md).
-    real(dp), parameter :: MAX_TOLERANCE_PHASE = 1.0e-2_dp
 
 contains
 
