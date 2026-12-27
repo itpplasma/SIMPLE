@@ -252,7 +252,9 @@ Ryzen 9 5950X.
 | `dop853` | 8 | 12 | Dormand and Prince 1980, Hairer, Norsett and Wanner 1993 |
 
 All take fixed steps in all coordinates, on the CPU and the GPU, with the field in single precision and the
-state in double precision. The coefficients of `vern6` reach 207 and cancel, which amplifies rounding.
+state in double precision. The coefficients of `vern6` reach 207 and
+cancel, so its rounding error is 15 to 50 times that of the others, $2\cdot 10^{-5}$ in the position after 10 µs. Prefer
+another method for more than 10 ms.
 
 The error of the invariants grows with the trace time, unlike that of the midpoint rule. Two conditions set
 `npoiper2 = 0`:

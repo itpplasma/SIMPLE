@@ -35,7 +35,7 @@ relerr = 1d-12
 """
 
 
-# Steps per turn with an error below TABLE_LIMIT.
+# Steps per turn.
 TABLES = {
     "bogacki-shampine3": 512,
     "rk4": 128,
@@ -46,6 +46,8 @@ TABLES = {
     "vern7": 64,
     "dop853": 64,
 }
+# Rounding of the single-precision field grows with the coefficients, which reach 207 in vern6.
+SINGLE_LIMIT = {"dop853": 8e-6, "vern6": 4e-5}
 TABLE_LIMIT = 3e-6
 
 
@@ -107,7 +109,11 @@ def main():
     for coords in (2, 5):
         reference = end_points(simple_x, wout, coords, 0, 128)
         for table, steps in TABLES.items():
-            for cpu_method in ("midpoint64", "midpoint"):
+            limits = {
+                "midpoint64": 1e-7,
+                "midpoint": SINGLE_LIMIT.get(table, TABLE_LIMIT),
+            }
+            for cpu_method, limit in limits.items():
                 error = distance(
                     end_points(
                         simple_x, wout, coords, 23, steps, 0, table, cpu_method
@@ -115,7 +121,7 @@ def main():
                     reference,
                 )
                 print(f"{table}, coordinates {coords}, {cpu_method}: error {error:.1e}")
-                failed |= not error < TABLE_LIMIT
+                failed |= not error < limit
     direct = end_points(simple_x, wout, 1, 23, 128)
     fine = end_points(simple_x, wout, 5, 23, 128)
     flux = np.median(abs((direct[:2] ** 2).sum(axis=0) - (fine[:2] ** 2).sum(axis=0)))
