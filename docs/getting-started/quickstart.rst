@@ -24,10 +24,10 @@ From the repository root, after :doc:`installation`:
 
 The run traces 128 alpha particles of 3.5 MeV for 10 ms, started on the
 surface :math:`s = 0.3` (normalised toroidal flux) with random angles and
-uniformly random pitch :math:`\lambda = v_\parallel/v`. ``integ_coords = 'boozer'``
-integrates in Boozer coordinates. All other keys keep the defaults of
-``examples/simple_full.in``. The run takes 20–30 s on a workstation; most of
-it is field setup, which the log reports phase by phase.
+uniformly random pitch :math:`\lambda = v_\parallel/v`. All other keys keep the
+defaults of ``examples/simple_full.in``: the midpoint rule in canonical flux
+coordinates with an automatic number of steps. The run takes a few seconds on a
+workstation.
 
 Result
 ------
@@ -38,12 +38,12 @@ Result
 
 ::
 
-   1.0000000000000000E-002  0.70312500000000000  0.29687500000000000  128
+   1.0000000000000000E-002  0.71875000000000000  0.27343750000000000  128
 
 The columns are time (s), confined fraction of passing markers, confined
 fraction of trapped markers and the number of numerically resolved markers.
-The loss fraction at 10 ms is :math:`1 - f_\text{pass} - f_\text{trap} = 0`:
-no marker left the plasma. Starts are random, so another run differs; in this
+The loss fraction at 10 ms is :math:`1 - f_\text{pass} - f_\text{trap} = 0.008`:
+one marker left the plasma. Starts are random, so another run differs; in this
 optimised configuration 0 to a few of 128 markers are lost. Add
 ``deterministic = .true.`` for a fixed seed.
 

@@ -19,8 +19,8 @@ Build and threads
 * One run uses one node. Spread large ensembles over independent jobs
   (equilibria, seeds, or ``batch_size`` batches); cluster scripts are in
   :doc:`/hpc/index`.
-* For many markers in Boozer coordinates without collisions, walls or
-  classification, use the CUDA backend (:doc:`gpu`).
+* For many markers in canonical coordinates without walls, orbit output or
+  classification, use a GPU (:doc:`gpu`).
 
 Physics settings
 ----------------

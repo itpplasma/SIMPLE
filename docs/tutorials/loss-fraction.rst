@@ -5,7 +5,7 @@ This tutorial computes the collisionless alpha-particle loss fraction of the
 quasi-axisymmetric (QA) and quasi-helically symmetric (QH) reactor-scale
 configurations of Landreman and Paul (2022), and its statistical error. Both
 VMEC equilibria are public simsopt test files with a mean field of about
-5.9 T. Runtime: one to two minutes per configuration on 16 threads.
+5.9 T. Runtime: less than a minute per configuration on 8 threads.
 
 Step 1: Input data
 ------------------
@@ -29,8 +29,6 @@ Write ``tutorial1/simple.in`` and copy it to both directories
 
    &config
    field_input = 'wout.nc'        ! VMEC equilibrium
-   integ_coords = 'boozer'       ! Boozer canonical coordinates
-   integrator = 'expl_impl_euler' ! symplectic Euler
    trace_time = 1d-1             ! s
    sbeg = 0.6d0                  ! start surface, normalised toroidal flux
    ntestpart = 256               ! number of alpha particles
@@ -76,10 +74,10 @@ markers:
 
 ::
 
-   0.10000000000000001  0.70703125000000000  0.17187500000000000  256
+   0.10000000000000001  0.70703125000000000  0.17578125000000000  256
    0.10000000000000001  0.67968750000000000  0.32031250000000000  256
 
-In QA the confined fraction is :math:`0.707 + 0.172 = 0.879`: 12.1 % of the
+In QA the confined fraction is :math:`0.707 + 0.176 = 0.883`: 11.7 % of the
 markers are lost within 0.1 s. In QH none is lost.
 
 ``orbit_exit_code.dat`` gives the reason each orbit ended (second column;
@@ -91,8 +89,8 @@ all codes in :doc:`/user-guide/outputs`):
 
 ::
 
-        95 0
-        31 1
+        96 0
+        30 1
        130 3
 
 Code 0 is traced to ``trace_time``, code 1 crossed the last closed flux
@@ -149,10 +147,10 @@ Save as ``tutorial1/plot_confined.py`` and run it in ``tutorial1``:
 
 ::
 
-   qa: loss 0.121 +- 0.020 (zero-loss 95% bound 0.012)
+   qa: loss 0.117 +- 0.020 (zero-loss 95% bound 0.012)
    qh: loss 0.000 +- 0.000 (zero-loss 95% bound 0.012)
 
-The QA/QH difference (12.1 ± 2.0 % against < 1.2 %) is significant. The plot
+The QA/QH difference (11.7 ± 2.0 % against < 1.2 %) is significant. The plot
 shows when the losses happen.
 
 Step 6: Loss times of individual markers
@@ -168,7 +166,7 @@ Step 6: Loss times of individual markers
    awk '$2 > 0 && $2 < 0.1' qa/times_lost.dat | LC_ALL=C sort -g -k2 | head -5
 
 :math:`\kappa` (third column) is negative for passing and in :math:`(0,1)` for
-trapped markers (:doc:`/model/guiding-centre`). In this QA run 28 of the 31
+trapped markers (:doc:`/model/guiding-centre`). In this QA run 27 of the 30
 lost markers are trapped, and the first losses occur after about 20 µs.
 
 What next

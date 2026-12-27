@@ -3,5 +3,4 @@ trace_time = 1d-2        ! tracing time, s
 sbeg = 0.3d0             ! start surface, normalized toroidal flux
 ntestpart = 128          ! number of test particles
 field_input = 'wout.nc'  ! equilibrium: VMEC, DESC, GVEC or a Boozer chartmap
-integ_coords = 'boozer'  ! or 'flux', 'vmec', 'meiss', 'albert'
 /

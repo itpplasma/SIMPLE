@@ -52,7 +52,7 @@ Python
 
    import pysimple
 
-   pysimple.init("wout.nc", integ_coords='boozer', trace_time=0.1)
+   pysimple.init("wout.nc", trace_time=0.1)
    start = pysimple.sample_surface(128, s=0.6)
    c = pysimple.classify_fast(start, nturns=8)      # J_par and topology
    f = pysimple.classify_fractal(start, tcut=0.1)   # fractal dimension

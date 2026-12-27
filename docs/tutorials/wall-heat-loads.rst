@@ -46,12 +46,12 @@ bins. Each marker carries :math:`P_\alpha/N` at birth and the fraction
 
 ::
 
-   lost markers: 31 of 256 (12.1%)
-   lost power: 73 MW
+   lost markers: 30 of 256 (11.7%)
+   lost power: 70 MW
    LCFS area: 887 m^2
-   peak flux: 0.93 MW/m^2, mean flux: 0.088 MW/m^2
+   peak flux: 0.98 MW/m^2, mean flux: 0.084 MW/m^2
 
-With 31 lost markers the map ``lcfs_heat_flux.png`` is Monte Carlo noise: one
+With 30 lost markers the map ``lcfs_heat_flux.png`` is Monte Carlo noise: one
 marker in a bin already carries 2.3 MW, and a bin with :math:`k` markers has
 relative error :math:`1/\sqrt{k}`. A converged pattern needs :math:`10^4` to
 :math:`10^5` markers and finer bins (:doc:`/user-guide/performance`).

@@ -69,8 +69,9 @@ NCSX              6 to 50 %           2 to 41 %
 HELIOTRON         no bound            no bound
 ================  ==================  ==============
 
-``'flux'`` keeps :math:`B_s` and needs the equilibrium file instead of a Boozer
-chartmap.
+``'flux'``, the default for equilibrium files, keeps :math:`B_s`.
+``'boozer'`` is as accurate for vacuum fields and where the printed bounds are well below
+the accepted error, and it is needed if only a Boozer chartmap exists.
 
 VMEC, DESC and GVEC equilibria
 ------------------------------
