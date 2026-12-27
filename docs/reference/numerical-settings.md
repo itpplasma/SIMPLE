@@ -88,26 +88,37 @@ with the gyrofrequency $\Omega$ and the wrong radial drift $\delta\dot s$ of eve
 are affected, and the losses need not agree between coordinates, because Boozer coordinates exist only for $R = 0$. At
 the start and at the end of each run SIMPLE prints the root mean square of $\delta\dot s$ relative to that of the grad-B
 drift, stores it in `results.nc` as `equilibrium_radial_current`, and warns above 1 %. No setting turns the
-warning off. Above 0.3 % SIMPLE solves $R = 0$ for the angle $\theta + \lambda$ of straight field lines on the surfaces
-of the file, prints the error of the field
+warning off.
+
+VMEC solves $R = 0$ for the modes of the file in the angle $\theta + \lambda$ of straight field lines. The metric
+couples them to higher modes, where $R$ remains. The tables `bsubumnc` and `bsubvmnc` of the file do not show it, since
+VMEC cuts them off at the modes of $\lambda$. For a VMEC file above 1 % libneo solves the same equation again with half
+as many modes more plus three, on the surfaces and with the $\iota$ of the file. The field changes by
 
 $$\frac{\lVert\delta\mathbf B\rVert}{\lVert\mathbf B\rVert} =
 \sqrt{\frac{W(\lambda) - W(\lambda^*)}{W(\lambda^*)}},\qquad W = \int B^2\,dV,$$
 
-traces such a selection of markers in the solved field $\lambda^*$, in the coordinates of the run, and writes
-`loss_error_equilibrium.dat` with $\Delta$ and its error. The equation is exact, because $\lambda^*$ minimises $W$ at
-given surfaces and $\iota$. The error of the surfaces themselves is not in it. Alphas of 3.5 MeV lost of 2048 within 10 ms:
+since $\lambda^*$ minimises $W$. libneo takes $\lambda^*$ only if $R$ falls on every surface, measured on another grid
+than that of the solution, and prints the change of the field and the drift that is left. Where surfaces cross, the
+field of the file is kept. The error of the surfaces remains, so solving the equilibrium with more modes is better.
+
+Against the field of the coils in 272 vacuum equilibria of QUASR devices, the median error of the radial grad-B drift
+falls from 28.5 to 4.1 % in files with 5 poloidal modes, and from 12.7 to 1.2 % with 8.
+
+`remove_radial_current = .false.` keeps the field of the file, for example to compare with other codes. SIMPLE then
+traces such a selection of markers with $\lambda^*$, in the coordinates of the run, and writes
+`loss_error_equilibrium.dat` with $\Delta$ and its error. Alphas of 3.5 MeV lost of 2048 within 10 ms:
 
 | Equilibrium | Poloidal modes | Radial current | Lost, flux | Lost, Boozer | Without the current, flux | Without the current, Boozer |
 |---|---|---|---|---|---|---|
-| Landreman-Paul QA, published file | 5 | 3.6 % | 151 | 152 | 112 ± 6 | 111 ± 6 |
+| Landreman-Paul QA, published file | 5 | 3.6 % | 151 | 152 | 112 | 111 |
 | solved with more modes | 8 | 0.3 % | 113 | 113 | | |
 | solved with more modes | 11 | 0.3 % | 114 | 114 | | |
-| quasi-axisymmetric, $\beta = 0.5$ %, published modes | 5 | 2.7 % | 243 | 263 | 189 ± 7 | 199 ± 12 |
+| quasi-axisymmetric, $\beta = 0.5$ %, published modes | 5 | 2.7 % | 243 | 263 | 193 | 195 |
 | solved with more modes | 8 | 0.5 % | 198 | 198 | | |
 | solved with more modes | 11 | 0.3 % | 205 | 205 | | |
 
-The file is repaired by solving the equilibrium with more poloidal and toroidal modes, not with more surfaces.
+More surfaces in the equilibrium do not reduce the radial current.
 
 **Canonical flux instead of Boozer coordinates.** Boozer coordinates leave out the covariant component $B_s$, which
 vanishes without pressure gradient. SIMPLE prints a bound of the relative change of the radial drift. If this bound or
@@ -284,8 +295,8 @@ Ryzen 9 5950X.
 
 All take fixed steps in all coordinates, on the CPU and the GPU, with the field in single precision and the
 state in double precision. The coefficients of `vern6` reach 207 and
-cancel, so its rounding error is 15 to 50 times that of the others, $2\cdot 10^{-5}$ in the position after 10 µs. Prefer
-another method for more than 10 ms.
+cancel, so its rounding error is 15 to 50 times that of the others, $2\cdot 10^{-5}$ in the position after 10 µs. It
+lost 566 of 2048 alphas within 1 s in ARIES-CS, where the others lost 550 or 551. SIMPLE warns if it traces for more than 10 ms.
 
 The error of the invariants grows with the trace time, unlike that of the midpoint rule. Two conditions set
 `npoiper2 = 0`:

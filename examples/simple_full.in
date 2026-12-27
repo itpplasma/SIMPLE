@@ -58,6 +58,7 @@ npoiper2 = 0                     ! integration microsteps per path length 2*pi*R
 step_error = 0d0                 ! accepted relative error of bounce frequency and energy (npoiper2 = 0);
 !                                  0 = 1/(4 sqrt(ntestpart))
 check_losses = .true.      ! trace some markers again with twice the steps, see loss_error.dat
+remove_radial_current = .true. ! solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift, .false. keeps the field of the file
 macrostep_time_grid = 'linear'   ! macrostep spacing: 'linear' or 'log' (last/first interval
 !                                  = 10, same total number of microsteps)
 integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical),

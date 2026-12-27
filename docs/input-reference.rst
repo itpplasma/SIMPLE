@@ -133,6 +133,12 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``.true.``
      - trace some markers again with twice the steps, see loss_error.dat
+   * - ``remove_radial_current``
+     - ``logical``
+     - ``default``
+     - ``scalar``
+     - ``.true.``
+     - solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift, .false. keeps the field of the file
    * - ``n_e``
      - ``integer``
      - ``default``

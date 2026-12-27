@@ -93,14 +93,15 @@ def check_radial_component(simple_x, wout):
 
 def check_radial_current(simple_x, wout):
     """The surfaces of both files are the same, and so are the start positions."""
+    keep = "remove_radial_current = .false."
     with tempfile.TemporaryDirectory() as work:
         damaged = Path(work) / "damaged.nc"
         shutil.copy(wout, damaged)
         with netCDF4.Dataset(damaged, "a") as data:
             data["lmns"][:] *= DAMAGE
         for kind in (0, 3):
-            tables, wrong, output = lost_over_time(simple_x, damaged, ".true.", kind=kind)
-            _, right, quiet = lost_over_time(simple_x, wout, ".false.", kind=kind)
+            tables, wrong, output = lost_over_time(simple_x, damaged, ".true.", keep, kind=kind)
+            _, right, quiet = lost_over_time(simple_x, wout, ".false.", keep, kind=kind)
             _, lost, _, _, change, error = tables["loss_error_equilibrium"].T
             expected = wrong[-1] - right[-1]
             print(f"integ_coords = {kind}: losses {1 - wrong[-1]:.4f} with and "
@@ -109,8 +110,17 @@ def check_radial_current(simple_x, wout):
             assert abs(lost[-1] - (1 - wrong[-1])) < 1e-6
             assert abs(change[-1] - expected) <= 3*error[-1]
             assert abs(expected) > 3*error[-1]
-            assert "WARNING: an equilibrium has no radial current" in output
+            assert "The losses of this" in output
             assert "WARNING: an equilibrium has no radial current" not in quiet
+        # The default removes the current of the damaged file and warns as well.
+        tables, solved, output = lost_over_time(simple_x, damaged, ".true.")
+        _, right, _ = lost_over_time(simple_x, wout, ".false.")
+        print(f"Lambda solved again: losses {1 - solved[-1]:.4f}, "
+              f"undamaged file {1 - right[-1]:.4f}")
+        # The solution has more modes than the file, and its innermost surface is damaged.
+        assert abs(solved[-1] - right[-1]) < 0.005
+        assert "Lambda was solved again" in output
+        assert "loss_error_equilibrium" not in tables
 
 
 def main():
