@@ -41,7 +41,7 @@ accepted step with the wall surface.
        (:doc:`field-sources`)
    * - ``field_input``
      - field valid between LCFS and wall, normally the coil field
-   * - ``isw_field_type``
+   * - ``integ_coords``
      - ``3`` or ``4`` (canonical on the chartmap), or ``5`` with
        ``integmode = 0``
    * - ``wall_input``

@@ -1,9 +1,9 @@
 Design notes
 ============
 
-Implementation notes kept in ``DOC/`` next to the code and updated with it.
+Notes on the implementation, updated with the code.
 The derivation of canonical and Boozer flux coordinates from VMEC data is in
-``DOC/canonical_and_boozer_flux_coords_via_VMEC.tex``.
+``docs/development/theory/canonical_and_boozer_flux_coords_via_VMEC.tex``.
 
 .. toctree::
    :maxdepth: 1
@@ -11,3 +11,4 @@ The derivation of canonical and Boozer flux coordinates from VMEC data is in
    design/coordinates-and-fields
    design/spectre-interface-crossing
    design/spectre-rejected-interface-models
+   design/first-generated-kernel

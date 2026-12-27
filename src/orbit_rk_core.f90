@@ -105,9 +105,9 @@ contains
         end select
   end subroutine gauss_canfield_jacobian
 
-  ! Device-portable dense LU solve A x = rhs with partial pivoting, in place on
-  ! rhs. n <= 4*S_MAX (n <= 16 for s <= 4). info = 0 on success, else the failing
-  ! pivot column. Replaces dgesv on CPU and device: thread-safe, no allocation.
+    ! Device-portable dense LU solve A x = rhs with partial pivoting, in place on
+    ! rhs. n <= 16. info = 0 on success, else the failing
+    ! pivot column. Replaces dgesv on CPU and device: thread-safe, no allocation.
     pure subroutine rk_solve(n, A, rhs, info)
         integer, intent(in) :: n
         real(dp), intent(inout) :: A(n, n), rhs(n)

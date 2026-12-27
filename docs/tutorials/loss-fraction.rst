@@ -28,8 +28,8 @@ Write ``tutorial1/simple.in`` and copy it to both directories
 .. code-block:: fortran
 
    &config
-   netcdffile = 'wout.nc'        ! VMEC equilibrium
-   isw_field_type = 2            ! Boozer canonical coordinates
+   field_input = 'wout.nc'        ! VMEC equilibrium
+   integ_coords = 2            ! Boozer canonical coordinates
    integmode = 1                 ! symplectic Euler
    trace_time = 1d-1             ! s
    sbeg = 0.6d0                  ! start surface, normalised toroidal flux

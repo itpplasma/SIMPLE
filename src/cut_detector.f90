@@ -213,15 +213,11 @@ module cut_detector
 
     subroutine fract_dimension(ntr,rt,fraction)
 
-      integer, parameter :: iunit=1003
-      integer :: itr,ntr,ngrid,nrefine,irefine,kr,kt,nboxes
-      real(dp) :: fraction,rmax,rmin,tmax,tmin,hr,ht
-      real(dp), dimension(2,ntr)              :: rt!0, rt
-      logical,          dimension(:,:),   allocatable :: free
-
-  ! TODO: check if this works better on tips only
-  !    rt(1,:) = rt0(1,:)*cos(rt0(2,:))
-  !    rt(2,:) = rt0(1,:)*sin(rt0(2,:))
+        integer, parameter :: iunit = 1003
+        integer :: itr, ntr, ngrid, nrefine, irefine, kr, kt, nboxes
+        real(dp) :: fraction, rmax, rmin, tmax, tmin, hr, ht
+        real(dp), dimension(2, ntr)              :: rt
+        logical, dimension(:, :), allocatable :: free
 
       rmin=minval(rt(1,:))
       rmax=maxval(rt(1,:))

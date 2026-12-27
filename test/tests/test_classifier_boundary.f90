@@ -26,7 +26,7 @@ program test_classifier_boundary
     write (unit, '(a)') '&config', 'multharm=3', 'contr_pp=-1d10', &
         'trace_time=1d-5', 'ntestpart=8', 'nper=1', 'npoiper=4', &
         'npoiper2=32', 'ntimstep=2', 'sbeg='//trim(radius)//',0.4', &
-        "netcdffile='"//trim(wout)//"'", 'isw_field_type=2', &
+        "netcdffile='"//trim(wout)//"'", 'integ_coords=2', &
         'deterministic=.True.', 'class_plot=.True.', 'fast_class=.True.', &
         'notrace_passing=1', 'tcut=-1d0', 'cut_in_per=0d0'
     write (unit, '(a,i0)') 'num_surf=', surfaces

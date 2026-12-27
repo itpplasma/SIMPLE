@@ -143,8 +143,8 @@ Update documentation in the same pull request as the code:
 
 | Change | Update |
 |---|---|
-| `&config` key or default | `examples/simple_full.in` (checked by `test_config_reference`); usage guidance in `DOC/config.md` |
-| coordinates, fields, `magfie` modes, splines, canonical coordinates | `DOC/coordinates-and-fields.md` |
+| `&config` key or default | `examples/simple_full.in` (checked by `test_config_reference`); usage guidance in `docs/reference/numerical-settings.md` |
+| coordinates, fields, `magfie` modes, splines, canonical coordinates | `docs/development/design/coordinates-and-fields.md` |
 | modules, data flow, extension points | `docs/development/architecture.rst` |
 | output files or columns | `docs/user-guide/outputs.rst` |
 | Python API | docstrings in `python/pysimple/` and `python/README.rst` |

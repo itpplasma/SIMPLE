@@ -106,17 +106,6 @@ use field_can_mod, only: eval_field => evaluate, field_can_t, get_val, get_deriv
         real(dp) :: hist_dz(4, 2) = 0d0
     end type symplectic_integrator_t
 
-    !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-    !
-    ! Composition method with 2s internal stages according to Hairer, 2002 V.3.1
-    !
-    integer, parameter :: S_MAX = 32
-    type :: multistage_integrator_t
-        integer :: s
-        real(dp) :: alpha(S_MAX), beta(S_MAX)
-        type(symplectic_integrator_t) stages(2*S_MAX)
-    end type multistage_integrator_t
-
     abstract interface
         subroutine orbit_timestep_sympl_i(si, f, ierr)
             import :: symplectic_integrator_t, field_can_t

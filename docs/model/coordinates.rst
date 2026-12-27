@@ -11,7 +11,7 @@ All constructions produce coordinates :math:`(r,\vartheta,\varphi)` with
 h_\varphi, B` with first and second derivatives (``field_can_t`` in
 ``src/field/field_can_base.f90``). The integrators use nothing else.
 Implementation details and the libneo interfaces are in
-``DOC/coordinates-and-fields.md`` (:doc:`/development/design-notes`).
+``docs/development/design/coordinates-and-fields.md`` (:doc:`/development/design-notes`).
 
 Reference and integration coordinates
 -------------------------------------
@@ -73,7 +73,7 @@ on a grid uniform in :math:`\sqrt s` (``rhs_cancoord`` in
 with angular derivatives from finite-difference stencils. The integration
 radius is :math:`r = s`, with :math:`A_\vartheta = \psi_\text{tor}^\text{edge}\,s`
 (``field_can_flux.f90``). The derivation from VMEC data is in
-``DOC/canonical_and_boozer_flux_coords_via_VMEC.tex``.
+``docs/development/theory/canonical_and_boozer_flux_coords_via_VMEC.tex``.
 
 Boozer coordinates (``integ_coords = 2``)
 -----------------------------------------

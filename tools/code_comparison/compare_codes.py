@@ -136,10 +136,10 @@ def scale(source, target, like):
 
 def run_simple(args, wout, births):
     variants = {
-        "midpoint, Boozer": "isw_field_type = 2",
-        "midpoint, flux": "isw_field_type = 0",
-        "RK4, Boozer": "isw_field_type = 2\nintegmode = 23",
-        "midpoint, 1024 steps, Boozer": "isw_field_type = 2\nnpoiper2 = 1024",
+        "midpoint, Boozer": "integ_coords = 2",
+        "midpoint, flux": "integ_coords = 0",
+        "RK4, Boozer": "integ_coords = 2\nintegmode = 23",
+        "midpoint, 1024 steps, Boozer": "integ_coords = 2\nnpoiper2 = 1024",
     }
     for name, keys in variants.items():
         if args.gpu:

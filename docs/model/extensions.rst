@@ -111,7 +111,7 @@ gyroradii :math:`\rho_r = \rho_L|\nabla\rho_g|` of an interface or of the
 outer boundary, SIMPLE switches to the full Lorentz orbit in the sharp
 per-volume field (RK45 with located sheet crossings), and returns beyond
 ``spectre_fo_entry_larmor`` + 1 radial gyroradii. The algorithm is in
-``DOC/spectre-interface-crossing.md``; ``DOC/spectre-rejected-interface-models.md``
+``docs/development/design/spectre-interface-crossing.md``; ``docs/development/design/spectre-rejected-interface-models.md``
 derives why fixed-:math:`\mu` guiding-centre maps across a sheet are invalid
 (:doc:`/development/design-notes`).
 

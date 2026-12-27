@@ -339,7 +339,7 @@ netcdffile = 'wout.nc'
 ns_s = 5
 ns_tp = 5
 multharm = 5
-isw_field_type = ${field_type}
+integ_coords = ${field_type}
 startmode = 1
 integmode = ${INTEGMODE}
 relerr = ${RELERR}
@@ -352,8 +352,6 @@ vmec_B_scale = 1.0d0
 vmec_RZ_scale = 1.0d0
 swcoll = .False.
 deterministic = .True.
-old_axis_healing = .True.
-old_axis_healing_boundary = .True.
 /
 EOF
 }
@@ -382,7 +380,7 @@ netcdffile = 'wout.nc'
 ns_s = 5
 ns_tp = 5
 multharm = 5
-isw_field_type = ${field_type}
+integ_coords = ${field_type}
 generate_start_only = .False.
 startmode = 1
 grid_density = 0d0
@@ -398,13 +396,10 @@ vmec_B_scale = 1.0d0
 vmec_RZ_scale = 1.0d0
 swcoll = .False.
 deterministic = .True.
-old_axis_healing = .True.
-old_axis_healing_boundary = .True.
 batch_size = 2000000000
 ran_seed = 12345
 reuse_batch = .False.
 field_input = ''
-output_error = .False.
 output_orbits_macrostep = .False.
 /
 EOF
@@ -434,7 +429,7 @@ netcdffile = 'wout.nc'
 ns_s = 5
 ns_tp = 5
 multharm = 5
-isw_field_type = ${field_type}
+integ_coords = ${field_type}
 generate_start_only = .False.
 startmode = 1
 grid_density = 0d0
@@ -451,15 +446,12 @@ vmec_B_scale = 1.0d0
 vmec_RZ_scale = 1.0d0
 swcoll = .False.
 deterministic = .True.
-old_axis_healing = .True.
-old_axis_healing_boundary = .True.
 batch_size = 2000000000
 ran_seed = 12345
 reuse_batch = .False.
 field_input = ''
 coord_input = ''
 integ_coords = -1000
-output_error = .False.
 output_orbits_macrostep = .False.
 /
 EOF

@@ -1,4 +1,4 @@
-"""Heat loads on STL facets in file order; see DOC/wall-heat-loads.md."""
+"""Heat loads on STL facets in file order; see docs/model/heat-loads.md."""
 from __future__ import annotations
 
 from dataclasses import dataclass

@@ -3,7 +3,7 @@
 
 Runs spectre_poincare.x on the committed libneo G3V3L3Fi fixture and compares
 its per-volume sections and rotational-transform profiles against SPECTRE's own
-tracer reference (test/tests/data/poincare.npz).
+tracer reference (poincare.npz).
 
 Usage:
     test_spectre_poincare.py <spectre_poincare.x> <spectre_test.h5> <poincare.npz>

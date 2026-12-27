@@ -97,7 +97,7 @@ Start positions
        the run.
    * - 6
      - Read ``start.dat`` with positions in integration coordinates. These
-       depend on ``isw_field_type``: on a Boozer chartmap the first column is
+       depend on ``integ_coords``: on a Boozer chartmap the first column is
        :math:`s` in Boozer mode (2) but :math:`\rho` in reference mode (5),
        so a file written for one mode starts markers at the wrong radius in
        the other.

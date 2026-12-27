@@ -21,7 +21,7 @@ Hamiltonian/readback identities, 153 factored-Hessian/readback identities and
 six monitor/product identities. The frozen reference is checked separately by
 its source hash and the executable field, derivative and map oracles.
 
-`results.json` and `proof-foundation.md` retain the original a27d1ec evidence;
+[results.json](https://github.com/itpplasma/SIMPLE/blob/v1.7.0/concept/fo_symplectic_proof/results.json) and `proof-foundation.md` retain the original a27d1ec evidence;
 they are historical records, not a new run of the consolidated checkout. The
 later concept's results and caveats are described below. `EntryFrozen.lean`
 and `LieTruncation.lean` were recovered separately; their scope is in `PLAN.md` at 1544807a.

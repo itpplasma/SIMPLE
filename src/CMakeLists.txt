@@ -1,6 +1,5 @@
     set(SOURCES
         version.F90
-        lapack_interfaces.f90
         finite_check.f90
         sorting_mod.f90
         wall/chartmap_metadata.f90

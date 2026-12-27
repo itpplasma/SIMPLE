@@ -27,7 +27,7 @@ Ti2_scale = 1d4
 Profile syntax: {doc}`/user-guide/running`; `&profiles` is read even without
 collisions. Required: species 1 = D, 2 = T (`am1 = 2`, `am2 = 3`,
 `Z1 = Z2 = 1`, the defaults), the default alpha (`n_d = 4`, `n_e = 2`,
-`facE_al = 1`) and a VMEC file or a Boozer chartmap with `isw_field_type = 2`.
+`facE_al = 1`) and a VMEC file or a Boozer chartmap with `integ_coords = 2`.
 
 ## Source
 

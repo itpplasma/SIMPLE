@@ -5,10 +5,10 @@ module orbit_quasi_implicit
 
     use util, only: pi, twopi
     use field_can_mod, only: eval_field => evaluate, field_can_t, get_derivatives
-    use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
+    use orbit_symplectic_base, only: symplectic_integrator_t, &
    orbit_timestep_quasi_i, coeff_rk_gauss, coeff_rk_lobatto, f_rk_lobatto, sympl_rmax, &
             SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_MAXITER, SYMPLECTIC_STEP_LINEAR_SOLVE, &
-              symplectic_newton_warning_mode, EXPL_IMPL_EULER, IMPL_EXPL_EULER, S_MAX, &
+                     symplectic_newton_warning_mode, EXPL_IMPL_EULER, IMPL_EXPL_EULER, &
              RK45, MIDPOINT, GAUSS1, GAUSS2, GAUSS3, GAUSS4, LOBATTO3, RADAU15, GBS16, &
                                      TDRK24, TDRK24A, CASHKARP45
  use orbit_symplectic_quasi, only: f, si, orbit_timestep_rk45, orbit_timestep_radau15, &
@@ -41,14 +41,12 @@ module orbit_quasi_implicit
 
 ! Jacobian estimate of the previous step's implicit system, so that
 ! multiroot_hybrids does not rebuild it by n finite differences every step.
-! One per composition stage (kwarm), because each stage solves with its own dt.
 ! Like the carry above it belongs to one orbit; orbit_sympl_init resets it.
 ! Used where it measured faster: euler2 (all composition schemes) and midpoint.
 ! For euler1 and Gauss the secant iterations it adds cost more than the n
 ! difference evaluations it saves.
-    type(multiroot_hybrids_warm_t) :: warm(2*S_MAX)
-    integer :: kwarm = 1
-    !$omp threadprivate(warm, kwarm)
+    type(multiroot_hybrids_warm_t) :: warm
+    !$omp threadprivate(warm)
 
 contains
 
@@ -93,11 +91,7 @@ contains
     end subroutine select_quasi_stepper
 
     subroutine reset_quasi_warm_start
-        integer :: k
-        do k = 1, size(warm)
-            warm(k)%valid = .false.
-        end do
-        kwarm = 1
+        warm%valid = .false.
     end subroutine reset_quasi_warm_start
 
 ! The quasi solves stop like the Newton steppers in orbit_symplectic: on
@@ -247,53 +241,6 @@ contains
 
     !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
     !
-    subroutine orbit_timestep_multi_quasi(mi, ierr)
-        !
-        type(multistage_integrator_t), intent(inout) :: mi
-
-        integer, intent(out) :: ierr
-
-        integer :: kstage
-
-        si = mi%stages(1)
-        kwarm = 1
-        call timestep_stage_quasi(ierr)
-        if (ierr /= 0) return
-
-        do kstage = 2, 2*mi%s
-            mi%stages(kstage)%z = si%z
-            mi%stages(kstage)%pthold = f%pth
-            si = mi%stages(kstage)
-            kwarm = kstage
-            call timestep_stage_quasi(ierr)
-            if (ierr /= 0) then
-                kwarm = 1
-                return
-            end if
-        end do
-        kwarm = 1
-        mi%stages(1)%z = si%z
-        mi%stages(1)%pthold = f%pth
-
-    end subroutine orbit_timestep_multi_quasi
-
-! Composition stages alternate the Euler step and its adjoint, so each one
-! runs the method stored with it, not the global orbit_timestep_quasi.
-    subroutine timestep_stage_quasi(ierr)
-        integer, intent(out) :: ierr
-
-        select case (si%mode)
-        case (EXPL_IMPL_EULER)
-            call timestep_expl_impl_euler_quasi(ierr)
-        case (IMPL_EXPL_EULER)
-            call timestep_impl_expl_euler_quasi(ierr)
-        case default
-            error stop 'composition stage needs an Euler method'
-        end select
-    end subroutine timestep_stage_quasi
-
-    !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-    !
     subroutine timestep_midpoint_quasi(ierr)
         !
         integer, intent(out) :: ierr
@@ -323,7 +270,7 @@ contains
             tolref(5) = 1d0
 
             call multiroot_hybrids(f_midpoint_quasi, n, x0, x, status, &
-                  xtol=si%rtol, ftol=si%atol, warm=warm(kwarm), step_tol=si%rtol*tolref)
+                         xtol=si%rtol, ftol=si%atol, warm=warm, step_tol=si%rtol*tolref)
             if (status%code /= FORTNUM_OK .and. symplectic_newton_warning_mode) then
                 x0 = x
                 call multiroot_hybrids(f_midpoint_quasi, n, x0, x, status, &
@@ -338,7 +285,7 @@ contains
             end if
 
             if (x(1) > sympl_rmax) then
-                warm(kwarm)%valid = .false.
+                warm%valid = .false.
                 ierr = 1
                 return
             end if
@@ -347,7 +294,7 @@ contains
                 ! Axis crossing: continue on the opposite ray, (r, theta) ->
                 ! (|r|, theta + pi), instead of the former teleport to r = 0.01 (#370).
                 call count_event(EVT_R_NEGATIVE)
-                warm(kwarm)%valid = .false.
+                warm%valid = .false.
                 x(1) = -x(1)
                 x(2) = x(2) + pi
                 if (x(1) > sympl_rmax) then
@@ -472,7 +419,7 @@ contains
             x0 = si%z(1:3)
 
             call multiroot_hybrids(f_euler2_quasi, n, x0, x, status, &
-                  xtol=si%rtol, ftol=si%atol, warm=warm(kwarm), step_tol=si%rtol*tolref)
+                         xtol=si%rtol, ftol=si%atol, warm=warm, step_tol=si%rtol*tolref)
             if (status%code /= FORTNUM_OK .and. symplectic_newton_warning_mode) then
                 x0 = x
                 call multiroot_hybrids(f_euler2_quasi, n, x0, x, status, &
@@ -487,7 +434,7 @@ contains
             end if
 
             if (x(1) > sympl_rmax) then
-                warm(kwarm)%valid = .false.
+                warm%valid = .false.
                 ierr = 1
                 return
             end if
@@ -496,7 +443,7 @@ contains
                 ! Axis crossing: continue on the opposite ray, (r, theta) ->
                 ! (|r|, theta + pi), instead of the former teleport to r = 0.01 (#370).
                 call count_event(EVT_R_NEGATIVE)
-                warm(kwarm)%valid = .false.
+                warm%valid = .false.
                 x(1) = -x(1)
                 x(2) = x(2) + pi
                 if (x(1) > sympl_rmax) then

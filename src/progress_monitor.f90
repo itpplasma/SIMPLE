@@ -6,8 +6,7 @@ module progress_monitor
     !> is only one atomic increment: no lock, formatted I/O, file access, clock
     !> query, or callback runs while particles are being traced. The joined
     !> caller emits one final event summary; the owner then writes result files
-    !> serially. The legacy interval argument is retained for input/API
-    !> compatibility but no longer triggers mid-trace output.
+    !> serially.
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64, output_unit
     use diag_counters, only: N_EVENT, diag_counters_total, event_name
     implicit none
@@ -21,8 +20,7 @@ module progress_monitor
 
 contains
 
-    subroutine progress_init(interval_seconds, n_particles)
-        real(dp), intent(in) :: interval_seconds
+    subroutine progress_init(n_particles)
         integer, intent(in) :: n_particles
 
         n_total = n_particles

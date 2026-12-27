@@ -21,7 +21,7 @@ INTERPOLATION = 1e-5
 CONFIG = """&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'
-isw_field_type = 2
+integ_coords = 2
 integmode = 3
 orbit_model = {model}
 orbit_coord = 1
@@ -67,7 +67,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "simple.in").write_text(
-            f"&config\nnetcdffile = '{wout}'\nisw_field_type = 2\n/\n")
+            f"&config\nnetcdffile = '{wout}'\ninteg_coords = 2\n/\n")
         subprocess.run([export, "chartmap.nc"], cwd=work, check=True, timeout=300,
                        stdout=subprocess.DEVNULL)
         np.savetxt(work / "start.dat", start, fmt="%.17e")

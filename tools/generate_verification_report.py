@@ -232,7 +232,7 @@ def convergence(runner: Runner, plt) -> list[dict]:
             runner,
             name,
             dict(
-                isw_field_type=-1,
+                integ_coords=-1,
                 integmode=mode,
                 trace_time=0.1,
                 ntimstep=count + 1,
@@ -353,7 +353,7 @@ def uncertainty(runner: Runner, plt) -> list[str]:
             dict(
                 field_input="'../analytic-chartmap.nc'",
                 coord_input="'../analytic-chartmap.nc'",
-                isw_field_type=2,
+                integ_coords=2,
                 startmode=2,
                 integmode=3,
                 trace_time=1e-6,

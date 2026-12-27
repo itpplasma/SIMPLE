@@ -16,7 +16,7 @@ from simple_driver import run_simple_case
 
 CONFIG = """
 &config
-isw_field_type = -1
+integ_coords = -1
 ntestpart = 16
 ntimstep = 201
 trace_time = 2d-1
