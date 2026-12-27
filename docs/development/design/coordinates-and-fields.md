@@ -321,6 +321,12 @@ end subroutine
 the `integ_coords` values ({doc}`/user-guide/field-sources`). The pointer is
 global ([#292](https://github.com/itpplasma/SIMPLE/issues/292)).
 
+The ids 0, 1 and 2 build their coordinates from the VMEC file or Boozer
+chartmap in `field_input` and never evaluate another field. `init_field` stops
+(`reject_unused_field`) if `field_input` names coils or another field for one
+of them. An input without `field_input`, `coord_input` and `netcdffile` reads
+`wout.nc`.
+
 `magfie_refcoords` (id `REFCOORDS = 5`) works with any field installed by
 `set_magfie_refcoords_field`:
 
