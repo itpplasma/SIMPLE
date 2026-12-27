@@ -965,6 +965,16 @@ set_tests_properties(test_classifier_boundary_offgrid PROPERTIES
     LABELS "integration;physics"
     TIMEOUT 120)
 
+add_executable(test_classifier_losses.x test_classifier_losses.f90)
+target_link_libraries(test_classifier_losses.x simple)
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/classifier_losses)
+add_test(NAME test_classifier_losses
+    COMMAND test_classifier_losses.x ${WOUT_FILE})
+set_tests_properties(test_classifier_losses PROPERTIES
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/classifier_losses
+    LABELS "integration;physics"
+    TIMEOUT 120)
+
 add_executable(test_orbit_invariants.x test_orbit_invariants.f90)
 target_link_libraries(test_orbit_invariants.x simple)
 add_test(NAME test_orbit_invariants COMMAND test_orbit_invariants.x)
