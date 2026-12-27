@@ -36,6 +36,10 @@ def count_axis_winding(x_axis, y_axis, nfp):
     return axis_winding
 
 
+# GVEC computes Boozer angles only for rho > 1e-4, and their derivative from two radii.
+RHO_MIN = 1e-3
+
+
 def main():
     try:
         import gvec
@@ -90,7 +94,7 @@ def main():
     print(f"Evaluating field & geometry on {n_rho} x {n_theta_geom} x {n_phi_geom}...")
     ev = state.evaluate_sfl(
         "mod_B", "B_theta_B", "B_zeta_B", "Phi_edge", "pos",
-        rho=rho_grid,
+        rho=np.maximum(rho_grid, RHO_MIN),
         theta=-theta_geom if args.flip == "pol" else theta_geom,
         zeta=-zeta_geom if args.flip == "tor" else zeta_geom,
         sfl="boozer",
@@ -98,7 +102,7 @@ def main():
     )
     ev = ev.transpose("xyz", 'rad', 'pol', 'tor')
 
-    Bmod_3d = ev.mod_B.values   # (n_rho, n_theta_geom, n_phi_geom)
+    Bmod_3d = ev.mod_B.values.copy()  # (n_rho, n_theta_geom, n_phi_geom)
 
     # Surface functions: (should be constant)
     if args.Bcov == "avg":
@@ -115,7 +119,7 @@ def main():
         raise ValueError(f"Invalid Bcov option: {args.Bcov}")
     ev_aphi = state.evaluate_sfl(
         "chi",
-        rho=rho_profile,
+        rho=np.maximum(rho_profile, RHO_MIN),
         theta=np.array([0.0]),
         zeta=np.array([0.0]),
         sfl="boozer",
@@ -127,7 +131,14 @@ def main():
     # It flips only when the poloidal coordinate is reversed.
     A_theta_edge = ev.Phi_edge.item()
 
-    pos = ev.pos.values  # (3, n_rho, n_theta_geom, n_phi_geom)
+    pos = ev.pos.values.copy()  # (3, n_rho, n_theta_geom, n_phi_geom)
+
+    # On the axis all poloidal angles are one point. The poloidal mean at RHO_MIN has
+    # its values up to order RHO_MIN**2.
+    Bmod_3d[0] = Bmod_3d[0].mean(axis=0)
+    pos[:, 0] = pos[:, 0].mean(axis=1, keepdims=True)
+    B_theta[0] = 0.0
+    A_phi[0] = 0.0
     X, Y, Z = pos[0], pos[1], pos[2]
 
     axis_winding = count_axis_winding(X[0].mean(axis=0), Y[0].mean(axis=0), nfp)
