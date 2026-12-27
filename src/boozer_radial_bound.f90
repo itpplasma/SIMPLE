@@ -116,7 +116,7 @@ contains
             ', relative energy ', energy
         if (drift > LARGE) print '(a)', &
             '   WARNING: this can change the losses by several percent. '// &
-            'integ_coords = 0 keeps it (equilibrium files only).'
+            'integ_coords = ''flux'' keeps it (equilibrium files only).'
     end subroutine report_radial_component
 
     !> Largest relative change of the radial drift, huge where there is no bound.

@@ -12,18 +12,13 @@ BASE=${3:?base simple.in}
 OUT=${4:-/tmp/integ_bench}
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-8}
 
-# integmode -> name
-declare -A NAME=( [0]=RK45 [1]=Euler1 [2]=Euler2 [3]=midpoint \
-                  [4]=Gauss1 [5]=Gauss2 [6]=Gauss3 [7]=Gauss4 [15]=Lobatto3 )
-
-printf '%-9s %-9s %-6s %-10s %-14s %-9s\n' integmode name rc conf_frac newton_maxit wall_s
-for im in 0 1 2 3 4 5 6 7 15; do
-  d="$OUT/im${im}"
+printf '%-16s %-6s %-10s %-14s %-9s\n' integrator rc conf_frac newton_maxit wall_s
+for name in rk45 expl_impl_euler impl_expl_euler midpoint gauss1 gauss2 gauss3 gauss4 lobatto3; do
+  d="$OUT/$name"
   mkdir -p "$d"
   cp "$WOUT" "$d/wout.nc"
   cp "$BASE" "$d/simple.in"
-  sed -i "s/^integmode = .*/integmode = ${im}/" "$d/simple.in"
-  grep -q '^integmode' "$d/simple.in" || echo "integmode = ${im}" >> "$d/simple.in"
+  sed -i "/^ *\(integrator\|integmode\) *=/d; s/^ *&config/&\nintegrator = '$name'/" "$d/simple.in"
   cd "$d"
   t0=$(date +%s.%N)
   "$BIN" > log 2>&1
@@ -33,5 +28,5 @@ for im in 0 1 2 3 4 5 6 7 15; do
   cf=$(tail -1 confined_fraction.dat 2>/dev/null | awk '{print $2}')
   mx=$(grep -oE '(newton1_maxit|newton2_maxit|rk_gauss_maxit|rk_lobatto_maxit|fixpoint_maxit)=[0-9]+' log | \
         awk -F= '{s+=$2} END{print s+0}')
-  printf '%-9s %-9s %-6s %-10s %-14s %-9s\n' "$im" "${NAME[$im]:-?}" "$rc" "${cf:-NA}" "${mx:-0}" "$wall"
+  printf '%-16s %-6s %-10s %-14s %-9s\n' "$name" "$rc" "${cf:-NA}" "${mx:-0}" "$wall"
 done

@@ -60,7 +60,7 @@ def export_chartmap(export_x, wout, out):
 def main():
     simple_x, export_x, chartmap, wout = (str(Path(a).resolve()) for a in sys.argv[1:5])
     coarse = run(simple_x, chartmap, 36, 35e3, 4)
-    limit = re.search(r"set npoiper2 >= (\d+)", coarse.stdout)
+    limit = re.search(r"set steps_per_turn >= (\d+)", coarse.stdout)
     assert coarse.returncode != 0 and limit, coarse.stdout[-3000:]
     assert 43 <= int(limit.group(1)) <= 52, limit.group(0)
 
@@ -72,7 +72,7 @@ def main():
         iter_map = str(Path(tmp) / "iter.nc")
         export_chartmap(export_x, wout, iter_map)
         unstable = run(simple_x, iter_map, 50, 1.5e6, 128)
-        advice = re.search(r"unstable at this step, set npoiper2 >= (\d+)", unstable.stdout)
+        advice = re.search(r"unstable at this step, set steps_per_turn >= (\d+)", unstable.stdout)
         assert unstable.returncode != 0 and advice, unstable.stdout[-3000:]
         assert 50 < int(advice.group(1)) <= 81, advice.group(0)
         stable = run(simple_x, iter_map, int(advice.group(1)), 1.5e6, 128)

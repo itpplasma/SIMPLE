@@ -12,13 +12,17 @@ module simple_api
     use params, only: ntestpart, startmode, num_surf, sbeg, zstart, zend, &
         times_lost, trap_par, perp_inv, iclass, class_passing, class_lost, &
         ntimstep, bmod00, bmin, bmax, reallocate_arrays, reset_config, &
-        finalize_config, isw_field_type, config, removed_keys_in_file, list_removed_keys
-    use params, only: npoiper2, set_steps, steps_per_turn, DEFAULT_STEPS, orbit_model, &
+        finalize_config, isw_field_type, read_config_text
+    use params, only: integmode, rk_table, gc_rk4_general, resolve_integrator, &
+                      select_rk4_equations
+    use explicit_tables, only: set_table
+    use params, only: npoiper2, set_steps, steps_used, DEFAULT_STEPS, orbit_model, &
                       ORBIT_GC
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
     use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
     use run_record, only: record_config_file
+    use util, only: text_of_unit
     use run_method, only: validate_gpu_production_config
     use run_method, only: validate_orbit_model_config
     use simple_main, only: init_run, init_tracing_field, init_counters
@@ -36,6 +40,7 @@ module simple_api
     private
 
     public :: simple_reset_config, simple_read_config, simple_set_config, &
+              simple_set_integrator, &
               simple_init, &
               simple_sample, simple_sample_surface, simple_sample_volume, &
               simple_set_start, simple_trace, simple_classify, simple_get_results, &
@@ -168,45 +173,73 @@ contains
     end subroutine simple_reset_config
 
     !> Read the &config and &profiles groups of a simple.in file. Values not
-    !> in the file keep their current setting. status is nonzero on error.
+    !> in the file keep their current setting. status is nonzero on error. With status 0
+    !> the message names the old names in the file and what replaces them.
     subroutine simple_read_config(config_file, status, message)
         character(*), intent(in) :: config_file
         integer, intent(out) :: status
-        character(len=256), intent(out) :: message
+        character(*), intent(out) :: message
 
         integer :: unit
-        character(:), allocatable :: removed
+        character(:), allocatable :: text, explained
 
         message = ''
         open (newunit=unit, file=config_file, status='old', action='read', &
             iostat=status, iomsg=message)
         if (status /= 0) return
-        read (unit, nml=config, iostat=status, iomsg=message)
-        if (status /= 0) then
-            removed = removed_keys_in_file(unit)
-            if (len(removed) > 0) message = removed
-        end if
+        text = text_of_unit(unit)
         close (unit)
+        call read_config_text(text, status, explained)
+        message = explained
         if (status /= 0) return
         call read_profiles(config_file)
         call record_config_file(config_file)
     end subroutine simple_read_config
 
     !> Set &config values from namelist text such as "&config ntestpart=8 /".
-    !> status is nonzero for unknown names or malformed values.
+    !> status is nonzero for unknown names or malformed values. With status 0 the message
+    !> names the old names in the text and what replaces them.
     subroutine simple_set_config(namelist_text, status, message)
         character(*), intent(in) :: namelist_text
         integer, intent(out) :: status
-        character(len=256), intent(out) :: message
-        character(:), allocatable :: removed
+        character(*), intent(out) :: message
+        character(:), allocatable :: explained
 
-        message = ''
-        read (namelist_text, nml=config, iostat=status, iomsg=message)
-        if (status == 0) return
-        removed = ''
-        call list_removed_keys(namelist_text, removed)
-        if (len(removed) > 0) message = removed
+        call read_config_text(namelist_text, status, explained)
+        message = explained
     end subroutine simple_set_config
+
+    !> Change the time stepping after simple_init, by the name of the key integrator or,
+    !> without a name, by its number. The next trace chooses its steps anew.
+    subroutine simple_set_integrator(name, number, status, message)
+        character(*), intent(in) :: name
+        integer, intent(in) :: number
+        integer, intent(out) :: status
+        character(*), intent(out) :: message
+        character(17) :: old_table
+        integer :: old_number
+        logical :: old_general
+
+        old_number = integmode
+        old_table = rk_table
+        old_general = gc_rk4_general
+        status = 0
+        message = ''
+        if (len_trim(name) > 0) then
+            call simple_set_config("&config integrator = '"//trim(name)//"' /", &
+                                   status, message)
+            if (status /= 0) return
+        else
+            integmode = number
+        end if
+        gc_rk4_general = .false.
+        call resolve_integrator
+        call select_rk4_equations
+        call set_table(rk_table)
+        if (integmode == old_number .and. rk_table == old_table .and. &
+            (gc_rk4_general .eqv. old_general)) return
+        if (active_field == FIELD_TRACING) active_field = FIELD_SAMPLING
+    end subroutine simple_set_integrator
 
     !> Validate the configuration and load the field, as simple.x does before
     !> sampling.
@@ -327,7 +360,7 @@ contains
         real(dp), allocatable :: integ_trajectory(:, :)
         integer :: it
 
-        if (nt /= ntimstep) error stop 'simple_trace_orbit: nt must equal ntimstep'
+        if (nt /= ntimstep) error stop 'simple_trace_orbit: nt must equal n_output_times'
         call simple_set_start(1, reshape(z0, [5, 1]))
         call use_tracing_field
         call init_counters
@@ -459,7 +492,7 @@ contains
         if (active_field == FIELD_NONE) error stop 'simple_api: call simple_init first'
         if (active_field /= FIELD_TRACING) then
             call init_tracing_field
-            loss_steps = steps_per_turn
+            loss_steps = steps_used
         end if
         active_field = FIELD_TRACING
         only_losses = .false.

@@ -57,7 +57,7 @@ contains
             collision_model, nu_star_standard, &
             lorentz_major_radius_cm, lorentz_iota, lorentz_nu, &
             radial_electric_potential_slope, &
-                          integmode, gc_rk4_general, relerr, npoiper, steps_per_turn, &
+                          integmode, gc_rk4_general, relerr, npoiper, steps_used, &
             boundary_event_fraction_tolerance, &
             boundary_event_radial_tolerance, &
             canonical_grid_nr, canonical_grid_ntheta, &
@@ -489,6 +489,7 @@ contains
         status = nf90_put_att(ncid, nf90_global, &
             'radial_electric_potential_slope', radial_electric_potential_slope)
         call check_nc(status, 'put_att radial_electric_potential_slope')
+        call write_public_names(ncid)
         status = nf90_put_att(ncid, nf90_global, 'integmode', &
                               merge(23, integmode, gc_rk4_general))
         call check_nc(status, 'put_att integmode')
@@ -526,7 +527,7 @@ contains
         call check_nc(status, 'put_att multharm')
         status = nf90_put_att(ncid, nf90_global, 'npoiper', npoiper)
         call check_nc(status, 'put_att npoiper')
-        status = nf90_put_att(ncid, nf90_global, 'npoiper2', steps_per_turn)
+        status = nf90_put_att(ncid, nf90_global, 'npoiper2', steps_used)
         call check_nc(status, 'put_att npoiper2')
         status = nf90_put_att(ncid, nf90_global, 'ntimstep', ntimstep)
         call check_nc(status, 'put_att ntimstep')
@@ -676,6 +677,53 @@ contains
         print *, 'INFO: Results written to ', trim(filename)
 
     end subroutine write_results_netcdf
+
+    !> The settings under the names of the input. The attributes with the names of the
+    !> variables stay until v3.0.
+    subroutine write_public_names(ncid)
+        use config_names, only: public_name, integrator_of
+        use params, only: integmode, gc_rk4_general, rk_table, orbit_model, ORBIT_GC, &
+                          orbit_coord, isw_field_type, startmode, steps_used, &
+                          ntimstep, npoiper, nper, contr_pp, swcoll, netcdffile, coord_input
+        integer, intent(in) :: ncid
+
+        if (orbit_model == ORBIT_GC) then
+            call put_text('integrator', &
+                          integrator_of(merge(23, integmode, gc_rk4_general), rk_table))
+        else
+            call put_text('integrator', 'boris')
+        end if
+        call put_text('orbit_model', public_name('orbit_model', orbit_model))
+        call put_text('orbit_coord', public_name('orbit_coord', orbit_coord))
+        call put_text('integ_coords', public_name('integ_coords', isw_field_type))
+        call put_text('start', public_name('start', startmode))
+        call put_text('equil_input', trim(netcdffile))
+        call put_text('refcoord_input', trim(coord_input))
+        call put_number('steps_per_turn', steps_used)
+        call put_number('n_output_times', ntimstep)
+        call put_number('start_line_points', npoiper)
+        call put_number('start_line_periods', nper)
+        call put_number('collisions', merge(1, 0, swcoll))
+        call check_nc(nf90_put_att(ncid, nf90_global, 'skip_passing_below', contr_pp), &
+                      'put_att skip_passing_below')
+
+    contains
+
+        subroutine put_text(name, value)
+            character(*), intent(in) :: name, value
+
+            call check_nc(nf90_put_att(ncid, nf90_global, name, value), &
+                          'put_att '//name)
+        end subroutine put_text
+
+        subroutine put_number(name, value)
+            character(*), intent(in) :: name
+            integer, intent(in) :: value
+
+            call check_nc(nf90_put_att(ncid, nf90_global, name, value), &
+                          'put_att '//name)
+        end subroutine put_number
+    end subroutine write_public_names
 
     !> Keeps the change of the lost fraction by the given cause for the results file. A
     !> later call with the same name replaces it.

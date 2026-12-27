@@ -90,7 +90,7 @@ contains
                 cs%nzeta /= size(f%zeta) .or. &
                 cs%num_field_periods /= f%num_field_periods) then
                 print *, 'field_from_file: the grid of ', trim(path), &
-                    ' differs from the coord_input chart; use the same chart'
+                    ' differs from the refcoord_input chart; use the same chart'
                 error stop
             end if
             if (cs%rho_convention == PSI_TOR_NORM .or. &
@@ -101,7 +101,7 @@ contains
             end if
         class default
             print *, 'field_from_file: ', trim(path), ' is a field on a chartmap; ', &
-                'set coord_input to the same chartmap'
+                'set refcoord_input to the same chartmap'
             error stop
         end select
     end subroutine check_same_chart

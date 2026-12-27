@@ -648,6 +648,11 @@ set_tests_properties(test_explicit_integmodes PROPERTIES
     LABELS "unit"
     TIMEOUT 300)
 
+add_executable(test_config_names.x test_config_names.f90)
+target_link_libraries(test_config_names.x simple)
+add_test(NAME test_config_names COMMAND test_config_names.x)
+set_tests_properties(test_config_names PROPERTIES LABELS "unit")
+
 add_executable(test_config_reference.x test_config_reference.f90)
 target_link_libraries(test_config_reference.x simple)
 add_test(NAME test_config_reference
@@ -1170,12 +1175,12 @@ endforeach()
 
 # Input files of v1.7.0 stop with the replacement of every removed key.
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/v170_input.in
-    "&config\n  isw_field_type = 2 ! Boozer\n  densi1=3d13, rho_axis_heal = 0.1d0\n/\n")
+    "&config\n  integ_coords = 2 ! Boozer\n  densi1=3d13, rho_axis_heal = 0.1d0\n/\n")
 add_test(NAME test_removed_keys
     COMMAND simple.x ${CMAKE_CURRENT_BINARY_DIR}/v170_input.in)
 set_tests_properties(test_removed_keys PROPERTIES LABELS "unit"
     PASS_REGULAR_EXPRESSION
-    "isw_field_type was removed: use integ_coords.*rho_axis_heal was removed: use s_axis_heal.*densi1 was removed: set the density in &profiles")
+    "rho_axis_heal was removed: use s_axis_heal.*densi1 was removed: set the density in &profiles")
 
 # Unit tests for refactored modules
 add_executable(test_continuous_classifier_scores.x

@@ -21,23 +21,6 @@ RULES = {
     "cpu_method": {"choices": ["midpoint", "midpoint64"]},
     "gpu_mode": {"choices": ["off", "production"]},
     "gpu_backend": {"choices": ["cuda-native", "metal", "auto"]},
-    "gpu_method": {
-        "choices": [
-            "auto",
-            "midpoint",
-            "rk4",
-        ]
-    },
-    "rk_table": {
-        "choices": [
-            "rk4",
-            "cash-karp5",
-            "dopri5",
-            "tsit5",
-            "vern7",
-            "dop853",
-        ]
-    },
     "wall_units": {"choices": ["m", "mm"]},
     "collision_model": {
         "choices": [
@@ -64,20 +47,17 @@ RULES = {
     "trace_time": {"positive": True},
     "relerr": {"nonnegative": True},
     "canonical_ode_relerr": {"positive": True},
-    "n_d": {"positive": True},
+    "particle_mass": {"positive": True},
     "batch_size": {"min": 1},
     "face_al": {"positive": True},
     "ntestpart": {"min": 1},
-    "nper": {"min": 1},
-    "ntimstep": {"min": 2},
-    "npoiper": {"min": 1},
-    "npoiper2": {"min": 0},
+    "start_line_periods": {"min": 1},
+    "n_output_times": {"min": 2},
+    "start_line_points": {"min": 1},
+    "steps_per_turn": {"min": 0},
     "notrace_passing": {"min": 0, "max": 1},
     "num_surf": {"min": 0, "max": 2},
-    "startmode": {"min": 1, "max": 8},
-    "integmode": {"choices": [-1, 0, 1, 2, 3, 4, 5, 6, 7, 15, 20, 21, 22, 23, 24, 25]},
-    "orbit_model": {"choices": [0, 7, 8]},
-    "orbit_coord": {"choices": [0, 1, 2, 3]},
+    "gc_equations": {"choices": ["", "general", "canonical"]},
     "grid_density": {"min": 0, "max": 1},
     "cut_in_per": {"min": 0, "max": 1},
     "crossing_level": {"choices": [3]},
@@ -92,6 +72,15 @@ RULES = {
     "canonical_grid_ntheta": {"min": 6, "max": 512},
     "canonical_grid_nphi": {"min": 6, "max": 512},
 }
+
+# Variables of &config that no public name writes. The input still accepts them as old keys,
+# except rk_table, which only integrator sets.
+OLD_KEYS = {
+    "face_al": "particle_energy_ev",
+    "gpu_method": "integrator",
+    "crossing_level": "",
+}
+INTERNAL_KEYS = {"rk_table"}
 
 
 @dataclass
@@ -334,6 +323,92 @@ def read_removed_keys(path: Path) -> dict[str, str]:
     return {name: advice.replace("''", "'") for name, advice in entries}
 
 
+@dataclass
+class PublicNames:
+    """The tables of src/config_names.f90."""
+
+    renamed: dict[str, str]  # variable: key with the same values
+    named: dict[str, str]  # variable: key whose values are names
+    codes: dict[str, dict[str, list[int]]]  # key: name: numbers of the variable
+
+
+def read_public_names(root: Path) -> PublicNames:
+    path = root / "src/config_names.f90"
+    if not path.exists():
+        return PublicNames({}, {}, {})
+    text = path.read_text("utf-8")
+    constants = {
+        name: int(value) for name, value in re.findall(r"\b([A-Z]+) = (-?\d+)", text)
+    }
+    split = text.index(":: NAMED(*)")
+    pairs = [
+        {
+            variable: key
+            for key, variable in re.findall(r"renamed_t\('(\w+)', '(\w+)'\)", part)
+        }
+        for part in (text[:split], text[split:])
+    ]
+    codes: dict[str, dict[str, list[int]]] = {}
+    for key, name, code in re.findall(
+        r"choice_t\('(\w+)', '(\w*)', (-?\w+)\)", text
+    ):
+        number = constants[code] if code in constants else int(code)
+        codes.setdefault(key, {}).setdefault(name, []).append(number)
+    methods = (root / "src/explicit_tables.f90").read_text("utf-8")
+    table = re.search(r"METHODS\(\d+\)\s*=[^\[]*\[([^\]]*)\]", methods)[1]
+    for name in re.findall(r"'([\w-]+)\s*'", table):
+        codes["integrator"].setdefault(name, [])
+    return PublicNames(pairs[0], pairs[1], codes)
+
+
+def with_public_names(
+    entries: list[dict], names: PublicNames, described: dict
+) -> tuple[list[dict], dict[str, dict]]:
+    """The entries as the input writes them, and the old keys with their replacement."""
+    public, old = [], {}
+    for item in entries:
+        variable = item["name"]
+        if variable in INTERNAL_KEYS:
+            continue
+        if variable in OLD_KEYS:
+            old[variable] = {**item, "replaced_by": OLD_KEYS[variable]}
+            old[variable].pop("documentation")
+            continue
+        key = names.renamed.get(variable) or names.named.get(variable) or variable
+        new = {**item, "name": key}
+        new["documentation"] = described.get(("config", key), item["documentation"])
+        if variable in names.named:
+            codes = names.codes[key]
+            default = int(item["default_value"])
+            name = next(name for name, numbers in codes.items() if default in numbers)
+            new |= {"type": "character", "default": f"'{name}'"}
+            new |= {"default_value": f"'{name}'", "validation": {"choices": [*codes]}}
+            numbers = sorted({n for numbers in codes.values() for n in numbers})
+            if key == "integrator":
+                numbers = sorted({*numbers, 22, 23} - {90})
+            if key == variable:
+                new["old_numbers"] = numbers
+            else:
+                old[variable] = {**item, "validation": {"choices": numbers}}
+        elif key in RULES:
+            new["validation"] = RULES[key]
+        if key != variable:
+            old.setdefault(variable, {**item, "validation": RULES.get(key, {})})
+            old[variable]["replaced_by"] = key
+            old[variable].pop("documentation")
+        public.append(new)
+    if "integ_coords" in names.codes:
+        numbers = next(i for i in public if i["name"] == "integ_coords")["old_numbers"]
+        old["isw_field_type"] = {
+            "name": "isw_field_type",
+            "type": "integer",
+            "extent": [],
+            "validation": {"choices": numbers},
+            "replaced_by": "integ_coords",
+        }
+    return public, old
+
+
 def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
     libneo_source = libneo_source or root / "build/_deps/libneo-src"
     scopes = {}
@@ -380,15 +455,17 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
         return text
 
     described = read_descriptions(root / "examples/simple_full.in")
+    names = read_public_names(root)
     groups = {}
+    old_keys: dict[str, dict] = {}
     for scope in local_scopes:
-        for group, line, names in scope.groups:
+        for group, line, variables in scope.groups:
             if group in groups:
                 raise ValueError(
                     f"duplicate namelist &{group}; extend scope resolution"
                 )
             entries = []
-            for name in names:
+            for name in variables:
                 owner, declaration = resolve(scope, name)
                 if not declaration.default:
                     raise ValueError(
@@ -409,10 +486,10 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
                     or declaration.comment,
                     "source": declaration.source,
                 }
-                # Rules belong to &config, not to same-named app variables.
-                if group == "config" and name in RULES:
-                    item["validation"] = RULES[name]
                 entries.append(item)
+            # Names and rules belong to &config, not to same-named app variables.
+            if group == "config":
+                entries, old_keys = with_public_names(entries, names, described)
             groups[group] = {
                 "source": scope.source,
                 "variables": entries,
@@ -421,6 +498,7 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
         "schema_version": 1,
         "generated_by": "tools/generate_input_reference.py",
         "namelists": groups,
+        "old": old_keys,
         "removed": read_removed_keys(root / "src/params.f90"),
     }
 
@@ -446,7 +524,7 @@ def render_rst(schema: dict) -> str:
         "Type selectors, shapes and initial defaults retain their source expressions;",
         "named constants are also resolved in JSON's ``default_value`` and ``extent``.",
         "A scalar initializer for an array applies to every element. Character lengths",
-        "are shown with the type. Defaults precede runtime alias resolution and depend",
+        "are shown with the type. An empty name is resolved at the start of a run. Defaults depend",
         "on the libneo sources selected for generation. The descriptions come from",
         "``examples/simple_full.in``. :doc:`/reference/numerical-settings` explains the",
         "step size, event location and random streams.",
@@ -486,6 +564,14 @@ def render_rst(schema: dict) -> str:
                 f"     - ``{item['default']}``",
                 f"     - {doc}",
             ]
+        out.append("")
+    if schema["old"]:
+        out += ["Old names", "---------", ""]
+        out += ["``&config`` accepts these until v3.0, see :doc:`/reference/old-names`."]
+        out += ["", ".. list-table::", "   :widths: 30 70", ""]
+        for name, item in schema["old"].items():
+            new = item["replaced_by"]
+            out += [f"   * - ``{name}``", f"     - ``{new}``" if new else "     - delete it"]
         out.append("")
     if schema["removed"]:
         out += ["Removed keys", "------------", ""]

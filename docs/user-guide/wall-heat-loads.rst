@@ -36,14 +36,14 @@ accepted step with the wall surface.
      - Requirement
    * - build
      - ``-DSIMPLE_ENABLE_CGAL=ON`` (:doc:`/getting-started/installation`)
-   * - ``coord_input``
+   * - ``refcoord_input``
      - chartmap reaching beyond the LCFS, with attribute ``rho_lcfs`` < 1
        (:doc:`field-sources`)
    * - ``field_input``
      - field valid between LCFS and wall, normally the coil field
    * - ``integ_coords``
-     - ``3`` or ``4`` (canonical on the chartmap), or ``5`` with
-       ``integmode = 0``
+     - ``'meiss'`` or ``'albert'`` (canonical on the chartmap), or
+       ``'refcoords'`` with an explicit ``integrator``
    * - ``wall_input``
      - STL file, closed surface around the LCFS, facet order as in the CAD
        export
@@ -61,10 +61,10 @@ writes ``wall_hit = 1``, ``wall_hit_cart``, ``wall_hit_normal_cart``,
 (zero-based facet index in STL file order, ``-1`` without hit). A marker that
 reaches the outer chartmap boundary without a hit ends according to
 ``chart_boundary_kind`` (:doc:`/model/wall-intersection`). Positions are
-guiding-centre positions; full orbits (``orbit_model = 7``) do not support
+guiding-centre positions; full orbits (``orbit_model = 'full'``) do not support
 walls.
 
-With collisions (``swcoll = .true.`` and a ``&profiles`` namelist,
+With collisions (``collisions = .true.`` and a ``&profiles`` namelist,
 :doc:`running`), hits occur at reduced energy. Choose ``trace_time`` relative
 to the slowing-down time of the profiles: much shorter measures prompt losses,
 comparable resolves losses at reduced energy. The hit keeps the momentum of
@@ -93,7 +93,7 @@ count.
 Per facet it provides ``power_W``, ``power_density_W_m2``,
 ``power_density_per_MW`` (W/m² per MW of source alpha power) and
 ``hit_count``; geometry is in metres. Equal marker weights are power-correct
-only for fusion-weighted births (``startmode = 7``, :doc:`/alpha-birth`); for
+only for fusion-weighted births (``start = 'fusion'``, :doc:`/alpha-birth`); for
 other start distributions pass ``marker_weights`` (one relative source weight
 per marker). No smoothing is applied: check ``hit_count`` and convergence
 with marker number.

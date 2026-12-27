@@ -30,7 +30,7 @@ contains
             error stop 'neutral beam births require a VMEC equilibrium'
         ! Skipped passing markers would drop the torque they carry.
         if (startmode == 8 .and. (notrace_passing == 1 .or. contr_pp > -1.0d10)) &
-      error stop 'neutral beam births require notrace_passing = 0 and contr_pp <= -1e10'
+      error stop 'neutral beam births require notrace_passing = 0 and skip_passing_below <= -1e10'
         if (startmode == 7) then
             if (run_input_kind() == INPUT_TEST .or. &
                 run_input_kind() == INPUT_SPECTRE) &
@@ -165,7 +165,7 @@ contains
             call sample_read_integration(zstart, START_FILE)
 
         else
-            print *, 'Unknown startmode: ', startmode
+            print *, 'Unknown number of start: ', startmode
         end if
 
         if (ntv_tally) then

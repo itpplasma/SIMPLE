@@ -47,7 +47,7 @@ contains
         real(dp), intent(in) :: drive(2), temperature_ev, bin(2), window_start
         logical, intent(in), optional :: use_flux_drive
         if (temperature_ev <= 0) error stop 'thermal_ntv: temperature must be > 0'
-        if (integmode <= 0) error stop 'thermal_ntv: needs a symplectic integmode'
+        if (integmode <= 0) error stop 'thermal_ntv: needs a canonical integrator'
         if (isw_field_type /= BOOZER) error stop 'thermal_ntv: needs Boozer coordinates'
         energy_ratio = particle_energy_eV_effective/temperature_ev
         a1 = drive(1)

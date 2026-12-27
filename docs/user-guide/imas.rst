@@ -68,7 +68,7 @@ other keywords               ``&config`` keys (:doc:`/reference/input-parameters
                              CLI: a JSON object in ``--settings``
 ===========================  ==========================================================
 
-The actor owns ``n_d``, ``n_e``, ``trace_time``, ``ntestpart``, ``facE_al``,
+The actor owns ``particle_mass``, ``particle_charge``, ``trace_time``, ``ntestpart``, ``particle_energy_eV``,
 ``orbit_model``, the field, wall and profile inputs; setting them is an error.
 An existing output entry is never overwritten. ``run(..., field="wout.nc")``
 (or a chartmap) replaces the equilibrium IDS by a SIMPLE field file, e.g. a
@@ -93,8 +93,8 @@ IDS field (DD 4 names)                                SIMPLE quantity
 **distribution_sources** ``source[]`` or              one population each
 **distributions** ``distribution[]``
 ``.gyro_type``; ``.species.type.index``               2 (guiding centre); 2 or 3 (ion)
-``.species.ion.element[0].a``                         ``n_d``, mass number
-``.species.ion.z_ion`` (or ``.state.z_min``)          ``n_e``, charge
+``.species.ion.element[0].a``                         ``particle_mass``, mass number
+``.species.ion.z_ion`` (or ``.state.z_min``)          ``particle_charge``, charge
 ``.markers[]`` identifiers 4, 5, 3, 301, 403          :math:`R` [m], :math:`\varphi` [rad], :math:`Z` [m],
                                                       :math:`E` [eV], :math:`\lambda`; any column order
 ``.markers[].weights``                                :math:`w_i`: particles/s or particles

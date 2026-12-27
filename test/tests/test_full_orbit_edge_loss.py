@@ -57,7 +57,7 @@ def check_step_limit(simple_x, chartmap):
             steps=256, time=1e-4, ntimstep=2))
         proc = subprocess.run([simple_x, "simple.in"], cwd=work, text=True, timeout=600,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    named = re.search(r"orbit_model=7 .*set npoiper2 >= (\d+)", proc.stdout)
+    named = re.search(r"orbit_model = 'full'.*set steps_per_turn >= (\d+)", proc.stdout)
     assert proc.returncode != 0 and named, proc.stdout[-3000:]
     # One limit for all 64 markers, that of the one next to the inboard side.
     highest = limit / (1 - span)

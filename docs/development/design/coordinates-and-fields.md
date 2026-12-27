@@ -22,7 +22,7 @@ s for VMEC, rho for chartmaps) with one status per point; TEST and SPECTRE
 references are rejected. Integration coordinates are unchanged, and the
 tabulated collision-profile abscissa is s for VMEC and Boozer integration.
 
-Fusion birth sampling (`startmode = 7`) uses the VMEC volume Jacobian in
+Fusion birth sampling (`start = 'fusion'`) uses the VMEC volume Jacobian in
 `(s,theta,phi)` for VMEC input, or the field-derived Boozer Jacobian
 `torflux*(iota*B_theta+B_zeta)/B^2` in integration `(s,theta_B,zeta_B)` for
 Boozer chartmaps. The latter is a physical volume element only when the
@@ -210,8 +210,8 @@ The full field of a finite-pressure equilibrium inside and outside the plasma
 comes as a field on a chartmap (libneo `libneo_chartmap_field`, written for a
 frozen-current field by `frozen_current_chartmap.x`): the chart plus the
 physical cylindrical components of $\mathbf A$ (G cm) and $\mathbf B$ (G) at
-its nodes. `coord_input` must be the same chart (the field file is itself a
-valid `coord_input`) with a $\rho$ or geometric radius.
+its nodes. `refcoord_input` must be the same chart (the field file is itself a
+valid `refcoord_input`) with a $\rho$ or geometric radius.
 `field_chartmap_nodes` forms $A_i = \mathbf A \cdot \mathbf e_i$, $B_R$,
 $B^\varphi$, $B_Z$ and $|B|$ at the file's own nodes and splines them there
 (`create_splined_field_from_nodes`), without resampling or a Biot-Savart
@@ -219,8 +219,7 @@ evaluation at start. The result is an ordinary splined field, so RK45 in
 reference coordinates, Meiss and Albert coordinates and the symplectic
 integrators all use it.
 
-For RK guiding-centre orbits in reference coordinates (`integ_coords = 5`,
-`integmode <= 0`) on a chartmap `coord_input` whose radius is $\rho$ or
+For RK guiding-centre orbits in reference coordinates (`integ_coords = 'refcoords'`) on a chartmap `refcoord_input` whose radius is $\rho$ or
 geometric, a coil file or a solved frozen-current HDF5 file (libneo
 `frozen_current.x` `field_file`) as `field_input` is not splined as a field.
 `init_field` instead builds guiding-centre tables (`field_gc_tables`): $|B|$,
@@ -252,7 +251,7 @@ enter only through this path after conversion with
 `tools/gvec_to_boozer_chartmap.py`; SIMPLE does not link GVEC.
 
 `vmecpp_field` (`src/field/field_vmecpp.f90`) is the direct VMEC++ path. With
-`SIMPLE_ENABLE_VMECPP=ON`, `netcdffile` may name a VMEC++ JSON input
+`SIMPLE_ENABLE_VMECPP=ON`, `equil_input` may name a VMEC++ JSON input
 (`.json`); `init_field` passes it to the ISO C geometry API
 (`src/field/vmecpp_c_api/`), which runs VMEC++ in memory and keeps the
 geometry handle. No `wout` is read or written. The API returns $R$, $Z$,
@@ -324,7 +323,7 @@ global ([#292](https://github.com/itpplasma/SIMPLE/issues/292)).
 The ids 0, 1 and 2 build their coordinates from the VMEC file or Boozer
 chartmap in `field_input` and never evaluate another field. `init_field` stops
 (`reject_unused_field`) if `field_input` names coils or another field for one
-of them. An input without `field_input`, `coord_input` and `netcdffile` reads
+of them. An input without `field_input`, `refcoord_input` and `equil_input` reads
 `wout.nc`.
 
 `magfie_refcoords` (id `REFCOORDS = 5`) works with any field installed by
@@ -545,7 +544,7 @@ transform) at $\zeta_0 + 2\pi k/N_\text{fp}$. $R, Z$ come from the interface
 Fourier blend `spectre_rz`: linear in $s$ between interfaces, $\bar s^{m}$
 in the axis volume.
 
-### 6.2 Guiding centre, RK45 (`integmode = 0`)
+### 6.2 Guiding centre, RK45 (`integrator = 'rk45'`)
 
 `magfie_spectre` (`src/magfie.f90`) evaluates on $(\rho_g, \vartheta,
 \zeta)$. One call of libneo `spectre_evaluate_der` gives $B$, $h_i$, the exact
@@ -565,15 +564,15 @@ The field is SI; the conversion to Gaussian units is in one block:
 | `hctrvr` | $10^{-2}$ | $1/L$ |
 | `bder` | 1 | chart is dimensionless |
 
-`sample_spectre_surface` (`startmode = 1`) samples the surface
+`sample_spectre_surface` (`start = 'surface'`) samples the surface
 $\rho_g$ = `sbeg(1)` with probability $\propto |\mathbf e_\vartheta \times
 \mathbf e_\zeta|$ on the $(\vartheta, \zeta)$ nodes, uniform speed and random
 pitch; `start.dat` holds $(\rho_g, \vartheta, \zeta)$ directly. It also sets
 `bmin`, `bmax`, `bmod00`. The single-volume RK45 path (`src/spectre_orbit.f90`)
 clamps evaluation at the boundary, reflects at the axis and absorbs at
-$\rho_g = 1$. Multi-volume fields require `integmode > 0`.
+$\rho_g = 1$. Multi-volume fields require a symplectic `integrator`.
 
-### 6.3 Guiding centre, symplectic per volume (`integmode > 0`)
+### 6.3 Guiding centre, symplectic per volume
 
 In SPECTRE coordinates the gauge $A_s = 0$ holds, but $h_s \neq 0$ (the
 metric is not diagonal), so the guiding-centre one-form keeps a
@@ -608,7 +607,7 @@ model. Loss is located at $\rho_g = M_\text{vol}$.
 
 ### 6.4 Full orbit near interfaces
 
-With `crossing_level = 3` (default), multi-volume tracing switches to full
+Multi-volume tracing switches to full
 orbit near interior interfaces and the outer boundary; the switch rules are
 in {doc}`/development/design/spectre-interface-crossing`. A launch whose
 gyro-offset places the particle outside is an immediate loss at zero time.

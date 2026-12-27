@@ -12,7 +12,7 @@ lost, near-separatrix and sensitive orbits enter cohort statistics.
 ASCOT5 integrates relativistic guiding-centre equations, SIMPLE the
 nonrelativistic ones. In a static field without E, relativistic guiding-centre
 motion equals nonrelativistic motion with mass gamma*m at the same speed, so a
-"relativistic-equivalent" SIMPLE run (n_d = A*gamma, speed set to ASCOT's)
+"relativistic-equivalent" SIMPLE run (particle_mass = A*gamma, speed set to ASCOT's)
 isolates field/integration differences from the model difference.
 
 Statistics use an independent random marker cohort (seeded) with paired tests:
@@ -82,25 +82,25 @@ def _simple_settings(mass_number, charge, duration, samples, energy, speed, rele
     import pysimple
 
     settings = dict(
-        contr_pp=-1e30,
+        skip_passing_below=-1e30,
         notrace_passing=0,
-        n_d=mass_number,
-        n_e=charge,
+        particle_mass=mass_number,
+        particle_charge=charge,
         trace_time=duration,
         ntestpart=1,
-        facE_al=1.0,
-        orbit_model=0,
-        integmode=pysimple.RK45,
-        ntimstep=samples,
+        particle_energy_eV=3.5e6,
+        orbit_model="gc",
+        integrator="rk45",
+        n_output_times=samples,
         deterministic=True,
         ran_seed=42,
     )
     if speed is not None:
         # The actor's state is v/v0 = sqrt(E/3.5 MeV) with
-        # v0**2 = 2 (3.5 MeV/facE_al) ev/(n_d m_p) (src/params.f90).
+        # v0**2 = 2 particle_energy_eV ev/(particle_mass m_p) (src/params.f90).
         v0 = 100 * speed * np.sqrt(3.5e6 / energy)
-        settings["facE_al"] = (
-            2 * 3.5e6 * 1e7 * EV / (1e3 * ion_kg(mass_number) * v0**2)
+        settings["particle_energy_eV"] = (
+            1e3 * ion_kg(mass_number) * v0**2 / (2 * 1e7 * EV)
         )
     if relerr is not None:
         settings["relerr"] = relerr

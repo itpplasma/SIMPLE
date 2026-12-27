@@ -22,7 +22,7 @@ contains
 
         if (len_trim(coord_input) == 0) then
             print *, 'reference_coordinates.init_reference_coordinates: ', &
-                'coord_input must be set (see params.apply_config_aliases)'
+                'refcoord_input must be set (see params.apply_config_aliases)'
             error stop
         end if
 

@@ -9,8 +9,8 @@ VMEC field. Agreement at the macrostep grid guards against regressions in
 the Meiss coordinate construction, batch-spline accuracy, and the
 integ_to_ref / ref_to_integ reference-coordinate mapping.
 
-This is NOT a coils-vs-VMEC field cross-check: with integmode=-1 SIMPLE
-does not load field_input, so both legs share the VMEC Fourier B-field.
+This is NOT a coils-vs-VMEC field cross-check: without field_input
+both legs share the VMEC Fourier B-field.
 
 Fails (non-zero exit) if the final-position deviation exceeds tolerance.
 """
@@ -31,14 +31,14 @@ CFG = """&config
 trace_time = 1.0d-4
 sbeg = 0.6d0
 ntestpart = 1
-ntimstep = 1000
-netcdffile = 'wout.nc'
-integ_coords = {field_type}
-integmode = -1
-npoiper2 = 128
+n_output_times = 1000
+equil_input = 'wout.nc'
+integ_coords = '{coordinates}'
+integrator = 'rk45'
+steps_per_turn = 128
 deterministic = .True.
-facE_al = 1000.0
-contr_pp = -1000d0
+particle_energy_eV = 3500.0
+skip_passing_below = -1000d0
 output_orbits_macrostep = .True.
 /
 """
@@ -143,8 +143,8 @@ def main():
     if not os.path.exists(exe):
         sys.exit(f"SIMPLE not built at {exe}")
 
-    vmec = run_simple(exe, work_dir, "vmec_ck", CFG.format(field_type=1))
-    meiss = run_simple(exe, work_dir, "meiss_ck", CFG.format(field_type=3))
+    vmec = run_simple(exe, work_dir, "vmec_ck", CFG.format(coordinates="vmec"))
+    meiss = run_simple(exe, work_dir, "meiss_ck", CFG.format(coordinates="meiss"))
 
     out_png = os.path.join(work_dir, "gc_meiss_vs_vmec_ncsx_ck.png")
     plot(vmec, meiss, out_png)

@@ -2,6 +2,7 @@ program test_config_reference
     !> The documented input reference must name every &config and &profiles
     !> value with its compiled default, reset_config must restore those
     !> defaults, and input files using removed keys are rejected with advice.
+    use config_names, only: to_public
     use params, only: config, reset_config, read_config_namelist, &
                       trace_time
     use simple_api, only: simple_read_config, simple_set_config
@@ -12,7 +13,7 @@ program test_config_reference
     character(*), parameter :: removed_keys_file = 'removed_keys.in'
     character(1024) :: reference_file
     character(1024), allocatable :: defaults(:), documented(:)
-    character(256) :: message
+    character(1024) :: message
     integer :: nerr = 0, status
 
     if (command_argument_count() /= 1) error stop 'usage: test_config_reference.x FILE'
@@ -26,7 +27,9 @@ program test_config_reference
     call read_profiles(trim(reference_file))
     call dump_namelists(documented)
     call compare(defaults, documented, 'reference file vs compiled defaults')
+    call dump_namelists(defaults, public_names=.true.)
     call check_names_written(defaults, trim(reference_file))
+    call dump_namelists(defaults)
 
     trace_time = 42.0d0
     Te_scale = 42.0d0
@@ -42,8 +45,8 @@ program test_config_reference
         index(message, 'use vmec_B_scale') == 0) call fail('no advice: '//trim(message))
     if (index(message, 'loopskip') /= 0) call fail('advice on a key in a comment')
     call reset_config
-    call simple_set_config('&config isw_field_type = 2 /', status, message)
-    if (status == 0 .or. index(message, 'use integ_coords') == 0) &
+    call simple_set_config('&config densi1 = 3d13 /', status, message)
+    if (status == 0 .or. index(message, 'ni1_scale') == 0) &
         call fail('no advice for namelist text: '//trim(message))
 
     if (nerr > 0) error stop 'test_config_reference failed'
@@ -51,8 +54,9 @@ program test_config_reference
 
 contains
 
-    subroutine dump_namelists(lines)
+    subroutine dump_namelists(lines, public_names)
         character(1024), allocatable, intent(out) :: lines(:)
+        logical, intent(in), optional :: public_names
         character(1024) :: buffer(4096)
         integer :: unit, n, ios
 
@@ -68,7 +72,22 @@ contains
         end do
         close (unit)
         lines = buffer(1:n)
+        if (.not. present(public_names)) return
+        do n = 1, size(lines)
+            if (lines(n) (1:1) == ' ') lines(n) = ' '//assignment_in(lines(n))
+        end do
     end subroutine dump_namelists
+
+    !> The assignment of a line as the input writes it, blank for internal variables.
+    function assignment_in(line) result(public)
+        character(*), intent(in) :: line
+        character(len(line)) :: public
+        character(:), allocatable :: text
+
+        text = to_public('&config '//trim(line)//' /', gyrating=.false.)
+        public = adjustl(text(len('&config ') + 1:len(text) - 1))
+        if (verify(public, ' ,') == 0) public = ''
+    end function assignment_in
 
     subroutine compare(expected, actual, what)
         character(*), intent(in) :: expected(:), actual(:), what

@@ -53,7 +53,7 @@ contains
             if (field_error < target_field_error) return
         end do
         if (field_error > max_field_error) error stop &
-            'orbit_coord=2: the coil field is not resolved, or the coils do not '// &
+            'orbit_coord = ''coils'': the coil field is not resolved, or the coils do not '// &
             'have the field periods of the VMEC file'
     end subroutine fo_coils_init
 
@@ -108,7 +108,7 @@ contains
         box_min = [box_min(1) - width, 0.0_dp, box_min(3) - width]
         box_max = [box_max(1) + width, period, box_max(3) + width]
         if (box_min(1) <= 0.0_dp) error stop &
-            'orbit_coord=2: the coil field grid would reach the axis R = 0'
+            'orbit_coord = ''coils'': the coil field grid would reach the axis R = 0'
     end subroutine surface_box
 
     !> Compare spline and Biot-Savart at points between the grid nodes on the whole

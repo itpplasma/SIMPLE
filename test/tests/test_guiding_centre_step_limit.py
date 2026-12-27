@@ -103,13 +103,13 @@ def largest_rate(chartmap):
 
 
 def named_steps(result):
-    named = re.search(r"guiding-centre losses are wrong .*npoiper2 >= (\d+)", result.stdout)
+    named = re.search(r"guiding-centre losses are wrong .*steps_per_turn >= (\d+)", result.stdout)
     assert result.returncode != 0 and named, result.stdout[-3000:]
     return int(named.group(1))
 
 
 def automatic(result):
-    named = re.search(r"Automatic step: npoiper2 = (\d+)", result.stdout)
+    named = re.search(r"Automatic step: steps_per_turn = (\d+)", result.stdout)
     assert result.returncode == 0 and named, result.stdout[-3000:]
     return int(named.group(1))
 
@@ -130,7 +130,7 @@ def check_automatic_steps(simple_x, chartmap):
         return result
 
     def needed(extra):
-        named = re.search(r"field needs npoiper2 >= +(\d+)", markers_at_all_angles(extra).stdout)
+        named = re.search(r"field needs steps_per_turn >= +(\d+)", markers_at_all_angles(extra).stdout)
         return int(named.group(1))
 
     def mean_error(steps, exact=False):
@@ -154,7 +154,7 @@ def check_automatic_steps(simple_x, chartmap):
     # The default error is half the largest statistical error of n markers.
     named = [
         re.search(
-            r"field needs npoiper2 >= +(\d+)",
+            r"field needs steps_per_turn >= +(\d+)",
             run(simple_x, chartmap, 0, extra=f"ntestpart = 40000\nstep_error = {e}").stdout,
         ).group(1)
         for e in (0, 0.25 / 200, 0.25 / 100)
@@ -208,7 +208,7 @@ def check_stopped_pilot(simple_x, wout):
             out = subprocess.run(
                 [simple_x, "simple.in"], cwd=work, text=True, timeout=120, capture_output=True
             ).stdout
-        pilots = re.findall(r"npoiper2 = (\d+), mean at the end of the run: +(\S+)", out)
+        pilots = re.findall(r"steps_per_turn = (\d+), mean at the end of the run: +(\S+)", out)
         assert pilots and pilots[0][0] == "16", out[-3000:]
         return float(pilots[0][1])
 
@@ -232,7 +232,7 @@ def main():
     assert "symplectic Euler" not in fine.stdout, fine.stdout[-3000:]
     for euler in (1, 2):
         warned = run(simple_x, chartmap, steps, integmode=euler)
-        named = re.search(r"symplectic Euler .*npoiper2 >= (\d+)", warned.stdout)
+        named = re.search(r"symplectic Euler .*steps_per_turn >= (\d+)", warned.stdout)
         assert warned.returncode == 0 and named, warned.stdout[-3000:]
         enough = int(named.group(1))
         assert abs(enough * 0.06 / 0.4 - expected) <= 1 + 0.03 * expected, enough

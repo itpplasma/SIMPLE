@@ -1,10 +1,10 @@
 &config
 trace_time = 1d-5
-ntimstep = 20
+n_output_times = 20
 sbeg = 0.3d0
 ntestpart = 8
 deterministic = .true.
 ran_seed = 42
 field_input = 'wout.nc'
-integ_coords = 2
+integ_coords = 'boozer'
 /

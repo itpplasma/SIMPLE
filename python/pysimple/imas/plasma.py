@@ -30,7 +30,7 @@ def plasma_profiles(ids, *, time=None):
     table = np.zeros((6, len(rho)), order="F")
     table[0] = rho**2
     table[1] = profile(p.electrons.temperature, "electron temperature")
-    config = {"swcoll": True, "am2": 1.0, "Z2": 1.0}
+    config = {"collisions": True, "am2": 1.0, "Z2": 1.0}
     ne = np.zeros_like(rho)
     for i, ion in enumerate(p.ion):
         if len(ion.element) != 1 or len(ion.state):

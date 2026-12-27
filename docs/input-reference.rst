@@ -17,7 +17,7 @@ For a custom libneo checkout, pass ``--libneo-source PATH`` to the generator.
 Type selectors, shapes and initial defaults retain their source expressions;
 named constants are also resolved in JSON's ``default_value`` and ``extent``.
 A scalar initializer for an array applies to every element. Character lengths
-are shown with the type. Defaults precede runtime alias resolution and depend
+are shown with the type. An empty name is resolved at the start of a run. Defaults depend
 on the libneo sources selected for generation. The descriptions come from
 ``examples/simple_full.in``. :doc:`/reference/numerical-settings` explains the
 step size, event location and random streams.
@@ -42,247 +42,247 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``0``
-     - 1 = do not trace passing particles; they count as confined
-   * - ``nper``
+     - 1 = skip all passing particles
+   * - ``start_line_periods``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1000``
-     - field periods followed along the start field line
-   * - ``npoiper``
+     - 'surface': field periods along the start field line
+   * - ``start_line_points``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``100``
-     - points per field period on the start field line
-   * - ``ntimstep``
+     - 'surface': points per field period
+   * - ``n_output_times``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``10000``
-     - output times over trace_time (rows of confined_fraction.dat), without effect on the steps
+     - rows of confined_fraction.dat, t = 0 included
    * - ``ntestpart``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1024``
-     - number of test particles (markers)
+     - number of particles
    * - ``trace_time``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1d-1``
-     - total tracing time, s
+     - tracing time, s
    * - ``num_surf``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1``
-     - startmode 5/7 range: 0 = [0,1], 1 = [0,sbeg(1)], 2 = [sbeg(1),sbeg(2)]; mode 5 clamps s >= 0.01 and stops if the upper bound is below 0.01. /= 1: Bmin/Bmax per surface
+     - range of 'volume' and 'fusion': 0 = [0,1], 1 = [0,sbeg(1)], 2 = [sbeg(1),sbeg(2)]; 'volume' starts at s >= 0.01. /= 1: Bmin and Bmax per surface
    * - ``sbeg``
      - ``real``
      - ``dp``
      - ``1024``
      - ``0.5d0``
-     - start surfaces: normalized toroidal flux s (SPECTRE: rho_g unless spectre_sbeg_is_toroidal_flux; TEST field: r/a)
+     - start surfaces: normalized toroidal flux s (SPECTRE: rho_g unless spectre_sbeg_is_toroidal_flux; 'test': r/a)
    * - ``phibeg``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0d0``
-     - toroidal angle of the start field line, rad (startmode 1)
+     - 'surface': toroidal angle of the line start, rad
    * - ``thetabeg``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - poloidal angle of the start field line, rad (startmode 1)
-   * - ``contr_pp``
+     - 'surface': poloidal angle of the line start, rad
+   * - ``skip_passing_below``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1d0``
-     - passing particles with trapping parameter <= contr_pp are not traced and count as confined (dimensionless)
-   * - ``face_al``
-     - ``real``
-     - ``dp``
-     - ``scalar``
-     - ``1d0``
-     - energy divisor: particle energy = 3.5 MeV / facE_al
+     - passing particles up to this trapping parameter; -1d10 = trace all
    * - ``particle_energy_ev``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1.0_dp``
-     - 0: particle energy in eV (facE_al must then be 1 or consistent)
-   * - ``npoiper2``
+     - energy, eV; -1 = 3.5 MeV
+   * - ``steps_per_turn``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``0``
-     - integration microsteps per path length 2\*pi\*R0 at speed v0;; 0 = chosen from the field and step_error
+     - steps per path length 2 pi R0 at the start speed;; 0 = from the field and step_error
    * - ``step_error``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0d0``
-     - accepted relative error of bounce frequency and energy (npoiper2 = 0);; 0 = 1/(4 sqrt(ntestpart))
+     - accepted relative error of bounce frequency and energy for steps_per_turn = 0; 0 = 1/(4 sqrt(ntestpart))
    * - ``check_losses``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.true.``
-     - trace some markers again with twice the steps, see loss_error.dat
+     - trace some particles again with finer steps, see loss_error.dat
    * - ``remove_radial_current``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.true.``
-     - solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift, .false. keeps the field of the file
-   * - ``n_e``
+     - solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift
+   * - ``particle_charge``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``2``
-     - test particle charge number Z
-   * - ``n_d``
+     - charge number
+   * - ``particle_mass``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``4``
-     - test particle mass number A
-   * - ``netcdffile``
+     - mass number
+   * - ``equil_input``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``''``
-     - VMEC wout file; default of field_input and coord_input. Needed only if neither is the equilibrium, as for coils on a chartmap; '' = 'wout.nc' where a VMEC file is required
+     - VMEC wout file, only needed if neither key above names the equilibrium, as for coils on a chartmap; '' = 'wout.nc' where a run needs one
    * - ``ns_s``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``5``
-     - spline order over s (VMEC R, Z, lambda; Boozer chartmap)
+     - spline order in s
    * - ``ns_tp``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``5``
-     - spline order over the angles (VMEC; Boozer chartmap)
+     - spline order in the angles
    * - ``multharm``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``5``
-     - VMEC angular spline grid: n_theta = m_max\*multharm + 1, n_phi = n_max\*multharm + 1
+     - angular grid points per highest harmonic
    * - ``generate_start_only``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: write start.dat and stop without tracing
-   * - ``startmode``
-     - ``integer``
+     - write start.dat and stop
+   * - ``start``
+     - ``character``
      - ``default``
      - ``scalar``
-     - ``1``
-     - initial conditions, see the list below; 1 = random on field line on surface sbeg(1), volume-weighted (grid if grid_density set); 2 = read start.dat (s, theta, phi in reference coordinates, v/v0, v_par/v); 3 = read ANTS-format start file (see special_ants_file); 4 = random batch of start.dat (see batch_size, reuse_batch); 5 = uniform random s in the range set by num_surf, random angles; 6 = read start.dat with positions in integration coordinates (e.g. Boozer); 7 = D-T fusion births from &profiles and the volume Jacobian; see docs/alpha-birth.md; 8 = neutral-beam births from nbi_file, Suzuki stopping on &profiles. Modes 1, 5 and 7 write start.dat. Random pitch v_par/v in [-1, 1].
+     - ``'surface'``
+     - starting points: 'surface' = random on the surface sbeg(1), weighted with the volume 'volume' = uniform in s in the range of num_surf, random angles 'file' = start.dat: s, theta, phi in reference coordinates, v/v0, v_par/v 'file_integ' = start.dat with positions in integration coordinates 'batch' = random batch of start.dat, see batch_size and reuse_batch 'ants' = file in ANTS format, see special_ants_file 'fusion' = D-T fusion births from &profiles, see docs/alpha-birth.md 'nbi' = neutral-beam births from nbi_file, with Suzuki stopping on &profiles 'surface', 'volume' and 'fusion' write start.dat, with random pitch v_par/v in [-1, 1].
    * - ``fusion_grid``
      - ``integer``
      - ``default``
      - ``3``
      - ``(/128, 32, 32/)``
-     - mode 7 midpoint cells: s, poloidal, toroidal (full torus)
+     - cells in s, poloidal and toroidal angle
    * - ``grid_density``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0d0``
-     - startmode 1: in (0,1) places markers on a (theta, phi) grid with int(1/grid_density-1)\*\*2 points (overrides ntestpart);; 0 = random sampling
+     - 'surface': in (0,1) = grid of angles with int(1/grid_density-1)\*\*2 points instead of ntestpart
    * - ``nbi_file``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``'nbi_beamlets.dat'``
-     - mode 8 beamlets, one per line: name mass energy_eV power_W f_full f_half f_third x y z dx dy dz (m, Cartesian)
+     - beamlets, one per line: name mass energy_eV power_W f_full f_half f_third x y z dx dy dz (m, Cartesian)
    * - ``nbi_path_step``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.005d0``
-     - mode 8 path step for the beam optical depth, m
+     - step along the beam, m
    * - ``nbi_path_length``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``8.0d0``
-     - mode 8 path length from the source, m; must end outside the plasma (stops otherwise)
+     - path length from the source, m, must end outside the plasma
    * - ``nbi_torque_bins``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``50``
-     - mode 8 radial bins in s of nbi_torque.dat
+     - radial bins of nbi_torque.dat; 0 = off
    * - ``ntv_tally``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.false.``
-     - thermal delta-f NTV tally, writes thermal_ntv.dat
+     - write thermal_ntv.dat
    * - ``ntv_drive``
      - ``real``
      - ``dp``
      - ``2``
      - ``0.0d0``
-     - A_1, A_2 of the weight equation at fixed energy
+     - drives A_1, A_2
    * - ``ntv_temperature_ev``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - background temperature T of the tally [eV]
+     - background temperature, eV
    * - ``ntv_bin``
      - ``real``
      - ``dp``
      - ``2``
      - ``(/0.0d0, 1.0d0/)``
-     - s range of the tally
+     - range in s
    * - ``ntv_window_start``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - tally start time [s]
+     - start of the tally, s
    * - ``ntv_flux_drive``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.false.``
-     - use ds in the weight drive
+     - use the flux displacement as drive
    * - ``special_ants_file``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - startmode 3: .true. reads start_ants.dat, .false. start.dat
-   * - ``integmode``
-     - ``integer``
+     - 'ants': read start_ants.dat instead of start.dat
+   * - ``integrator``
+     - ``character``
      - ``default``
      - ``scalar``
-     - ``MIDPOINT``
-     - integrator: 0 = RK45 (adaptive, non-canonical), 1 = symplectic Euler (explicit-implicit), 2 = symplectic Euler (implicit-explicit), 3 = midpoint, 4-7 = Gauss 1-4 stages, 15 = Lobatto IIIA-IIIB 3 stages, 20 = Gauss-Radau, 21 = Bulirsch-Stoer, 22 = Cash-Karp, 23 = RK4 (fixed step, energy restored after each step), 24 = TDRK (fixed step), 25 = TDRK (adaptive), -1 = RK45 without loading the field_input field object. Values > 0 other than 23 require a canonical integ_coords (not 1 or 5)
+     - ``''``
+     - time steps, '' = 'midpoint' in canonical coordinates, 'rk4' in 'vmec' and 'refcoords', 'boris' for 'full' and 'pauli': 'midpoint' = symplectic, second order 'expl_impl_euler', 'impl_expl_euler' = symplectic, first order 'gauss1', 'gauss2', 'gauss3', 'gauss4', 'lobatto3' = symplectic, by number of stages 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853' = explicit, fixed step 'rk45' = explicit, adaptive step with tolerance relerr 'radau15', 'gbs16', 'tdrk24', 'tdrk24a' = canonical, not symplectic, for comparison 'boris' = steps of the gyrating orbits
+   * - ``gc_equations``
+     - ``character(len=16)``
+     - ``default``
+     - ``scalar``
+     - ``''``
+     - guiding-centre equations: 'general' = in any coordinates, 'canonical' = in canonical coordinates; '' = from integrator and integ_coords. 'rk45' has both
    * - ``orbit_model``
-     - ``integer``
+     - ``character``
      - ``default``
      - ``scalar``
-     - ``ORBIT_GC``
-     - 0 = guiding center, 7 = full orbit (Boris pusher)
+     - ``'gc'``
+     - 'gc' = guiding centre, 'full' = full orbit, 'pauli' = classical Pauli particle
    * - ``orbit_coord``
-     - ``integer``
+     - ``character``
      - ``default``
      - ``scalar``
-     - ``0``
-     - field of orbit_model = 7, 8: 1 = Boozer chartmap, 2 = coils in Cartesian position; 3 = Cartesian position for integmode = 23 with integ_coords = 1 or 5
+     - ``''``
+     - field of 'full' and 'pauli': 'boozer' = Boozer chartmap, 'coils' = coils in Cartesian position; 'cartesian' = Cartesian position of explicit 'gc' steps in 'vmec' or 'refcoords'
    * - ``relerr``
      - ``real``
      - ``dp``
@@ -294,439 +294,421 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``'midpoint'``
-     - with integmode = 3 and integ_coords = 0, 2, 3, 4: 'midpoint' steps many markers at once in single precision, unless the run has collisions, a wall, a radial electric field, orbit output, classification or tallies; 'midpoint64' = double precision
+     - 'midpoint' = many particles at once in single precision where the run allows it, 'midpoint64' = double precision
    * - ``gpu_mode``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'off'``
-     - 'off' (CPU/OpenMP) or 'production'
+     - 'off' or 'production'
    * - ``gpu_backend``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'auto'``
-     - 'auto' (device of the build), 'cuda-native' or 'metal'
-   * - ``gpu_method``
-     - ``character(len=16)``
-     - ``default``
-     - ``scalar``
-     - ``'auto'``
-     - 'midpoint' (integ_coords = 0, 2, 3, 4), 'rk4' (also 5) or 'auto': 'midpoint' where it exists, else 'rk4'
-   * - ``rk_table``
-     - ``character(len=17)``
-     - ``default``
-     - ``scalar``
-     - ``'rk4'``
-     - explicit steps of integmode = 23: 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853'
+     - 'auto', 'cuda-native', 'metal'
    * - ``gpu_num_devices``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1``
-     - GPUs per process; 0 = every visible GPU
+     - GPUs per process; 0 = all
    * - ``loss_tau``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.1d0``
-     - decay time of the weight, s
+     - decay time of the loss weight, s
    * - ``max_weighted_loss``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - stop all markers above this weighted loss fraction; 1 = never
+     - stop above this weighted loss; 1 = never
    * - ``symplectic_newton_warning_mode``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.true.``
-     - .true.: accept bounded Newton corrections after maxit
+     - accept bounded Newton corrections and retry failed steps; .false. = end the particle there
    * - ``max_rk_recoveries``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1000``
-     - RK recoveries per marker before it counts as unresolved (#508) and retry failed steps (see docs/reference/numerical-settings.md); .false.: end the marker at the first exhausted recovery
+     - recovery steps before a particle counts as unresolved
    * - ``boundary_event_fraction_tolerance``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1d0``
-     - fractional-step tolerance of the s = 1 event, dimensionless; positive, or -1 = derived from relerr
+     - tolerance of the crossing time; -1 = from relerr
    * - ``boundary_event_radial_tolerance``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1d0``
-     - radial residual tolerance of the s = 1 event in integration coordinates; positive, or -1 = from relerr
+     - tolerance of the crossing radius; -1 = from relerr
    * - ``canonical_grid_nr``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``62``
-     - MEISS/ALBERT canonical map grid, radial; 6..512
+     - radial points, 6 to 512, at most 2097152 in total
    * - ``canonical_grid_ntheta``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``63``
-     - MEISS/ALBERT canonical map grid, poloidal; 6..512
+     - poloidal points, 6 to 512
    * - ``canonical_grid_nphi``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``64``
-     - MEISS/ALBERT canonical map grid, toroidal; 6..512; nr\*ntheta\*nphi <= 2097152
+     - toroidal points, 6 to 512
    * - ``canonical_ode_relerr``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1d-11``
-     - relative tolerance of the canonical transformation ODE
+     - tolerance of the transformation
    * - ``tcut``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1d0``
-     - classification cut time, s; > 0 enables regular/chaotic classification at tcut, -1 = off
+     - time of the fractal test, s; > 0 switches classification on
    * - ``nturns``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``8``
-     - tip-footprint recurrences for J_parallel/ideal-orbit tests
+     - banana tip recurrences of the other two tests
    * - ``debug``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - per-particle diagnostic output; only in builds with SIMPLE_ENABLE_DEBUG_OUTPUT
+     - needs a debug build
    * - ``class_plot``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: move starts to the cut phi and write classification plot data to fort.10000-10022, 20000, 40012-50032
+     - start at the cut and write plot data
    * - ``cut_in_per``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0d0``
-     - cut phi as a fraction of one field period, [0, 1]
+     - toroidal cut, fraction of a field period
    * - ``fast_class``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: stop tracing trapped orbits classified regular by J_parallel; they count as confined (ignored with class_plot)
+     - stop trapped orbits that J_parallel finds regular, they count as confined; no effect with class_plot
    * - ``vmec_b_scale``
      - ``real``
      - ``kind(1d0)``
      - ``scalar``
      - ``1d0``
-     - factor applied to the VMEC magnetic field
+     - factor on the field
    * - ``vmec_rz_scale``
      - ``real``
      - ``kind(1d0)``
      - ``scalar``
      - ``1d0``
-     - factor applied to the VMEC R and Z (device size)
-   * - ``swcoll``
+     - factor on the size
+   * - ``collisions``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: collisions with the background plasma (&profiles); incompatible with classification
+     - collisions with the plasma of &profiles
    * - ``collision_model``
      - ``character(len=24)``
      - ``default``
      - ``scalar``
      - ``'full'``
-     - 'full': Coulomb operator; 'lorentz_nustar': monoenergetic pitch-angle scattering, p_abs unchanged; 'full_no_pitch', 'pitch_only', 'drag_only': one part of the full operator (diagnostics)
+     - 'full', 'full_no_pitch', 'pitch_only', 'drag_only', 'lorentz_nustar'
    * - ``collision_scheme``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'adaptive'``
-     - 'euler': one Euler step per microstep, as ASCOT5
+     - 'adaptive' or 'euler'
    * - ``collision_noise``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'random'``
-     - euler noise: 'random', 'counter' (shared with ASCOT5) or 'zero'
+     - 'random'; for 'euler' also 'counter' or 'zero'
    * - ``collision_interval``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``0``
-     - orbit steps per collision step; 0 = 1/16 of npoiper2
+     - orbit steps per collision step; 0 = 1/16 of steps_per_turn
    * - ``collision_noise_seed``
      - ``integer``
      - ``8``
      - ``scalar``
      - ``0``
-     - seed of the counter noise
+     - seed of 'counter'
    * - ``thermal_stop_factor``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - stop a collisional marker once E < factor\*T_i(s), counted confined (classification 5); 0 disables
+     - stop below this multiple of the ion temperature; 0 = off
    * - ``nu_star_standard``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1.0_dp``
-     - Lorentz mode: nu\* = R0\*nu/(abs(iota)\*v0), >= 0
+     - 'lorentz_nustar': collisionality, >= 0
    * - ``lorentz_major_radius_cm``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1.0_dp``
-     - Lorentz mode: local major radius R0, cm, > 0
+     - 'lorentz_nustar': major radius, cm
    * - ``lorentz_iota``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0_dp``
-     - Lorentz mode: local rotational transform, nonzero
+     - 'lorentz_nustar': rotational transform
    * - ``radial_electric_potential_slope``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0_dp``
-     - Boozer integration: Phi(s) = slope\*s added to H; 0 = off
+     - 'boozer': Phi(s) = slope\*s added to the Hamiltonian
    * - ``deterministic``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: seed the random generator with ran_seed
+     - use ran_seed instead of a new seed
    * - ``allow_poor_equilibrium``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.false.``
-     - .true.: trace a VMEC file failing the Boozer checks
+     - go on when a file fails the Boozer checks
    * - ``poor_equilibrium_reason``
      - ``character(len=256)``
      - ``default``
      - ``scalar``
      - ``''``
-     - required with allow_poor_equilibrium, logged
+     - required for allow_poor_equilibrium
    * - ``axis_healing``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``''``
-     - 'smooth', 'legacy', 'legacy_adaptive', 'powerlaw' or 'polyfit'; '' = 'smooth'
+     - 'smooth' (= ''), 'legacy', 'legacy_adaptive', 'powerlaw', 'polyfit'
    * - ``s_axis_heal``
      - ``real``
      - ``kind(1d0)``
      - ``scalar``
      - ``1.0d-2``
-     - normalized toroidal flux below which 'powerlaw' and 'polyfit' replace the harmonics; 'smooth': 8 s_axis_heal
+     - flux s below which 'powerlaw' and 'polyfit' replace the harmonics; 'smooth' uses 8 s_axis_heal
    * - ``axis_healing_polyfit_degree``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``3``
-     - polynomial degree in s for 'polyfit'
+     - degree for 'polyfit'
    * - ``am1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``2.0d0``
-     - mass number of background ion species 1
+     - mass number, ion species 1
    * - ``am2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``3.0d0``
-     - mass number of background ion species 2
+     - mass number, ion species 2
    * - ``z1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - charge number of background ion species 1
+     - charge number, ion species 1
    * - ``z2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - charge number of background ion species 2
+     - charge number, ion species 2
    * - ``batch_size``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``2000000000``
-     - if < ntestpart: trace a random subset of batch_size particles (indices in batch.dat); ntestpart = batch_size
+     - trace a random subset of this size if below ntestpart
    * - ``ran_seed``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``42``
-     - seed of the batch index draw and of deterministic runs
+     - seed
    * - ``particle_index_offset``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``0``
-     - original rows before a contiguous external shard
+     - rows before this part of a divided run
    * - ``reuse_batch``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: reuse the batch indices from batch.dat if present
+     - use the subset of batch.dat again
    * - ``field_input``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``''``
-     - field file, recognised by content: VMEC wout, Boozer chartmap, field on the coord_input chartmap, SPECTRE, frozen-current (libneo) or coils file; '' = use netcdffile. Coil and frozen-current fields with integ_coords = 5, integmode <= 0 and a chartmap coord_input use guiding-centre field tables
-   * - ``coord_input``
+     - magnetic field, recognised by content: VMEC wout, Boozer chartmap, field on a chartmap, SPECTRE, frozen current (libneo) or coils; '' = equil_input
+   * - ``refcoord_input``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``''``
-     - reference coordinate file: VMEC wout or chartmap (.nc); '' = netcdffile, then field_input
+     - reference coordinates of starts and results: VMEC wout or chartmap; '' = equil_input, then field_input
    * - ``profile_label_file``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``''``
-     - netCDF label s(R,phi,Z) as &profiles radius for integ_coords = 5 (src/profile_label.f90); '' = chart radius
+     - netCDF label s(R,phi,Z) as radius of &profiles in 'refcoords', 'meiss' and 'albert'; '' = radius of the chart
    * - ``marker_weight_file``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``''``
-     - one relative source weight per start.dat row (startmode 2 or 6), written to results.nc; '' = equal weights
+     - 'file', 'file_integ': one weight per row of start.dat
    * - ``wall_input``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``''``
-     - STL wall file; '' = no wall; requires chartmap coord_input
+     - STL file of the wall, needs a chartmap as refcoord_input
    * - ``wall_units``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'m'``
-     - length unit of the STL file: 'm' or 'mm'
+     - 'm' or 'mm'
    * - ``wall_query_min_rho``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``-1.0_dp``
-     - query STL when a chord ends above this chart radius -1 uses chart LCFS, 0 queries every accepted chord
+     - test the wall above this radius; -1 = plasma edge, 0 = always
    * - ``chart_boundary_kind``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'auto'``
-     - meaning of the chartmap outer boundary: 'lcfs' (loss, exit code 1), 'wall' (exit code 2), 'domain' (numerical exit 101), 'auto' = 'lcfs' if the chart rho_lcfs = 1, else 'domain'
+     - outer boundary of the chartmap: 'lcfs' (loss, exit code 1), 'wall' (exit code 2), 'domain' (numerical exit 101), 'auto' = 'lcfs' if rho_lcfs of the chart is 1, else 'domain'
    * - ``integ_coords``
-     - ``integer``
+     - ``character``
      - ``default``
      - ``scalar``
-     - ``-1000``
-     - integration coordinates: -1 = TEST (analytic tokamak), 0 = CANFLUX (canonical flux), 1 = VMEC, 2 = BOOZER, 3 = MEISS, 4 = ALBERT, 5 = REFCOORDS (field_input splined on coord_input), 6 = SPECTRE; -1000 = unset: CANFLUX, or BOOZER for a Boozer chartmap
-   * - ``crossing_level``
-     - ``integer``
-     - ``default``
-     - ``scalar``
-     - ``3``
-     - full orbit near interfaces (integmode > 0); fixed-mu levels 0/1 were removed
+     - ``''``
+     - integration coordinates, '' = from the kind of field_input: 'flux' = canonical flux coordinates of a VMEC field ('' for VMEC) 'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap ('' for a Boozer chartmap) 'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils) 'vmec' = VMEC coordinates, not canonical 'refcoords' = coordinates of refcoord_input, not canonical 'spectre' = Meiss coordinates in each SPECTRE volume ('' for SPECTRE) 'test' = analytic tokamak
    * - ``spectre_fo_entry_larmor``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.5_dp``
-     - crossing_level 3: enter full orbit closer than this many radial gyroradii to an interface
+     - full orbit within this many gyroradii of an interface
    * - ``spectre_fo_tolerance``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0e-9_dp``
-     - relative tolerance of the 'rk45' full orbit
+     - tolerance of the full orbit
    * - ``spectre_fo_grid``
      - ``integer``
      - ``default``
      - ``3``
      - ``(/32, 64, 32/)``
-     - per-volume FO spline points: rho, theta, zeta
+     - spline points per volume: rho, theta, zeta
    * - ``spectre_outer_loss``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'guiding_centre'``
-     - outer-boundary loss: 'guiding_centre' (as VMEC, GVEC) or 'particle' (finite Larmor radius)
+     - 'guiding_centre' or 'particle'
    * - ``spectre_fo_jump_tol``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0e-3_dp``
-     - interfaces with a smaller field jump are crossed by the guiding centre without full orbit
+     - no full orbit at interfaces with a smaller field jump
    * - ``spectre_sbeg_is_toroidal_flux``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.false.``
-     - startmode 1: .true. reads sbeg(1) as normalized toroidal flux, .false. as rho_g
+     - read sbeg as toroidal flux instead of rho_g
    * - ``spectre_ncon_r``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``48``
-     - per-volume Meiss construction grid, radial (integmode > 0)
+     - Meiss grid per volume, radial
    * - ``spectre_ncon_th``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``48``
-     - per-volume Meiss construction grid, poloidal
+     - Meiss grid per volume, poloidal
    * - ``spectre_ncon_phi``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``-1``
-     - per-volume construction grid, toroidal; -1 = automatic (8 if axisymmetric, else 32); > 0 = fixed
+     - Meiss grid per volume, toroidal; -1 = automatic
    * - ``spectre_ncon_order``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``5``
-     - spline order of the per-volume construction
+     - spline order
    * - ``spectre_ncon_ode_max_steps``
      - ``integer``
      - ``default``
      - ``scalar``
      - ``1000000``
-     - step limit of the per-volume construction ODE
+     - step limit of the transformation
    * - ``spectre_ncon_ode_relerr``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0e-2_dp``
-     - relative tolerance of the per-volume construction ODE
+     - tolerance of the transformation
    * - ``output_results_netcdf``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.True.``
-     - results.nc with all results and settings
+     - write results.nc
    * - ``output_orbits_macrostep``
      - ``logical``
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: write each orbit at every output time to orbits.nc
+     - write every orbit at the output times to orbits.nc
    * - ``macrostep_time_grid``
      - ``character(len=16)``
      - ``default``
@@ -738,7 +720,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: resume from times_lost.dat and orbit_exit_code.dat; particles that reached trace_time are not traced again; random starts need deterministic = .true.
+     - continue from times_lost.dat and orbit_exit_code.dat; random starts need deterministic = .true.
 
 &profiles
 ---------
@@ -760,133 +742,133 @@ Source: ``src/profiles.f90``.
      - ``default``
      - ``scalar``
      - ``"power_series"``
-     - 'power_series' or 'two_power'; other values = power_series
+     - 'power_series' or 'two_power'
    * - ``profile_file``
      - ``character(len=1000)``
      - ``default``
      - ``scalar``
      - ``""``
-     - optional table: count, then s Te Ti1 Ti2 ni1 ni2
+     - table: count, then s Te Ti1 Ti2 ni1 ni2
    * - ``te_scale``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d4``
-     - electron temperature scale, eV
+     - electron temperature, eV
    * - ``ti1_scale``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d4``
-     - ion species 1 temperature scale, eV
+     - ion 1 temperature, eV
    * - ``ti2_scale``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d4``
-     - ion species 2 temperature scale, eV
+     - ion 2 temperature, eV
    * - ``ni1_scale``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.5d20``
-     - ion species 1 density scale, m^-3
+     - ion 1 density, m^-3
    * - ``ni2_scale``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.5d20``
-     - ion species 2 density scale, m^-3
+     - ion 2 density, m^-3
    * - ``te_coef``
      - ``real``
      - ``dp``
      - ``MAX_POWER_SERIES``
      - ``[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]``
-     - electron temperature coefficients
+     -
    * - ``ti1_coef``
      - ``real``
      - ``dp``
      - ``MAX_POWER_SERIES``
      - ``[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]``
-     - ion species 1 temperature coefficients
+     -
    * - ``ti2_coef``
      - ``real``
      - ``dp``
      - ``MAX_POWER_SERIES``
      - ``[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]``
-     - ion species 2 temperature coefficients
+     -
    * - ``ni1_coef``
      - ``real``
      - ``dp``
      - ``MAX_POWER_SERIES``
      - ``[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]``
-     - ion species 1 density coefficients
+     -
    * - ``ni2_coef``
      - ``real``
      - ``dp``
      - ``MAX_POWER_SERIES``
      - ``[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]``
-     - ion species 2 density coefficients
+     -
    * - ``te_p1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - electron temperature exponent p1
+     -
    * - ``te_p2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - electron temperature exponent p2
+     -
    * - ``ti1_p1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - ion species 1 temperature exponent p1
+     -
    * - ``ti1_p2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - ion species 1 temperature exponent p2
+     -
    * - ``ti2_p1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - ion species 2 temperature exponent p1
+     -
    * - ``ti2_p2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - ion species 2 temperature exponent p2
+     -
    * - ``ni1_p1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - ion species 1 density exponent p1
+     -
    * - ``ni1_p2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - ion species 1 density exponent p2
+     -
    * - ``ni2_p1``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``1.0d0``
-     - ion species 2 density exponent p1
+     -
    * - ``ni2_p2``
      - ``real``
      - ``dp``
      - ``scalar``
      - ``0.0d0``
-     - ion species 2 density exponent p2
+     -
 
 &poincare
 ---------
@@ -970,6 +952,47 @@ Source: ``app/spectre_poincare.f90``.
      - ``3``
      - spline order
 
+Old names
+---------
+
+``&config`` accepts these until v3.0, see :doc:`/reference/old-names`.
+
+.. list-table::
+   :widths: 30 70
+
+   * - ``nper``
+     - ``start_line_periods``
+   * - ``npoiper``
+     - ``start_line_points``
+   * - ``ntimstep``
+     - ``n_output_times``
+   * - ``contr_pp``
+     - ``skip_passing_below``
+   * - ``face_al``
+     - ``particle_energy_ev``
+   * - ``npoiper2``
+     - ``steps_per_turn``
+   * - ``n_e``
+     - ``particle_charge``
+   * - ``n_d``
+     - ``particle_mass``
+   * - ``netcdffile``
+     - ``equil_input``
+   * - ``startmode``
+     - ``start``
+   * - ``integmode``
+     - ``integrator``
+   * - ``gpu_method``
+     - ``integrator``
+   * - ``swcoll``
+     - ``collisions``
+   * - ``coord_input``
+     - ``refcoord_input``
+   * - ``crossing_level``
+     - delete it
+   * - ``isw_field_type``
+     - ``integ_coords``
+
 Removed keys
 ------------
 
@@ -978,8 +1001,6 @@ SIMPLE stops if ``&config`` sets one of these.
 .. list-table::
    :widths: 30 70
 
-   * - ``isw_field_type``
-     - use integ_coords, same values
    * - ``old_axis_healing``
      - delete it, or set axis_healing = 'legacy' for .false.
    * - ``old_axis_healing_boundary``

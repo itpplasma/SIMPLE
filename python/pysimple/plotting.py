@@ -25,7 +25,7 @@ The plotting functions read standard SIMPLE output files:
     Column 1: Particle index (corresponds to line in start.dat)
     Column 2: Loss time t_loss [s]
               - trace_time if confined/regular
-              - -1 if skipped due to contr_pp (deep passing)
+              - -1 if skipped due to skip_passing_below (deep passing)
     Column 3: Trapping parameter eta
               - eta=1: deeply trapped
               - eta=0: trapped-passing boundary
@@ -156,7 +156,7 @@ class LossData:
 
     @property
     def skipped_mask(self) -> np.ndarray:
-        """Boolean mask for particles skipped (deep passing, contr_pp)."""
+        """Boolean mask for particles skipped (deep passing, skip_passing_below)."""
         if self.orbit_exit_codes is not None:
             return self.orbit_exit_codes == 3
         return self.loss_times < 0

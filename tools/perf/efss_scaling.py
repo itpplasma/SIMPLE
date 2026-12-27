@@ -74,16 +74,16 @@ def run(args):
             directory.mkdir(exist_ok=False)
             (directory / "wout.nc").symlink_to(wout)
             config = f"""&config
- netcdffile = 'wout.nc'
+ equil_input = 'wout.nc'
  ntestpart = {args.markers}
- contr_pp = -1d100
+ skip_passing_below = -1d100
  notrace_passing = 0
  sbeg = 0.3d0
  trace_time = {args.trace_time:.12e}
- ntimstep = 1001
- npoiper2 = 128
- integ_coords = 2
- integmode = 0
+ n_output_times = 1001
+ steps_per_turn = 128
+ integ_coords = 'boozer'
+ integrator = 'rk45'
  relerr = 1d-9
  deterministic = .true.
  ran_seed = 42

@@ -107,7 +107,7 @@ def main() -> None:
         deterministic=True,
         trace_time=TRACE_TIME,
         ntestpart=1,
-        contr_pp=CONTR_PP,
+        skip_passing_below=CONTR_PP,
     )
 
     result = pysimple.trace_orbit(

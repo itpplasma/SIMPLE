@@ -5,7 +5,7 @@ Symplectic integrators have no per-step error estimator, and individual chaotic
 orbits diverge exponentially between step sizes, so a trajectory-level comparison
 is meaningless. The loss statistics, however, are a property of the coarse-grained
 transport topology and are robust to local chaos. This tool therefore compares two
-runs at different ``npoiper2`` (same initial conditions, i.e. the same start.dat)
+runs at different ``steps_per_turn`` (same initial conditions, i.e. the same start.dat)
 at the level of the loss statistic:
 
 1. Confined-fraction bias from the paired outcome flips. Only orbits whose

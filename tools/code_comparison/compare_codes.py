@@ -136,10 +136,10 @@ def scale(source, target, like):
 
 def run_simple(args, wout, births):
     variants = {
-        "midpoint, Boozer": "integ_coords = 2",
-        "midpoint, flux": "integ_coords = 0",
-        "RK4, Boozer": "integ_coords = 2\nintegmode = 23",
-        "midpoint, 1024 steps, Boozer": "integ_coords = 2\nnpoiper2 = 1024",
+        "midpoint, Boozer": "integ_coords = 'boozer'",
+        "midpoint, flux": "integ_coords = 'flux'",
+        "RK4, Boozer": "integ_coords = 'boozer'\nintegmode = 23",
+        "midpoint, 1024 steps, Boozer": "integ_coords = 'boozer'\nnpoiper2 = 1024",
     }
     for name, keys in variants.items():
         if args.gpu:
@@ -173,7 +173,7 @@ def run_simple(args, wout, births):
                 float(re.findall(name + r" completed +([0-9.]+) s", done.stdout)[-1])
                 for name in ("Counter initialization", "Particle tracing")
             )
-            chosen = re.search(r"Automatic step: npoiper2 = (\d+)", done.stdout)
+            chosen = re.search(r"Automatic step: steps_per_turn = (\d+)", done.stdout)
             print(re.search("SIMPLE version .*", done.stdout)[0], flush=True)
             end = np.loadtxt(work / "orbit_exit_code.dat")
         end = end[np.argsort(end[:, 0])]

@@ -67,12 +67,18 @@ def run(
     elif source_interval is not None:
         raise ValueError("source_interval applies only to distribution_sources weights")
     protected = {
-        "n_d",
-        "n_e",
+        "particle_mass",
+        "particle_charge",
         "trace_time",
         "ntestpart",
-        "facE_al",
+        "particle_energy_eV",
         "field_input",
+        "refcoord_input",
+        "equil_input",
+        # Old names of these keys, until v3.0.
+        "n_d",
+        "n_e",
+        "facE_al",
         "coord_input",
         "netcdffile",
         "wall_input",
@@ -84,7 +90,9 @@ def run(
         raise ValueError(
             f"Actor owns settings {sorted(protected.intersection(settings))}"
         )
-    if settings.get("swcoll", False) and core_profiles is None:
+    if (
+        settings.get("collisions", False) or settings.get("swcoll", False)
+    ) and core_profiles is None:
         raise ValueError("Collisions require a core_profiles IDS")
     if core_profiles is not None and field is not None:
         # An arbitrary preconverted field's toroidal-flux normalization must
@@ -119,23 +127,23 @@ def run(
                 time=start_time,
                 **(conversion or {}),
             )
-        collision_table, collision_settings = None, {"swcoll": False}
+        collision_table, collision_settings = None, {"collisions": False}
         if core_profiles is not None:
             collision_table, collision_settings = plasma_profiles(
                 core_profiles, time=start_time
             )
         for population, target in zip(populations, output.distribution):
             config = {
-                "contr_pp": -1e30,
+                "skip_passing_below": -1e30,
                 "notrace_passing": 0,
                 **collision_settings,
                 **settings,
-                "n_d": population.mass_number,
-                "n_e": population.charge,
+                "particle_mass": population.mass_number,
+                "particle_charge": population.charge,
                 "trace_time": duration,
                 "ntestpart": len(population.weights),
-                "facE_al": 1.0,
-                "orbit_model": 0,
+                "particle_energy_eV": 3.5e6,
+                "orbit_model": "gc",
             }
             pysimple.init(field, plasma_profiles=collision_table, **config)
             initial = population.positions

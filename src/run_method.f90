@@ -70,25 +70,24 @@ contains
             continue
         case (ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS)
             if (class_plot .or. fast_class .or. tcut > 0.0_dp) error stop &
-                'orbit_model=ORBIT_FULL_ORBIT does not support orbit classification'
+                "orbit_model = 'full' does not support orbit classification"
             select case (orbit_coord)
             case (ORBIT_COORD_BOOZER)
                 ! The pusher builds B = curl A from the Boozer potential A(s) on the
                 ! coord_input geometry, which is consistent only in Boozer angles.
                 if (.not. is_boozer_chartmap(coord_input)) error stop &
-                    'orbit_coord=1 needs coord_input = a Boozer chartmap'
+                    "orbit_coord = 'boozer' needs refcoord_input = a Boozer chartmap"
             case (ORBIT_COORD_COILS)
                 if (field_file_kind_of(field_input) /= FIELD_FILE_COILS) error stop &
-                    'orbit_coord=2 needs field_input = a coils file'
-                if (isw_field_type /= REFCOORDS .or. integmode > 0) error stop &
-                    'orbit_coord=2 needs integ_coords=5 and integmode<=0'
+                    "orbit_coord = 'coils' needs field_input = a coils file"
+                if (isw_field_type /= REFCOORDS) error stop &
+                    "orbit_coord = 'coils' needs integ_coords = 'refcoords'"
             case default
-                error stop 'orbit_model=7 and 8 need orbit_coord=1 (Boozer '// &
-                    'chartmap) or 2 (coil field in Cartesian position)'
+                error stop "orbit_model = 'full' and 'pauli' need orbit_coord = "// &
+                    "'boozer' (Boozer chartmap) or 'coils' (Cartesian position)"
             end select
         case default
-            error stop 'unsupported orbit_model (use 0 = guiding-center, '// &
-                '7 = full orbit or 8 = classical Pauli particle)'
+            error stop "orbit_model must be 'gc', 'full' or 'pauli'"
         end select
     end subroutine validate_orbit_model_config
 
@@ -99,7 +98,7 @@ contains
         use orbit_symplectic_base, only: symplectic_newton_warning_mode
 
         if (swcoll .and. run_input_kind() == INPUT_SPECTRE) error stop &
-            'swcoll is not supported for SPECTRE fields (no collisions are applied)'
+            'collisions are not supported for SPECTRE fields (no collisions are applied)'
         if (len_trim(wall_input) > 0 .and. &
             (tcut > 0.0_dp .or. class_plot .or. fast_class)) error stop &
             'wall_input is not supported with orbit classification (wall is ignored)'
@@ -143,7 +142,14 @@ contains
             call require_gpu_build
             return
         end if
-        if (gpu_method == 'auto') gpu_method = automatic_gpu_method()
+        if (gpu_method == 'none') error stop &
+            "the GPU takes integrator = 'midpoint' or an explicit method"
+        if (gpu_method == 'auto') then
+            gpu_method = automatic_gpu_method()
+            if (integmode /= MIDPOINT .and. fixed_step_method() /= RK4) print '(3a)', &
+                ' WARNING: the GPU takes ', trim(gpu_method), &
+                ' instead of the given integrator. From v3.0 on this stops the run.'
+        end if
         if (all(isw_field_type /= [BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS]) .or. &
             len_trim(wall_input) > 0 .or. class_plot .or. fast_class .or. &
             ntcut > 0 .or. output_orbits_macrostep .or. orbit_model /= ORBIT_GC) &
@@ -151,7 +157,7 @@ contains
             'canonical flux, Meiss, Albert or reference coordinates without '// &
             'wall, orbit output or classifiers'
         if (gpu_method == 'midpoint' .and. isw_field_type == REFCOORDS) error stop &
-            "gpu_mode=production needs gpu_method='rk4' in reference coordinates"
+            "the GPU needs an explicit integrator in reference coordinates"
         call require_gpu_build
         ! The double-precision path takes over single steps with the same method.
         if (gpu_method == 'midpoint') integmode = MIDPOINT

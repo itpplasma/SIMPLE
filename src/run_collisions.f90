@@ -108,11 +108,11 @@ contains
     !> The collisions act after every collision_interval steps, by default 16 times per path
     !> length 2 pi R0 and thus often against the structure of the field.
     subroutine set_collision_interval
-        use params, only: collision_interval, collision_scheme, steps_per_turn
+        use params, only: collision_interval, collision_scheme, steps_used
 
         collisions_of_s%interval = collision_interval
         if (collision_interval == 0) &
-            collisions_of_s%interval = max(1, steps_per_turn/16)
+            collisions_of_s%interval = max(1, steps_used/16)
         if (trim(collision_scheme) == 'euler') then
             collisions_of_s%interval = 1
             print '(a,es24.17,a)', ' collision step h = ', dtaumin/v0, &

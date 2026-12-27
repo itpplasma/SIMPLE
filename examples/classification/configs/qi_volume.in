@@ -1,13 +1,13 @@
 &config
-startmode = 5
+start = 'volume'
 notrace_passing = 1
 ntestpart = 200000
 num_surf = 0
 sbeg = 0.2
-npoiper2 = 128
+steps_per_turn = 128
 multharm = 7
 field_input = 'wout_23_1900_fix_bdry.nc'
-integ_coords = 2
+integ_coords = 'boozer'
 trace_time = 1.5d-1
 tcut = 1d-1
 class_plot = .False.

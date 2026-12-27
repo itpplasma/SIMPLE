@@ -8,7 +8,7 @@ import time
 import numpy as np
 import pysimple
 
-pysimple.init(sys.argv[1], integ_coords=2, trace_time=1e-2, deterministic=True)
+pysimple.init(sys.argv[1], integ_coords='boozer', trace_time=1e-2, deterministic=True)
 start = pysimple.sample_surface(128, s=0.6)
 t0 = time.perf_counter()
 c = pysimple.classify_fast(start, nturns=8)

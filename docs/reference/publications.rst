@@ -39,7 +39,7 @@ Related work used by SIMPLE
 * H.-S. Bosch, G. M. Hale, Improved formulas for fusion cross-sections and
   thermal reactivities, *Nucl. Fusion* 32, 611 (1992),
   https://doi.org/10.1088/0029-5515/32/4/I07 (D-T reactivity of
-  ``startmode = 7``)
+  ``start = 'fusion'``)
 * J. D. Huba, NRL Plasma Formulary, NRL/PU/6790--19-640, Naval Research
   Laboratory (2019) (Coulomb logarithms of the collision operator)
 * E. Hairer, C. Lubich, G. Wanner, *Geometric Numerical Integration*,

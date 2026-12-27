@@ -29,8 +29,8 @@ Write ``tutorial1/simple.in`` and copy it to both directories
 
    &config
    field_input = 'wout.nc'        ! VMEC equilibrium
-   integ_coords = 2            ! Boozer canonical coordinates
-   integmode = 1                 ! symplectic Euler
+   integ_coords = 'boozer'       ! Boozer canonical coordinates
+   integrator = 'expl_impl_euler' ! symplectic Euler
    trace_time = 1d-1             ! s
    sbeg = 0.6d0                  ! start surface, normalised toroidal flux
    ntestpart = 256               ! number of alpha particles
@@ -44,7 +44,7 @@ Write ``tutorial1/simple.in`` and copy it to both directories
    alphas in a reactor is 0.1 to 1 s.
 ``sbeg = 0.6``
    Markers start on the surface :math:`s = 0.6` along one field line
-   (``startmode = 1``, the default) with isotropic pitch. Larger ``sbeg``
+   (``start = 'surface'``, the default) with isotropic pitch. Larger ``sbeg``
    probes the outer region, where losses are larger. Other start
    distributions: :doc:`/user-guide/running`.
 ``ntestpart = 256``
@@ -97,8 +97,8 @@ all codes in :doc:`/user-guide/outputs`):
 
 Code 0 is traced to ``trace_time``, code 1 crossed the last closed flux
 surface, code 3 was not traced: markers with trapping parameter below
-``contr_pp`` (default :math:`-1`) are strongly passing and counted as confined
-without tracing. Set ``contr_pp = -1d10`` to trace all markers. Codes of 101
+``skip_passing_below`` (default :math:`-1`) are strongly passing and counted as confined
+without tracing. Set ``skip_passing_below = -1d10`` to trace all markers. Codes of 101
 and above are numerically unresolved orbits; they are excluded from the
 confined fractions and reported in ``unresolved_fraction.dat``.
 
@@ -176,6 +176,6 @@ What next
 
 * Vary ``sbeg``, ``ntestpart`` and ``trace_time`` and watch the loss fraction
   and its error.
-* Add collisions with ``swcoll = .true.`` and background profiles
+* Add collisions with ``collisions = .true.`` and background profiles
   (:doc:`/user-guide/running`).
 * :doc:`wall-heat-loads` turns the QA ``results.nc`` into a heat-load pattern.

@@ -76,7 +76,7 @@ Accuracy
   and :math:`\alpha` is the angle of the guiding-centre chord, not of the
   particle velocity.
 * The chord deviates from an orbit of curvature :math:`k` by about
-  :math:`k\ell^2/8` for chord length :math:`\ell`; increase ``npoiper2``
+  :math:`k\ell^2/8` for chord length :math:`\ell`; increase ``steps_per_turn``
   until hit statistics converge, especially at grazing incidence.
 
 Albert et al. (2026) apply the method to stellarator reactors and compare

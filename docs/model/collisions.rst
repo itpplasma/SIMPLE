@@ -2,7 +2,7 @@ Collisions
 ==========
 
 This page derives the Monte Carlo Coulomb collision operator applied with
-``swcoll = .true.``: coefficients, discrete kicks, substep bounds and random
+``collisions = .true.``: coefficients, discrete kicks, substep bounds and random
 streams. On this page only, :math:`p = v/v_0`.
 Usage: :doc:`/user-guide/running`.
 
@@ -11,10 +11,10 @@ Scope and splitting
 
 A test ion scatters on a Maxwellian background of electrons and
 two ion species with densities :math:`n_a` and temperatures :math:`T_a` from
-the ``&profiles`` namelist. The test mass is that of the ion with mass number ``n_d``
-and its charge number is ``n_e``. Defaults remain alpha particles (4, 2).
-For 55 keV hydrogen use ``n_d = 1``, ``n_e = 1`` and
-``particle_energy_eV = 55000``; for deuterium use ``n_d = 2``.
+the ``&profiles`` namelist. The test mass is that of the ion with mass number ``particle_mass``
+and its charge number is ``particle_charge``. Defaults remain alpha particles (4, 2).
+For 55 keV hydrogen use ``particle_mass = 1``, ``particle_charge = 1`` and
+``particle_energy_eV = 55000``; for deuterium use ``particle_mass = 2``.
 In the formulas below :math:`m_\alpha` and :math:`Z_\alpha` denote this
 configured test ion, and :math:`E_\alpha` is its reference kinetic energy.
 Collisions cannot be combined with classification.
@@ -110,7 +110,7 @@ charts give :math:`s = (\rho/\rho_\mathrm{lcfs})^2`. Radii without
 toroidal-flux meaning (geometric or poloidal chartmaps) are accepted only
 for radially uniform ``&profiles``, unless ``&config profile_label_file``
 supplies the profile radius as a table :math:`s(R,\varphi,Z)`. With
-``integ_coords = 5`` (reference coordinates), ``3`` (MEISS) or ``4``
+``integ_coords = 'refcoords'`` (reference coordinates), ``'meiss'`` or ``'albert'``
 (ALBERT) the label is then interpolated by cubic Lagrange stencils at the
 marker's physical position, which the reference coordinates give, and
 periodically in :math:`\varphi` modulo :math:`2\pi/N_\mathrm{fp}`. The
@@ -177,7 +177,7 @@ does not change.
 Monoenergetic Lorentz mode
 --------------------------
 
-``collision_model = 'lorentz_nustar'`` (with ``swcoll = .true.``) replaces the
+``collision_model = 'lorentz_nustar'`` (with ``collisions = .true.``) replaces the
 Coulomb operator by pitch-angle scattering at fixed :math:`p`. The collision
 frequency is :math:`\nu = \nu_* |\iota| v_0 / R_0`, with ``nu_star_standard``
 :math:`= \nu_*`, ``lorentz_iota`` :math:`= \iota` and
@@ -188,8 +188,7 @@ frequency is :math:`\nu = \nu_* |\iota| v_0 / R_0`, with ``nu_star_standard``
 :math:`D = \nu/(2 v_0)`, :math:`\xi = \pm 1`, reflected at :math:`|\lambda| = 1`.
 It has no substep control: keep :math:`\nu \Delta t` small. ``p_abs`` is
 unchanged. The particle energy can be set directly with ``particle_energy_eV``
-(default ``-1``: use :math:`3.5\,\mathrm{MeV}/` ``facE_al``); a nondefault
-``facE_al`` that disagrees with an explicit energy is rejected. Mode and energy
+(default ``-1``: 3.5 MeV). Mode and energy
 are written to ``orbits.nc`` and ``results.nc`` as global attributes.
 
 Random streams

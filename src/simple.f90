@@ -312,7 +312,7 @@ contains
             call fo_coils_cart(u_gc, x_gc)
             call fo_coils_field(x_gc, bvec, Bmod, dBmod)
         case default
-            error stop 'full-orbit tracing supports orbit_coord=1 (Boozer) or 2 (coils)'
+            error stop "full-orbit tracing needs orbit_coord = 'boozer' or 'coils'"
         end select
     end subroutine guiding_centre_field
 
@@ -334,10 +334,10 @@ contains
         integer, intent(in) :: min_steps
         character(200) :: message
 
-        message = 'orbit_model=7 does not resolve the gyration at this step'
+        message = 'orbit_model = ''full'' does not resolve the gyration at this step'
         if (orbit_model == ORBIT_CPP_BORIS) &
-            message = 'orbit_model=8 is unstable at this step'
-        write (message, '(2a,i0,a)') trim(message), ', set npoiper2 >= ', min_steps, &
+            message = 'orbit_model = ''pauli'' is unstable at this step'
+        write (message, '(2a,i0,a)') trim(message), ', set steps_per_turn >= ', min_steps, &
             ' (docs/reference/numerical-settings.md)'
         error stop trim(message)
     end subroutine stop_full_orbit_step
@@ -373,7 +373,7 @@ contains
             if (pauli_runaways(z, step_length(stable)) == 0) return
             stable = ceiling(REFINE*stable)
         end do
-        error stop 'orbit_model=8: v_perp exceeds 0.1 v at every tested step, the '// &
+        error stop 'orbit_model = ''pauli'': v_perp exceeds 0.1 v at every tested step, the '// &
    'field varies too fast for the Pauli particle (docs/reference/numerical-settings.md)'
     end function stable_pauli_steps
 
@@ -410,8 +410,8 @@ contains
         asymmetry = stellarator_asymmetry(pauli_field_strength, twopi/nper)
         if (asymmetry < MAX_ASYMMETRY) return
         print '(a,es8.1,a)', 'WARNING: |B| deviates from stellarator symmetry by ', &
-            asymmetry, '. Pauli particles (orbit_model=8) then drift radially at '// &
-            'a rate ~ 1/npoiper2**2. Use orbit_model=0 for long times (docs/reference/numerical-settings.md).'
+            asymmetry, '. Pauli particles (orbit_model = ''pauli'') then drift radially at '// &
+            'a rate ~ 1/steps_per_turn**2. Use orbit_model = ''gc'' for long times (docs/reference/numerical-settings.md).'
     end subroutine warn_pauli_asymmetry
 
     function pauli_field_strength(u) result(bmod)
