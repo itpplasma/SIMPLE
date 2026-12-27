@@ -971,6 +971,7 @@ end subroutine locate_symplectic_boundary
         type(symplectic_integrator_t), intent(inout) :: si
         type(field_can_t), intent(inout) :: f
         integer, intent(out) :: ierr
+        real(dp) :: turns(2)
 
         select case (si%mode)
         case (EXPL_IMPL_EULER)
@@ -989,16 +990,24 @@ end subroutine locate_symplectic_boundary
             call orbit_timestep_sympl_gauss4(si, f, ierr)
         case (LOBATTO3)
             call orbit_timestep_sympl_lobatto3(si, f, ierr)
-        case (RADAU15)
-            call orbit_timestep_sympl_radau15(si, f, ierr)
-        case (GBS16)
-            call orbit_timestep_sympl_gbs16(si, f, ierr)
         case (TDRK24)
             call orbit_timestep_sympl_tdrk24(si, f, ierr)
-        case (TDRK24A)
-            call orbit_timestep_sympl_tdrk24a(si, f, ierr)
-        case (CASHKARP45)
-            call orbit_timestep_sympl_cashkarp45(si, f, ierr)
+        case (RADAU15, GBS16, TDRK24A, CASHKARP45)
+            ! Their tolerance is relative to the values of the variables, so the angles
+            ! stay within half a turn of 0.
+            turns = twopi*anint(si%z(2:3)/twopi)
+            si%z(2:3) = si%z(2:3) - turns
+            select case (si%mode)
+            case (RADAU15)
+                call orbit_timestep_sympl_radau15(si, f, ierr)
+            case (GBS16)
+                call orbit_timestep_sympl_gbs16(si, f, ierr)
+            case (TDRK24A)
+                call orbit_timestep_sympl_tdrk24a(si, f, ierr)
+            case (CASHKARP45)
+                call orbit_timestep_sympl_cashkarp45(si, f, ierr)
+            end select
+            si%z(2:3) = si%z(2:3) + turns
         case (RK4)
             call orbit_timestep_rk4(si, f, ierr)
         case default

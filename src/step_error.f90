@@ -39,6 +39,15 @@ module step_error
     !> RK45 compares the error of a step, of fifth order in its length, with the tolerance.
     real(dp), parameter :: HALF_STEPS = 2.0_dp**5
 
+    !> The run restores the energy after every explicit step. A relative energy error then
+    !> leaves a shift in s of rho R/(iota a**2) times the error, with the gyroradius rho and
+    !> the radii R and a: 0.46 in a quasi-axisymmetric reactor with iota = 0.42, less at a
+    !> higher iota.
+    real(dp), parameter :: SHIFT = 0.5_dp
+
+    !> The pilot decides for the explicit steps, whose tables have up to 12 stages.
+    integer, parameter :: FEWEST_EXPLICIT = 4
+
     !> The markers of a short trace that measures the energy error of a step.
     type, extends(worker_t) :: pilot_t
     contains
@@ -89,6 +98,50 @@ contains
                     steps_for_bounce(phase, error))
     end function midpoint_steps
 
+    !> Fewest steps per path length 2 pi R0 of the explicit methods for guiding centres: the
+    !> mean error of the bounce frequency and of the shift that the restored energy leaves
+    !> over the trace time stay below the accepted error.
+    integer function explicit_steps(method) result(steps)
+        use explicit_tables, only: frequency_error, energy_rate
+        use gc_step_check, only: bounce_phases
+        use new_vmec_stuff_mod, only: rmajor
+        character(*), intent(in) :: method
+        real(dp), parameter :: SHORTEST = 1.0e-4_dp
+        real(dp) :: error, turn, turns
+        real(dp), allocatable :: phase(:)
+        integer :: below, middle
+
+        error = accepted_error()
+        turn = twopi*1d2*rmajor
+        turns = trace_time*v0/turn
+        phase = bounce_phases(zstart(:, pilot_indices(error)), 1d2*rmajor, turn, &
+                              spread=.true.)
+        steps = 1
+        do while (mean_error(steps) > error)
+            steps = 2*steps
+        end do
+        below = steps/2
+        do while (steps - below > 1)
+            middle = below + (steps - below)/2
+            if (mean_error(middle) > error) then
+                below = middle
+            else
+                steps = middle
+            end if
+        end do
+
+    contains
+
+        real(dp) function mean_error(n)
+            integer, intent(in) :: n
+            real(dp) :: y(size(phase))
+
+            y = max(phase/n, SHORTEST)
+            mean_error = sum(min(1.0_dp, frequency_error(method, y) + &
+                                 SHIFT*turns*phase*energy_rate(method, y)))/size(y)
+        end function mean_error
+    end function explicit_steps
+
     !> Steps per path length 2 pi R0 of a run with npoiper2 = 0: at least min_steps, and as
     !> many as the energy of the markers needs.
     integer function automatic_steps(min_steps) result(steps)
@@ -98,8 +151,6 @@ contains
         integer, intent(in) :: min_steps
         ! A passing particle then moves by at most 1/5 of a radian around the torus per step.
         integer, parameter :: FEWEST = 32
-        ! The pilot alone decides for the explicit steps, whose tables have up to 12 stages.
-        integer, parameter :: FEWEST_EXPLICIT = 4
         real(dp), parameter :: INCREASE = 1.2_dp
         ! A few markers carry most of the energy change, so the pilot can miss part of it.
         real(dp), parameter :: MARGIN = 0.5_dp
@@ -172,11 +223,6 @@ contains
         real(dp), parameter :: SHARE = 0.01_dp
         real(dp), parameter :: FEWEST_TURNS = 10.0_dp
         integer, parameter :: STAGES = 3
-        ! The run restores the energy after every explicit step, which the pilot does not. A
-        ! relative energy error then leaves a shift in s of rho R/(iota a**2) times the error,
-        ! with the gyroradius rho and the radii R and a: 0.46 in a quasi-axisymmetric reactor
-        ! with iota = 0.42, less at a higher iota.
-        real(dp), parameter :: SHIFT = 0.5_dp
         real(dp) :: length, path, mean, before, growth
         integer :: count, stage
         integer(8) :: steps
@@ -410,6 +456,7 @@ contains
         if (.not. large) then
             call kept%restore
             call coarsen_steps
+            call print_accuracy
             return
         end if
         doublings = doublings + 1
@@ -426,8 +473,16 @@ contains
         use orbit_symplectic_base, only: RK45
 
         ! integmode = -1 is RK45 as well.
-        tolerance_sets_steps = fixed_step_method() <= RK45
+        tolerance_sets_steps = fixed_step_method() <= RK45 .or. canonical_tolerance()
     end function tolerance_sets_steps
+
+    !> Adaptive methods for the canonical equations.
+    logical function canonical_tolerance()
+        use orbit_symplectic_base, only: RADAU15, GBS16, CASHKARP45, TDRK24A
+
+        canonical_tolerance = any(fixed_step_method() == &
+                                  [RADAU15, GBS16, CASHKARP45, TDRK24A])
+    end function canonical_tolerance
 
     logical function steps_are_automatic()
         use params, only: automatic_relerr, npoiper2
@@ -448,6 +503,16 @@ contains
         end if
         allocate (text, source=trim(buffer))
     end function present_accuracy
+
+    !> What a user needs for a more accurate run of the same markers.
+    subroutine print_accuracy
+        if (.not. mpi_is_root()) return
+        print '(a)', ' The losses are those with '//present_accuracy()
+        call refine_steps
+        print '(a)', ' To check them, trace the same start.dat with startmode = 2 and '// &
+            present_accuracy()
+        call coarsen_steps
+    end subroutine print_accuracy
 
     !> Half the steps, for RK45 by the tolerance.
     subroutine refine_steps
@@ -658,55 +723,93 @@ contains
         call progress_init(mpi_owned_count(mpi_rank, ntestpart))
     end subroutine forget_unfinished_markers
 
+    !> Largest tolerance of the adaptive methods. The error of a step is at most relerr
+    !> times the values of the variables. Their number is at most rate T for steps
+    !> of h omega >= 1, and the angles stay below pi + 1.
+    real(dp) function largest_tolerance(rate) result(limit)
+        use params, only: relerr, integmode
+        use new_vmec_stuff_mod, only: rmajor
+        real(dp), intent(in) :: rate
+        real(dp), parameter :: PI = acos(-1.0_dp), LOOSEST = 1.0e-6_dp
+        !> Largest ratio of the energy change per step to the tolerance for h omega <= 1
+        real(dp), parameter :: CHANGE = 1.75_dp*(3.0_dp + PI)
+        type(tracer_t) :: norb
+        real(dp) :: z(5), ratio, x_ref(3)
+        integer, allocatable :: marker(:)
+        integer :: i
+
+        limit = log(1.0_dp + accepted_error())/ &
+                (CHANGE*max(rate*trace_time*v0, 1.0_dp))
+        if (canonical_tolerance()) then
+            ! The canonical momentum and the flux cancel in the parallel velocity.
+            ratio = 1.0_dp
+            marker = pilot_indices(accepted_error())
+            do i = 1, size(marker)
+                x_ref = zstart(1:3, marker(i))
+                x_ref(1) = 0.99_dp
+                call ref_to_integ(x_ref, z(1:3))
+                z(4:5) = zstart(4:5, marker(i))
+                call init_sympl(norb%si, norb%f, z, dtaumin, dtaumin, relerr, integmode)
+                ratio = max(ratio, (abs(norb%si%z(4)) + abs(z(1)*norb%f%dAph(1))/ &
+                                    norb%f%ro0)/(sqrt(2.0_dp)*abs(norb%f%hph)))
+            end do
+            limit = limit/ratio
+        end if
+        limit = min(limit, LOOSEST)
+    end function largest_tolerance
+
+    !> Choose the tolerance of an adaptive method, or stop if the given one is too large.
+    subroutine check_tolerance
+        use gc_step_check, only: max_bounce_rate
+        use new_vmec_stuff_mod, only: nper, rmajor
+        use params, only: automatic_relerr, npoiper2, set_steps
+        real(dp) :: limit
+        character(200) :: message
+
+        limit = largest_tolerance(max_bounce_rate(nper, 1d2*rmajor))
+        print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
+        if (automatic_relerr) then
+            relerr = limit
+            print '(a,es8.1)', ' Automatic tolerance: relerr = ', relerr
+        else if (relerr > limit*(1d0 + 1d-9)) then
+            write (message, '(a,es8.1,a)') 'guiding-centre losses are wrong at '// &
+                'this tolerance, set relerr <= ', limit, &
+                ' (docs/reference/numerical-settings.md)'
+            error stop trim(message)
+        end if
+        ! The methods start anew in each interval, so that short ones instead of the
+        ! tolerance would set their steps. Collisions and records act between them.
+        if (npoiper2 == 0 .and. .not. swcoll .and. whole_traces_suffice()) &
+            call set_steps(max(FEWEST_EXPLICIT, explicit_steps('cash-karp5')))
+    end subroutine check_tolerance
+
     subroutine check_guiding_centre_step
         use gc_step_check, only: MAX_STEP_RATE, MAX_STEP_SEPARATION, &
-                                 MAX_TOLERANCE_PHASE, EULER_STEP_RATE, &
-                                 max_bounce_rate, &
-                                 max_separation_rate
+                                 EULER_STEP_RATE, max_bounce_rate, max_separation_rate
         use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER, MIDPOINT
         use new_vmec_stuff_mod, only: nper, rmajor
-        use explicit_tables, only: largest_step
-        use params, only: automatic_relerr, dtaumin, npoiper2, rk_table, set_steps
-        !> RK45 finds its first step from the tolerance only.
-        real(dp), parameter :: LOOSEST = 1.0e-6_dp
-        real(dp) :: rate, limit, turn, least, interval
+        use params, only: dtaumin, npoiper2, rk_table, set_steps
+        real(dp) :: rate, limit, turn, least
         integer :: min_steps, steps
         logical :: euler
         character(200) :: message
 
+        if (tolerance_sets_steps()) then
+            call check_tolerance
+            return
+        end if
         turn = twopi*1d2*rmajor
         euler = any(fixed_step_method() == [EXPL_IMPL_EULER, IMPL_EXPL_EULER])
         if (fixed_step_method() == MIDPOINT) then
             least = midpoint_steps()
+        else if (fixed_step_method() == RK4) then
+            least = explicit_steps(rk_table)
         else
             rate = max_bounce_rate(nper, 1d2*rmajor)
-            if (fixed_step_method() <= 0) then
-                limit = MAX_TOLERANCE_PHASE/max(rate*trace_time*v0, MAX_TOLERANCE_PHASE)
-                print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
-                if (automatic_relerr) then
-                    relerr = min(limit, LOOSEST)
-                    print '(a,es8.1)', ' Automatic tolerance: relerr = ', relerr
-                end if
-                if (relerr > limit*(1d0 + 1d-9)) then
-                    write (message, '(a,es8.1,a)') &
-                        'guiding-centre losses are wrong at '// &
-      'this tolerance, set relerr <= ', limit, ' (docs/reference/numerical-settings.md)'
-                    error stop trim(message)
-                end if
-                interval = largest_step('cash-karp5', rate*trace_time*v0)
-                ! RK45 starts anew in each interval, so that short ones instead of the
-                ! tolerance would set its steps. Collisions and records act between them.
-                if (npoiper2 == 0 .and. .not. swcoll .and. whole_traces_suffice()) &
-                    call set_steps(ceiling(turn*rate/interval))
-                return
-            end if
             limit = MAX_STEP_RATE
-            if (fixed_step_method() == RK4) &
-                limit = largest_step(rk_table, rate*trace_time*v0)
             if (euler .and. npoiper2 == 0) limit = EULER_STEP_RATE
-            least = turn*rate/limit
-            if (fixed_step_method() /= RK4) &
-                least = max(least, turn*max_separation_rate(nper)/MAX_STEP_SEPARATION)
+            least = max(turn*rate/limit, &
+                        turn*max_separation_rate(nper)/MAX_STEP_SEPARATION)
         end if
         min_steps = ceiling(least)
         print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps

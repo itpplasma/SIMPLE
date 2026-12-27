@@ -1,16 +1,18 @@
 program test_explicit_tables
     !> The order of every explicit method from steps of an equation with a known solution,
-    !> the table of the kernels, and the step limit against long traces of an oscillation.
+    !> the table of the kernels, and the bounds of the errors of a long oscillation.
     use, intrinsic :: iso_fortran_env, only: dp => real64, sp => real32
-    use explicit_tables, only: set_table, stages, table, kernel_weights, largest_step, &
-                               METHODS, MOST_STAGES
+    use explicit_tables, only: set_table, stages, table, kernel_weights, frequency_error, &
+                               energy_rate, METHODS, MOST_STAGES
 
     implicit none
     integer, parameter :: ORDER(8) = [3, 4, 5, 5, 5, 6, 7, 8]
-    real(dp), parameter :: PHASES(2) = [1.0e4_dp, 1.0e6_dp]
-    real(dp) :: coarse, fine, observed, y, energy, z(2)
+    real(dp), parameter :: STEPS_Y(3) = [0.25_dp, 0.5_dp, 1.0_dp]
+    integer, parameter :: STEPS = 20000
+    real(dp), parameter :: PI = acos(-1.0_dp)
+    real(dp) :: coarse, fine, observed, y, change, error, angle, z(2), next(2)
     real(sp) :: weights(MOST_STAGES**2)
-    integer :: m, i, j, k, steps
+    integer :: m, i, j, k
     logical :: failed
 
   failed = maxval(abs(table(:4, 4) - [1, 2, 2, 1]/6.0_dp)) > 1.0e-15_dp .or. stages /= 4
@@ -41,27 +43,32 @@ program test_explicit_tables
             end do
         end do
 
-        ! At the limit the energy of the oscillation changes by at most exp(3**5/72).
-        do k = 1, size(PHASES)
-            y = largest_step(METHODS(m), PHASES(k))
-            steps = nint(PHASES(k)/y)
+        do k = 1, size(STEPS_Y)
+            y = STEPS_Y(k)
+            change = abs(sum(oscillation_step([1.0_dp, 0.0_dp], y)**2) - 1.0_dp)
+            if (abs(change - y*energy_rate(METHODS(m), y)) > 2.0e-14_dp) then
+                print *, 'energy changes by', change, 'per step of', y
+                failed = .true.
+            end if
+
+            ! With restoration by the momentum, as the kernels do it.
             z = [1.0_dp, 0.0_dp]
-            do i = 1, steps
-                z = oscillation_step(z, y)
+            angle = 0.0_dp
+            do i = 1, STEPS
+                next = oscillation_step(z, y)
+                if (next(2)**2 > 0.01_dp) &
+                    next(2) = sign(sqrt(max(1.0_dp - next(1)**2, 0.0_dp)), next(2))
+                angle = angle + atan2(z(1)*next(2) - z(2)*next(1), sum(z*next))
+                z = next
             end do
-            energy = abs(log(sum(z**2)))
-            if (energy > 3.5_dp .or. y < 0.02_dp) then
-                print *, 'step limit', y, 'energy changes by', energy
+            error = abs(angle/(STEPS*y) - 1.0_dp)
+            print '(18x,a,f5.2,2(a,es9.1))', ' y', y, ', frequency error', error, &
+                ', bound', frequency_error(METHODS(m), y)
+            ! The angle at the end is known to one turn of the total.
+            if (error > frequency_error(METHODS(m), y) + 2.0_dp*PI/(STEPS*y)) then
                 failed = .true.
             end if
         end do
-    end do
-    do k = 3, 8
-        if (abs(largest_step('rk4', 10.0_dp**k)*10.0_dp**(0.2_dp*k)/3.0_dp - 1.0_dp) > &
-            0.02_dp) then
-            print *, 'the limit of RK4 is not 3/phase**0.2'
-            failed = .true.
-        end if
     end do
     if (failed) error stop 'test_explicit_tables failed'
 

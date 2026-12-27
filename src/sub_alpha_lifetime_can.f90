@@ -469,8 +469,28 @@ contains
         !
         !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
         !
-            subroutine integrate_axis_segment(z, tau1, tau2, relerr, near_axis, &
-                                              axis_floor, axis_radius, step_limit)
+    !> Integrate within half a turn of the zero of the angles, since the tolerance is relative to
+    !> the values of the variables.
+    subroutine integrate_axis_segment(z, tau1, tau2, relerr, near_axis, &
+                                      axis_floor, axis_radius, step_limit)
+        real(dp), intent(inout) :: z(5)
+        real(dp), intent(in) :: tau1, tau2, relerr, axis_floor, axis_radius
+        logical, intent(in) :: near_axis
+        integer, intent(in), optional :: step_limit
+        real(dp), parameter :: TWO_PI = 2.0_dp*acos(-1.0_dp)
+        real(dp) :: turns(2:3)
+
+        turns = TWO_PI*anint(z(2:3)/TWO_PI)
+        ! Near the axis z(2) is a Cartesian coordinate.
+        if (near_axis) turns(2) = 0.0_dp
+        z(2:3) = z(2:3) - turns
+        call integrate_segment(z, tau1, tau2, relerr, near_axis, axis_floor, &
+                               axis_radius, step_limit)
+        z(2:3) = z(2:3) + turns
+    end subroutine integrate_axis_segment
+
+            subroutine integrate_segment(z, tau1, tau2, relerr, near_axis, &
+                                         axis_floor, axis_radius, step_limit)
                 use chamb_mod, only: rnegflag
                 use magfie_sub, only: axis_radial_coordinate
                 use odeint_allroutines_sub, only: odeint_allroutines
@@ -510,7 +530,7 @@ contains
                 call axis_cartesian_to_polar(z, z_axis, radial_is_rho)
                 z = z_axis
                 z(2) = z(2) + two_pi*anint((z_start(2) - z(2))/two_pi)
-        end subroutine integrate_axis_segment
+        end subroutine integrate_segment
 
     !> velo_can with the field of the edge outside of it. The splines grow without bound
     !> there, and an orbit that leaves would follow them to the end of its step.
