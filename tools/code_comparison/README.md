@@ -42,6 +42,26 @@ A dash marks cases without a result.
   BEAMS3D loses 18 % instead of 7 % in QA. After 1 s FIRM3D, ESSOS and ASCOT5 lose 10 to 14 % instead of 8 % in QA.
 - All codes agree with SIMPLE at tighter tolerances up to 100 ms.
 
+### Speed-up since v1.7.0
+
+Default method and steps of both versions on the same 1024 births and 16 cores. The losses agree within the
+statistical error. The check of the losses, new in v2.0.0 and on by default, is not included. With it a run takes about
+1.7 times as long.
+Flux means canonical flux coordinates, the default.
+v1.7.0 does not accept this W7-X equilibrium in Boozer coordinates. Other dashes mark cases that were not run.
+
+| Trace time | Coordinates | QA | ARIES-CS | W7-X |
+|---|---|---|---|---|
+| 1 ms | Boozer | 5.0 → 0.16 s (31×) | 7.3 → 0.31 s (24×) | – |
+| 1 ms | flux | 8.2 → 0.34 s (24×) | 10.8 → 0.78 s (14×) | 6.1 → 0.46 s (13×) |
+| 10 ms | Boozer | 38 → 1.06 s (36×) | 54 → 1.65 s (33×) | – |
+| 10 ms | flux | 64 → 2.35 s (27×) | 84 → 3.60 s (23×) | 39 → 3.46 s (11×) |
+| 100 ms | Boozer | 387 → 11 s (36×) | 495 → 14 s (35×) | – |
+| 100 ms | flux | 675 → 23 s (29×) | 815 → 41 s (20×) | 380 → 29 s (13×) |
+| 1 s | Boozer | 3812 → 100 s (38×) | – | – |
+
+### All codes
+
 1 ms, 16 cores
 
 | Code | QA | ARIES-CS | W7-X |
