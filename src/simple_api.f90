@@ -16,7 +16,7 @@ module simple_api
     use params, only: integmode, rk_table, gc_rk4_general, resolve_integrator, &
                       select_rk4_equations
     use explicit_tables, only: set_table
-    use params, only: npoiper2, set_steps, steps_used, DEFAULT_STEPS, orbit_model, &
+    use params, only: npoiper2, set_steps, steps_per_turn, DEFAULT_STEPS, orbit_model, &
                       ORBIT_GC
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
     use magfie_sub, only: TEST
@@ -492,7 +492,7 @@ contains
         if (active_field == FIELD_NONE) error stop 'simple_api: call simple_init first'
         if (active_field /= FIELD_TRACING) then
             call init_tracing_field
-            loss_steps = steps_used
+            loss_steps = steps_per_turn
         end if
         active_field = FIELD_TRACING
         only_losses = .false.

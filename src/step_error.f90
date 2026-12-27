@@ -517,14 +517,14 @@ contains
     end function steps_are_automatic
 
     function present_accuracy() result(text)
-        use params, only: relerr, steps_used
+        use params, only: relerr, steps_per_turn
         character(:), allocatable :: text
         character(32) :: buffer
 
         if (tolerance_sets_steps()) then
             write (buffer, '(a,es7.1)') 'relerr = ', relerr
         else
-            write (buffer, '(a,i0)') 'steps_per_turn = ', steps_used
+            write (buffer, '(a,i0)') 'steps_per_turn = ', steps_per_turn
         end if
         allocate (text, source=trim(buffer))
     end function present_accuracy
@@ -541,22 +541,22 @@ contains
 
     !> Half the steps, for RK45 by the tolerance.
     subroutine refine_steps
-        use params, only: relerr, set_steps, steps_used
+        use params, only: relerr, set_steps, steps_per_turn
 
         if (tolerance_sets_steps()) then
             relerr = relerr/HALF_STEPS
         else
-            call set_steps(2*steps_used)
+            call set_steps(2*steps_per_turn)
         end if
     end subroutine refine_steps
 
     subroutine coarsen_steps
-        use params, only: relerr, set_steps, steps_used
+        use params, only: relerr, set_steps, steps_per_turn
 
         if (tolerance_sets_steps()) then
             relerr = relerr*HALF_STEPS
         else
-            call set_steps(steps_used/2)
+            call set_steps(steps_per_turn/2)
         end if
     end subroutine coarsen_steps
 

@@ -216,7 +216,7 @@ module params
     !> Trace some markers again with twice the steps and write loss_error.dat.
     logical :: check_losses = .true.
     integer, parameter :: DEFAULT_STEPS = 256
-    integer, protected :: steps_used = DEFAULT_STEPS !< npoiper2 or the chosen number
+    integer, protected :: steps_per_turn = DEFAULT_STEPS !< npoiper2 or the chosen number
     real(dp) :: n_d = 4
     real(dp) :: m_ion = 3.97259969009d0 !< test-ion mass in proton masses
 
@@ -930,7 +930,7 @@ contains
         real(dp) :: weight, position
         integer :: i, nintv
 
-        steps_used = steps
+        steps_per_turn = steps
         n_microsteps_total = steps_of_run(steps)
         dtaumin = tau/n_microsteps_total
 

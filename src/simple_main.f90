@@ -289,7 +289,7 @@ contains
     subroutine report_equilibrium_effect(norb)
         use equilibrium_consistency, only: LARGE_RADIAL_CURRENT
         use params, only: allow_poor_equilibrium, netcdffile, ns_s, ns_tp, multharm, &
-                          remove_radial_current, set_steps, steps_used
+                          remove_radial_current, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
         logical, allocatable :: traced(:)
         logical :: large, allow
@@ -298,7 +298,7 @@ contains
 
         if (.not. losses_comparable() .or. .not. field_from_equilibrium()) return
         if (remove_radial_current .or. radial_current <= LARGE_RADIAL_CURRENT) return
-        steps = steps_used
+        steps = steps_per_turn
         kept = losses_of_run()
         remove_radial_current = .true.
         ! The run is complete, and a poor comparison must not stop it.
@@ -307,7 +307,7 @@ contains
         call init_field(norb, netcdffile, ns_s, ns_tp, multharm, integmode)
         call init_tracing_field
         ! See report_radial_effect.
-        call set_steps(2*max(steps, steps_used))
+        call set_steps(2*max(steps, steps_per_turn))
         call compare_losses(norb, 'loss_error_equilibrium.dat', &
                             'the radial current of the file', traced, large)
         if (large .and. mpi_is_root()) print '(a)', &
@@ -328,7 +328,7 @@ contains
         use boozer_radial_bound, only: radial_drift_bound
         use field_can_mod, only: init_field_can
         use magfie_sub, only: BOOZER, CANFLUX
-        use params, only: ro0, set_steps, steps_used
+        use params, only: ro0, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
         !> Relative change of the radial drift that no loss fraction shows.
         real(dp), parameter :: NEGLIGIBLE = 1.0e-3_dp
@@ -340,14 +340,14 @@ contains
         if (isw_field_type /= BOOZER .or. .not. losses_comparable()) return
         if (.not. field_from_equilibrium()) return
         if (max(radial_drift_bound(ro0), radial_current) < NEGLIGIBLE) return
-        steps = steps_used
+        steps = steps_per_turn
         kept = losses_of_run()
         isw_field_type = CANFLUX
         call init_field_can(CANFLUX)
         call init_tracing_field
         ! Twice the steps keep the error of the steps out of the comparison, since a few
         ! markers may need more of them in this field.
-        call set_steps(2*max(steps, steps_used))
+        call set_steps(2*max(steps, steps_per_turn))
         call compare_losses(norb, 'loss_error_radial.dat', &
                             'canonical flux coordinates', traced, large)
         if (large .and. mpi_is_root()) print '(a)', &

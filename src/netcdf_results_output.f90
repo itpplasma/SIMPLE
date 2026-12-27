@@ -57,7 +57,7 @@ contains
             collision_model, nu_star_standard, &
             lorentz_major_radius_cm, lorentz_iota, lorentz_nu, &
             radial_electric_potential_slope, &
-                          integmode, gc_rk4_general, relerr, npoiper, steps_used, &
+                          integmode, gc_rk4_general, relerr, npoiper, steps_per_turn, &
             boundary_event_fraction_tolerance, &
             boundary_event_radial_tolerance, &
             canonical_grid_nr, canonical_grid_ntheta, &
@@ -527,7 +527,7 @@ contains
         call check_nc(status, 'put_att multharm')
         status = nf90_put_att(ncid, nf90_global, 'npoiper', npoiper)
         call check_nc(status, 'put_att npoiper')
-        status = nf90_put_att(ncid, nf90_global, 'npoiper2', steps_used)
+        status = nf90_put_att(ncid, nf90_global, 'npoiper2', steps_per_turn)
         call check_nc(status, 'put_att npoiper2')
         status = nf90_put_att(ncid, nf90_global, 'ntimstep', ntimstep)
         call check_nc(status, 'put_att ntimstep')
@@ -683,7 +683,7 @@ contains
     subroutine write_public_names(ncid)
         use config_names, only: public_name, integrator_of
         use params, only: integmode, gc_rk4_general, rk_table, orbit_model, ORBIT_GC, &
-                          orbit_coord, isw_field_type, startmode, steps_used, &
+                          orbit_coord, isw_field_type, startmode, steps_per_turn, &
                           ntimstep, npoiper, nper, contr_pp, swcoll, netcdffile, coord_input
         integer, intent(in) :: ncid
 
@@ -699,7 +699,7 @@ contains
         call put_text('start', public_name('start', startmode))
         call put_text('equil_input', trim(netcdffile))
         call put_text('refcoord_input', trim(coord_input))
-        call put_number('steps_per_turn', steps_used)
+        call put_number('steps_per_turn', steps_per_turn)
         call put_number('n_output_times', ntimstep)
         call put_number('start_line_points', npoiper)
         call put_number('start_line_periods', nper)

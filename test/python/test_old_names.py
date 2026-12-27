@@ -23,9 +23,11 @@ def test_old_and_new_names_trace_the_same_orbits(vmec_file):
         new = loss_state(vmec_file, integ_coords="boozer", integrator="rk4", start="volume",
                          steps_per_turn=64, n_output_times=5, skip_passing_below=-1e10,
                          particle_mass=3)
-    with pytest.warns(FutureWarning, match="steps_per_turn"):
+    with pytest.warns(FutureWarning, match="steps_per_turn = 64") as caught:
         old = loss_state(vmec_file, integ_coords=2, integmode=23, startmode=5, npoiper2=64,
                          ntimstep=5, contr_pp=-1e10, n_d=3)
+    assert not any("b'" in str(w.message) or 'b"' in str(w.message) for w in caught)
+    assert {w.filename for w in caught} == {__file__}
     np.testing.assert_array_equal(new, old)
     other = loss_state(vmec_file, integ_coords="boozer", integrator="midpoint",
                        start="volume", steps_per_turn=64, n_output_times=5,

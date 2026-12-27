@@ -68,12 +68,13 @@ class _Params:
     @staticmethod
     def _variable(name: str) -> str:
         if name in _NEW_NAMES:
-            _warn_old_names(f"params.{name} is now params.{_NEW_NAMES[name]}")
+            _warn_old_names(f"params.{name} is now params.{_NEW_NAMES[name]}. "
+                            "Old names end with v3.0.", stacklevel=4)
         return _VARIABLES.get(name, name)
 
 
-def _warn_old_names(message: str) -> None:
-    warnings.warn(f"{message}. Old names end with v3.0.", FutureWarning, stacklevel=4)
+def _warn_old_names(message: str, stacklevel: int) -> None:
+    warnings.warn(message, FutureWarning, stacklevel=stacklevel)
 
 
 params = _Params()
@@ -133,12 +134,13 @@ _initialized = False
 _api.simple_reset_config()
 
 
-def _check(status_message: tuple[int, str], what: str) -> None:
-    status, message = status_message
+def _check(status_message: tuple[int, Any], what: str, stacklevel: int = 4) -> None:
+    status, text = status_message
+    message = (text.decode() if isinstance(text, bytes) else text).strip()
     if status != 0:
-        raise ValueError(f"{what}: {message.strip() or f'status {status}'}")
-    if message.strip():
-        _warn_old_names(f"{what}: {message.strip()}")
+        raise ValueError(f"{what}: {message or f'status {status}'}")
+    if message:
+        _warn_old_names(f"{what}: {message}", stacklevel)
 
 
 def _namelist_value(value: Any) -> str:
@@ -158,7 +160,7 @@ def _set_config(**settings: Any) -> None:
             _backend.params.integmode = int(value)
             continue
         text = f"&config {name} = {_namelist_value(value)} /"
-        _check(_api.simple_set_config(text), f"&config {name}")
+        _check(_api.simple_set_config(text), f"&config {name}", stacklevel=5)
 
 
 def _require_init() -> None:
