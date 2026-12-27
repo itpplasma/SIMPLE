@@ -25,7 +25,7 @@ def _write_config(path: Path, vmec_file: str, **extra: str) -> Path:
         "sbeg": "0.4",
         "contr_pp": "-1d10",
         "npoiper2": "64",
-        "integ_coords": "2",
+        "isw_field_type": "2",
         "integmode": "3",
         "deterministic": ".True.",
         **extra,
@@ -141,12 +141,13 @@ class TestTracing:
             np.testing.assert_allclose(result["final_positions"][:, 0], particle[:, 0])
 
     def test_single_orbit_matches_batch_loss_time(self, vmec_file):
-        # Single orbits are in double precision, so the batch has to be as well.
+        # Automatic steps depend on the batch, and batches are in single precision by default.
         pysimple.init(
             vmec_file,
             deterministic=True,
             trace_time=1e-2,
             multharm=3,
+            npoiper2=256,
             cpu_method="midpoint64",
         )
         particle = np.array([0.6, 0.0, 0.25 * np.pi, 1.0, 0.2])
@@ -189,7 +190,7 @@ class TestOrbitDiagnostics:
             pysimple.trace_to_cut(particle, integrator="rk45")
 
     def test_states_from_invariants_reproduce_invariants(self, vmec_file):
-        pysimple.init(vmec_file, deterministic=True, integ_coords=-1)
+        pysimple.init(vmec_file, deterministic=True, isw_field_type=-1)
         particle = np.array([0.2, 0.7, 0.2, 0.8, 0.6])
         invariant = pysimple.invariants_from_state(particle)
 
@@ -211,7 +212,7 @@ class TestOrbitDiagnostics:
                                                            rel=1e-9, abs=1e-9)
 
     def test_potato_invariants_are_normalized(self, vmec_file):
-        pysimple.init(vmec_file, deterministic=True, integ_coords=-1)
+        pysimple.init(vmec_file, deterministic=True, isw_field_type=-1)
         result = pysimple.states_from_potato_invariants(
             1.0, 2.0, 12.0, psi_axis=10.0, psi_edge=20.0, v0_ratio=0.5
         )
@@ -223,7 +224,7 @@ class TestOrbitDiagnostics:
         np.testing.assert_allclose(reversed_flux["simple_invariants"], [1.0, 2.0, 2.0])
 
     def test_invariant_arguments_are_validated(self, vmec_file):
-        pysimple.init(vmec_file, deterministic=True, integ_coords=-1)
+        pysimple.init(vmec_file, deterministic=True, isw_field_type=-1)
         with pytest.raises(ValueError, match="shape"):
             pysimple.invariants_from_state(np.zeros(4))
         with pytest.raises(ValueError, match="h0"):
