@@ -377,7 +377,11 @@ def trace_orbit(
     integrator: str | int | None = None,
     return_trajectory: bool = False,
 ) -> dict[str, np.ndarray | float]:
-    """Trace one orbit; optionally return its ``ntimstep`` samples."""
+    """Trace one orbit; optionally return its ``ntimstep`` samples.
+
+    With ``npoiper2 = 0`` it takes 256 steps per turn. Only ``trace_parallel`` chooses
+    the number of steps from the trace time and the accepted error.
+    """
     _require_init()
     state = _state(position)
     _use_integrator(integrator)

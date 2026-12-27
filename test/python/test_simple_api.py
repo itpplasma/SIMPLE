@@ -141,7 +141,15 @@ class TestTracing:
             np.testing.assert_allclose(result["final_positions"][:, 0], particle[:, 0])
 
     def test_single_orbit_matches_batch_loss_time(self, vmec_file):
-        pysimple.init(vmec_file, deterministic=True, trace_time=1e-2, multharm=3)
+        # Automatic steps depend on the batch, and batches are in single precision by default.
+        pysimple.init(
+            vmec_file,
+            deterministic=True,
+            trace_time=1e-2,
+            multharm=3,
+            npoiper2=256,
+            cpu_method="midpoint64",
+        )
         particle = np.array([0.6, 0.0, 0.25 * np.pi, 1.0, 0.2])
 
         single = pysimple.trace_orbit(particle, integrator="midpoint",
