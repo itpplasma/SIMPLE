@@ -15,7 +15,7 @@ program diag_traj_main
                       special_ants_file, reuse_batch, num_surf, sbeg, trace_time, v0, &
                       orbit_model, ORBIT_FULL_ORBIT
     use simple, only: tracer_t, init_sympl, init_fo, orbit_timestep_gc_sympl
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use magfie_sub, only: init_magfie, VMEC
     use samplers, only: init_starting_surf, sample, START_FILE
     use field_can_mod, only: field_can_t, get_val, ref_to_integ

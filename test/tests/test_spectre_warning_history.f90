@@ -6,8 +6,9 @@ program test_spectre_warning_history
                       times_lost, orbit_exit_code, orbit_warning_hold_count, &
               orbit_first_warning_step, orbit_terminal_exit_code, orbit_terminal_time, &
                       zstart, zend, class_plot, ntcut, ORBIT_EXIT_NUMERICAL_EVENT
-    use simple_main, only: record_spectre_warning_holds, &
-                           finalize_spectre_warning_holds, write_results
+    use scalar_trace, only: record_spectre_warning_holds, &
+                            finalize_spectre_warning_holds
+    use run_output, only: write_results
     implicit none
     integer :: i, it, first_unresolved, count
 

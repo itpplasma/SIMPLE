@@ -6,7 +6,7 @@ program test_gc_tables_selection
     ! keeps the splined field and drops tables left from the previous field.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: coord_input, field_input
     use velo_mod, only: isw_field_type
     use magfie_sub, only: REFCOORDS, gc_tables, has_magfie_refcoords_field

@@ -14,7 +14,7 @@ program test_newton_iterations
                                 STOP_RATE, EXPL_IMPL_EULER, IMPL_EXPL_EULER, MIDPOINT, &
                                      GAUSS1, GAUSS2, GAUSS3, GAUSS4, LOBATTO3
     use simple, only: tracer_t, init_params
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: coord_input, field_input
     use new_vmec_stuff_mod, only: rmajor
     use util, only: twopi

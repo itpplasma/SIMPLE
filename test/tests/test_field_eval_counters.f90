@@ -15,7 +15,7 @@ program test_field_eval_counters
                               n_field_evaluations_d2, count_field_evaluation
     use field_can_mod, only: eval_field => evaluate, field_can_t
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: coord_input, field_input
 
     implicit none

@@ -19,14 +19,18 @@ module simple_api
     use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
     use run_record, only: record_config_file
-    use simple_main, only: validate_gpu_production_config
-    use simple_main, only: validate_orbit_model_config, init_run, &
-        init_sampling_field, sample_start, init_tracing_field, init_counters, &
-        trace_parallel, classify_parallel, trace_orbit, write_output, &
-        compute_canonical_frequencies_flat, invariants_from_state_flat, &
-        potato_invariants_to_simple_flat, states_from_invariants_flat, &
-        trace_to_cut_flat
-    use simple_main, only: check_full_orbit_markers
+    use run_method, only: validate_gpu_production_config
+    use run_method, only: validate_orbit_model_config
+    use simple_main, only: init_run, init_tracing_field, init_counters
+    use run_start, only: init_sampling_field, sample_start
+    use vector_trace, only: trace_parallel
+    use scalar_trace, only: classify_parallel, trace_orbit
+    use run_output, only: write_output
+    use orbit_queries, only: compute_canonical_frequencies_flat, &
+                             invariants_from_state_flat, &
+                             potato_invariants_to_simple_flat, &
+                             states_from_invariants_flat, trace_to_cut_flat
+    use step_error, only: check_full_orbit_markers
 
     implicit none
     private
@@ -73,7 +77,7 @@ contains
     subroutine simple_reference_info(length_to_m, radial_kind, status)
         use reference_coordinates, only: ref_coords
         use libneo_coordinates, only: chartmap_coordinate_system_t
-        use simple_main, only: chartmap_cart_scale_to_m
+        use run_wall, only: chartmap_cart_scale_to_m
         use magfie_sub, only: SPECTRE
 
         real(dp), intent(out) :: length_to_m

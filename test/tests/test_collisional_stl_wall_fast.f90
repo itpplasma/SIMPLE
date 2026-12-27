@@ -4,11 +4,13 @@ program test_collisional_stl_wall_fast
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use, intrinsic :: iso_c_binding, only: c_char, c_int, c_null_char
     use simple, only: tracer_t
-    use simple_main, only: load_config, init_run, init_sampling_field, &
-        init_collisions, sample_start, init_tracing_field, &
-        init_counters, trace_parallel, write_output
+    use simple_main, only: load_config, init_run, init_tracing_field, init_counters
+    use run_start, only: init_sampling_field, sample_start
+    use run_collisions, only: init_collisions
+    use vector_trace, only: trace_parallel
+    use run_output, only: write_output
     use params, only: params_init, swcoll, ntestpart
-    use simple_main, only: wall
+    use run_wall, only: wall
     use netcdf_results_output, only: write_results_netcdf
     use diag_counters, only: diag_counters_init
     use timing, only: init_timer, get_wtime

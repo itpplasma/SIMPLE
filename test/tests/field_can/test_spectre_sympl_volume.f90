@@ -18,7 +18,8 @@ program test_spectre_sympl_volume
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use simple, only: tracer_t
-    use simple_main, only: init_field, init_tracing_field
+    use run_field, only: init_field
+    use simple_main, only: init_tracing_field
     use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, integmode
     use field_can_mod, only: field_can_t, field_can_init, eval_field => evaluate
     use field_can_spectre, only: spectre_volumes, spectre_mvol

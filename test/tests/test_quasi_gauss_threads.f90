@@ -12,7 +12,7 @@ program test_quasi_gauss_threads
     use field_can_mod, only: field_can_t, eval_field => evaluate
     use simple, only: tracer_t, init_params
     use parmot_mod, only: ro0
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: coord_input, field_input
     use new_vmec_stuff_mod, only: rmajor
     use util, only: twopi

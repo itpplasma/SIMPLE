@@ -6,7 +6,7 @@ program test_orbit_frequencies
                                  ORBIT_CLASS_PASSING
     use params, only: coord_input, field_input
     use simple, only: tracer_t, init_params
-    use simple_main, only: init_field
+    use run_field, only: init_field
 
     implicit none
 

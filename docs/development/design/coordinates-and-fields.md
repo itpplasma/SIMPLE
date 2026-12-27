@@ -486,7 +486,7 @@ which builds the stacked chart $\rho_g \in [0, M_\text{vol}]$, volume
 $l = \min(\lfloor\rho_g\rfloor + 1, M_\text{vol})$. libneo `spectre_basis`
 returns $(A_\vartheta, A_\zeta)$ and derivatives in the local coordinate
 $s_l \in [-1, 1]$; the polynomial basis is valid beyond $|s_l| = 1$. The run
-does not initialise VMEC. `init_spectre_field` (`src/simple_main.f90`) sets
+does not initialise VMEC. `init_spectre_field` (`src/run_field.f90`) sets
 $N_\text{fp}$, `fper` $= 2\pi/N_\text{fp}$ and `rmajor`, the $m = n = 0$
 harmonic of $R$ on the outermost interface (m), so that `params_init` derives
 $\Delta\tau$ as for VMEC.
@@ -648,7 +648,7 @@ integration coordinates. It copies the tracer, so the caller's orbit state
 does not advance. The result holds the bounce or transit frequency
 $\omega_b = 2\pi/T > 0$ and the mean toroidal frequency
 $\omega_\varphi = \Delta\varphi/T$ (rad/s, period in s). The flat wrapper
-`compute_canonical_frequencies_flat` in `simple_main` takes a reference
+`compute_canonical_frequencies_flat` in `orbit_queries` takes a reference
 state and is what f90wrap and `pysimple.compute_canonical_frequencies` call.
 
 ### 8.2 Initial states from invariants
@@ -691,5 +691,5 @@ are topological classes, not field sides (Buchholz et al., J. Phys.: Conf.
 Ser. 2397, 012012 (2022),
 [doi:10.1088/1742-6596/2397/1/012012](https://doi.org/10.1088/1742-6596/2397/1/012012)).
 Entry points: `invariants_from_state`, `states_from_invariants`,
-`potato_to_simple_invariants`; the flat wrappers in `simple_main` convert
+`potato_to_simple_invariants`; the flat wrappers in `orbit_queries` convert
 coordinates and add $R_c$ for Python.

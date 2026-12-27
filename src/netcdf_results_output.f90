@@ -751,7 +751,7 @@ contains
                 xend_cart(:, i) = wall_hit_cart(:, i)
             else
                 ! Check if particle was traced: zend is set to exactly 0 for untraced
-                ! particles (see simple_main.f90:493 and classification.f90:94)
+                ! particles (see trace_orbit and trace_orbit_with_classifiers)
                 zend_is_zero = all(zend(1:3, i) == 0.0_dp)
                 if (zend_is_zero) then
                     ! Particle not traced - keep xend_cart as zero

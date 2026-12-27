@@ -5,7 +5,7 @@ program test_field_can_albert
     use util, only: twopi
 
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use magfie_sub, only: ALBERT
     use velo_mod, only: isw_field_type
     use field, only: vmec_field_t, create_vmec_field

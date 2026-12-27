@@ -10,7 +10,7 @@ program test_result_accounting
                       ntcut, trace_time, ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, &
                       ORBIT_EXIT_NUMERICAL_MAXITER, &
                       ORBIT_EXIT_NUMERICAL_EVENT
-    use simple_main, only: write_results
+    use run_output, only: write_results
     implicit none
 
     integer :: nerr

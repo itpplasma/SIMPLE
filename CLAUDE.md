@@ -57,7 +57,7 @@ SIMPLE is a symplectic particle orbit tracer for fusion plasma physics, designed
 ### Core Module Structure
 
 **Main Components:**
-- `simple_main.f90`: Main simulation orchestration with OpenMP parallelization
+- `simple_main.f90`: Sequence of a run. Its parts are in `run_*.f90`, `step_*.f90`, `scalar_trace.f90` and `vector_trace.f90` (see `docs/development/architecture.rst`)
 - `simple.f90`: Core `Tracer` type and orbit integration interfaces
 - `params.f90`: Centralized configuration via namelist input
 

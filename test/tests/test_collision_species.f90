@@ -2,7 +2,7 @@ program test_collision_species
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use collis_alp, only: compute_collision_coeffs, loacol_alpha, &
                           init_collision_profiles, efcolf, get_local_coeffs
-    use simple_main, only: init_collisions
+    use run_collisions, only: init_collisions
     use params, only: m_ion, n_e, v0, particle_energy_eV_effective
     use velo_mod, only: isw_field_type
     use magfie_sub, only: TEST

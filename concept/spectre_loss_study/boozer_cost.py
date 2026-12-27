@@ -29,7 +29,7 @@ def run_boozer(args):
     if not wout.exists():
         wout.symlink_to(Path("../wout_li383_low_res_reference.nc"))
     (case / "simple.in").write_text(
-        "&config\nnetcdffile='wout.nc'\nisw_field_type=2\n"
+        "&config\nnetcdffile='wout.nc'\ninteg_coords=2\n"
         f"integmode={args.integmode}, npoiper2={args.npoiper2}, relerr=1d-12\n"
         f"ntestpart={args.markers}, ntimstep=65, trace_time={args.duration:.17e}\n"
         "facE_al=1000\nstartmode=5, num_surf=2, sbeg=0.1d0, 0.95d0\n"
