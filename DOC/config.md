@@ -72,10 +72,10 @@ given `npoiper2` SIMPLE prints a warning instead. A difference below twice the e
 error of the losses from the steps is known to $|\Delta|$ plus twice its error. If the error of the losses falls as
 $N^{-2}$, that of the run with $N$ steps is $4/3$ of the difference to $2N$.
 
-In 123 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ up to 5 %, in Boozer and Meiss
+In 144 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ up to 5 %, in Boozer and Meiss
 coordinates, the lost fraction with the first $N$ differs from that with $8N$ by 0.50 % in the root mean square and by
-at most 3.7 %. The comparison doubles the steps in 8 % of them, which leaves 0.28 % and at most 1.0 %. Chance alone
-gives 0.24 %, and the statistical error of 2048 alphas is up to 1.1 %.
+at most 3.5 %. The comparison doubles the steps in 10 % of them, which leaves 0.34 % and at most 2.0 %. Chance alone
+gives 0.25 %, and the statistical error of 2048 alphas is up to 1.1 %.
 
 **Radial field component.** Boozer coordinates leave out the covariant component $B_s$, which vanishes without pressure
 gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
@@ -105,8 +105,9 @@ nodes per VMEC mode and adds nodes until splines through them agree with splines
 derivative of $|B|$ along the angles within 0.2 % (root mean square, mean over eight surfaces). The error of the table
 is then at most 0.21 %, if every harmonic of $|B|$ has more than two nodes per period. At high $\beta$ these angles are compressed. With
 `multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
-low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.26 percentage points in the
-root mean square over the 80 equilibria, of which chance gives 0.18. The grid stops at eight times its first size, with
+low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.27 percentage points in the
+root mean square over the 80 equilibria, of which chance gives 0.18. The rest is the accepted error of the steps: with
+$\varepsilon/16$ the eight largest differences relative to chance fall below 2.5 standard errors. The grid stops at eight times its first size, with
 a warning. Meiss coordinates (`isw_field_type = 3`) are not compressed. Increase `multharm`, or in Meiss and Albert
 coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. Boozer coordinates leave out
 the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared there.
