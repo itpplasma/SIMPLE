@@ -146,8 +146,9 @@ contains
         end do
 !$omp end do
 
+!$omp single
         i_ctr = 0
-!$omp barrier
+!$omp end single
 !$omp do
         do i_theta = 1, n_theta_c - 1
 #ifdef SIMPLE_ENABLE_DEBUG_OUTPUT
