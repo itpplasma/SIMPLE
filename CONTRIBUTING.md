@@ -51,6 +51,9 @@ invariants a change must keep.
 ## Pull requests
 
 1. Branch from current `main`, one purpose per branch. Stage files explicitly.
+   Do not commit data, run output, images or build products;
+   `python tools/check_repo_files.py` checks this, also as a hook after
+   `pre-commit install`.
 2. Add a test that fails without the change (testing guide).
 3. Follow the
    [coding standard](https://github.com/itpplasma/SIMPLE/blob/main/docs/development/coding-standard.md).

@@ -201,7 +201,7 @@ def main() -> None:
                          collisions=False, density=2.5e20)
     hit_ref = check_hits(reference, "collisionless")
     # Stored reference; allow small platform-dependent orbit shifts.
-    # Regenerated for the measured alpha mass (2704f9fb). With n_d = 4.0000001, the
+    # Regenerated for the measured alpha mass (a7487624). With n_d = 4.0000001, the
     # former mass, the run still gives the former 22 hits after 2.4774e-4 s on average.
     assert abs(np.count_nonzero(hit_ref) - 20) <= 2, "collisionless hit-count drift"
     np.testing.assert_allclose(

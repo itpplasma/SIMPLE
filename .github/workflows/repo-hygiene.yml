@@ -21,3 +21,22 @@ jobs:
     uses: itpplasma/.github/.github/workflows/repo-hygiene.yml@ce7ac855a44a2532cd5dccf01f736ccffac4e528
     with:
       hygiene-revision: ce7ac855a44a2532cd5dccf01f736ccffac4e528
+  # Runs before the merge: a file that reaches main stays in the history.
+  repo-files:
+    name: No data, run output or build products
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - run: python3 -P tools/check_repo_files.py
+      # A clone from before 2026-12-27 would bring the removed data back.
+      - name: No commits from before the history rewrite
+        run: |
+          if git merge-base --is-ancestor 0af8e88e99a350d29c16b69f455083c1c6d510cd HEAD 2>/dev/null; then
+            echo "This branch has the old history. Rebase its own commits onto a new clone." >&2
+            exit 1
+          fi
+      - run: python3 test/python/test_repo_files.py

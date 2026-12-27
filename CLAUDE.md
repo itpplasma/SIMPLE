@@ -11,6 +11,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Use relative paths** - All paths should be relative to project root (e.g., `./build/simple.x`)
 - **Build system is CMake via `make`** (CMake + Ninja in `build/`)
 - **Do not use `fpm`** - `fpm` support is experimental and must not be used for development, testing, or performance work
+- **No data in Git**: never commit equilibria, run output, logs, images, archives or build
+  products, also not for a while on a branch. Published data go to Zenodo or a release and
+  are downloaded with a checksum (`cmake/TestData.cmake`), benchmark results go to the
+  benchmark repositories, and scratch files stay outside the checkout. Stage explicit
+  paths, never `git add -A` or `git add .`
+- **Never bypass `tools/check_repo_files.py`** (`--no-verify`, a renamed file, a raised
+  limit). It runs before each commit and on each pull request, and a pull request is
+  merged only after it passed. A new entry in its `ALLOWED` table needs the user's
+  approval
 
 ## Build System and Commands
 

@@ -51,10 +51,10 @@ set(WOUT_ITER_FILE "${TEST_DATA_DIR}/wout_iter_model.nc")
 simple_fetch_test_data("${SIMPLE_SIMSOPT_TEST_FILES}/wout_ITERModel_reference.nc"
     "${WOUT_ITER_FILE}" e6695c3da8fa823838d6b2bb493b2e2a048fc918169a74e2fa092463235f1ddb)
 
-# SPECTRE equilibria and a reference Poincare section, kept in the release v1.7.0
+# SPECTRE equilibria and a reference Poincare section, attached to the release v1.7.0
 # instead of the source tree. test/tests/data/*.PROVENANCE.md describes them.
 set(SPECTRE_DATA_URL
-    "https://raw.githubusercontent.com/itpplasma/SIMPLE/v1.7.0/test/tests/data")
+    "https://github.com/itpplasma/SIMPLE/releases/download/v1.7.0")
 simple_fetch_test_data("${SPECTRE_DATA_URL}/tok2vol.h5" "${TEST_DATA_DIR}/tok2vol.h5"
     bdd829513f9660e6ca27641a5be789fba869eb04d2a4fbcdb13ac9ab75d49072)
 simple_fetch_test_data("${SPECTRE_DATA_URL}/ncsx_freeboundary.h5"
