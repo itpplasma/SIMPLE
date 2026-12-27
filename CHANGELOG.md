@@ -10,9 +10,12 @@ results or differ by rounding, below 1e-10 in s for orbits that do not amplify i
 
 | Commit | Change | Effect | Previous behaviour |
 |---|---|---|---|
-| (this change) | `rk_table` selects the explicit method of `integmode = 23`: orders 3 to 8, among them Cash-Karp, Dormand-Prince and DOP853 | New option. The default is RK4 as before | not applicable |
-| (this change) | `npoiper2 = 0` with `integmode = 23` takes as many steps as a pilot without energy correction needs, from 4 upwards | RK4 takes fewer steps in smooth fields and more in W7-X. The pilot could not see its errors before | `npoiper2` |
-| (this change) | `relerr = 0`, the new default, is 1e-13 for the Newton solves and for RK45 (`integmode = 0`) the largest tolerance that the trace time allows | RK45 took 1e-13 too, which only cost time | `relerr = 1d-13` |
+| (this change) | A radial current of the equilibrium file, which no equilibrium has, always causes a warning, at the start by libneo and at the end of the run | Files with too few Fourier modes lose the wrong number of alphas in all coordinates. The published Landreman-Paul QA file loses 151 of 2048 in 10 ms, and 113 if it is solved with 8 instead of 5 poloidal modes | no warning, defect |
+| (this change) | `loss_error_equilibrium.dat` contains the change of the losses without this current on the same flux surfaces | One more comparison, which adds about half of the tracing time above a radial drift of 0.3 % of the grad-B drift. The losses of the run stay the same | not applicable |
+| (this change) | `loss_error_radial.dat` is also written if the file has a radial current above 0.1 %, and its description names canonical flux coordinates as the cause | It contained this effect already and attributed it to the radial field component | attribution, defect |
+| [217e702f](https://github.com/itpplasma/SIMPLE/commit/217e702f) (#933) | `rk_table` selects the explicit method of `integmode = 23`: orders 3 to 8, among them Cash-Karp, Dormand-Prince and DOP853 | New option. The default is RK4 as before | not applicable |
+| [217e702f](https://github.com/itpplasma/SIMPLE/commit/217e702f) (#933) | `npoiper2 = 0` with `integmode = 23` takes as many steps as a pilot without energy correction needs, from 4 upwards | RK4 takes fewer steps in smooth fields and more in W7-X. The pilot could not see its errors before | `npoiper2` |
+| [217e702f](https://github.com/itpplasma/SIMPLE/commit/217e702f) (#933) | `relerr = 0`, the new default, is 1e-13 for the Newton solves and for RK45 (`integmode = 0`) the largest tolerance that the trace time allows | RK45 took 1e-13 too, which only cost time | `relerr = 1d-13` |
 
 ## v2.0.0, since v1.7.0
 

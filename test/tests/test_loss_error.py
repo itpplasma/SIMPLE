@@ -8,8 +8,12 @@ loss_error_radial.dat has to agree with a complete run in canonical flux coordin
 
 The second equilibrium has a radial field component.
 
+A file with a wrong angle of the straight field lines has a radial current. The change in
+loss_error_equilibrium.dat has to agree with a complete run from the undamaged file.
+
 Usage: test_loss_error.py SIMPLE_X WOUT_NC WOUT_FINITE_BETA_NC
 """
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,6 +24,8 @@ import numpy as np
 
 STEPS = 4
 MARKERS = 2048
+# Factor of lambda, which makes a radial drift of about a tenth of the grad-B drift.
+DAMAGE = 1.5
 CONFIG = """&config
 netcdffile = '{wout}'
 integ_coords = {kind}
@@ -85,10 +91,33 @@ def check_radial_component(simple_x, wout):
     assert abs(change[-1] - expected) <= 3*error[-1]
 
 
+def check_radial_current(simple_x, wout):
+    """The surfaces of both files are the same, and so are the start positions."""
+    with tempfile.TemporaryDirectory() as work:
+        damaged = Path(work) / "damaged.nc"
+        shutil.copy(wout, damaged)
+        with netCDF4.Dataset(damaged, "a") as data:
+            data["lmns"][:] *= DAMAGE
+        for kind in (0, 3):
+            tables, wrong, output = lost_over_time(simple_x, damaged, ".true.", kind=kind)
+            _, right, quiet = lost_over_time(simple_x, wout, ".false.", kind=kind)
+            _, lost, _, _, change, error = tables["loss_error_equilibrium"].T
+            expected = wrong[-1] - right[-1]
+            print(f"integ_coords = {kind}: losses {1 - wrong[-1]:.4f} with and "
+                  f"{1 - right[-1]:.4f} without the damage, change {expected:+.4f}, "
+                  f"loss_error_equilibrium.dat {change[-1]:+.4f} +- {error[-1]:.4f}")
+            assert abs(lost[-1] - (1 - wrong[-1])) < 1e-6
+            assert abs(change[-1] - expected) <= 3*error[-1]
+            assert abs(expected) > 3*error[-1]
+            assert "WARNING: an equilibrium has no radial current" in output
+            assert "WARNING: an equilibrium has no radial current" not in quiet
+
+
 def main():
     simple_x, wout, finite_beta = (str(Path(a).resolve()) for a in sys.argv[1:4])
     check_steps(simple_x, wout)
     check_radial_component(simple_x, finite_beta)
+    check_radial_current(simple_x, wout)
 
 
 if __name__ == "__main__":

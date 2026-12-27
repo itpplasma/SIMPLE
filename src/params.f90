@@ -552,7 +552,8 @@ contains
         call validate_radial_electric_potential
         call set_radial_electric_potential_slope(radial_electric_potential_slope)
 
-        if (relerr < 0.0_dp) error stop 'relerr must be positive, or 0 for the automatic one'
+        if (relerr < 0.0_dp) error stop &
+            'relerr must be positive, or 0 for the automatic one'
         automatic_relerr = automatic_relerr .or. relerr == 0.0_dp
         if (relerr == 0.0_dp) relerr = NEWTON_TOLERANCE
 

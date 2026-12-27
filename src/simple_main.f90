@@ -2,6 +2,7 @@
 module simple_main
     use simple, only: tracer_t
     use diag_mod, only: icounter
+    use equilibrium_files, only: radial_current
     use magfie_sub, only: SPECTRE
     use simple_mpi, only: mpi_rank, mpi_ranks, mpi_is_root, mpi_owned_count, &
                           mpi_broadcast_r64
@@ -119,6 +120,8 @@ contains
             if (.not. finer_steps_taken(norb)) exit
         end do
         call report_radial_effect(norb)
+        call report_equilibrium_effect(norb)
+        call report_radial_current
         if (mpi_is_root() .and. losses_comparable()) call write_results_file
 
         call stl_wall_finalize(wall)
@@ -230,13 +233,11 @@ contains
         use gc_step_check, only: field_table_error
         use magfie_sub, only: CANFLUX, BOOZER, MEISS, ALBERT
         use new_vmec_stuff_mod, only: nper
-        use params, only: netcdffile, coord_input, field_input, ro0
+        use params, only: ro0
         real(dp) :: error(2)
 
-        if (run_input_kind() /= INPUT_VMEC) return
+        if (.not. field_from_equilibrium()) return
         if (all(isw_field_type /= [CANFLUX, BOOZER, MEISS, ALBERT])) return
-        if (field_input /= '' .and. field_input /= netcdffile) return
-        if (coord_input /= '' .and. coord_input /= netcdffile) return
         error = field_table_error(isw_field_type, nper, ro0)
         ! The Boozer field leaves out B_s, see report_radial_component.
         if (isw_field_type == BOOZER) error(2) = 0.0_dp
@@ -249,15 +250,96 @@ contains
             ' canonical_grid_nphi for integ_coords = 3 and 4'
     end subroutine check_field_table
 
-    !> Writes by how much the radial covariant field component changes the lost fraction,
-    !> which Boozer coordinates leave out and canonical flux coordinates keep. The bound of
-    !> the drift tells where it can matter, but not how many markers change their fate.
+    !> True if field and coordinates come from the equilibrium file.
+    logical function field_from_equilibrium() result(same)
+        use params, only: coord_input, field_input, netcdffile
+
+        same = run_input_kind() == INPUT_VMEC .and. &
+               (field_input == '' .or. field_input == netcdffile) .and. &
+               (coord_input == '' .or. coord_input == netcdffile)
+    end function field_from_equilibrium
+
+    !> libneo warns of a radial current when it reads the file. The warning at the end of
+    !> the output cannot be missed.
+    subroutine report_radial_current
+        use equilibrium_consistency, only: LARGE_RADIAL_CURRENT
+        use field_file_kind, only: field_file_kind_of, FIELD_FILE_COILS
+        use params, only: field_input
+
+        if (run_input_kind() /= INPUT_VMEC .or. .not. mpi_is_root()) return
+        ! The field of coils is not that of the file.
+        if (field_file_kind_of(field_input) == FIELD_FILE_COILS) return
+        print '(a,f0.2,a)', ' Radial current of the equilibrium file: ', &
+            100.0_dp*radial_current, ' % of the grad-B drift'
+        if (radial_current > LARGE_RADIAL_CURRENT) print '(a)', &
+            ' WARNING: an equilibrium has no radial current. The losses of this', &
+            '   file can be wrong in all coordinates and codes. Solve the', &
+            '   equilibrium with more poloidal and toroidal modes.'
+    end subroutine report_radial_current
+
+    !> Writes by how much the losses change in the field without radial current on the same
+    !> flux surfaces.
+    subroutine report_equilibrium_effect(norb)
+        use equilibrium_lambda, only: register_consistent_equilibrium
+        use params, only: allow_poor_equilibrium, coord_input, field_input, &
+                          netcdffile, ns_s, ns_tp, multharm, set_steps, steps_per_turn
+        type(tracer_t), intent(inout) :: norb
+        character(*), parameter :: SOLVED = 'equilibrium without radial current'
+        !> Two equilibria of 0.3 % lost as many markers of 2048 as with more modes.
+        real(dp), parameter :: NEGLIGIBLE = 3.0e-3_dp
+        logical, allocatable :: traced(:)
+        logical :: large, allow
+        integer :: steps
+        real(dp) :: field_error
+        character(len(netcdffile)) :: file
+        type(losses_t) :: kept
+
+        if (.not. losses_comparable() .or. .not. field_from_equilibrium()) return
+        if (radial_current < NEGLIGIBLE) return
+        steps = steps_per_turn
+        kept = losses_of_run()
+        file = netcdffile
+        call register_consistent_equilibrium(trim(file), SOLVED, field_error)
+        if (mpi_is_root()) print '(a,es8.1)', &
+            ' Error of the magnetic field by the radial current of the file: ', &
+            field_error
+        ! The run is complete, and a poor comparison must not stop it.
+        allow = allow_poor_equilibrium
+        allow_poor_equilibrium = .true.
+        call read_field(SOLVED)
+        call init_tracing_field
+        ! See report_radial_effect.
+        call set_steps(2*max(steps, steps_per_turn))
+        call compare_losses(norb, 'loss_error_equilibrium.dat', &
+                            'the radial current of the file', traced, large)
+        if (large .and. mpi_is_root()) print '(a)', &
+            ' WARNING: the radial current of the equilibrium file changes the'// &
+            ' losses by more than the accepted error'
+        call read_field(trim(file))
+        allow_poor_equilibrium = allow
+        call kept%restore
+        call set_steps(steps)
+
+    contains
+
+        subroutine read_field(name)
+            character(*), intent(in) :: name
+
+            if (field_input /= '') field_input = name
+            if (coord_input /= '') coord_input = name
+            call init_field(norb, name, ns_s, ns_tp, multharm, integmode)
+        end subroutine read_field
+    end subroutine report_equilibrium_effect
+
+    !> Writes by how much canonical flux coordinates change the lost fraction of a run in
+    !> Boozer coordinates. They keep the radial covariant field component and, along field
+    !> lines, the length element of a file with a radial current. Boozer coordinates do not.
+    !> The drifts tell where this can matter, but not how many markers change their fate.
     subroutine report_radial_effect(norb)
         use boozer_radial_bound, only: radial_drift_bound
         use field_can_mod, only: init_field_can
         use magfie_sub, only: BOOZER, CANFLUX
-        use params, only: coord_input, field_input, netcdffile, ro0, set_steps, &
-                          steps_per_turn
+        use params, only: ro0, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
         !> Relative change of the radial drift that no loss fraction shows.
         real(dp), parameter :: NEGLIGIBLE = 1.0e-3_dp
@@ -267,10 +349,8 @@ contains
         type(losses_t) :: kept
 
         if (isw_field_type /= BOOZER .or. .not. losses_comparable()) return
-        if (run_input_kind() /= INPUT_VMEC) return
-        if (field_input /= '' .and. field_input /= netcdffile) return
-        if (coord_input /= '' .and. coord_input /= netcdffile) return
-        if (radial_drift_bound(ro0) < NEGLIGIBLE) return
+        if (.not. field_from_equilibrium()) return
+        if (max(radial_drift_bound(ro0), radial_current) < NEGLIGIBLE) return
         steps = steps_per_turn
         kept = losses_of_run()
         isw_field_type = CANFLUX
@@ -280,7 +360,7 @@ contains
         ! markers may need more of them in this field.
         call set_steps(2*max(steps, steps_per_turn))
         call compare_losses(norb, 'loss_error_radial.dat', &
-                            'the radial field component', traced, large)
+                            'canonical flux coordinates', traced, large)
         if (large .and. mpi_is_root()) print '(a)', &
             ' WARNING: Boozer coordinates change the losses by more than the'// &
             ' accepted error, use integ_coords = 0'

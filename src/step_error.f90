@@ -110,7 +110,8 @@ contains
 
         error = accepted_error()
         call create_pilot_tracer(tracer, vector)
-        first = max(merge(FEWEST_EXPLICIT, FEWEST, vector .and. tracer%explicit), min_steps)
+        first = max(min_steps, merge(FEWEST_EXPLICIT, FEWEST, &
+                                     vector .and. tracer%explicit))
         ! Walls are hit between two steps, and classifiers and tallies count single steps.
         if (.not. whole_traces_suffice() .or. startmode == 8 .or. ntv_tally) &
             first = max(first, DEFAULT_STEPS)
