@@ -200,9 +200,9 @@ contains
         logical, intent(out) :: good
         type(gc_point_t) :: p
         real(dp) :: z(4), w0(2), w(2)
-        real(sp) :: rates(4), total(4), step, w1, w2, square, growth, turn
+        real(sp) :: sums(4, 12), rates(4), step, w1, w2, square, growth, turn
         logical :: flux_radius, axis
-        integer :: stage
+        integer :: stage, i, row
 
         good = .false.
         if (take) then
@@ -216,8 +216,8 @@ contains
             end if
             w = w0
             rates = s%rates
-            total = 0.0_sp
-            do stage = 1, 4
+            sums = 0.0_sp
+            do stage = 1, f%stages
                 if (axis) then
                     w1 = real(w(1), sp)
                     w2 = real(w(2), sp)
@@ -231,12 +231,15 @@ contains
                     rates(1) = growth*w1 - turn*w2
                     rates(2) = growth*w2 + turn*w1
                 end if
-                total = total + merge(1.0_sp, 2.0_sp, stage == 1 .or. stage == 4)*rates
-                step = s%dt_sp*merge(0.5_sp, 1.0_sp, stage < 3)
-                if (stage == 4) then
-                    rates = total
-                    step = s%dt_sp*(1.0_sp/6.0_sp)
-                end if
+                ! sums(:, 1) is the increment to the next point, sums(:, i) what the rates so
+                ! far add to that i points ahead.
+                row = (stage - 1)*12
+                do i = 1, 11
+                    sums(:, i) = sums(:, i + 1) + f%weights(row + i)*rates
+                end do
+                sums(:, 12) = f%weights(row + 12)*rates
+                rates = sums(:, 1)
+                step = s%dt_sp
                 w = w0 + real(step*rates(1:2), dp)
                 z(1:2) = w
                 z(3:4) = s%z(3:4) + real(step*rates(3:4), dp)
@@ -246,15 +249,15 @@ contains
                     z(2) = s%z(2) + real(angle_of(real(w(2), sp), real(w(1), sp)), dp)
                 end if
                 call field_at(kind, nq, np, f, s, z, p)
-                if (stage < 4) call rates_at(kind, f, s, p, rates)
+                if (stage < f%stages) call rates_at(kind, f, s, p, rates)
             end do
             good = z(1) > 0.0_dp .and. z(1) <= f%rmax .and. &
-                   abs(total(2)) + abs(total(3)) + abs(total(4)) < 1.0e30_sp
+                   abs(rates(2)) + abs(rates(3)) + abs(rates(4)) < 1.0e30_sp
             if (kind == ALBERT) good = good .and. p%label < 1.0_sp
         end if
         if (good) then
             s%z = z
-            call settle(kind, .true., f, p, s)
+            call settle(kind, f%restores_energy /= 0, f, p, s)
         end if
     end subroutine rk4_step
 

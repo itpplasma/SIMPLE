@@ -113,6 +113,8 @@ module params
     character(16) :: gpu_mode = 'off'
     character(16) :: gpu_backend = 'auto'
     character(16) :: gpu_method = 'auto'
+    !> Coefficients of the explicit step of integmode = 23, see explicit_tables.
+    character(17) :: rk_table = 'rk4'
     !> Trace VMEC files that fail libneo's Boozer equilibrium checks. The
     !> required reason is logged with the override.
     logical :: allow_poor_equilibrium = .false.
@@ -144,7 +146,11 @@ module params
 
     integer :: kpart = 0 ! progress counter for particles
 
-    real(dp) :: relerr = 1d-13
+    !> Tolerance of the Newton solves and of RK45. 0 = 1e-13 for the Newton solves, and for
+    !> RK45 the largest one that the trace time allows (step_error).
+    real(dp) :: relerr = 0d0
+    real(dp), parameter :: NEWTON_TOLERANCE = 1d-13
+    logical :: automatic_relerr = .false.  ! set from relerr, not an input
 
     integer :: canonical_grid_nr = 62
     integer :: canonical_grid_ntheta = 63
@@ -347,7 +353,7 @@ module params
         ntv_tally, ntv_drive, ntv_temperature_eV, ntv_bin, ntv_window_start, &
         ntv_flux_drive, &
         special_ants_file, integmode, orbit_model, orbit_coord, relerr, &
-        cpu_method, gpu_mode, gpu_backend, gpu_method, gpu_num_devices, &
+        cpu_method, gpu_mode, gpu_backend, gpu_method, rk_table, gpu_num_devices, &
         loss_tau, max_weighted_loss, &
         symplectic_newton_warning_mode, max_rk_recoveries, &
         boundary_event_fraction_tolerance, boundary_event_radial_tolerance, &
@@ -449,6 +455,7 @@ contains
         end if
         rewind (defaults_unit)
         read (defaults_unit, nml=config)
+        automatic_relerr = .false.
         isw_field_type = CANFLUX
         gc_rk4_general = .false.
     end subroutine reset_config
@@ -544,6 +551,10 @@ contains
         call validate_collision_config
         call validate_radial_electric_potential
         call set_radial_electric_potential_slope(radial_electric_potential_slope)
+
+        if (relerr < 0.0_dp) error stop 'relerr must be positive, or 0 for the automatic one'
+        automatic_relerr = automatic_relerr .or. relerr == 0.0_dp
+        if (relerr == 0.0_dp) relerr = NEWTON_TOLERANCE
 
         if (npoiper2 < 0) &
             error stop 'npoiper2 must be positive, or 0 for the automatic step'
@@ -669,6 +680,7 @@ contains
     end subroutine resolve_particle_energy
 
     subroutine validate_gpu_config
+        use explicit_tables, only: METHODS, set_table
         select case (trim(gpu_mode))
         case ('off', 'production')
         case default
@@ -690,6 +702,10 @@ contains
             error stop 'gpu_method must be auto, midpoint or rk4'
         end select
 
+        rk_table = to_lower(trim(rk_table))
+        if (all(METHODS /= rk_table)) error stop &
+            'unknown rk_table, see docs/reference/numerical-settings.md'
+        call set_table(rk_table)
         if (gpu_num_devices < 0) error stop 'gpu_num_devices must be nonnegative'
         if (loss_tau <= 0.0d0) error stop 'loss_tau must be positive'
        if (max_weighted_loss < 0.0d0) error stop 'max_weighted_loss must be nonnegative'

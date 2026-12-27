@@ -29,7 +29,7 @@ module orbit_tracer
         type(gc_field_t) :: gc
         type(fo_field_t) :: fo
         type(collisions_t) :: collisions
-        real(sp), allocatable :: nodes(:)
+        real(sp), allocatable :: nodes(:), weights(:)
         real(dp), allocatable :: profiles(:), aphi(:), bcov(:), pitch(:)
         type(kernels_t) :: kernels
     end type orbit_tracer_t
@@ -126,6 +126,7 @@ contains
     !> splines jump.
     subroutine create_gc_tracer(t, rmax, explicit, collisions, exists)
         use spline_field, only: field_c_t, fill_field
+        use explicit_tables, only: kernel_weights, stages
         type(orbit_tracer_t), target, intent(out) :: t
         real(dp), intent(in) :: rmax
         logical, intent(in) :: explicit
@@ -199,6 +200,10 @@ contains
             f%nodes = c_loc(t%nodes)
             f%profiles = c_null_ptr
             if (np > 0) f%profiles = c_loc(t%profiles)
+            t%weights = kernel_weights()
+            f%weights = c_loc(t%weights)
+            f%stages = stages
+            f%restores_energy = 1
             f%aphi = c_null_ptr
             f%bcov = c_null_ptr
             f%aphi_grid = [0.0_dp, 1.0_dp]

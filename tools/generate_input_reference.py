@@ -28,6 +28,18 @@ RULES = {
             "rk4",
         ]
     },
+    "rk_table": {
+        "choices": [
+            "bogacki-shampine3",
+            "rk4",
+            "cash-karp5",
+            "dopri5",
+            "tsit5",
+            "vern6",
+            "vern7",
+            "dop853",
+        ]
+    },
     "wall_units": {"choices": ["m", "mm"]},
     "collision_model": {
         "choices": [
@@ -52,7 +64,7 @@ RULES = {
     "loss_tau": {"positive": True},
     "max_weighted_loss": {"nonnegative": True},
     "trace_time": {"positive": True},
-    "relerr": {"positive": True},
+    "relerr": {"nonnegative": True},
     "canonical_ode_relerr": {"positive": True},
     "n_d": {"positive": True},
     "batch_size": {"min": 1},

@@ -1,10 +1,11 @@
 module orbit_rk4_general
-    !> Classical fourth-order Runge-Kutta step of fixed size for the guiding-centre equations of
+    !> Explicit Runge-Kutta step of fixed size (explicit_tables) for the guiding-centre equations of
     !> velo_can, which need no canonical coordinates. The position is stepped in the coordinates
     !> of the field or in Cartesian coordinates. The momentum is constant without an electric
     !> field. After each step the pitch is moved so that the magnetic moment keeps its first
     !> value, except next to a turning point.
     use, intrinsic :: iso_fortran_env, only: dp => real64
+    use explicit_tables, only: stages, table
     use alpha_lifetime_sub, only: gc_field_t, gc_field_at, velo_in_field, &
                                   velo_axis_regularized, axis_polar_to_cartesian, &
                                   axis_cartesian_to_polar, axis_polar_velocity
@@ -17,8 +18,6 @@ module orbit_rk4_general
     integer :: scheme = GC_RK45
 
     real(dp), parameter :: TWOPI = 2.0_dp*acos(-1.0_dp)
-    real(dp), parameter :: NODE(4) = [0.0_dp, 0.5_dp, 0.5_dp, 1.0_dp]
-    real(dp), parameter :: WEIGHT(4) = [1.0_dp, 2.0_dp, 2.0_dp, 1.0_dp]/6.0_dp
     ! In toroidal flux s. theta turns arbitrarily fast next to the axis,
     ! sqrt(s) (cos theta, sin theta) does not.
     real(dp), parameter :: S_AXIS = 0.05_dp, S_FLOOR = 1.0e-8_dp
@@ -112,20 +111,19 @@ contains
         real(dp), intent(out) :: z_new(5)
         logical, intent(out) :: done
         type(gc_field_t) :: stage
-        real(dp) :: k(5), z_stage(5)
+        real(dp) :: k(5, stages)
         integer :: i
 
         done = .false.
-        call velo_in_field(z, field, k)
-        z_new = z + h*WEIGHT(1)*k
-        do i = 2, 4
-            z_stage = z + NODE(i)*h*k
-            if (.not. z_stage(1) > 0.0_dp) return
-            call gc_field_at(z_stage(1:3), stage)
-            call velo_in_field(z_stage, stage, k)
-            z_new = z_new + h*WEIGHT(i)*k
+        call velo_in_field(z, field, k(:, 1))
+        do i = 1, stages
+            z_new = z + h*matmul(k(:, :i), table(:i, i))
+            if (.not. z_new(1) > 0.0_dp) return
+            if (i == stages) exit
+            call gc_field_at(z_new(1:3), stage)
+            call velo_in_field(z_new, stage, k(:, i + 1))
         end do
-        done = z_new(1) > 0.0_dp
+        done = .true.
     end subroutine step_polar
 
     subroutine step_axis(z, h, field, radial_is_rho, z_new)
@@ -133,21 +131,21 @@ contains
         type(gc_field_t), intent(in) :: field
         logical, intent(in) :: radial_is_rho
         real(dp), intent(out) :: z_new(5)
-        real(dp) :: w0(5), w(5), k(5), polar(5), floor_radius
+        real(dp) :: w0(5), w(5), k(5, stages), polar(5), floor_radius
         integer :: i
 
         floor_radius = native_radius(S_FLOOR, radial_is_rho)
         call axis_polar_to_cartesian(z, w0, radial_is_rho)
         if (z(1) > floor_radius) then
             call velo_in_field(z, field, polar)
-            call axis_polar_velocity(w0, polar, k, radial_is_rho)
+            call axis_polar_velocity(w0, polar, k(:, 1), radial_is_rho)
         else
-            call velo_axis_regularized(0.0_dp, w0, k, floor_radius)
+            call velo_axis_regularized(0.0_dp, w0, k(:, 1), floor_radius)
         end if
-        w = w0 + h*WEIGHT(1)*k
-        do i = 2, 4
-            call velo_axis_regularized(0.0_dp, w0 + NODE(i)*h*k, k, floor_radius)
-            w = w + h*WEIGHT(i)*k
+        do i = 1, stages
+            w = w0 + h*matmul(k(:, :i), table(:i, i))
+            if (i == stages) exit
+            call velo_axis_regularized(0.0_dp, w, k(:, i + 1), floor_radius)
         end do
         call axis_cartesian_to_polar(w, z_new, radial_is_rho)
         z_new(2) = z_new(2) + TWOPI*anint((z(2) - z_new(2))/TWOPI)
@@ -161,7 +159,9 @@ contains
         real(dp), intent(out) :: z_new(5)
         logical, intent(out) :: done
         type(gc_field_t) :: stage
-    real(dp) :: x0(3), y_new(5), k(5), v(5), vw(5), w0(3), w(3), basis(3, 3), z_stage(5)
+        real(dp) :: x0(3), y0(5), y(5), v(5), w0(3), w(3), basis(3, 3), z_stage(5)
+        ! Rates of (x, momentum, pitch) and those of (w, momentum, pitch).
+        real(dp) :: k(5, stages), vw(5, stages)
         integer :: i
 
         done = .false.
@@ -173,25 +173,20 @@ contains
         z_stage = z
         w = w0
         stage = field
-        y_new = [x0, z(4:5)]
-        do i = 1, 4
-            if (i > 1) then
-                w = w0 + NODE(i)*h*vw(1:3)
-                call locate(x0 + NODE(i)*h*k(1:3), w, basis, done)
-                if (.not. done) return
-                call axis_cartesian_to_polar([w, z(4:5) + NODE(i)*h*k(4:5)], z_stage, &
-                                             radial_is_rho)
-                call gc_field_at(z_stage(1:3), stage)
-            end if
+        y0 = [x0, z(4:5)]
+        do i = 1, stages
             call velo_in_field(z_stage, stage, v)
-            call axis_polar_velocity([w, z_stage(4:5)], v, vw, radial_is_rho)
-            k = [matmul(basis, vw(1:3)), v(4:5)]
-            y_new = y_new + h*WEIGHT(i)*k
+            call axis_polar_velocity([w, z_stage(4:5)], v, vw(:, i), radial_is_rho)
+            k(:, i) = [matmul(basis, vw(1:3, i)), v(4:5)]
+            y = y0 + h*matmul(k(:, :i), table(:i, i))
+            w = w0 + h*matmul(vw(1:3, :i), table(:i, i))
+            call locate(y(1:3), w, basis, done)
+            if (.not. done) return
+            if (i == stages) exit
+            call axis_cartesian_to_polar([w, y(4:5)], z_stage, radial_is_rho)
+            call gc_field_at(z_stage(1:3), stage)
         end do
-        w = w0 + h*vw(1:3)
-        call locate(y_new(1:3), w, basis, done)
-        if (.not. done) return
-        call axis_cartesian_to_polar([w, y_new(4:5)], z_new, radial_is_rho)
+        call axis_cartesian_to_polar([w, y(4:5)], z_new, radial_is_rho)
         z_new(2) = z_new(2) + TWOPI*anint((z(2) - z_new(2))/TWOPI)
     end subroutine step_cartesian
 

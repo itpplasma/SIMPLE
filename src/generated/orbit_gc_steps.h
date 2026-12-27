@@ -24,6 +24,9 @@ struct gc_field_t {
   int aphi_points;
   int bcov_points;
   float mean[8];
+  int stages;
+  int restores_energy;
+  FG_TABLE const float *weights;
 };
 
 struct gc_marker_t {

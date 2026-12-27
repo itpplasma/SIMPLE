@@ -12,7 +12,8 @@ setting at a time and compare loss statistics, not single trajectories.
 | `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
 | `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
 | `check_losses` | `.true.` | trace some markers again with $2N$ steps, and in Boozer coordinates with the radial field component, and write the effect on the losses to `loss_error.dat` and `loss_error_radial.dat` |
-| `relerr` | `1d-13` | relative tolerance of the Newton solves and of RK45 |
+| `rk_table` | `'rk4'` | coefficients of the explicit steps of `integmode = 23` ([table](#explicit-methods)) |
+| `relerr` | 0 | relative tolerance of the Newton solves and of RK45. 0 stands for `1d-13` in the Newton solves and for the largest tolerance that the trace time allows in RK45 |
 
 ### Automatic step
 
@@ -235,15 +236,39 @@ Newton iterations to $10^{-5}$ of the minor radius. Their error does not accumul
 the step, $2\cdot 10^{-5}$. 256 full orbits for 1 ms in W7-X with 4096 steps take 1.8 s instead of 27.6 s on 8 threads of a
 Ryzen 9 5950X.
 
-RK4 with the energy restored after each step (`integmode = 23`) needs no iteration. At its step limit it is
-1.1 to 1.3 times faster than the midpoint rule on the CPU for 10 ms and slower for longer traces. It is not
-symplectic: a step of plain RK4 multiplies the energy of an oscillation by
-$1 - (h\omega)^6/72$, over the trace time $T$ a relative change of $\omega T (h\omega)^5/72$. Restoring the
-total energy of the particle does not remove this error in the other invariants. SIMPLE stops RK4 runs unless
+### Explicit methods
 
-$$h\omega\,(\omega T)^{1/5} \le 3, \qquad h\omega \le 1,$$
+`integmode = 23` steps explicitly and restores the energy after each step. `rk_table` selects the coefficients:
 
-with the same $\omega$ as above. The needed `npoiper2` grows with $T^{1/5}$. Loss of 1024 alphas with RK4
+| `rk_table` | Order | Field evaluations per step | Source |
+|---|---|---|---|
+| `bogacki-shampine3` | 3 | 3 | Bogacki and Shampine 1989 |
+| `rk4` | 4 | 4 | the classical method |
+| `cash-karp5` | 5 | 6 | Cash and Karp 1990 |
+| `dopri5` | 5 | 6 | Dormand and Prince 1980 |
+| `tsit5` | 5 | 6 | Tsitouras 2011 |
+| `vern6` | 6 | 8 | Verner 2010 |
+| `vern7` | 7 | 9 | Verner 2010 |
+| `dop853` | 8 | 12 | Dormand and Prince 1980, Hairer, Norsett and Wanner 1993 |
+
+All take fixed steps in all coordinates, on the CPU and the GPU, with the field in single precision and the
+state in double precision. The coefficients of `vern6` reach 207 and cancel, which amplifies rounding.
+
+The error of the invariants grows with the trace time, unlike that of the midpoint rule. Two conditions set
+`npoiper2 = 0`:
+
+1. An oscillation $\mathrm e^{\mathrm i\omega t}$ is multiplied by $R(\mathrm i y)$ with $y = h\omega$ in each step,
+   where $R$ is the stability polynomial of the method and $\omega$ the rate above. Over the trace time $T$ its energy changes by
+
+$$\frac{\omega T}{y}\,\bigl||R(\mathrm i y)|^2 - 1\bigr| \le \frac{3^5}{72},$$
+
+   and its frequency by at most that of RK4 at $y = 1$. For RK4, $|R|^2 - 1 = -y^6/72$ gives
+   $h\omega\,(\omega T)^{1/5} \le 3$. SIMPLE stops at larger steps.
+2. A pilot without the restoration measures the energy error $\delta$ of the steps in the field of the run. Restoring the
+   energy leaves the shift $\delta\,\rho R/(\iota a^2)$ in $s$, with the gyroradius $\rho$, and at most $0.5\,\delta$ counts.
+   Its mean over the markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$.
+
+For the first condition with RK4: loss of 1024 alphas with RK4
 minus the loss with 128 to 1024 midpoint steps, in percentage points, from 102 runs in 13
 devices with 12 to 128 steps, each evaluated at 1, 3, 10, 30 and 100 ms (one case each):
 

@@ -22,6 +22,9 @@
         integer(int32) :: aphi_points
         integer(int32) :: bcov_points
         real(sp) :: mean(8)
+        integer(int32) :: stages
+        integer(int32) :: restores_energy
+        type(c_ptr) :: weights
     end type gc_field_t
 
     type, bind(c) :: gc_marker_t

@@ -147,6 +147,7 @@ extern "C" simple_device *simple_device_open(int method, int kind, const void *f
     } else {
       d->gc = *static_cast<const gc_field_t *>(field);
       ready = ready && d->move(d->gc.nodes, nodes) && d->move(d->gc.profiles, profiles) &&
+              d->move(d->gc.weights, 144) &&
               d->move(d->gc.aphi, 6 * (size_t)d->gc.aphi_points) &&
               d->move(d->gc.bcov, 12 * (size_t)d->gc.bcov_points);
       PAIRS(d->gc, x_min, num_points);
