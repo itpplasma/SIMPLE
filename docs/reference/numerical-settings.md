@@ -421,13 +421,15 @@ choose their steps from the tolerance `relerr`, within intervals of the largest 
 collisions, a wall, orbit output or classification keep 256 intervals. `loss_error.dat` compares the losses with those at
 1/32 of the tolerance.
 
-A step changes each variable by at most `relerr` times its value, the angles being kept below $\pi$ at the start of each
-interval. For steps up to $h\omega = 1$ RK45 changes the energy of an oscillation over the trace time by less than
-$\varepsilon$ if
+The error of a step in the angles and the pitch $\lambda$ is at most `relerr` times $|y| + |h\,\dot y| + 1$. The angles are
+kept below $\pi$ at the start of each interval. For steps up to $h\omega = 1$ RK45 changes the energy of an oscillation over the
+trace time by less than the part $\varepsilon$ of the energy of the marker if
 
-$$\mathtt{relerr}\;\omega T \le \frac{\ln(1+\varepsilon)}{1.75\,(3+\pi)} .$$
+$$\mathtt{relerr}\;\omega T \le \frac{\ln(1+\varepsilon)}{1.75\left(2 + \sqrt{1 + (2+\pi)^2}\right)}
+= \frac{\ln(1+\varepsilon)}{12.7} .$$
 
-This holds for oscillations with an amplitude of 1 rad and more. Methods in canonical variables need a tolerance smaller by the
+This holds where the marker would oscillate over 1 rad and more with its whole energy, not in short ripples, where the
+comparison of the losses is the only check. Methods in canonical variables need a tolerance smaller by the
 ratio of $p_\varphi$ to its kinetic part, since the flux cancels in the parallel velocity. They use the same
 limit without a proof. `relerr = 0` takes it, at most `1e-6`, and SIMPLE stops at a larger tolerance. The GPU run that loads only
 the compact table does not check this. Loss of 1024 alphas

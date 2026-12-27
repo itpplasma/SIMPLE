@@ -724,15 +724,17 @@ contains
     end subroutine forget_unfinished_markers
 
     !> Largest tolerance of the adaptive methods. The error of a step is at most relerr
-    !> times the values of the variables. Their number is at most rate T for steps
-    !> of h omega >= 1, and the angles stay below pi + 1.
+    !> times the scales |y| + |h dy/dt| + 1 of the angles and of the pitch. For steps of
+    !> h omega <= 1 the oscillation of a marker then changes by at most the accepted part
+    !> of its energy, if the bounce of its whole energy takes 1 rad or more.
     real(dp) function largest_tolerance(rate) result(limit)
         use params, only: relerr, integmode
         use new_vmec_stuff_mod, only: rmajor
         real(dp), intent(in) :: rate
         real(dp), parameter :: PI = acos(-1.0_dp), LOOSEST = 1.0e-6_dp
-        !> Largest ratio of the energy change per step to the tolerance for h omega <= 1
-        real(dp), parameter :: CHANGE = 1.75_dp*(3.0_dp + PI)
+        !> The angles start each interval below pi and move by at most 1 rad in it.
+        real(dp), parameter :: CHANGE = &
+                               1.75_dp*(2.0_dp + sqrt(1.0_dp + (2.0_dp + PI)**2))
         type(tracer_t) :: norb
         real(dp) :: z(5), ratio, x_ref(3)
         integer, allocatable :: marker(:)
