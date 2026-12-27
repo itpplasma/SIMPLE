@@ -23,6 +23,7 @@ module classification
                                      symplectic_integrator_t
     use field_can_base, only: field_can_t
     use simple, only: init_sympl, orbit_timestep_gc_sympl, tracer_t
+    use step_recovery, only: recover_step
     use cut_detector, only : fract_dimension
     use diag_mod, only : icounter
     use get_can_sub, only : vmec_to_can, can_to_vmec
@@ -95,7 +96,8 @@ contains
         real(dp), dimension(3) :: bder, hcovar, hctrvr, hcurl
         integer :: hold_streak, it, ktau, confined
         integer(8) :: kt
-        logical :: passing
+        logical :: passing, reference_boundary
+        real(dp) :: event_fraction
 
         integer                                       :: ifp_tip,ifp_per
         integer,          dimension(:),   allocatable :: ipoi
@@ -235,6 +237,7 @@ contains
 
 
         kt = 0
+        ierr = 0 ! an output interval without a step leaves it as it is
         hold_streak = 0
 
         !--------------------------------
@@ -296,11 +299,21 @@ contains
                     end if
                     if (ierr /= 0 .and. ierr /= SYMPLECTIC_STEP_BOUNDARY .and. &
                         symplectic_newton_warning_mode) then
-                        z = z_step_start
-                        if (hold_streak < max_consecutive_warning_holds) then
-                            call count_event(EVT_WARNING_STEP_SKIP)
-                            hold_streak = hold_streak + 1
-                            ierr = 0
+                        call recover_step(anorb, si_step_start, f_step_start, z, &
+                                          event_fraction, ierr, reference_boundary)
+                        if (ierr == 0) then
+                            hold_streak = 0
+                        else if (ierr == 1) then
+                            ierr = SYMPLECTIC_STEP_BOUNDARY
+                        else
+                            z = z_step_start
+                            anorb%si = si_step_start
+                            anorb%f = f_step_start
+                            if (hold_streak < max_consecutive_warning_holds) then
+                                call count_event(EVT_WARNING_STEP_SKIP)
+                                hold_streak = hold_streak + 1
+                                ierr = 0
+                            end if
                         end if
                     else if (ierr == 0) then
                         hold_streak = 0

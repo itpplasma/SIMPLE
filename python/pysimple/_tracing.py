@@ -384,7 +384,10 @@ def classify_parallel(
 def classify_fast(
     positions: np.ndarray, nturns: int = 8, integrator: str | int | None = None
 ) -> dict[str, np.ndarray]:
-    """Classify by J_parallel and topology, stopping after ``nturns``."""
+    """Classify by J_parallel and topology, stopping after ``nturns``.
+
+    Later traces also run this classifier, until ``init`` or ``fast_class = False``.
+    """
     _require_init()
     _set_config(nturns=int(nturns), fast_class=True, tcut=-1.0)
     return classify_parallel(positions, integrator)
