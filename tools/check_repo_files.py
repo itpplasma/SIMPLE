@@ -83,7 +83,9 @@ def problem(path, size):
     is_data = lower.endswith(TEXT_DATA) and name != "CMakeLists.txt"
     limit = MAX_DATA if is_data else MAX_FILE
     if size > limit:
-        return f"{size} bytes, the limit for {'data' if is_data else 'a file'} is {limit}"
+        return (
+            f"{size} bytes, the limit for {'data' if is_data else 'a file'} is {limit}"
+        )
     return None
 
 
@@ -97,18 +99,24 @@ def check(files, max_total=MAX_TOTAL):
 
 def index_files():
     def git(*args, **kwargs):
-        return subprocess.run(["git", *args], stdout=subprocess.PIPE, check=True, **kwargs).stdout
+        return subprocess.run(
+            ["git", *args], stdout=subprocess.PIPE, check=True, **kwargs
+        ).stdout
 
     root = git("rev-parse", "--show-toplevel").decode().strip()
     rows = [
         (header.split()[1], path.decode("utf-8", "surrogateescape"))
         for header, _, path in (
-            row.partition(b"\t") for row in git("ls-files", "-sz", cwd=root).split(b"\0") if row
+            row.partition(b"\t")
+            for row in git("ls-files", "-sz", cwd=root).split(b"\0")
+            if row
         )
         if not header.startswith(b"160000")
     ]
     sizes = git(
-        "cat-file", "--batch-check=%(objectsize)", input=b"\n".join(oid for oid, _ in rows)
+        "cat-file",
+        "--batch-check=%(objectsize)",
+        input=b"\n".join(oid for oid, _ in rows),
     ).split()
     return [(path, int(size)) for (_, path), size in zip(rows, sizes, strict=True)]
 
