@@ -60,7 +60,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``10000``
-     - macrosteps over trace_time (rows of confined_fraction.dat)
+     - output times over trace_time (rows of confined_fraction.dat), without effect on the steps
    * - ``ntestpart``
      - ``integer``
      - ``default``
@@ -318,7 +318,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``'rk4'``
-     - explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'
+     - explicit steps of integmode = 23: 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853'
    * - ``gpu_num_devices``
      - ``integer``
      - ``default``
@@ -726,13 +726,13 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: write each orbit at every macrostep to orbits.nc
+     - .true.: write each orbit at every output time to orbits.nc
    * - ``macrostep_time_grid``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'linear'``
-     - macrostep spacing: 'linear' or 'log' (last/first interval = 10, same total number of microsteps)
+     - spacing of the output times: 'linear' or 'log' (last/first interval = 10)
    * - ``restart``
      - ``logical``
      - ``default``

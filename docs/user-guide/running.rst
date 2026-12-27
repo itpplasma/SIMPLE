@@ -31,7 +31,7 @@ Key                           Default         Meaning
 ``ntestpart``                 1024            number of markers :math:`N`; a loss fraction
                                               :math:`f` has standard error
                                               :math:`\sqrt{f(1-f)/N}`
-``ntimstep``                  10000           output times (macrosteps) up to
+``ntimstep``                  10000           output times from 0 up to
                                               ``trace_time``, rows of ``confined_fraction.dat``
 ``macrostep_time_grid``       ``'linear'``    ``'log'``: logarithmic spacing (last/first
                                               interval 10), resolves early losses

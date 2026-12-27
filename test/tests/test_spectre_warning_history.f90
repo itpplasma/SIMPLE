@@ -2,7 +2,7 @@ program test_spectre_warning_history
     use, intrinsic :: iso_fortran_env, only: dp => real64, int64
     use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
     use params, only: ntestpart, ntimstep, nper, npoiper, reallocate_arrays, &
-               kt_macro, dtaumin, v0, confpart_pass, confpart_trap, unresolved_orbits, &
+               kt_macro, output_time, output_fraction, dtaumin, v0, confpart_pass, confpart_trap, unresolved_orbits, &
                       times_lost, orbit_exit_code, orbit_warning_hold_count, &
               orbit_first_warning_step, orbit_terminal_exit_code, orbit_terminal_time, &
                       zstart, zend, class_plot, ntcut, ORBIT_EXIT_NUMERICAL_EVENT
@@ -17,8 +17,9 @@ program test_spectre_warning_history
     nper = 1
     npoiper = 1
     call reallocate_arrays
-    allocate (kt_macro(3))
     kt_macro = [0_int64, 1_int64, 2_int64]
+    output_time = [0.0_dp, 1.0_dp, 2.0_dp]
+    output_fraction = [0.0_dp, 0.0_dp, 0.0_dp]
     dtaumin = 1.0_dp
     v0 = 1.0_dp
     class_plot = .false.
@@ -42,7 +43,8 @@ program test_spectre_warning_history
             if (i == 1 .and. it == 2) count = 1
             if (i == 1 .and. it == 3) count = 3
             if (i == 2 .and. it == 3) count = 2
-            call record_spectre_warning_holds(i, count, it, first_unresolved)
+            call record_spectre_warning_holds(i, count, it, first_unresolved, &
+                                              int(it - 2, int64))
             if (first_unresolved == 0 .and. &
                 real(it - 1, dp) <= times_lost(i)) then
                 !$omp atomic update

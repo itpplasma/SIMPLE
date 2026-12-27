@@ -1,182 +1,68 @@
-! Test macrostep log grid implementation
-! Verifies that logarithmic macrostep time grid:
-! 1. Preserves total microsteps exactly
-! 2. Produces log10-spaced distribution (10:1 ratio last:first)
+!> The outputs of a run lie at the requested times and do not change its steps.
 program test_macrostep_log_grid
-    use iso_fortran_env, only: int64
+    use, intrinsic :: iso_fortran_env, only: dp => real64
+    use params, only: set_steps, ntimstep, macrostep_time_grid, tau, trace_time, rbig, &
+                      fper, tcut, ntcut, dtaumin, n_microsteps_total, ntau_macro, &
+                      kt_macro, output_time, output_fraction, outputs_until
     implicit none
 
-    integer, parameter :: dp = kind(1.0d0)
+    ! 1000.4 lengths of 1/64 of 2 pi R0, so that 1001 shorter steps are needed.
+    integer, parameter :: STEPS = 64, OUTPUTS(4) = [2, 7, 100, 5000]
+    integer, parameter :: NEEDED = 1001
+    real(dp), parameter :: TWOPI = 2.0_dp*acos(-1.0_dp)
+    integer :: i
 
-    call test_log_grid_total_steps_preserved()
-    call test_log_grid_distribution()
-    call test_log_grid_edge_case_min_microsteps()
-
-    print *, "All macrostep log grid tests passed!"
+    rbig = 500.0_dp
+    fper = TWOPI
+    tau = 1000.4_dp*TWOPI*rbig/STEPS
+    trace_time = 1.0e-3_dp
+    tcut = 0.5e-3_dp
+    do i = 1, size(OUTPUTS)
+        ntimstep = OUTPUTS(i)
+        macrostep_time_grid = 'linear'
+        call set_steps(STEPS)
+        call check_schedule
+        call check(maxval(abs(output_time - [(trace_time*(i - 1)/(ntimstep - 1), &
+                      i=1, ntimstep)])) < 1.0e-13_dp*trace_time, 'linear output times')
+        macrostep_time_grid = 'log'
+        call set_steps(STEPS)
+        call check_schedule
+        if (ntimstep > 2) call check(abs((output_time(ntimstep) - &
+                                          output_time(ntimstep - 1))/output_time(2) &
+                             - 10.0_dp) < 1.0e-9_dp, 'last interval 10 times the first')
+    end do
+    print *, 'passed'
 
 contains
 
-    subroutine test_log_grid_total_steps_preserved()
-        ! Test that logarithmic macrostep grid preserves total microsteps exactly
-        integer, parameter :: ntimstep = 20000
-        integer, parameter :: ntau = 100
+    subroutine check_schedule
+        integer :: k
+        real(dp) :: position
 
-        integer :: nintv, i
-        integer(int64) :: n_microsteps_total, kt_target, kt_prev
-        integer, allocatable :: ntau_macro(:)
-        real(dp) :: weight_sum, cumul_weight, w
-
-        print *, "=== Test: Log grid preserves total microsteps ==="
-
-        nintv = ntimstep - 1
-        n_microsteps_total = int(nintv, kind=int64) * int(ntau, kind=int64)
-
-        allocate(ntau_macro(ntimstep))
-        ntau_macro = 0
-
-        ! Compute log grid using the clean cumulative algorithm
-        weight_sum = 0.0d0
-        do i = 1, nintv
-            weight_sum = weight_sum + 10.0d0 ** (dble(i - 1) / dble(max(1, nintv - 1)))
+        call check(n_microsteps_total == NEEDED, 'steps')
+        call check(abs(dtaumin*NEEDED - tau) < 1.0e-12_dp*tau, 'step length')
+        call check(ntcut == 501, 'step of the classification cut')
+        call check(kt_macro(ntimstep) == NEEDED, 'last output at the last step')
+        call check(output_fraction(ntimstep) == 0.0_dp, 'last output on a step')
+        call check(sum(int(ntau_macro, 8)) == NEEDED, 'steps between the outputs')
+        do k = 1, ntimstep
+            position = output_time(k)/trace_time*NEEDED
+            call check(output_fraction(k) >= 0.0_dp .and. output_fraction(k) < 1.0_dp, &
+                       'part of a step')
+            call check(abs(kt_macro(k) + output_fraction(k) - position) < 2.0e-6_dp, &
+                       'position of an output')
+            call check(outputs_until(position + 1.0e-5_dp) >= k, 'output reached')
+            call check(outputs_until(position - 1.0e-5_dp) < k, 'output not reached')
         end do
+    end subroutine check_schedule
 
-        cumul_weight = 0.0d0
-        kt_prev = 0_int64
-        do i = 1, nintv
-            w = 10.0d0 ** (dble(i - 1) / dble(max(1, nintv - 1)))
-            cumul_weight = cumul_weight + w
-            kt_target = nint(cumul_weight / weight_sum * dble(n_microsteps_total), kind=int64)
-            ntau_macro(i + 1) = int(kt_target - kt_prev)
-            kt_prev = kt_target
-        end do
+    subroutine check(passed, name)
+        logical, intent(in) :: passed
+        character(*), intent(in) :: name
 
-        print *, "n_microsteps_total =", n_microsteps_total
-        print *, "Final kt_target    =", kt_target
-        print *, "First 5 ntau_macro:", ntau_macro(1:5)
-        print *, "Last 5 ntau_macro:", ntau_macro(ntimstep-4:ntimstep)
-
-        ! Total must match exactly
-        if (kt_target /= n_microsteps_total) then
-            print *, "FAIL: Total microsteps mismatch"
-            print *, "  Expected:", n_microsteps_total
-            print *, "  Got:", kt_target
-            stop 1
-        end if
-
-        print *, "PASS: Total microsteps preserved exactly"
-        deallocate(ntau_macro)
-    end subroutine test_log_grid_total_steps_preserved
-
-    subroutine test_log_grid_distribution()
-        ! Test that the distribution has approximately 10:1 ratio last:first
-        integer, parameter :: ntimstep = 1000
-        integer, parameter :: ntau = 100
-
-        integer :: nintv, i
-        integer(int64) :: n_microsteps_total, kt_target, kt_prev
-        integer, allocatable :: ntau_macro(:)
-        real(dp) :: weight_sum, cumul_weight, w, ratio
-
-        print *, ""
-        print *, "=== Test: Log grid has correct distribution ==="
-
-        nintv = ntimstep - 1
-        n_microsteps_total = int(nintv, kind=int64) * int(ntau, kind=int64)
-
-        allocate(ntau_macro(ntimstep))
-        ntau_macro = 0
-
-        weight_sum = 0.0d0
-        do i = 1, nintv
-            weight_sum = weight_sum + 10.0d0 ** (dble(i - 1) / dble(max(1, nintv - 1)))
-        end do
-
-        cumul_weight = 0.0d0
-        kt_prev = 0_int64
-        do i = 1, nintv
-            w = 10.0d0 ** (dble(i - 1) / dble(max(1, nintv - 1)))
-            cumul_weight = cumul_weight + w
-            kt_target = nint(cumul_weight / weight_sum * dble(n_microsteps_total), kind=int64)
-            ntau_macro(i + 1) = int(kt_target - kt_prev)
-            kt_prev = kt_target
-        end do
-
-        ! Check ratio between last and first interval
-        ratio = dble(ntau_macro(ntimstep)) / dble(ntau_macro(2))
-        print *, "First interval ntau:", ntau_macro(2)
-        print *, "Last interval ntau:", ntau_macro(ntimstep)
-        print *, "Ratio last/first:", ratio
-
-        ! Should be close to 10
-        if (abs(ratio - 10.0d0) > 0.5d0) then
-            print *, "FAIL: Ratio should be close to 10"
-            stop 1
-        end if
-
-        print *, "PASS: Distribution has correct 10:1 ratio"
-        deallocate(ntau_macro)
-    end subroutine test_log_grid_distribution
-
-    subroutine test_log_grid_edge_case_min_microsteps()
-        ! Edge case: very few microsteps per interval
-        ! This tests the max(1, ...) safeguard ensuring no empty intervals
-        integer, parameter :: ntimstep = 100
-        integer, parameter :: ntau = 1  ! Only 1 microstep per interval on average!
-
-        integer :: nintv, i, min_ntau
-        integer(int64) :: n_microsteps_total, kt_target, kt_prev, total
-        integer, allocatable :: ntau_macro(:), kt_macro(:)
-        real(dp) :: weight_sum, cumul_weight, w
-
-        print *, ""
-        print *, "=== Test: Edge case - minimum microsteps per interval ==="
-
-        nintv = ntimstep - 1
-        n_microsteps_total = int(nintv, kind=int64) * int(ntau, kind=int64)
-
-        allocate(ntau_macro(ntimstep))
-        allocate(kt_macro(ntimstep))
-        ntau_macro = 0
-        kt_macro = 0_int64
-
-        ! Compute log grid with max(1, ...) safeguard
-        weight_sum = 0.0d0
-        do i = 1, nintv
-            weight_sum = weight_sum + 10.0d0 ** (dble(i - 1) / dble(max(1, nintv - 1)))
-        end do
-
-        cumul_weight = 0.0d0
-        kt_prev = 0_int64
-        do i = 1, nintv
-            w = 10.0d0 ** (dble(i - 1) / dble(max(1, nintv - 1)))
-            cumul_weight = cumul_weight + w
-            kt_target = nint(cumul_weight / weight_sum * dble(n_microsteps_total), kind=int64)
-            ntau_macro(i + 1) = max(1, int(kt_target - kt_prev))
-            kt_macro(i + 1) = kt_prev + int(ntau_macro(i + 1), kind=int64)
-            kt_prev = kt_macro(i + 1)
-        end do
-
-        ! Check that no interval has 0 microsteps
-        min_ntau = minval(ntau_macro(2:ntimstep))
-        print *, "n_microsteps_total =", n_microsteps_total
-        print *, "Actual total       =", kt_macro(ntimstep)
-        print *, "Min ntau_macro     =", min_ntau
-        print *, "First 5 ntau_macro:", ntau_macro(1:5)
-
-        if (min_ntau < 1) then
-            print *, "FAIL: Some intervals have 0 microsteps"
-            stop 1
-        end if
-
-        ! Total may exceed original due to max(1,...) forcing
-        total = kt_macro(ntimstep)
-        if (total < n_microsteps_total) then
-            print *, "FAIL: Total microsteps less than expected"
-            stop 1
-        end if
-
-        print *, "PASS: All intervals have at least 1 microstep"
-        deallocate(ntau_macro, kt_macro)
-    end subroutine test_log_grid_edge_case_min_microsteps
+        if (passed) return
+        print *, 'ntimstep = ', ntimstep, ' ', trim(macrostep_time_grid), ': ', name
+        error stop 1
+    end subroutine check
 
 end program test_macrostep_log_grid

@@ -31,7 +31,7 @@ module params
     integer          :: nper = 1000, ntestpart = 1024
     integer          :: zstart_dim1 = 5
     real(dp) :: dphi, phibeg = 0d0, bmod00, rlarm, bmax, bmin
-    real(dp) :: tau, dtau, dtaumin, xi
+    real(dp) :: tau, dtaumin, xi
     real(dp) :: RT0, R0i, cbfi, bz0i, bf0, rbig
     real(dp), dimension(1024) :: sbeg = 0.5d0
     real(dp) :: thetabeg = 0.0d0
@@ -98,11 +98,13 @@ module params
     real(dp) :: grid_density = 0d0
     logical          :: special_ants_file = .False.
 
-    integer :: ntau ! number of dtaumin in dtau
     integer(8) :: n_microsteps_total = 0_8
     character(16) :: macrostep_time_grid = 'linear'
     integer, allocatable :: ntau_macro(:)
     integer(8), allocatable :: kt_macro(:)
+    !> Times of the outputs (s). Output i lies output_fraction(i) of a step after step
+    !> kt_macro(i), its last step at or before that time.
+    real(dp), allocatable :: output_time(:), output_fraction(:)
 
     integer :: integmode = MIDPOINT
     !> 'midpoint' steps many markers at once in single precision wherever the run allows
@@ -392,11 +394,17 @@ module params
 
 contains
 
-    !> Step of a run with the given steps per 2 pi R, a whole fraction of the output interval.
+    !> Steps of a run with at least the given steps per path length 2 pi R0.
+    integer(8) function steps_of_run(steps)
+        integer, intent(in) :: steps
+
+        steps_of_run = max(1_8, ceiling(tau/(2.d0*pi*rbig/steps), kind=8))
+    end function steps_of_run
+
     real(dp) function step_length(steps)
         integer, intent(in) :: steps
 
-        step_length = dtau/ceiling(dtau/(2.d0*pi*rbig/steps))
+        step_length = tau/steps_of_run(steps)
     end function step_length
 
     subroutine read_config(config_file)
@@ -709,8 +717,6 @@ contains
         if (all(METHODS /= rk_table)) error stop &
             'unknown rk_table, see docs/reference/numerical-settings.md'
         call set_table(rk_table)
-        if (rk_table == 'vern6' .and. trace_time > 1.0e-2_dp) print '(a)', &
-            ' WARNING: vern6 changes the losses after 10 ms by rounding, use vern7'
         if (gpu_num_devices < 0) error stop 'gpu_num_devices must be nonnegative'
         if (loss_tau <= 0.0d0) error stop 'loss_tau must be positive'
        if (max_weighted_loss < 0.0d0) error stop 'max_weighted_loss must be nonnegative'
@@ -763,7 +769,6 @@ contains
             ro0 = 1.0d0         ! Normalized ro0 = mc/e * v0
             rmu = 1d8           ! Large inverse relativistic temperature
             tau = trace_time    ! Already in normalized units
-            dtau = tau/dble(ntimstep - 1)
             L1i = 1             ! One field period (full torus)
             rbig = 1.0d0        ! Major radius R0=1
             dphi = 2.d0*pi/(L1i*npoiper)
@@ -778,8 +783,6 @@ contains
             rmu = 1d8
             ! normalized slowing down time:
             tau = trace_time*v0
-            ! normalized time step:
-            dtau = tau/dble(ntimstep - 1)
             ! parameters for the vacuum chamber:
             call stevvo(RT0, R0i, L1i, cbfi, bz0i, bf0)
             rbig = rt0
@@ -799,83 +802,67 @@ contains
         call reallocate_arrays
     end subroutine params_init
 
-    !> Step and macrostep schedule for a number of steps per path length 2 pi R0.
+    !> Step for a number of steps per path length 2 pi R0, and the outputs between the
+    !> steps. The outputs do not change the step.
     subroutine set_steps(steps)
         integer, intent(in) :: steps
-        real(dp) :: weight_sum, cumul_weight, w
+        ! Part of a step below which an output counts as at the step.
+        real(dp), parameter :: ROUNDING = 1.0e-6_dp
+        real(dp) :: weight, position
         integer :: i, nintv
-        integer(8) :: kt_target, kt_prev
-        character(16) :: grid_kind
 
         steps_per_turn = steps
-        dtaumin = step_length(steps)
-        ntau = nint(dtau/dtaumin)
+        n_microsteps_total = steps_of_run(steps)
+        dtaumin = tau/n_microsteps_total
 
-        ! Macrostep schedule (number of microsteps per macrostep).
-        ! - Default is linear: constant ntau per macrostep.
-        ! - Log schedule: macrosteps are distributed logarithmically in time
-        !   while keeping the microstep resolution dtaumin. The total number
-        !   of microsteps is preserved as (ntimstep-1)*ntau.
-        nintv = max(1, ntimstep - 1)
-        n_microsteps_total = int(nintv, kind=8)*int(ntau, kind=8)
+        if (allocated(output_time)) deallocate (output_time, output_fraction)
         if (allocated(ntau_macro)) deallocate (ntau_macro)
         if (allocated(kt_macro)) deallocate (kt_macro)
-        allocate (ntau_macro(ntimstep))
-        allocate (kt_macro(ntimstep))
-        ntau_macro = 0
-        kt_macro = 0_8
+        allocate (output_time(ntimstep), output_fraction(ntimstep))
+        allocate (ntau_macro(ntimstep), kt_macro(ntimstep))
 
-        grid_kind = to_lower(macrostep_time_grid)
-        if (trim(grid_kind) == 'log') then
-            ! Logarithmic macrostep grid: timesteps appear equally spaced
-            ! on a log10 plot of time. Weight for interval i is 10^((i-1)/(N-1)),
-            ! giving a 10:1 ratio between last and first intervals.
-            ! Uses cumulative rounding to guarantee exact total microsteps.
+        ! The part of the run before each output. The intervals of the logarithmic grid
+        ! grow by a factor of 10 from the first to the last.
+        nintv = max(1, ntimstep - 1)
+        output_time(1) = 0.0_dp
+        do i = 1, ntimstep - 1
+            weight = 1.0_dp
+            if (trim(to_lower(macrostep_time_grid)) == 'log') &
+                weight = 10.0_dp**(real(i - 1, dp)/max(1, nintv - 1))
+            output_time(i + 1) = output_time(i) + weight
+        end do
+        output_time = output_time/max(1.0_dp, output_time(ntimstep))
 
-            ! First pass: compute total weight
-            weight_sum = 0.0d0
-            do i = 1, nintv
-                weight_sum = weight_sum + 10.0d0**(dble(i - 1)/dble(max(1, nintv - 1)))
-            end do
+        do i = 1, ntimstep
+            position = output_time(i)*real(n_microsteps_total, dp)
+            kt_macro(i) = min(int(position + ROUNDING, 8), n_microsteps_total)
+            output_fraction(i) = position - real(kt_macro(i), dp)
+            if (output_fraction(i) < ROUNDING) output_fraction(i) = 0.0_dp
+        end do
+        output_time = output_time*trace_time
+        ntau_macro(1) = 0
+        ntau_macro(2:) = int(kt_macro(2:) - kt_macro(:ntimstep - 1))
 
-            ! Second pass: distribute microsteps via cumulative rounding
-            ! Guarantee at least 1 microstep per interval to avoid empty loops
-            cumul_weight = 0.0d0
-            kt_prev = 0_8
-            do i = 1, nintv
-                w = 10.0d0**(dble(i - 1)/dble(max(1, nintv - 1)))
-                cumul_weight = cumul_weight + w
-              kt_target = nint(cumul_weight/weight_sum*dble(n_microsteps_total), kind=8)
-                ntau_macro(i + 1) = max(1, int(kt_target - kt_prev))
-                kt_macro(i + 1) = kt_prev + int(ntau_macro(i + 1), kind=8)
-                kt_prev = kt_macro(i + 1)
-            end do
-        else
-            do i = 2, ntimstep
-                ntau_macro(i) = ntau
-                kt_macro(i) = kt_macro(i - 1) + int(ntau, kind=8)
-            end do
-        end if
-
-        ntcut = microstep_cut_index(ntimstep, ntau, tcut, trace_time)
-        norbper = ceiling(1d0*ntau*ntimstep/(nint(2d0*pi/fper)*steps))
+        ntcut = microstep_cut_index(n_microsteps_total, tcut, trace_time)
+        norbper = ceiling(real(n_microsteps_total, dp)/(nint(2d0*pi/fper)*steps))
         nfp = nint(2d0*pi/fper)*norbper
     end subroutine set_steps
 
-    pure function microstep_cut_index(ntimstep_in, ntau_in, tcut_in, &
-                                      trace_time_in) result(ntcut_out)
+    !> Number of outputs up to a time in steps.
+    pure integer function outputs_until(position)
+        real(dp), intent(in) :: position
+
+        outputs_until = count(kt_macro + output_fraction <= position)
+    end function outputs_until
+
+    pure function microstep_cut_index(steps, tcut_in, trace_time_in) result(ntcut_out)
         ! Microstep index of the classification cut time tcut; <=0 disables it.
-        ! ntimstep*ntau reaches ~1e10 for second-scale traces and overflows a
-        ! 32-bit product, flipping the sign and spuriously enabling classification,
-        ! so evaluate in real(dp) and return int64.
-        integer, intent(in) :: ntimstep_in, ntau_in
+        integer(8), intent(in) :: steps
         real(dp), intent(in) :: tcut_in, trace_time_in
         integer(8) :: ntcut_out
 
         if (tcut_in > 0d0 .and. trace_time_in > 0d0) then
-            ntcut_out = ceiling( &
-                        real(ntimstep_in, dp)*real(ntau_in, dp)*tcut_in/trace_time_in, &
-                        kind=8)
+            ntcut_out = ceiling(real(steps, dp)*tcut_in/trace_time_in, kind=8)
         else
             ntcut_out = -1_8
         end if
@@ -1066,6 +1053,10 @@ contains
         ! netcdffile names the equilibrium for field_input and coord_input. It is needed
         ! itself where neither of them is the equilibrium, as for the field of coils in
         ! the coordinates of a chartmap.
+        if (isw_field_type /= TEST .and. integ_coords /= TEST .and. &
+            len_trim(netcdffile) + len_trim(field_input) + len_trim(coord_input) == 0) &
+            netcdffile = 'wout.nc'
+
         if (field_input == '' .and. len_trim(netcdffile) > 0) then
             field_input = netcdffile
         end if

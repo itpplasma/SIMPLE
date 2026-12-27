@@ -195,6 +195,7 @@ contains
                     call field_from_file(field_input, field_temp)
                 end if
                 call print_phase_time('Field from file loading completed')
+                call reject_unused_field(field_temp)
 
                 if (isw_field_type == REFCOORDS) then
                     ! Both branches spline on rho = sqrt(s), while start.dat and
@@ -444,6 +445,22 @@ contains
 
     !> The first of field_file and coord_file that holds an equilibrium (VMEC wout,
     !> DESC or GVEC), else the default.
+    !> VMEC, flux and Boozer coordinates take the field from the equilibrium alone.
+    subroutine reject_unused_field(field)
+        use field_base, only: magnetic_field_t
+        use field_vmec, only: vmec_field_t
+        use magfie_sub, only: VMEC, CANFLUX, BOOZER
+        class(magnetic_field_t), intent(in) :: field
+
+        if (all(isw_field_type /= [VMEC, CANFLUX, BOOZER])) return
+        select type (field)
+        type is (vmec_field_t)
+            return
+        end select
+        error stop 'integ_coords = 0, 1 and 2 use the field of the VMEC file and would '// &
+            'ignore field_input. Set integ_coords = 3, 4 or 5'
+    end subroutine reject_unused_field
+
     function select_vmec_equilibrium_file(vmec_file_default, field_file, coord_file) &
         result(vmec_file)
         character(*), intent(in) :: vmec_file_default

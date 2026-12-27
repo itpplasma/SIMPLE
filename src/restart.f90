@@ -4,8 +4,8 @@ module restart_mod
     use params, only: ntestpart, times_lost, orbit_exit_code, &
         boundary_event_radial_residual, boundary_event_time_width, &
         trap_par, perp_inv, zend, &
-        confpart_pass, confpart_trap, ntimstep, kt_macro, &
-        v0, dtaumin, trace_time, ORBIT_EXIT_COMPLETED, &
+        confpart_pass, confpart_trap, ntimstep, output_time, &
+        trace_time, ORBIT_EXIT_COMPLETED, &
                       ORBIT_EXIT_LCFS, ORBIT_EXIT_WALL, &
         ORBIT_EXIT_THERMALIZED
     use params, only: zstart, iclass, class_scores, classification_enabled
@@ -119,17 +119,15 @@ contains
 
     subroutine restore_confined_counts()
         integer :: i, it
-        real(dp) :: survived_steps
         logical :: passing
 
         do i = 1, ntestpart
             if (.not. particle_done(i)) cycle
             passing = trap_par(i) < 0.0d0
-            survived_steps = times_lost(i)*v0/dtaumin
             do it = 1, ntimstep
                 if (orbit_exit_code(i) /= ORBIT_EXIT_COMPLETED .and. &
                     orbit_exit_code(i) /= ORBIT_EXIT_THERMALIZED .and. &
-                    real(kt_macro(it), dp) >= survived_steps) exit
+                    output_time(it) >= times_lost(i)) exit
                 if (passing) then
                     confpart_pass(it) = confpart_pass(it) + 1.0d0
                 else

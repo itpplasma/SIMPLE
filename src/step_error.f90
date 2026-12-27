@@ -11,7 +11,7 @@ module step_error
                       confpart_trap, unresolved_orbits, times_lost, orbit_exit_code, &
                       boundary_event_radial_residual, boundary_event_time_width, &
                       integmode, relerr, trace_time, zstart, zend, ntimstep, &
-                      kt_macro, orbit_model, gc_rk4_general, loss_tau, &
+                      output_time, orbit_model, gc_rk4_general, loss_tau, &
                       max_weighted_loss, ORBIT_GC, ORBIT_CPP_BORIS, &
                       ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, ORBIT_EXIT_WALL, &
                       ORBIT_EXIT_SKIPPED, radial_electric_potential_slope
@@ -45,8 +45,14 @@ module step_error
     !> higher iota.
     real(dp), parameter :: SHIFT = 0.5_dp
 
-    !> The pilot decides for the explicit steps, whose tables have up to 12 stages.
-    integer, parameter :: FEWEST_EXPLICIT = 4
+    !> Fewest steps of the explicit methods per path length 2 pi R0. With fewer, passing
+    !> alphas sample the ripple of the field at the same phase in every step, and the radial
+    !> drift does not average out, whatever the order of the method
+    !> (docs/reference/numerical-settings.md).
+    integer, parameter :: FEWEST_EXPLICIT = 16
+
+    !> Fewest intervals of the methods whose tolerance sets the steps.
+    integer, parameter :: FEWEST_INTERVALS = 4
 
     !> The markers of a short trace that measures the energy error of a step.
     type, extends(worker_t) :: pilot_t
@@ -248,7 +254,11 @@ contains
             before = mean
             mean = sum(wrong_part(pilot_marker%energy/pilot_marker%energy_start))/count
             change = mean
-            if (change > error) return
+            if (mean > error) then
+                ! Compared with the other pilots if none meets the accepted error.
+                change = max(mean, at_the_end(mean, steps + pilot_steps))
+                return
+            end if
             if (stage == 1) then
                 steps = pilot_steps
                 cycle
@@ -256,12 +266,27 @@ contains
             growth = max(0.0_dp, mean**2 - before**2)/pilot_steps
             steps = steps + pilot_steps
             if (fixed_step_method() == RK4) then
-                change = mean*path/(steps*dtaumin)
-                if (vector) change = SHIFT*change
+                change = at_the_end(mean, steps)
             else
                 change = sqrt(mean**2 + growth*max(0.0_dp, path/dtaumin - steps))
             end if
         end do
+
+    contains
+
+        !> The change of a pilot with the given steps at the end of the run, linear in time
+        !> for explicit steps and like a random walk for the others.
+        real(dp) function at_the_end(mean, steps)
+            real(dp), intent(in) :: mean
+            integer(8), intent(in) :: steps
+
+            if (fixed_step_method() == RK4) then
+                at_the_end = mean*path/(steps*dtaumin)
+                if (vector) at_the_end = SHIFT*at_the_end
+            else
+                at_the_end = mean*sqrt(path/(steps*dtaumin))
+            end if
+        end function at_the_end
     end function pilot_energy_change
 
     !> The vectorised steps for the pilot. exists is false if the field has none.
@@ -586,7 +611,7 @@ contains
         lost = traced .and. orbit_exit_code == ORBIT_EXIT_LCFS
         wrong = traced .and. orbit_exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN
         before = merge(times_lost, huge(1.0_dp), lost)
-        time = kt_macro*dtaumin/v0
+        time = output_time
         allocate (draw(ntestpart))
         call random_number(draw)
         chosen = traced .and. (lost .or. wrong .or. draw < CONFINED_PART)
@@ -782,7 +807,7 @@ contains
         ! The methods start anew in each interval, so that short ones instead of the
         ! tolerance would set their steps. Collisions and records act between them.
         if (npoiper2 == 0 .and. .not. swcoll .and. whole_traces_suffice()) &
-            call set_steps(max(FEWEST_EXPLICIT, explicit_steps('cash-karp5')))
+            call set_steps(max(FEWEST_INTERVALS, explicit_steps('cash-karp5')))
     end subroutine check_tolerance
 
     subroutine check_guiding_centre_step
@@ -826,6 +851,10 @@ contains
                 &set npoiper2 >= ', min_steps, ' (docs/reference/numerical-settings.md)'
             error stop trim(message)
         end if
+        if (fixed_step_method() == RK4 .and. &
+            turn/dtaumin < FEWEST_EXPLICIT*(1d0 - 1d-9)) print '(a,i0,a)', &
+            ' WARNING: passing particles can be lost by the steps alone at npoiper2 < ', &
+            FEWEST_EXPLICIT, ' (docs/reference/numerical-settings.md)'
         if (euler .and. dtaumin*rate > EULER_STEP_RATE) print '(a,i0,a)', &
             ' WARNING: symplectic Euler is of first order and can report spurious '// &
             'losses at this step, use integmode = 3 or npoiper2 >= ', &

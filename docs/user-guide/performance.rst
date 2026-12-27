@@ -33,7 +33,7 @@ Physics settings
 * ``fast_class = .true.`` with ``tcut > 0`` stops regular trapped orbits after
   classification (:doc:`classification`).
 * ``macrostep_time_grid = 'log'`` resolves early losses in time without
-  adding microsteps.
+  changing the steps.
 
 Numerical settings
 ------------------

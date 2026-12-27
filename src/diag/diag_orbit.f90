@@ -4,7 +4,7 @@ module diag_orbit
 !> full SIMPLE initialization and real orbit integration
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
-use params, only: dtaumin, ntestpart, ntimstep, ntau, zstart, &
+use params, only: dtaumin, ntestpart, n_microsteps_total, zstart, &
            special_ants_file, reuse_batch, num_surf, sbeg, integmode, relerr, reset_seed
     use field_can_mod, only: field_can_t, get_val, eval_field => evaluate, ref_to_integ
     use field_can_base, only: n_field_evaluations, n_field_evaluations_d2
@@ -29,7 +29,7 @@ contains
         real(dp), allocatable :: pphi_traj(:)
         integer, allocatable :: newton_iter_traj(:)
         real(dp) :: z(5)
-        integer :: it, ktau, point_idx, status
+        integer :: it, point_idx, status
         integer(8) :: evaluations_start, iterations_start
         real(dp) :: current_time
         integer :: total_points
@@ -57,7 +57,7 @@ contains
         current_time = 0.0_dp
 
         ! Calculate total number of timesteps (macrosteps * substeps + initial)
-        total_points = ntimstep*ntau + 1
+        total_points = int(n_microsteps_total) + 1
         evaluations_start = n_field_evaluations
 
         ! Allocate trajectory arrays
@@ -82,23 +82,20 @@ contains
 
         point_idx = 1
 
-        do it = 1, ntimstep
-            do ktau = 1, ntau
-                ! Each Newton iteration evaluates second derivatives once.
-                iterations_start = n_field_evaluations_d2
-                call orbit_timestep_sympl_midpoint(si, f, status)
-                if (status /= SYMPLECTIC_STEP_OK) exit
-                current_time = current_time + dtaumin
-
-                point_idx = point_idx + 1
-                s_traj(point_idx) = si%z(1)
-                theta_traj(point_idx) = si%z(2)
-                phi_traj(point_idx) = si%z(3)
-                pphi_traj(point_idx) = si%z(4)
-            newton_iter_traj(point_idx) = int(n_field_evaluations_d2 - iterations_start)
-                time_traj(point_idx) = current_time
-            end do
+        do it = 1, total_points - 1
+            ! Each Newton iteration evaluates second derivatives once.
+            iterations_start = n_field_evaluations_d2
+            call orbit_timestep_sympl_midpoint(si, f, status)
             if (status /= SYMPLECTIC_STEP_OK) exit
+            current_time = current_time + dtaumin
+
+            point_idx = point_idx + 1
+            s_traj(point_idx) = si%z(1)
+            theta_traj(point_idx) = si%z(2)
+            phi_traj(point_idx) = si%z(3)
+            pphi_traj(point_idx) = si%z(4)
+            newton_iter_traj(point_idx) = int(n_field_evaluations_d2 - iterations_start)
+            time_traj(point_idx) = current_time
         end do
 
         ! Write trajectory data to files for external plotting

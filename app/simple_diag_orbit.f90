@@ -6,7 +6,7 @@ program diag_orbit_main
 !> and provides detailed orbit trajectory plotting for the Nth particle
 
     use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, &
-   integmode, params_init, isw_field_type, dtaumin, relerr, ntestpart, ntimstep, ntau, &
+   integmode, params_init, isw_field_type, dtaumin, relerr, ntestpart, n_microsteps_total, &
          zstart, startmode, grid_density, special_ants_file, reuse_batch, num_surf, sbeg
     use simple, only: tracer_t
     use run_field, only: init_field
@@ -118,11 +118,10 @@ program diag_orbit_main
     print '(A,I0,A,I0)', "Selected particle: ", particle_number, " out of ", ntestpart
     print '(A,I0)', "Field type (isw_field_type): ", isw_field_type
     print '(A,I0)', "Integration mode: ", integmode
-print '(A,I0,A,I0,A,I0,A)', "Integration: ", ntimstep, " macrosteps × ", ntau, " substeps = ", ntimstep*ntau, " total timesteps"
+    print '(A,I0,A)', "Integration: ", n_microsteps_total, " steps"
     print *
 
     print '(A,ES12.5)', 'dtaumin (integration time step): ', dtaumin
-    print '(A,I0)', 'ntau (substeps per dtau): ', ntau
     print '(A,ES12.5)', 'Relative tolerance: ', relerr
     print *
 

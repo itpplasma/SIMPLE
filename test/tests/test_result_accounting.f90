@@ -1,8 +1,8 @@
 program test_result_accounting
     use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
-    use, intrinsic :: iso_fortran_env, only: dp => real64, int64
+    use, intrinsic :: iso_fortran_env, only: dp => real64
     use magfie_sub, only: TEST
-    use params, only: ntestpart, ntimstep, kt_macro, dtaumin, v0, &
+    use params, only: ntestpart, ntimstep, output_time, dtaumin, v0, &
         confpart_pass, confpart_trap, unresolved_orbits, &
         times_lost, orbit_exit_code, trap_par, perp_inv, &
         zstart, zend, boundary_event_radial_residual, &
@@ -35,13 +35,13 @@ contains
         class_plot = .false.
         ntcut = 0
 
-        allocate (kt_macro(1), confpart_pass(1), confpart_trap(1))
+        allocate (output_time(1), confpart_pass(1), confpart_trap(1))
         allocate (unresolved_orbits(1), times_lost(3), orbit_exit_code(3))
         allocate (trap_par(3), perp_inv(3), zstart(5, 3), zend(5, 3))
         allocate (boundary_event_radial_residual(3))
         allocate (boundary_event_time_width(3))
 
-        kt_macro = [10_int64]
+        output_time = [10.0_dp]
         trap_par = 0.0_dp
         perp_inv = 0.0_dp
         zstart = 0.0_dp
@@ -107,7 +107,7 @@ contains
     end subroutine test_zero_resolved
 
     subroutine teardown_results()
-        deallocate (kt_macro, confpart_pass, confpart_trap, unresolved_orbits)
+        deallocate (output_time, confpart_pass, confpart_trap, unresolved_orbits)
         deallocate (times_lost, orbit_exit_code, trap_par, perp_inv)
         deallocate (zstart, zend, boundary_event_radial_residual)
         deallocate (boundary_event_time_width)

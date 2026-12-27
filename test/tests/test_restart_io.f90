@@ -4,7 +4,7 @@ program test_restart_io
                       orbit_exit_code, boundary_event_radial_residual, &
                       boundary_event_time_width, ORBIT_EXIT_COMPLETED, &
                       ORBIT_EXIT_LCFS, ORBIT_EXIT_THERMALIZED, &
-                      confpart_pass, confpart_trap, ntimstep, kt_macro, &
+                      confpart_pass, confpart_trap, ntimstep, output_time, &
                       v0, dtaumin, trace_time
     use restart_mod, only: particle_done, read_restart_data, restore_confined_counts
     implicit none
@@ -150,9 +150,9 @@ contains
         allocate (times_lost(4), trap_par(4), perp_inv(4), orbit_exit_code(4))
         allocate (zend(5, 4), zstart(5, 4))
         allocate (confpart_pass(nt), confpart_trap(nt))
-        allocate (kt_macro(nt))
+        allocate (output_time(nt))
 
-        kt_macro = [0_int64, 100_int64, 200_int64, 300_int64, 400_int64]
+        output_time = [0.0d0, 100.0d0, 200.0d0, 300.0d0, 400.0d0]*dtaumin/v0
 
         confpart_pass = 0.0d0
         confpart_trap = 0.0d0
@@ -190,7 +190,7 @@ contains
 
         call restore_confined_counts()
 
-        ! it=1: kt_macro=0 → p1(pass)+p2(trap)+p3(trap)+p4(pass) → pass=2, trap=2
+        ! it=1: step 0 → p1(pass)+p2(trap)+p3(trap)+p4(pass) → pass=2, trap=2
         call assert_eq(confpart_pass(1), 2.0d0, 'pass(1)', 0)
         call assert_eq(confpart_trap(1), 2.0d0, 'trap(1)', 0)
 
@@ -202,16 +202,16 @@ contains
         call assert_eq(confpart_pass(3), 1.0d0, 'pass(3)', 0)
         call assert_eq(confpart_trap(3), 2.0d0, 'trap(3)', 0)
 
-        ! it=4: kt_macro=300 → p1(250<300,skip)+p2,p3(trap) → pass=0, trap=2
+        ! it=4: step 300 → p1(250<300,skip)+p2,p3(trap) → pass=0, trap=2
         call assert_eq(confpart_pass(4), 0.0d0, 'pass(4)', 0)
         call assert_eq(confpart_trap(4), 2.0d0, 'trap(4)', 0)
 
-        ! it=5: kt_macro=400 → p2,p3(trap) → pass=0, trap=2
+        ! it=5: step 400 → p2,p3(trap) → pass=0, trap=2
         call assert_eq(confpart_pass(5), 0.0d0, 'pass(5)', 0)
         call assert_eq(confpart_trap(5), 2.0d0, 'trap(5)', 0)
 
         deallocate (times_lost, orbit_exit_code, trap_par, perp_inv, zend, zstart)
-        deallocate (confpart_pass, confpart_trap, kt_macro, particle_done)
+        deallocate (confpart_pass, confpart_trap, output_time, particle_done)
     end subroutine test_restore_counts
 
     subroutine assert(cond, msg, idx)

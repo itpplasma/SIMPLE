@@ -60,7 +60,7 @@
           "extent": [],
           "default": "10000",
           "default_value": "10000",
-          "documentation": "macrosteps over trace_time (rows of confined_fraction.dat)",
+          "documentation": "output times over trace_time (rows of confined_fraction.dat), without effect on the steps",
           "source": "src/params.f90",
           "validation": {
             "min": 2
@@ -689,16 +689,14 @@
           "extent": [],
           "default": "'rk4'",
           "default_value": "'rk4'",
-          "documentation": "explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'",
+          "documentation": "explicit steps of integmode = 23: 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
-              "bogacki-shampine3",
               "rk4",
               "cash-karp5",
               "dopri5",
               "tsit5",
-              "vern6",
               "vern7",
               "dop853"
             ]
@@ -1633,7 +1631,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: write each orbit at every macrostep to orbits.nc",
+          "documentation": ".true.: write each orbit at every output time to orbits.nc",
           "source": "src/callback.f90"
         },
         {
@@ -1645,7 +1643,7 @@
           "extent": [],
           "default": "'linear'",
           "default_value": "'linear'",
-          "documentation": "macrostep spacing: 'linear' or 'log' (last/first interval = 10, same total number of microsteps)",
+          "documentation": "spacing of the output times: 'linear' or 'log' (last/first interval = 10)",
           "source": "src/params.f90",
           "validation": {
             "choices": [

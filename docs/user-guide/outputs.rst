@@ -23,13 +23,13 @@ Text files
 ----------
 
 ``confined_fraction.dat``
-   One row per macrostep: time, confined fraction of passing markers,
+   One row per output time (``ntimstep``): time, confined fraction of passing markers,
    confined fraction of trapped markers, number of resolved markers. Both
    fractions are divided by the resolved markers at that time; the loss
    fraction is :math:`1 - f_\text{pass} - f_\text{trap}`. Passing means
    :math:`\kappa < 0` at the start.
 ``loss_error.dat``
-   One row per macrostep: time, lost fraction, its lower and upper 95 %
+   One row per output time: time, lost fraction, its lower and upper 95 %
    statistical limit (Wilson), change of the lost fraction with twice the
    steps and the standard error of this change. For the change SIMPLE traces
    all lost and unresolved markers and a random fifth of the confined ones
@@ -47,7 +47,7 @@ Text files
    Not written if this current changes the radial drift by less than 0.3 % of the
    grad-B drift.
 ``unresolved_fraction.dat``
-   One row per macrostep: time, fraction of unresolved markers, ``ntestpart``.
+   One row per output time: time, fraction of unresolved markers, ``ntestpart``.
 ``times_lost.dat``
    One row per marker: index, loss time, trapping parameter :math:`\kappa`,
    start radius, perpendicular invariant :math:`J_\perp`, end state (5
@@ -191,7 +191,7 @@ because the threads decide which markers were finished by then, and runs that
 were continued with ``restart`` without ``deterministic = .true.``.
 
 ``output_orbits_macrostep = .true.`` writes ``orbits.nc`` with every
-marker's state at every macrostep: ``time``, ``s``, ``theta``, ``phi``,
+marker's state at every output time: ``time``, ``s``, ``theta``, ``phi``,
 ``p_abs`` (:math:`v/v_0`), ``v_par`` (:math:`\lambda`) and, when a reference
 geometry exists, ``R``, ``Z`` and the cylindrical azimuth ``phi_cyl``, which
 differs from ``phi`` on a chartmap. The attribute ``radial_coordinate`` names

@@ -781,6 +781,27 @@ set_tests_properties(test_fusion_hot_profile PROPERTIES
 set_tests_properties(test_fusion_nonfinite PROPERTIES
     PASS_REGULAR_EXPRESSION "fusion source: nonfinite profiles")
 
+# Every case has its own directory for the files of its runs.
+add_executable(test_output_interval.x test_output_interval.f90)
+target_link_libraries(test_output_interval.x simple)
+foreach(case midpoint midpoint_flux midpoint_collisions euler_collisions lobatto rk4
+        rk4_vmec rk45 rk45_canonical bulirsch_stoer tdrk classifiers full_orbit pauli
+        spectre positions)
+    set(directory ${CMAKE_CURRENT_BINARY_DIR}/output_interval/${case})
+    file(MAKE_DIRECTORY ${directory})
+    add_test(NAME test_output_interval_${case}
+        COMMAND test_output_interval.x ${case} ${WOUT_FILE}
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc
+            ${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5)
+    set_tests_properties(test_output_interval_${case} PROPERTIES
+        WORKING_DIRECTORY ${directory}
+        LABELS "integration"
+        ENVIRONMENT "OMP_NUM_THREADS=2"
+        PROCESSORS 2
+        TIMEOUT 120
+        FIXTURES_REQUIRED boozer_chartmap_test_data)
+endforeach()
+
 add_executable(test_api_repeated_sampling.x test_api_repeated_sampling.f90)
 target_link_libraries(test_api_repeated_sampling.x simple)
 add_test(NAME test_api_repeated_sampling
@@ -1226,7 +1247,8 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_guiding_centre_step_limit.py
             $<TARGET_FILE:simple.x>
-            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc)
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc
+            ${CMAKE_CURRENT_BINARY_DIR}/wout.nc)
     set_tests_properties(test_guiding_centre_step_limit PROPERTIES
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         LABELS "integration;python"

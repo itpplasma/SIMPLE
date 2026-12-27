@@ -50,6 +50,9 @@ Value  Name         Coordinates                             Use
 -1     TEST         :math:`(r, \vartheta, \varphi)`         analytic tokamak for tests
 =====  ===========  ======================================  ==============================
 
+CANFLUX, VMEC and BOOZER take the field from the equilibrium. A run stops if ``field_input``
+is another field, such as that of coils.
+
 Radial field component in Boozer coordinates
 --------------------------------------------
 

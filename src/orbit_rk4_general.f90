@@ -45,19 +45,24 @@ contains
 
     !> One step of a guiding centre, with RK45 of the tolerance relerr or with RK4.
     !> ierr: 0 inside, 1 crossed the boundary, 2 numerical failure (z is then unchanged)
-    subroutine orbit_timestep_gc(z, dtau, relerr, ierr)
+    !> The steps after one with the argument aside do not notice it.
+    subroutine orbit_timestep_gc(z, dtau, relerr, ierr, aside)
         use alpha_lifetime_sub, only: orbit_timestep_axis
         real(dp), intent(inout) :: z(5)
         real(dp), intent(in) :: dtau, relerr
         integer, intent(out) :: ierr
+        logical, intent(in), optional :: aside
         real(dp) :: interval, tolerance
+        type(memory_t) :: before
 
         if (scheme == GC_RK45) then
             interval = dtau
             tolerance = relerr
             call orbit_timestep_axis(z, interval, interval, tolerance, ierr)
         else
+            if (present(aside)) before = last
             call orbit_timestep_rk4_general(z, dtau, ierr)
+            if (present(aside)) last = before
         end if
     end subroutine orbit_timestep_gc
 
