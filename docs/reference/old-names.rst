@@ -9,7 +9,7 @@ of what to write instead. v3.0 will stop on the old names.
 
    ! until v2.0                   ! since v2.1
    &config                         &config
-   netcdffile = 'wout.nc'          field_input = 'wout.nc'
+   netcdffile = 'wout.nc'          equil_input = 'wout.nc'
    integ_coords = 2                integ_coords = 'boozer'
    integmode = 3                   integrator = 'midpoint'
    npoiper2 = 256                  steps_per_turn = 256
