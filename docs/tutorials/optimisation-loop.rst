@@ -5,7 +5,7 @@ This tutorial wraps a SIMPLE loss computation into a Python function that
 takes a VMEC ``wout`` file and returns the loss fraction with its error, ready
 to be called by an optimiser after each equilibrium solve. It shows how to
 make the objective reproducible with common random numbers, when a change is
-significant, and how orbit classification serves as a cheaper proxy.
+significant, and how orbit classification serves as a proxy for late losses.
 
 Prerequisites: ``pysimple`` from ``setup-venv.sh``
 (:doc:`/getting-started/installation`) and the equilibria of
@@ -65,9 +65,9 @@ Run
 
 After the SIMPLE log the script prints::
 
-   QA, B x 0.50: loss fraction 0.344 +- 0.042  (11 s)
-   QA, B x 0.75: loss fraction 0.242 +- 0.038  (12 s)
-   QA, B x 1.00: loss fraction 0.141 +- 0.031  (12 s)
+   QA, B x 0.50: loss fraction 0.344 +- 0.042  (7 s)
+   QA, B x 0.75: loss fraction 0.242 +- 0.038  (6 s)
+   QA, B x 1.00: loss fraction 0.133 +- 0.030  (6 s)
    QH, B x 1.00: loss fraction 0.000 +- 0.000
 
 The first three lines scan the field strength through ``vmec_B_scale``, which
@@ -86,8 +86,8 @@ In an optimisation:
   configurations occur in the first milliseconds) and longer runs for the
   final candidates.
 
-A cheaper proxy: orbit classification
--------------------------------------
+A proxy for late losses: orbit classification
+---------------------------------------------
 
 The classifiers of Albert et al. (2023) decide after a few bounce periods
 whether a trapped orbit is regular or chaotic (:doc:`/model/classification`).
@@ -105,12 +105,14 @@ the loss boundary.
 
 ::
 
-   classified in 4 s
-   trapped: 43, J_par regular: 2, chaotic: 17, unclassified: 24
-   lost during classification: 18
+   classified in 9 s
+   trapped: 43, J_par regular: 0, chaotic: 22, unclassified: 21
+   lost during classification: 17
 
-The fraction of chaotic trapped orbits is a loss metric at a fraction of the
-tracing cost. Orbits lost before ``nturns`` recurrences stay unclassified.
+The fraction of chaotic trapped orbits is a loss metric. Orbits lost before
+``nturns`` recurrences stay unclassified. The classifier follows chaotic orbits
+to ``trace_time`` with 256 steps per turn by default. The loss trace above takes
+32 here, so that it is faster for 10 ms.
 
 Embedding in an optimiser
 -------------------------

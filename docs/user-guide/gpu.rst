@@ -27,7 +27,6 @@ which takes up to a minute.
 .. code-block:: fortran
 
    &config
-   integ_coords = 'boozer'
    gpu_mode = 'production'
    /
 
