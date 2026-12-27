@@ -328,6 +328,8 @@ SIMPLE stops if a given `npoiper2` violates the first condition.
 | `dop853` | $2.94\cdot10^{-7}y^8 + 2.52\cdot10^{-7}y^{10}$ | 1.5 |
 
 A marker with a larger $y$ counts as wrong. `test_explicit_tables` compares the bounds with long traces of an oscillation.
+The bounds are proved in [simple-formal](https://github.com/itpplasma/simple-formal) (`bounceRate_rk4` and the others) for a
+linear oscillation around a minimum of $B$. The shift in $s$ is not part of the proof, which is why the pilot measures it.
 
 Steps per turn for 2048 alphas ($\varepsilon = 0.0055$) in Boozer coordinates after 10 ms:
 
@@ -429,7 +431,8 @@ $$\mathtt{relerr}\;\omega T \le \frac{\ln(1+\varepsilon)}{1.75\left(2 + \sqrt{1 
 = \frac{\ln(1+\varepsilon)}{12.7} .$$
 
 This holds where the marker would oscillate over 1 rad and more with its whole energy, not in short ripples, where the
-comparison of the losses is the only check. Methods in canonical variables need a tolerance smaller by the
+comparison of the losses is the only check. The proof is `tolerance_of_code` in
+[simple-formal](https://github.com/itpplasma/simple-formal). Methods in canonical variables need a tolerance smaller by the
 ratio of $p_\varphi$ to its kinetic part, since the flux cancels in the parallel velocity. They use the same
 limit without a proof. `relerr = 0` takes it, at most `1e-6`, and SIMPLE stops at a larger tolerance. The GPU run that loads only
 the compact table does not check this. Loss of 1024 alphas
