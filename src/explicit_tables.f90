@@ -10,13 +10,11 @@ module explicit_tables
               METHODS, MOST_STAGES
 
     integer, parameter :: MOST_STAGES = 12
-    character(17), parameter :: METHODS(8) = [character(17) :: &
-                                              'bogacki-shampine3', &
+    character(17), parameter :: METHODS(6) = [character(17) :: &
                                               'rk4', &
                                               'cash-karp5', &
                                               'dopri5', &
                                               'tsit5', &
-                                              'vern6', &
                                               'vern7', &
                                               'dop853']
     integer, private :: i
@@ -48,11 +46,6 @@ contains
         real(dp), allocatable :: a(:, :)
 
         select case (method)
-        case ('bogacki-shampine3')  ! Bogacki and Shampine 1989, order 3
-            allocate (a(3, 3), source=0.0_dp)
-            a(:1, 1) = [0.5_dp]
-            a(:2, 2) = [0.0_dp, 0.75_dp]
-            a(:3, 3) = [2.0_dp/9, 1.0_dp/3, 4.0_dp/9]
         case ('rk4')  ! the classical method, order 4
             allocate (a(4, 4), source=0.0_dp)
             a(:1, 1) = [0.5_dp]
@@ -92,23 +85,6 @@ contains
                         -0.071584973281401_dp, -0.028269050394068383_dp]
             a(:6, 6) = [0.09646076681806523_dp, 0.01_dp, 0.4798896504144996_dp, &
                       1.379008574103742_dp, -3.290069515436081_dp, 2.324710524099774_dp]
-        case ('vern6')  ! Verner 2010, most efficient of order 6
-            allocate (a(8, 8), source=0.0_dp)
-            a(:1, 1) = [0.06_dp]
-            a(:2, 2) = [0.019239962962962962_dp, 0.07669337037037037_dp]
-            a(:3, 3) = [0.035975_dp, 0.0_dp, 0.107925_dp]
-            a(:4, 4) = [1.3186834152331484_dp, 0.0_dp, -5.042058063628562_dp, &
-                        4.220674648395414_dp]
-            a(:5, 5) = [-41.872591664327516_dp, 0.0_dp, 159.4325621631375_dp, &
-                        -122.11921356501003_dp, 5.531743066200054_dp]
-            a(:6, 6) = [-54.430156935316504_dp, 0.0_dp, 207.06725136501848_dp, &
-                    -158.61081378459_dp, 6.991816585950242_dp, -0.018597231062203234_dp]
-            a(:7, 7) = [-54.66374178728198_dp, 0.0_dp, 207.95280625538936_dp, &
-                -159.2889574744995_dp, 7.018743740796944_dp, -0.018338785905045722_dp, &
-                        -0.0005119484997882099_dp]
-            a(:8, 8) = [0.03438957868357036_dp, 0.0_dp, 0.0_dp, 0.2582624555633503_dp, &
-                   0.4209371189673537_dp, 4.40539646966931_dp, -176.48311902429865_dp, &
-                        172.36413340141507_dp]
         case ('vern7')  ! Verner 2010, most efficient of order 7
             allocate (a(9, 9), source=0.0_dp)
             a(:1, 1) = [0.005_dp]
@@ -186,11 +162,8 @@ contains
         real(dp), intent(in) :: y
 
         error = 1.0_dp
-        if (y > merge(1.0_dp, 1.5_dp, method == 'rk4' .or. &
-                      method == 'bogacki-shampine3')) return
+        if (y > merge(1.0_dp, 1.5_dp, method == 'rk4')) return
         select case (method)
-        case ('bogacki-shampine3')
-            error = y**2*(0.119_dp + 0.305_dp*y**2)
         case ('rk4')
             error = y**4*(0.0231_dp + 0.0334_dp*y**2)
         case ('cash-karp5')
@@ -199,8 +172,6 @@ contains
             error = y**4*(6.96e-3_dp + 1.33e-2_dp*y**2)
         case ('tsit5')
             error = y**4*(3.41e-3_dp + 6.49e-3_dp*y**2)
-        case ('vern6')
-            error = y**6*(5.1e-5_dp + 6.25e-5_dp*y**2) + 2.5e-10_dp
         case ('vern7')
             error = y**6*(9.08e-6_dp + 1.77e-5_dp*y**2)
         case ('dop853')

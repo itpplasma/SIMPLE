@@ -1226,7 +1226,8 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_guiding_centre_step_limit.py
             $<TARGET_FILE:simple.x>
-            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc)
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc
+            ${CMAKE_CURRENT_BINARY_DIR}/wout.nc)
     set_tests_properties(test_guiding_centre_step_limit PROPERTIES
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         LABELS "integration;python"

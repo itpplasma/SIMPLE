@@ -284,19 +284,15 @@ Ryzen 9 5950X.
 
 | `rk_table` | Order | Field evaluations per step | Source |
 |---|---|---|---|
-| `bogacki-shampine3` | 3 | 3 | Bogacki and Shampine 1989 |
 | `rk4` | 4 | 4 | the classical method |
 | `cash-karp5` | 5 | 6 | Cash and Karp 1990 |
 | `dopri5` | 5 | 6 | Dormand and Prince 1980 |
 | `tsit5` | 5 | 6 | Tsitouras 2011 |
-| `vern6` | 6 | 8 | Verner 2010 |
 | `vern7` | 7 | 9 | Verner 2010 |
 | `dop853` | 8 | 12 | Dormand and Prince 1980, Hairer, Norsett and Wanner 1993 |
 
 All take fixed steps in all coordinates, on the CPU and the GPU, with the field in single precision and the
-state in double precision. The coefficients of `vern6` reach 207 and
-cancel, so its rounding error is 15 to 50 times that of the others, $2\cdot 10^{-5}$ in the position after 10 µs. It
-lost 566 of 2048 alphas within 1 s in ARIES-CS, where the others lost 550 or 551. SIMPLE warns if it traces for more than 10 ms.
+state in double precision.
 
 The error of the invariants grows with the trace time, unlike that of the midpoint rule. `npoiper2 = 0` takes the fewest
 steps that meet two conditions with the accepted error $\varepsilon$ = `step_error`:
@@ -312,7 +308,8 @@ $$\left\langle\min\left(1,\; e_R(y) + \frac{\omega T}{2y}\,\bigl||R(\mathrm i y)
 2. **From the orbits.** A pilot without the restoration measures the energy error $\delta$ of the steps in the field of
    the run, where harmonics of the oscillation count as well. Restoring the energy leaves the shift
    $\delta\,\rho R/(\iota a^2)$ in $s$, with the gyroradius $\rho$, and at most $0.5\,\delta$ counts. Its mean over the
-   markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$.
+   markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$. If no step meets this, SIMPLE takes the
+   largest step whose extrapolated error is at most twice the smallest one.
 
 SIMPLE stops if a given `npoiper2` violates the first condition. The automatic step starts at 16 steps per $2\pi R_0$ also
 where both conditions allow fewer, and a given `npoiper2` below that causes a warning. With fewer steps passing alphas
@@ -332,12 +329,10 @@ steps on in a quasi-helical field. In ARIES-CS it loses 159, 114, 103, 107 and 1
 
 | `rk_table` | bound $e_R(y)$ | up to $y$ |
 |---|---|---|
-| `bogacki-shampine3` | $0.119\,y^2 + 0.305\,y^4$ | 1 |
 | `rk4` | $0.0231\,y^4 + 0.0334\,y^6$ | 1 |
 | `cash-karp5` | $0.00252\,y^4 + 0.0049\,y^6$ | 1.5 |
 | `dopri5` | $0.00696\,y^4 + 0.0133\,y^6$ | 1.5 |
 | `tsit5` | $0.00341\,y^4 + 0.00649\,y^6$ | 1.5 |
-| `vern6` | $5.1\cdot10^{-5}y^6 + 6.25\cdot10^{-5}y^8 + 2.5\cdot10^{-10}$ | 1.5 |
 | `vern7` | $9.08\cdot10^{-6}y^6 + 1.77\cdot10^{-5}y^8$ | 1.5 |
 | `dop853` | $2.94\cdot10^{-7}y^8 + 2.52\cdot10^{-7}y^{10}$ | 1.5 |
 

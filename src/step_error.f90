@@ -254,7 +254,11 @@ contains
             before = mean
             mean = sum(wrong_part(pilot_marker%energy/pilot_marker%energy_start))/count
             change = mean
-            if (change > error) return
+            if (mean > error) then
+                ! Compared with the other pilots if none meets the accepted error.
+                change = max(mean, at_the_end(mean, steps + pilot_steps))
+                return
+            end if
             if (stage == 1) then
                 steps = pilot_steps
                 cycle
@@ -262,12 +266,27 @@ contains
             growth = max(0.0_dp, mean**2 - before**2)/pilot_steps
             steps = steps + pilot_steps
             if (fixed_step_method() == RK4) then
-                change = mean*path/(steps*dtaumin)
-                if (vector) change = SHIFT*change
+                change = at_the_end(mean, steps)
             else
                 change = sqrt(mean**2 + growth*max(0.0_dp, path/dtaumin - steps))
             end if
         end do
+
+    contains
+
+        !> The change of a pilot with the given steps at the end of the run, linear in time
+        !> for explicit steps and like a random walk for the others.
+        real(dp) function at_the_end(mean, steps)
+            real(dp), intent(in) :: mean
+            integer(8), intent(in) :: steps
+
+            if (fixed_step_method() == RK4) then
+                at_the_end = mean*path/(steps*dtaumin)
+                if (vector) at_the_end = SHIFT*at_the_end
+            else
+                at_the_end = mean*sqrt(path/(steps*dtaumin))
+            end if
+        end function at_the_end
     end function pilot_energy_change
 
     !> The vectorised steps for the pilot. exists is false if the field has none.

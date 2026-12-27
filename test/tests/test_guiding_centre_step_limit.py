@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The guiding centre stops at a step that does not resolve the wells of |B|.
 
-usage: test_guiding_centre_step_limit.py SIMPLE_X TOKAMAK_CHARTMAP
+usage: test_guiding_centre_step_limit.py SIMPLE_X TOKAMAK_CHARTMAP WOUT
 
 The chartmap is the analytic tokamak of generate_test_boozer_chartmap.f90 with
 |B| = B0/(1 + eps cos(theta)). The rate omega/v = sqrt(|d2B/dl2|/(2B)) is computed here
@@ -192,8 +192,33 @@ def check_explicit_steps(simple_x, chartmap):
         )
 
 
+def check_stopped_pilot(simple_x, wout):
+    """A pilot that stops early at a strict limit reports the error at the end of the run,
+    as the whole pilot at a loose limit measures it."""
+
+    def energy_change(step_error):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "wout.nc").symlink_to(wout)
+            (work / "simple.in").write_text(
+                "&config\nfield_input = 'wout.nc'\ninteg_coords = 2\nintegmode = 23\n"
+                "ntestpart = 64\nsbeg = 0.6d0\ntrace_time = 1d-3\ncheck_losses = .False.\n"
+                f"deterministic = .True.\nstep_error = {step_error}\n/\n"
+            )
+            out = subprocess.run(
+                [simple_x, "simple.in"], cwd=work, text=True, timeout=120, capture_output=True
+            ).stdout
+        pilots = re.findall(r"npoiper2 = (\d+), mean at the end of the run: +(\S+)", out)
+        assert pilots and pilots[0][0] == "16", out[-3000:]
+        return float(pilots[0][1])
+
+    stopped, whole = energy_change(3e-4), energy_change(3e-3)
+    assert whole / 3 < stopped < 3 * whole, (stopped, whole)
+
+
 def main():
-    simple_x, chartmap = (str(Path(a).resolve()) for a in sys.argv[1:3])
+    simple_x, chartmap, wout = (str(Path(a).resolve()) for a in sys.argv[1:4])
+    check_stopped_pilot(simple_x, wout)
     expected = 2 * np.pi * major_radius(chartmap) / 0.4 * largest_rate(chartmap)
     coarse = run(simple_x, chartmap, 1, integmode=1)
     steps = named_steps(coarse)

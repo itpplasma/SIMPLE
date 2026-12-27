@@ -30,12 +30,10 @@ RULES = {
     },
     "rk_table": {
         "choices": [
-            "bogacki-shampine3",
             "rk4",
             "cash-karp5",
             "dopri5",
             "tsit5",
-            "vern6",
             "vern7",
             "dop853",
         ]

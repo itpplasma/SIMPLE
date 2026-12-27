@@ -318,7 +318,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``'rk4'``
-     - explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'
+     - explicit steps of integmode = 23: 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853'
    * - ``gpu_num_devices``
      - ``integer``
      - ``default``

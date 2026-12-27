@@ -6,7 +6,7 @@ program test_explicit_tables
                                frequency_error, energy_rate, METHODS, MOST_STAGES
 
     implicit none
-    integer, parameter :: ORDER(8) = [3, 4, 5, 5, 5, 6, 7, 8]
+    integer, parameter :: ORDER(6) = [4, 5, 5, 5, 7, 8]
     real(dp), parameter :: STEPS_Y(3) = [0.25_dp, 0.5_dp, 1.0_dp]
     integer, parameter :: STEPS = 20000
     real(dp), parameter :: PI = acos(-1.0_dp)
@@ -29,7 +29,7 @@ program test_explicit_tables
             failed = .true.
         end if
 
-        ! Rounding grows with products of two coefficients, up to 207 in vern6.
+        ! Rounding grows with products of two coefficients.
      if (worst_condition(ORDER(m)) > 1.0e-14_dp*max(1.0_dp, maxval(abs(table))**2)) then
             print *, 'order conditions violated by', worst_condition(ORDER(m))
             failed = .true.

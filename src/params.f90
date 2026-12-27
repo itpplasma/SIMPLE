@@ -717,8 +717,6 @@ contains
         if (all(METHODS /= rk_table)) error stop &
             'unknown rk_table, see docs/reference/numerical-settings.md'
         call set_table(rk_table)
-        if (rk_table == 'vern6' .and. trace_time > 1.0e-2_dp) print '(a)', &
-            ' WARNING: vern6 changes the losses after 10 ms by rounding, use vern7'
         if (gpu_num_devices < 0) error stop 'gpu_num_devices must be nonnegative'
         if (loss_tau <= 0.0d0) error stop 'loss_tau must be positive'
        if (max_weighted_loss < 0.0d0) error stop 'max_weighted_loss must be nonnegative'

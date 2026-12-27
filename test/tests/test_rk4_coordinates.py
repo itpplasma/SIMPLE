@@ -37,17 +37,15 @@ relerr = 1d-12
 
 # Steps per turn.
 TABLES = {
-    "bogacki-shampine3": 512,
     "rk4": 128,
     "cash-karp5": 96,
     "dopri5": 96,
     "tsit5": 96,
-    "vern6": 96,
     "vern7": 64,
     "dop853": 64,
 }
-# Rounding of the single-precision field grows with the coefficients, which reach 207 in vern6.
-SINGLE_LIMIT = {"dop853": 8e-6, "vern6": 4e-5}
+# Rounding of the single-precision field grows with the coefficients.
+SINGLE_LIMIT = {"dop853": 8e-6}
 TABLE_LIMIT = 3e-6
 
 

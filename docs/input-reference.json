@@ -689,16 +689,14 @@
           "extent": [],
           "default": "'rk4'",
           "default_value": "'rk4'",
-          "documentation": "explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'",
+          "documentation": "explicit steps of integmode = 23: 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
-              "bogacki-shampine3",
               "rk4",
               "cash-karp5",
               "dopri5",
               "tsit5",
-              "vern6",
               "vern7",
               "dop853"
             ]
