@@ -10,7 +10,7 @@ of :func:`init` is a ``&config`` name (see ``examples/simple_full.in``)::
     pysimple.init("wout.nc", trace_time=1e-3)     # equilibrium plus settings
     pysimple.init("wout.nc", config="simple.in")  # file with overrides
 
-    start = pysimple.sample()                     # as configured by startmode
+    start = pysimple.sample()                     # as configured by start
     result = pysimple.trace_parallel(start)
 
 States are ``(s, theta, phi, v/v0, v_par/v)`` in reference coordinates and

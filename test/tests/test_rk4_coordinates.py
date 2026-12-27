@@ -6,7 +6,7 @@ usage: test_rk4_coordinates.py SIMPLE_X WOUT
 The end points of 10 us orbits must converge to RK45 with a tolerance of 1e-12 at fourth order.
 The splined VMEC field (integ_coords = 5) and the VMEC field itself (1) must give the same
 orbit: a splined field direction with a part across the flux surfaces does not. Every method
-of rk_table must give the orbit of RK45, in double precision and in the vectorised steps.
+of integrator must give the orbit of RK45, in double precision and in the vectorised steps.
 """
 
 import subprocess
@@ -25,11 +25,10 @@ sbeg = 0.3d0
 ntestpart = 32
 deterministic = .True.
 integ_coords = {coords}
-integmode = {integmode}
+integrator = '{integrator}'
 npoiper2 = {steps}
-orbit_coord = {cartesian}
+orbit_coord = '{cartesian}'
 cpu_method = '{cpu_method}'
-rk_table = '{table}'
 relerr = 1d-12
 /
 """
@@ -53,10 +52,9 @@ def end_points(
     simple_x,
     wout,
     coords,
-    integmode,
+    integrator,
     steps,
-    cartesian=0,
-    table="rk4",
+    cartesian="",
     cpu_method="midpoint64",
 ):
     with tempfile.TemporaryDirectory() as tmp:
@@ -65,10 +63,9 @@ def end_points(
         (work / "simple.in").write_text(
             CONFIG.format(
                 coords=coords,
-                integmode=integmode,
+                integrator=integrator,
                 steps=steps,
                 cartesian=cartesian,
-                table=table,
                 cpu_method=cpu_method,
             )
         )
@@ -92,11 +89,11 @@ def main():
     def distance(a, b):
         return np.median(abs(a - b).max(axis=0))
 
-    exact = end_points(simple_x, wout, 5, 0, 128)
+    exact = end_points(simple_x, wout, 5, "rk45", 128)
     failed = False
-    for name, cartesian, limit in (("field", 0, 1e-6), ("Cartesian", 3, 1e-4)):
+    for name, cartesian, limit in (("field", "", 1e-6), ("Cartesian", "cartesian", 1e-4)):
         coarse, fine = (
-            distance(end_points(simple_x, wout, 5, 23, n, cartesian), exact)
+            distance(end_points(simple_x, wout, 5, "rk4", n, cartesian), exact)
             for n in (64, 128)
         )
         order = np.log2(coarse / fine)
@@ -105,7 +102,7 @@ def main():
         )
         failed |= not (coarse < limit and order > 3.4)
     for coords in (2, 5):
-        reference = end_points(simple_x, wout, coords, 0, 128)
+        reference = end_points(simple_x, wout, coords, "rk45", 128)
         for table, steps in TABLES.items():
             limits = {
                 "midpoint64": 1e-7,
@@ -114,14 +111,14 @@ def main():
             for cpu_method, limit in limits.items():
                 error = distance(
                     end_points(
-                        simple_x, wout, coords, 23, steps, 0, table, cpu_method
+                        simple_x, wout, coords, table, steps, cpu_method=cpu_method
                     ),
                     reference,
                 )
                 print(f"{table}, coordinates {coords}, {cpu_method}: error {error:.1e}")
                 failed |= not error < limit
-    direct = end_points(simple_x, wout, 1, 23, 128)
-    fine = end_points(simple_x, wout, 5, 23, 128)
+    direct = end_points(simple_x, wout, 1, "rk4", 128)
+    fine = end_points(simple_x, wout, 5, "rk4", 128)
     flux = np.median(abs((direct[:2] ** 2).sum(axis=0) - (fine[:2] ** 2).sum(axis=0)))
     # The finite differences of the VMEC field contribute 7e-7, a radial part of the splined
     # direction 6e-6.

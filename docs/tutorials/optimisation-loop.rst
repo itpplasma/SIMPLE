@@ -21,7 +21,7 @@ The objective function
 
 ``pysimple.init`` resets all ``&config`` keys to their defaults, applies the
 keyword arguments and loads the equilibrium given as first argument (used as
-``netcdffile``, ``field_input`` and ``coord_input``). One Python process can
+``equil_input``, ``field_input`` and ``refcoord_input``). One Python process can
 therefore evaluate any number of candidates.
 
 ``trace_parallel`` traces all markers with OpenMP and returns per marker the

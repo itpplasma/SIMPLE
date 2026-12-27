@@ -19,7 +19,7 @@ def loss_fraction(wout, **settings):
     ``settings`` are further &config keys. The same seed gives the same start
     points for every call (common random numbers).
     """
-    pysimple.init(wout, integ_coords=2, trace_time=TRACE_TIME,
+    pysimple.init(wout, integ_coords='boozer', trace_time=TRACE_TIME,
                   deterministic=True, **settings)
     start = pysimple.sample_surface(N_PARTICLES, s=S_START)
     assert np.allclose(start[0], S_START), "start points are not on the surface"

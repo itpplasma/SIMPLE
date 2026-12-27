@@ -37,7 +37,7 @@ deterministic = .True.
 CASES = (
     ("spectre_collisions",
      "field_input = 'spectre.h5'\nintegmode = 1\nswcoll = .True.",
-     "swcoll is not supported for SPECTRE fields"),
+     "collisions are not supported for SPECTRE fields"),
     ("wall_classification",
      "netcdffile = 'wout.nc'\ninteg_coords = 2\nwall_input = 'wall.stl'\n"
      "tcut = 5d-7",
@@ -53,7 +53,7 @@ CASES = (
     ("full_orbit_vmec_coords",
      "netcdffile = 'wout.nc'\ninteg_coords = 2\norbit_model = 7\n"
      "orbit_coord = 1",
-     "needs coord_input = a Boozer chartmap"),
+     "needs refcoord_input = a Boozer chartmap"),
     ("coil_orbit_without_coils",
      "netcdffile = 'wout.nc'\nfield_input = 'wout.nc'\ninteg_coords = 5\n"
      "integmode = 0\norbit_model = 8\norbit_coord = 2",
@@ -65,7 +65,7 @@ CASES = (
     ("volume_start_below_clamp",
      "netcdffile = 'wout.nc'\ninteg_coords = 2\nstartmode = 5\n"
      "num_surf = 1\nsbeg = 0.005d0\ngenerate_start_only = .True.",
-     "startmode 5 needs an upper s bound of at least 0.01"),
+     "start = volume needs an upper s bound of at least 0.01"),
 )
 
 

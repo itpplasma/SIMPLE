@@ -108,7 +108,7 @@ contains
                 type is (splined_field_t)
                 class default
                     error stop 'init_profile_radius: profile_label_file with '// &
-                        'MEISS or ALBERT needs a field splined on coord_input'
+                        'MEISS or ALBERT needs a field splined on refcoord_input'
                 end select
             case default
                 error stop 'init_profile_radius: profile_label_file needs '// &
@@ -158,7 +158,7 @@ contains
 
         if (radius_kind == RADIUS_NONE .and. .not. profiles_uniform()) then
             print *, 'init_profile_radius: the radial coordinate of integ_coords =', &
-                isw_field_type, ' with coord_input = ', trim(coord_input), &
+                isw_field_type, ' with refcoord_input = ', trim(coord_input), &
                 ' has no toroidal-flux meaning.'
             error stop 'radially varying &profiles need a toroidal-flux radius; '// &
                 'use a rho_tor/psi_tor_norm chartmap, VMEC, a profile_label_file '// &

@@ -44,7 +44,7 @@ Class codes
 ``class_parts.dat`` and ``results.nc`` store three codes per marker
 (:doc:`/user-guide/outputs`): :math:`J_\parallel`, topological, fractal.
 Each is 0 (unclassified), 1 (regular) or 2 (chaotic). Passing markers skipped
-by ``notrace_passing`` or ``contr_pp`` get 1 in all three.
+by ``notrace_passing`` or ``skip_passing_below`` get 1 in all three.
 
 :math:`J_\parallel` and topological classifiers
 -----------------------------------------------

@@ -139,15 +139,15 @@ gives its length unit, because STL carries none. Write ``simple.in``:
 .. code-block:: fortran
 
    &config
-   netcdffile = 'wout_ncsx.nc'       ! VMEC equilibrium: start positions
+   equil_input = 'wout_ncsx.nc'      ! VMEC equilibrium: start positions
    field_input = 'coils.simple'      ! Biot-Savart field of the coils
-   coord_input = 'chartmap_wall.nc'  ! reference coordinates beyond the LCFS
-   integ_coords = 3                ! Meiss canonical coordinates
-   integmode = 1                     ! symplectic Euler
+   refcoord_input = 'chartmap_wall.nc' ! reference coordinates beyond the LCFS
+   integ_coords = 'meiss'            ! Meiss canonical coordinates
+   integrator = 'expl_impl_euler'    ! symplectic Euler
    wall_input = 'wall.stl'           ! triangulated first wall
    wall_units = 'm'
-   contr_pp = -1d10                  ! trace all markers
-   facE_al = 100d0                   ! 35 keV alphas
+   skip_passing_below = -1d10        ! trace all markers
+   particle_energy_eV = 35d3         ! 35 keV alphas
    sbeg = 0.5d0
    ntestpart = 64
    trace_time = 1d-3
@@ -159,9 +159,9 @@ gives its length unit, because STL carries none. Write ``simple.in``:
    ../../build-cgal/simple.x simple.in > simple.log
 
 Most of the run time is the Biot–Savart field on the spline grid and the
-canonical transformation. Meiss coordinates (``integ_coords = 3``) do not
+canonical transformation. Meiss coordinates (``integ_coords = 'meiss'``) do not
 assume flux surfaces and remain valid between LCFS and wall
-(:doc:`/model/coordinates`). ``facE_al = 100`` lowers the energy to 35 keV:
+(:doc:`/model/coordinates`). ``particle_energy_eV = 35d3`` lowers the energy to 35 keV:
 with a minor radius of about 0.3 m and a 3.5 MeV gyroradius of about 18 cm at
 1.5 T, full-energy alphas would be lost on their first orbit.
 
@@ -192,7 +192,7 @@ give the load per triangle with ``pysimple.wall_heat_load.TriangleHeatLoad``
 (:doc:`/user-guide/wall-heat-loads`).
 
 The same case with the field splined on the chartmap and adaptive RK45
-(``integ_coords = 5``, ``integmode = 0``) gives 44 hits of 64. Agreement
+(``integ_coords = 'refcoords'``, ``integrator = 'rk45'``) gives 44 hits of 64. Agreement
 within counting error checks both input paths but does not bound
 discretisation bias; a quantitative study also checks convergence in step size
 and field resolution.

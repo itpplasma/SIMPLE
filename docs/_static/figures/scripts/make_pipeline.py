@@ -90,7 +90,7 @@ def build() -> str:
     ):
         label(x + 3, 30, text, size=16, anchor="start", weight="700")
 
-    # 1  Sources: field_input / coord_input (examples/simple_full.in).
+    # 1  Sources: field_input / refcoord_input (examples/simple_full.in).
     bh, gap = 56, 12
     ys = [TOP + i * (bh + gap) for i in range(5)]
     srcs = [
@@ -151,7 +151,7 @@ def build() -> str:
         arrow(x2 + COL_W, y, x3 - 2, y)
     arrow(x2 + COL_W, ys[4] + bh / 2, x3 - 2, ys[4] + bh / 2)
 
-    # 4  Orbit integration: integmode, orbit_model, crossing_level, gpu_*.
+    # 4  Orbit integration: integrator, orbit_model, gpu_*.
     x4 = COL_X[3]
     gc_h = 112
     box(

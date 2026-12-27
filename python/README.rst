@@ -28,12 +28,12 @@ file and keyword settings, in this order:
 
     pysimple.init(config="simple.in")                      # as simple.x
     pysimple.init("wout.nc", trace_time=1e-3, ntestpart=32)  # no file
-    pysimple.init("wout.nc", config="simple.in", n_d=2)      # file + overrides
+    pysimple.init("wout.nc", config="simple.in", particle_mass=2)  # file + overrides
 
 Keyword names are ``&config`` names and are case-insensitive. Unknown names
-raise ``ValueError``. The equilibrium argument sets ``netcdffile``,
-``field_input`` and ``coord_input``. A Boozer chartmap selects
-``integ_coords=2`` unless the field type is given. Read derived values from
+raise ``ValueError``. The equilibrium argument sets ``equil_input``,
+``field_input`` and ``refcoord_input``. A Boozer chartmap selects
+``integ_coords='boozer'`` unless the field type is given. Read derived values from
 ``pysimple.params``, for example ``pysimple.params.v0``.
 
 Tracing
@@ -44,16 +44,16 @@ shape ``(5, n)``. Angles are radians and are not wrapped.
 
 .. code-block:: python
 
-    start = pysimple.sample()                  # as configured by startmode
+    start = pysimple.sample()                  # as configured by start
     start = pysimple.sample_surface(32, s=0.3)
     start = pysimple.sample_volume(32, s_inner=0.1, s_outer=0.9)
     start = pysimple.load_particles("start.dat")
 
-    result = pysimple.trace_parallel(start)    # integrator="midpoint" overrides integmode
+    result = pysimple.trace_parallel(start)    # integrator="midpoint" overrides the key
     pysimple.write_output()                    # simple.x output files
 
 ``loss_times`` is ``trace_time`` for confined particles, ``-1`` for particles
-skipped by ``contr_pp`` (deep passing; set ``contr_pp=-1e10`` to trace them)
+skipped by ``skip_passing_below`` (deep passing; set ``skip_passing_below=-1e10`` to trace them)
 and ``NaN`` for numerical failures. ``classify_parallel``, ``classify_fast``
 and ``classify_fractal`` add the trapped/passing flag and the J_parallel,
 topological and fractal classes.
@@ -61,7 +61,7 @@ topological and fractal classes.
 Single orbits
 -------------
 
-``trace_orbit(state, return_trajectory=True)`` returns the ``ntimstep``
+``trace_orbit(state, return_trajectory=True)`` returns the ``n_output_times``
 samples of one orbit.
 
 ``compute_canonical_frequencies(state, n_periods=1)`` returns the
@@ -70,7 +70,7 @@ bounce/transit period, the toroidal shift per period and the frequencies
 same-direction ``v_par = 0`` crossings, a passing cycle between signed
 ``2*pi`` poloidal advances. Check ``status`` against ``FREQ_*``; a lost orbit
 reports ``FREQ_ORBIT_LOST``. Species and energy follow ``&config``
-(``n_e``, ``n_d``, ``facE_al``); the default is a 3.5 MeV alpha.
+(``particle_charge``, ``particle_mass``, ``particle_energy_eV``); the default is a 3.5 MeV alpha.
 
 ``trace_to_cut(state, cut="tip")`` traces to the next ``v_par = 0`` point,
 ``cut="toroidal"`` to the next field-period plane. It needs a symplectic

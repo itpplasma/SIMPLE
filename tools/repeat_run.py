@@ -97,15 +97,18 @@ def write_inputs(data, attributes, base, directory):
     count = len(rows)
     # Beam births also set up the torque tally, so they are drawn again from the seed.
     if attributes["startmode"] != NBI_BIRTHS:
-        keys["startmode"] = 2
+        # Results of versions before v2.1 have the old names. Both together stop the run.
+        named = re.search(r"\bstart\s*=", config)
+        start = "start" if named else "startmode"
+        keys[start] = "'file'" if named else 2
         if not np.array_equal(rows, np.arange(1, count + 1)):
             # The collisions of a batch depend on the rows of its source file.
             source = np.repeat(starts[:1], max(rows[-1], count + 1), axis=0)
             source[rows - 1] = starts
             starts = source
             np.savetxt(directory / "batch.dat", rows, fmt="%d")
+            keys[start] = "'batch'" if named else 4
             keys.update(
-                startmode=4,
                 ntestpart=len(source),
                 batch_size=count,
                 reuse_batch=".true.",

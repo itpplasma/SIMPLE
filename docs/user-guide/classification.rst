@@ -12,7 +12,7 @@ Classifiers
 -----------
 
 Codes per marker: 0 not classified, 1 regular, 2 chaotic (also 1 for deeply
-passing markers skipped by ``contr_pp``).
+passing markers skipped by ``skip_passing_below``).
 
 :math:`J_\parallel`
    Conservation of the parallel adiabatic invariant between successive
@@ -52,7 +52,7 @@ Python
 
    import pysimple
 
-   pysimple.init("wout.nc", integ_coords=2, trace_time=0.1)
+   pysimple.init("wout.nc", integ_coords='boozer', trace_time=0.1)
    start = pysimple.sample_surface(128, s=0.6)
    c = pysimple.classify_fast(start, nturns=8)      # J_par and topology
    f = pysimple.classify_fractal(start, tcut=0.1)   # fractal dimension

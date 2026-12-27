@@ -14,11 +14,11 @@ Input files
    The magnetic field: an equilibrium of VMEC (``wout``), DESC (HDF5) or GVEC
    (state file), a Boozer chartmap (NetCDF), SPECTRE (HDF5) or a coil file. The
    type is detected from the content.
-``coord_input`` (default ``''``)
+``refcoord_input`` (default ``''``)
    The reference coordinates in which start points and results are given:
-   an equilibrium file or a chartmap. Empty means ``netcdffile``, then
+   an equilibrium file or a chartmap. Empty means ``equil_input``, then
    ``field_input``.
-``netcdffile`` (default ``''``)
+``equil_input`` (default ``''``)
    VMEC ``wout``, DESC or GVEC file; default of both keys above. It is needed only
    if neither of them is the equilibrium, as for coils on a chartmap. Where an
    equilibrium is required and all three are empty, ``wout.nc`` is used.
@@ -26,37 +26,34 @@ Input files
 Integration coordinates
 -----------------------
 
-``integ_coords`` selects the coordinates in which orbits are integrated. Unset
-(``-1000``), it is 0, or 2 for a Boozer chartmap.
+``integ_coords`` selects the coordinates in which orbits are integrated. Left empty, it is
+``'boozer'`` for a Boozer chartmap, ``'meiss'`` for coils, ``'spectre'`` for SPECTRE and
+``'flux'`` for an equilibrium. The symplectic integrators need canonical coordinates, the
+explicit ones run in all.
 
-=====  ===========  ======================================  ==============================
-Value  Name         Coordinates                             Use
-=====  ===========  ======================================  ==============================
-0      CANFLUX      :math:`(s, \vartheta_c, \varphi_c)`     canonical flux coordinates of
-                                                            an equilibrium file; symplectic;
-                                                            default, exact at any pressure
-1      VMEC         :math:`(s, \vartheta, \varphi)`         VMEC; ``integmode = 0`` only
-2      BOOZER       :math:`(s, \vartheta_B, \varphi_B)`     Boozer, from VMEC or a Boozer
-                                                            chartmap; symplectic; leaves
-                                                            out :math:`B_s`, see below
-3      MEISS        :math:`(\rho, \vartheta_c, \varphi_c)`  canonical without flux
-                                                            surfaces, e.g. coils; symplectic
-4      ALBERT       :math:`(\psi, \vartheta_c, \varphi_c)`  as MEISS with
-                                                            :math:`\psi \propto A_\vartheta`;
-                                                            symplectic
-5      REFCOORDS    reference coordinates                   ``field_input`` splined on
-                                                            ``coord_input``; ``integmode = 0``
-6      SPECTRE      :math:`(\rho_g, \vartheta, \zeta)`      per-volume SPECTRE/SPEC
--1     TEST         :math:`(r, \vartheta, \varphi)`         analytic tokamak for tests
-=====  ===========  ======================================  ==============================
+===============  ======================================  ==============================================
+Value            Coordinates                             Use
+===============  ======================================  ==============================================
+``'flux'``       :math:`(s, \vartheta_c, \varphi_c)`     canonical flux coordinates of an equilibrium
+                                                         file; exact at any pressure
+``'boozer'``     :math:`(s, \vartheta_B, \varphi_B)`     Boozer, from an equilibrium or a Boozer
+                                                         chartmap; leaves out :math:`B_s`, see below
+``'meiss'``      :math:`(\rho, \vartheta_c, \varphi_c)`  canonical without flux surfaces, e.g. coils
+``'albert'``     :math:`(\psi, \vartheta_c, \varphi_c)`  as Meiss with :math:`\psi \propto A_\vartheta`
+``'vmec'``       :math:`(s, \vartheta, \varphi)`         VMEC, not canonical
+``'refcoords'``  reference coordinates                   ``field_input`` splined on
+                                                         ``refcoord_input``, not canonical
+``'spectre'``    :math:`(\rho_g, \vartheta, \zeta)`      Meiss coordinates per SPECTRE volume
+``'test'``       :math:`(r, \vartheta, \varphi)`         analytic tokamak for tests
+===============  ======================================  ==============================================
 
-CANFLUX, VMEC and BOOZER take the field from the equilibrium. A run stops if ``field_input``
+``'flux'``, ``'vmec'`` and ``'boozer'`` take the field from the equilibrium. A run stops if ``field_input``
 is another field, such as that of coils.
 
 Radial field component in Boozer coordinates
 --------------------------------------------
 
-BOOZER leaves out the radial covariant component :math:`B_s` of the field, which
+``'boozer'`` leaves out the radial covariant component :math:`B_s` of the field, which
 vanishes without pressure gradient. A run prints two bounds of the consequences,
 derived from radial force balance on 19 surfaces: the largest relative change of
 the radial drift, and the largest relative change of the energy as a function of
@@ -72,7 +69,7 @@ NCSX              6 to 50 %           2 to 41 %
 HELIOTRON         no bound            no bound
 ================  ==================  ==============
 
-CANFLUX keeps :math:`B_s` and needs the equilibrium file instead of a Boozer
+``'flux'`` keeps :math:`B_s` and needs the equilibrium file instead of a Boozer
 chartmap.
 
 VMEC, DESC and GVEC equilibria
@@ -81,8 +78,8 @@ VMEC, DESC and GVEC equilibria
 .. code-block:: fortran
 
    &config
-   netcdffile = 'wout.nc'  ! or a DESC or GVEC file
-   integ_coords = 0        ! canonical flux coordinates
+   equil_input = 'wout.nc'  ! or a DESC or GVEC file
+   integ_coords = 'flux'   ! canonical flux coordinates
    /
 
 SIMPLE splines the equilibrium's :math:`R`, :math:`Z` and :math:`\lambda` over :math:`s`
@@ -154,16 +151,15 @@ a coil. Convert STELLOPT/MAKEGRID files with
 ``python -m libneo.convert_coils_to_simple`` drops the zero-current points and
 so joins consecutive coils by spurious segments; do not use it for SIMPLE.
 
-Coil fields need ``integ_coords = 3`` or ``4``, or ``integ_coords = 5`` with
-``integmode = 0``. A VMEC file still provides start positions and reference
-coordinates unless ``coord_input`` is a chartmap:
+Coil fields need ``integ_coords`` = ``'meiss'``, ``'albert'`` or ``'refcoords'``. A VMEC file still provides start positions and reference
+coordinates unless ``refcoord_input`` is a chartmap:
 
 .. code-block:: fortran
 
    &config
-   netcdffile = 'wout.nc'
+   equil_input = 'wout.nc'
    field_input = 'coils.simple'
-   integ_coords = 3      ! Meiss
+   integ_coords = 'meiss'
    /
 
 SIMPLE does not check that coils and equilibrium describe the same field.
@@ -192,7 +188,7 @@ SPECTRE equilibria
 ------------------
 
 SPECTRE/SPEC multi-region relaxed MHD equilibria (HDF5) require
-``integ_coords = 6``. SIMPLE integrates guiding-centre orbits inside each
+``integ_coords = 'spectre'``. SIMPLE integrates guiding-centre orbits inside each
 volume and full orbits near the interfaces, where the field jumps:
 
 .. literalinclude:: ../../examples/simple_spectre.in
@@ -200,7 +196,7 @@ volume and full orbits near the interfaces, where the field jumps:
    :caption: examples/simple_spectre.in
 
 ``sbeg`` is the SPECTRE radial label :math:`\rho_g \in [0, M_\text{vol}]`,
-or :math:`s` with ``spectre_sbeg_is_toroidal_flux = .true.`` (``startmode = 1``). The interface
+or :math:`s` with ``spectre_sbeg_is_toroidal_flux = .true.`` (``start = 'surface'``). The interface
 controls ``spectre_fo_entry_larmor``, ``spectre_fo_tolerance`` and
 ``spectre_fo_grid`` are explained in :doc:`/model/extensions`.
 ``spectre_outer_loss`` sets the loss at the outer boundary: ``'guiding_centre'``

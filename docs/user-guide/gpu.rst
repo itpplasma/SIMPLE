@@ -27,15 +27,15 @@ which takes up to a minute.
 .. code-block:: fortran
 
    &config
-   integ_coords = 2
+   integ_coords = 'boozer'
    gpu_mode = 'production'
    /
 
 Requirements: a CUDA or Metal build, no wall, no orbit output, no classification. Collisions
-need the midpoint rule or RK4 for guiding centres. Full orbits and Pauli particles run in
-Boozer coordinates, with and without collisions. The midpoint rule and RK4 run in all
-canonical coordinates (``integ_coords = 0, 2, 3, 4``), RK4 also in reference
-coordinates (``5``). Other combinations stop at input validation, before the
+need the midpoint rule or an explicit method for guiding centres. Full orbits and Pauli particles run in
+Boozer coordinates, with and without collisions. The midpoint rule and the explicit methods
+run with ``integ_coords`` = ``'flux'``, ``'boozer'``, ``'meiss'`` and ``'albert'``, the explicit
+ones also with ``'refcoords'``. Other combinations stop at input validation, before the
 field setup.
 
 Coil and SPECTRE fields are not supported.
@@ -49,14 +49,11 @@ Key                         Default            Meaning
 ``gpu_mode``                ``'off'``          ``'production'`` runs on the GPU
 ``gpu_backend``             ``'auto'``         ``'cuda-native'`` or ``'metal'``, by default
                                                the one of the build
-``gpu_method``              ``'auto'``         ``'midpoint'`` or ``'rk4'``; ``'auto'``
-                                               is ``'midpoint'``, or ``'rk4'`` with
-                                               ``integ_coords = 5``
 ``gpu_num_devices``         ``1``              GPUs per process, ``0`` for all visible
                                                ones
 ==========================  =================  ==========================================
 
-Every marker runs with ``npoiper2`` steps on the quintic splines of the CPU field,
+Every marker runs with ``steps_per_turn`` steps on the quintic splines of the CPU field,
 evaluated in single precision. The vector registers of the CPU, CUDA and Metal run the
 same steps, which ``gen/generate_orbit_systems.f90`` writes for all three from one
 program. A trace that serves an optimisation can stop early, see

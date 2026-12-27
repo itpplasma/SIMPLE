@@ -109,7 +109,7 @@ contains
         if (level /= 3) error stop 'crossing_level must be 3; GC maps were removed'
         if (mode <= 0) then
             error stop 'spectre_sympl_orbit: crossing pipeline requires a '// &
-                'symplectic scheme (integmode > 0)'
+                'symplectic scheme (canonical integrator)'
         end if
         if (si%ntau /= 1) then
             ! Re-canonicalization restarts the scheme from a single point, so no

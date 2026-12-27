@@ -11,9 +11,9 @@ For D-T, $P_\alpha = P_\text{fus}/5$. Marker $i$ represents the share
 $w_i/\sum_{k=1}^N w_k$ of the source alpha power, with relative weights
 $w_i \ge 0$; equal weights give $P_\alpha/N$. Equal weights represent the
 physical source only when births are sampled in proportion to it
-(`startmode = 7`, {doc}`/alpha-birth`).
+(`start = 'fusion'`, {doc}`/alpha-birth`).
 
-All markers start with the reference energy $E_0 = 3.5\,\text{MeV}/$`facE_al`,
+All markers start with the reference energy $E_0$ = `particle_energy_eV`, 3.5 MeV by default,
 $v_0=\sqrt{2E_0/m}$. At the exit the marker carries
 
 $$
@@ -142,7 +142,7 @@ arrays retain source order, without claiming a globally unique marker ID.
 
 `marker_weight` contains dimensionless relative source weights. By default all
 weights are one and its `source` attribute explicitly says that sampling weights
-are unknown. With `startmode = 2` or `6`, `&config marker_weight_file` names a
+are unknown. With `start = 'file'` or `'file_integ'`, `&config marker_weight_file` names a
 text file with one nonnegative weight per `start.dat` row; `simple.x` then writes
 these weights with `source = 'supplied_relative_weights'` and rejects a file
 whose row count differs from `ntestpart`. This default is appropriate for equal-marker summaries, and does

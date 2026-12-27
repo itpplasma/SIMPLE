@@ -220,8 +220,8 @@ contains
                             'simple_main.init_field: REFCOORDS requires '// &
                             'a splined field'
                         print *, &
-                            'Supported inputs: coils, a field on the coord_input', &
-                            ' chartmap, or VMEC wout (splined onto coord_input)'
+                            'Supported inputs: coils, a field on the refcoord_input', &
+                            ' chartmap, or VMEC wout (splined onto refcoord_input)'
                         error stop
                     end select
                     if (allocated(field_splined_vmec)) then
@@ -235,7 +235,7 @@ contains
                         class is (vmec_coordinate_system_t)
                             call fo_coils_init(field_input, nper, coil_field_error)
                         class default
-                            error stop 'orbit_coord=2 needs coord_input = a VMEC file'
+                            error stop "orbit_coord = 'coils' needs refcoord_input = a VMEC file"
                         end select
                         call print_phase_time('Cartesian coil field completed')
                     end if
@@ -403,7 +403,7 @@ contains
         end if
         if (sf%data%Mvol > 1 .and. integmode <= 0 .and. &
             .not. generate_start_only) error stop &
-      'multi-volume SPECTRE tracing requires integmode > 0 and crossing_level = 3; '// &
+      'multi-volume SPECTRE tracing requires a canonical integrator; '// &
             'see docs/development/design/spectre-rejected-interface-models.md'
         call set_magfie_spectre_field(sf)
 
@@ -457,8 +457,8 @@ contains
         type is (vmec_field_t)
             return
         end select
-        error stop 'integ_coords = 0, 1 and 2 use the field of the VMEC file and would '// &
-            'ignore field_input. Set integ_coords = 3, 4 or 5'
+        error stop 'integ_coords = ''flux'', ''vmec'' and ''boozer'' use the field of the VMEC file and would '// &
+            'ignore field_input. Set integ_coords = ''meiss'', ''albert'' or ''refcoords'''
     end subroutine reject_unused_field
 
     function select_vmec_equilibrium_file(vmec_file_default, field_file, coord_file) &

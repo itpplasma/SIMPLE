@@ -182,7 +182,7 @@ contains
             call set_steps(steps)
             change(i) = pilot_energy_change(error, tracer, vector)
             print '(a,i0,a,es8.1)', &
-                ' Pilot: energy change of the markers with npoiper2 = ', steps, &
+                ' Pilot: energy change of the markers with steps_per_turn = ', steps, &
                 ', mean at the end of the run: ', change(i)
             if (change(i) <= MARGIN*error) return
             steps = ceiling(INCREASE*steps)
@@ -195,7 +195,7 @@ contains
         write (message, '(a,f0.4,a)') &
             'The grid does not resolve the field for about ', &
             minval(change), ' of the markers at any step. Increase multharm or use '// &
-            'integ_coords = 2 (docs/reference/numerical-settings.md)'
+            'integ_coords = ''boozer'' (docs/reference/numerical-settings.md)'
         if (.not. allow_poor_equilibrium) error stop trim(message)
         print '(a)', ' WARNING: '//trim(message)
     end function automatic_steps
@@ -524,7 +524,7 @@ contains
         if (tolerance_sets_steps()) then
             write (buffer, '(a,es7.1)') 'relerr = ', relerr
         else
-            write (buffer, '(a,i0)') 'npoiper2 = ', steps_per_turn
+            write (buffer, '(a,i0)') 'steps_per_turn = ', steps_per_turn
         end if
         allocate (text, source=trim(buffer))
     end function present_accuracy
@@ -534,7 +534,7 @@ contains
         if (.not. mpi_is_root()) return
         print '(a)', ' The losses are those with '//present_accuracy()
         call refine_steps
-        print '(3a)', ' To check them, trace the same start.dat with startmode = 2', &
+        print '(3a)', ' To check them, trace the same start.dat with start = ''file''', &
             ' and ', present_accuracy()
         call coarsen_steps
     end subroutine print_accuracy
@@ -839,25 +839,25 @@ contains
                         turn*max_separation_rate(nper)/MAX_STEP_SEPARATION)
         end if
         min_steps = ceiling(least)
-        print '(a,i0)', ' Guiding centre: the field needs npoiper2 >= ', min_steps
+        print '(a,i0)', ' Guiding centre: the field needs steps_per_turn >= ', min_steps
         if (npoiper2 == 0) then
             steps = automatic_steps(min_steps)
             call set_steps(steps)
-            print '(a,i0)', ' Automatic step: npoiper2 = ', steps
+            print '(a,i0)', ' Automatic step: steps_per_turn = ', steps
             return
         end if
         if (turn/dtaumin < least*(1d0 - 1d-9)) then
             write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
-                &set npoiper2 >= ', min_steps, ' (docs/reference/numerical-settings.md)'
+                &set steps_per_turn >= ', min_steps, ' (docs/reference/numerical-settings.md)'
             error stop trim(message)
         end if
         if (fixed_step_method() == RK4 .and. &
             turn/dtaumin < FEWEST_EXPLICIT*(1d0 - 1d-9)) print '(a,i0,a)', &
-            ' WARNING: passing particles can be lost by the steps alone at npoiper2 < ', &
+            ' WARNING: passing particles can be lost by the steps alone at steps_per_turn < ', &
             FEWEST_EXPLICIT, ' (docs/reference/numerical-settings.md)'
         if (euler .and. dtaumin*rate > EULER_STEP_RATE) print '(a,i0,a)', &
             ' WARNING: symplectic Euler is of first order and can report spurious '// &
-            'losses at this step, use integmode = 3 or npoiper2 >= ', &
+            'losses at this step, use integrator = ''midpoint'' or steps_per_turn >= ', &
            ceiling(turn*rate/EULER_STEP_RATE), ' (docs/reference/numerical-settings.md)'
     end subroutine check_guiding_centre_step
 
@@ -891,7 +891,7 @@ contains
         if (orbit_model == ORBIT_CPP_BORIS) steps = stable_pauli_steps(z, steps)
         if (npoiper2 == 0) then
             call set_steps(steps)
-            print '(a,i0)', ' Automatic step: npoiper2 = ', steps
+            print '(a,i0)', ' Automatic step: steps_per_turn = ', steps
         else if (steps > given) then
             call stop_full_orbit_step(steps)
         end if

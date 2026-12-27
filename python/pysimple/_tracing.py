@@ -10,7 +10,7 @@ of :func:`init` is a ``&config`` name (see ``examples/simple_full.in``)::
     pysimple.init("wout.nc", trace_time=1e-3)     # equilibrium plus settings
     pysimple.init("wout.nc", config="simple.in")  # file with overrides
 
-    start = pysimple.sample()                     # as configured by startmode
+    start = pysimple.sample()                     # as configured by start
     result = pysimple.trace_parallel(start)
 
 States are ``(s, theta, phi, v/v0, v_par/v)`` in reference coordinates and
@@ -21,6 +21,7 @@ for reading derived values such as ``params.v0``.
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,48 @@ except ImportError as exc:
     ) from exc
 
 _api = _backend.simple_api
-params = _backend.params
+
+# New names of the &config keys and the variables that hold them.
+_VARIABLES = {
+    "steps_per_turn": "npoiper2",
+    "n_output_times": "ntimstep",
+    "refcoord_input": "coord_input",
+    "equil_input": "netcdffile",
+    "skip_passing_below": "contr_pp",
+    "particle_charge": "n_e",
+    "particle_mass": "n_d",
+    "collisions": "swcoll",
+    "start_line_periods": "nper",
+    "start_line_points": "npoiper",
+}
+_NEW_NAMES = {old: new for new, old in _VARIABLES.items()}
+
+
+class _Params:
+    """The Fortran module ``params``, also under the names of the input keys."""
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(_backend.params, self._variable(name))
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(_backend.params, self._variable(name), value)
+
+    def __dir__(self) -> list[str]:
+        return sorted({*dir(_backend.params), *_VARIABLES})
+
+    @staticmethod
+    def _variable(name: str) -> str:
+        if name in _NEW_NAMES:
+            _warn_old_names(f"params.{name} is now params.{_NEW_NAMES[name]}. "
+                            "Old names end with v3.0.", stacklevel=4)
+        return _VARIABLES.get(name, name)
+
+
+def _warn_old_names(message: str, stacklevel: int) -> None:
+    warnings.warn(message, FutureWarning, stacklevel=stacklevel)
+
+
+params = _Params()
 
 _integrators = _backend.orbit_symplectic_base
 RK45 = _integrators.rk45
@@ -47,18 +89,6 @@ GAUSS2 = _integrators.gauss2
 GAUSS3 = _integrators.gauss3
 GAUSS4 = _integrators.gauss4
 LOBATTO3 = _integrators.lobatto3
-
-_INTEGRATORS = {
-    "rk45": RK45,
-    "expl_impl_euler": EXPL_IMPL_EULER,
-    "impl_expl_euler": IMPL_EXPL_EULER,
-    "midpoint": MIDPOINT,
-    "gauss1": GAUSS1,
-    "gauss2": GAUSS2,
-    "gauss3": GAUSS3,
-    "gauss4": GAUSS4,
-    "lobatto3": LOBATTO3,
-}
 
 _frequencies = _backend.orbit_frequencies
 ORBIT_CLASS_UNKNOWN = _frequencies.orbit_class_unknown
@@ -104,10 +134,13 @@ _initialized = False
 _api.simple_reset_config()
 
 
-def _check(status_message: tuple[int, str], what: str) -> None:
-    status, message = status_message
+def _check(status_message: tuple[int, Any], what: str, stacklevel: int = 4) -> None:
+    status, text = status_message
+    message = (text.decode() if isinstance(text, bytes) else text).strip()
     if status != 0:
-        raise ValueError(f"{what}: {message.strip() or f'status {status}'}")
+        raise ValueError(f"{what}: {message or f'status {status}'}")
+    if message:
+        _warn_old_names(f"{what}: {message}", stacklevel)
 
 
 def _namelist_value(value: Any) -> str:
@@ -122,8 +155,12 @@ def _namelist_value(value: Any) -> str:
 
 def _set_config(**settings: Any) -> None:
     for name, value in settings.items():
+        if name.lower() == "integrator" and not isinstance(value, str):
+            # A number such as pysimple.MIDPOINT.
+            _backend.params.integmode = int(value)
+            continue
         text = f"&config {name} = {_namelist_value(value)} /"
-        _check(_api.simple_set_config(text), f"&config {name}")
+        _check(_api.simple_set_config(text), f"&config {name}", stacklevel=5)
 
 
 def _require_init() -> None:
@@ -131,18 +168,14 @@ def _require_init() -> None:
         raise RuntimeError("SIMPLE not initialized. Call pysimple.init() first.")
 
 
-def _integrator_code(integrator: str | int) -> int:
-    if isinstance(integrator, str):
-        try:
-            return _INTEGRATORS[integrator.lower()]
-        except KeyError:
-            raise ValueError(f"Unknown integrator: {integrator}") from None
-    return int(integrator)
-
-
 def _use_integrator(integrator: str | int | None) -> None:
-    if integrator is not None:
-        params.integmode = _integrator_code(integrator)
+    if integrator is None:
+        return
+    name = integrator.lower() if isinstance(integrator, str) else ""
+    number = 0 if name else int(integrator)
+    status, message = _api.simple_set_integrator(name, number)
+    if status != 0:
+        raise ValueError(f"Unknown integrator: {message.strip()}")
 
 
 def _state(position: np.ndarray) -> np.ndarray:
@@ -172,10 +205,10 @@ def init(
 
     All ``&config`` values start from their defaults. ``config`` reads a
     ``simple.in`` file (its ``&config`` and ``&profiles`` groups), ``field``
-    sets ``netcdffile``, ``field_input`` and ``coord_input`` to one
+    sets ``equil_input``, ``field_input`` and ``refcoord_input`` to one
     equilibrium file, and ``settings`` set further ``&config`` values. Later
     sources override earlier ones in this order. A Boozer chartmap selects
-    ``integ_coords=2`` unless the field type is set.
+    ``integ_coords="boozer"`` unless they are set.
 
     Raises ``ValueError`` for an unreadable file or an unknown ``&config``
     name.
@@ -195,9 +228,9 @@ def init(
     if field is not None:
         path = str(Path(field).expanduser().resolve())
         settings = {
-            "netcdffile": path,
+            "equil_input": path,
             "field_input": path,
-            "coord_input": path,
+            "refcoord_input": path,
             **settings,
         }
     _set_config(**settings)
@@ -256,7 +289,7 @@ def reference_to_cylindrical(points: np.ndarray) -> np.ndarray:
 
 
 def sample(n_particles: int | None = None) -> np.ndarray:
-    """Sample start states as configured by ``startmode``, ``sbeg`` and
+    """Sample start states as configured by ``start``, ``sbeg`` and
     ``num_surf``. ``n_particles`` defaults to ``ntestpart``."""
     _require_init()
     n = int(params.ntestpart if n_particles is None else n_particles)
@@ -306,7 +339,7 @@ def trace_parallel(
 ) -> dict[str, np.ndarray]:
     """Trace particles to ``trace_time`` or loss with OpenMP, as simple.x.
 
-    ``integrator`` overrides ``integmode``. ``loss_times`` is ``trace_time``
+    ``integrator`` replaces the one of the input. ``loss_times`` is ``trace_time``
     for confined, ``-1`` for skipped and ``NaN`` for numerically failed
     particles.
     """
@@ -377,15 +410,15 @@ def trace_orbit(
     integrator: str | int | None = None,
     return_trajectory: bool = False,
 ) -> dict[str, np.ndarray | float]:
-    """Trace one orbit; optionally return its ``ntimstep`` samples.
+    """Trace one orbit; optionally return its ``n_output_times`` samples.
 
-    With ``npoiper2 = 0`` it takes 256 steps per turn. Only ``trace_parallel`` chooses
+    With ``steps_per_turn = 0`` it takes 256 steps per turn. Only ``trace_parallel`` chooses
     the number of steps from the trace time and the accepted error.
     """
     _require_init()
     state = _state(position)
     _use_integrator(integrator)
-    nt = int(params.ntimstep)
+    nt = int(params.n_output_times)
     trajectory = np.zeros((5, nt), order="F")
     times = np.zeros(nt)
     z_end = np.zeros(5)

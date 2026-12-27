@@ -1,12 +1,10 @@
 # Why guiding-centre interface maps fail at SPECTRE sheets
 
-Multi-volume SPECTRE tracing requires `integmode > 0` and
-`crossing_level = 3`: guiding-centre (GC) motion inside each volume, full
+Multi-volume SPECTRE tracing requires a symplectic `integrator`: guiding-centre (GC) motion inside each volume, full
 orbit (FO) near each current sheet (`docs/development/design/spectre-interface-crossing.md`).
 This note derives why the alternatives are not valid models of a sharp
 sheet: fixed-$\mu$ GC resets across the sheet (the former
-`crossing_level = 0` point-fixed reset and `crossing_level = 1` tangential
-reset, also with RK45 GC), a smoothed Boris layer, and unresolved
+point-fixed and tangential resets, also with RK45 GC), a smoothed Boris layer, and unresolved
 single-branch steps. The algebra is checked exactly by
 `concept/symplectic_sheet/proofs/verify_rejected_models.py` (SymPy); analytic
 estimates and cited theorems are argued here.

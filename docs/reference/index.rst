@@ -6,6 +6,7 @@ Reference
 
    input-parameters
    /input-reference
+   old-names
    numerical-settings
    /boozer-chartmap-schema
    /api/index

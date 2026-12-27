@@ -82,7 +82,7 @@ cp test/test_data/wout.nc run/cineca-smoke/wout.nc
 Expected: exit status 0 after about 10 s, 8 rows in `times_lost.dat` and
 `orbit_exit_code.dat`, 20 rows in `confined_fraction.dat`, all finite, final
 time `1e-5`; exit codes four `0` (traced) and four `3` (skipped as strongly
-passing, default `contr_pp`).
+passing, default `skip_passing_below`).
 
 As a batch job on the budget-free serial partition (no account needed; one
 task, four cores, 4 GB, three minutes), submitted from the SIMPLE root:

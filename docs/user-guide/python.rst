@@ -7,7 +7,7 @@ Python interface
 Limitation
 ----------
 
-With ``startmode = 1``, ``pysimple.sample()`` and ``sample_surface(n, s)``
+With ``start = 'surface'``, ``pysimple.sample()`` and ``sample_surface(n, s)``
 return start points with invalid angles when the start surface (``s``, or
 ``sbeg`` for ``sample()``) equals that of the preceding ``init`` or sampling
 call (``src/simple_api.f90``: the start-surface

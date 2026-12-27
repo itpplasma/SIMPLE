@@ -9,8 +9,8 @@ Usage: :doc:`/user-guide/running`.
 Phase-space Lagrangian
 ----------------------
 
-A particle of mass :math:`m` (mass number ``n_d``) and charge :math:`e = n_e e_0`
-(charge number ``n_e``) moves in a static field
+A particle of mass :math:`m` (mass number ``particle_mass``) and charge :math:`e = n_e e_0`
+(charge number ``particle_charge``) moves in a static field
 :math:`\mathbf B = \nabla\times\mathbf A` without electric field. In Gaussian
 units and arbitrary spatial coordinates :math:`x^k`, the guiding-centre
 phase-space Lagrangian to first order in :math:`\rho_L/L` is (Littlejohn 1983)
@@ -144,7 +144,7 @@ where :math:`B_\text{min}` and :math:`B_\text{max}` are the extrema of
 :math:`B` on the start surface (``get_bminmax``). :math:`\kappa < 0` is
 equivalent to :math:`\lambda^2 > 1 - B/B_\text{max}`, i.e. a passing orbit;
 :math:`\kappa = 0` is the trapped-passing boundary and :math:`\kappa = 1` a
-deeply trapped particle at :math:`B_\text{min}`; ``contr_pp`` skips passing
+deeply trapped particle at :math:`B_\text{min}`; ``skip_passing_below`` skips passing
 markers by :math:`\kappa`. Without collisions :math:`\bar H`,
 :math:`J_\perp` and, in axisymmetry, :math:`\bar p_\varphi` are invariants;
 ``src/orbit_invariants.f90`` converts between states and invariants.

@@ -1,7 +1,7 @@
 program export_boozer_chartmap_app
 !> Export SIMPLE's VMEC->Boozer transform as a Boozer chartmap NetCDF.
 !>
-!> Reads field configuration from simple.in (netcdffile, ns_s, ns_tp,
+!> Reads field configuration from simple.in (equil_input, ns_s, ns_tp,
 !> multharm, axis healing), builds the internal Boozer field exactly as a
 !> tracing run does, and writes the chartmap in the current schema (rho and
 !> s coordinates, A_phi on the s abscissa, B_theta/B_phi on rho, Bmod on the
@@ -41,8 +41,8 @@ call read_config(config_file)
 call print_phase_time('Configuration reading completed')
 
     if (isw_field_type /= BOOZER_FIELD_TYPE) then
-        write (*, '(A,I0)') 'ERROR: export_boozer_chartmap needs integ_coords = 2 &
-            &(Boozer); got ', isw_field_type
+        write (*, '(A,I0)') 'ERROR: export_boozer_chartmap needs integ_coords = ''boozer'', got ', &
+            isw_field_type
         error stop 'incorrect field type for Boozer chartmap export'
     end if
 

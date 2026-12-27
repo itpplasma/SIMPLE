@@ -24,7 +24,7 @@ the canonical coordinates selected by ``integ_coords``. ``ref_to_integ`` and
 ``integ_to_ref`` (``src/field_can.f90``) convert start points, end points,
 orbit samples and wall-hit points.
 
-Canonical flux coordinates (``integ_coords = 0``)
+Canonical flux coordinates (``integ_coords = 'flux'``)
 --------------------------------------------------
 
 VMEC provides straight-field-line flux coordinates :math:`(s,\vartheta,
@@ -75,7 +75,7 @@ radius is :math:`r = s`, with :math:`A_\vartheta = \psi_\text{tor}^\text{edge}\,
 (``field_can_flux.f90``). The derivation from VMEC data is in
 ``docs/development/theory/canonical_and_boozer_flux_coords_via_VMEC.tex``.
 
-Boozer coordinates (``integ_coords = 2``)
+Boozer coordinates (``integ_coords = 'boozer'``)
 -----------------------------------------
 
 Boozer coordinates are flux coordinates with
@@ -97,7 +97,7 @@ and one-dimensional splines of :math:`A_\varphi`, :math:`B_\vartheta` and
 :math:`r = s`; a chartmap stores :math:`\rho = \sqrt s`
 (``field_can_boozer.f90``).
 
-Meiss coordinates (``integ_coords = 3``)
+Meiss coordinates (``integ_coords = 'meiss'``)
 ----------------------------------------
 
 Meiss and Hazeltine (1990) remove :math:`h_r` and :math:`A_r` in any
@@ -144,7 +144,7 @@ field period and splined in three dimensions (``init_canonical_field_components`
 All five functions depend on all three coordinates, so a field evaluation
 costs one batched three-dimensional spline of five components.
 
-Albert coordinates (``integ_coords = 4``)
+Albert coordinates (``integ_coords = 'albert'``)
 -----------------------------------------
 
 The Newton solves of the integrators find :math:`r` from :math:`p_\vartheta`

@@ -9,15 +9,14 @@ setting at a time and compare loss statistics, not single trajectories.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that the trace holds a whole number of steps. The output times do not change it. 0 chooses $N$ from the field and `step_error` |
-| `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
+| `steps_per_turn` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `steps_per_turn`, reduced so that the trace holds a whole number of steps. The output times do not change it. 0 chooses $N$ from the field and `step_error` |
+| `step_error` | 0 | accepted relative error of bounce frequency and energy for `steps_per_turn = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
 | `check_losses` | `.true.` | trace some markers again with $2N$ steps, without the radial current of the equilibrium file, and from Boozer in canonical flux coordinates, and write the effects on the losses to `loss_error*.dat` |
-| `rk_table` | `'rk4'` | coefficients of the explicit steps of `integmode = 23` ([table](#explicit-methods)) |
 | `relerr` | 0 | relative tolerance of the Newton solves and of the adaptive methods. 0 stands for `1d-13` in the Newton solves and for the largest tolerance that `step_error` and the trace time allow in the adaptive methods |
 
 ### Automatic step
 
-`npoiper2 = 0` takes the fewest steps $N$ per path length $2\pi R_0$ for which both errors below stay under the
+`steps_per_turn = 0` takes the fewest steps $N$ per path length $2\pi R_0$ for which both errors below stay under the
 accepted error $\varepsilon$ = `step_error`, and prints them. Each error is a mean over the markers in which a wrong
 marker counts as 1. If the loss probability of a marker changes by at most $C \ge 1$ times the relative change of its
 energy or bounce frequency, the lost fraction changes by at most $C\varepsilon$ for each of the two.
@@ -53,7 +52,7 @@ the pilot is repeated.
 **Check.** At the end of a run without collisions and radial electric field SIMPLE measures both errors for all
 markers, the lost ones included. While the mean of one exceeds $\varepsilon$, the markers whose own error exceeds
 $\varepsilon$ are traced again with twice as many steps, as long as each repetition halves the mean. If the mean stays
-above $\varepsilon$, SIMPLE prints a warning. With a given `npoiper2` it prints the warning at once.
+above $\varepsilon$, SIMPLE prints a warning. With a given `steps_per_turn` it prints the warning at once.
 
 **Effect on the losses.** After the output is written, SIMPLE traces all lost and unresolved markers and a random part $q = 1/5$ of
 the confined ones again with $2N$ steps. With $a$ lost markers that are now confined, $b$ sampled confined markers
@@ -69,7 +68,7 @@ $\Delta$ exceeds its error.
 
 If $|\Delta|$ exceeds both $\varepsilon$ and twice its error, an automatic run takes $2N$ for all markers, writes the
 output again and repeats the comparison. It doubles $N$ at most three times. The markers of the comparison are not traced again. With a
-given `npoiper2` SIMPLE prints a warning instead. A difference below twice the error can stay undetected, so the
+given `steps_per_turn` SIMPLE prints a warning instead. A difference below twice the error can stay undetected, so the
 error of the losses from the steps is known to $|\Delta|$ plus twice its error. If the error of the losses falls as
 $N^{-2}$, that of the run with $N$ steps is $4/3$ of the difference to $2N$.
 
@@ -151,7 +150,7 @@ is then at most 0.21 %, if every harmonic of $|B|$ has more than two nodes per p
 low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.27 percentage points in the
 root mean square over the 80 equilibria, of which chance gives 0.18. The rest is the accepted error of the steps: with
 $\varepsilon/16$ the eight largest differences relative to chance fall below 2.5 standard errors. The grid stops at eight times its first size, with
-a warning. Meiss coordinates (`integ_coords = 3`) are not compressed. Increase `multharm`, or in Meiss and Albert
+a warning. Meiss coordinates (`integ_coords = 'meiss'`) are not compressed. Increase `multharm`, or in Meiss and Albert
 coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. Boozer coordinates leave out
 the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared there.
 
@@ -194,7 +193,7 @@ when the 32 to 143 steps are refined.
 
 ```console
 $ python tools/loss_fraction.py build/simple.x simple.in --error 0.03
-npoiper2 = 56, ntestpart = 929
+steps_per_turn = 56, ntestpart = 929
 lost fraction       0.2530
 statistical band    0.2253 to 0.2822 (95 %)
 effect of the step  -0.0086 to +0.0107 (95 %)
@@ -202,13 +201,13 @@ effect of the step  -0.0086 to +0.0107 (95 %)
 
 It takes twice the step limit of the field, finds the number of markers from a pilot run and traces the same
 markers once more at half the step count. The second band limits the change of the loss fraction between the
-two runs. The tool keeps `integmode = 23` (RK4) and the GPU keys of `simple.in`: with
+two runs. The tool keeps an explicit `integrator` and the GPU keys of `simple.in`: with
 `gpu_mode = 'production'` it traces on the GPU. Errors of the equilibrium and of the guiding-centre model are not
 included. The tool is for collisionless guiding centres.
 
 $R_0$ is the major radius of the equilibrium (`src/params.f90`, `params_init`).
-The default integrator is the implicit midpoint rule (`integmode = 3`). It is of
-second order. With a given `npoiper2` SIMPLE stops guiding-centre runs with fewer steps than the bounce frequencies
+The default integrator is the implicit midpoint rule (`integrator = 'midpoint'`). It is of
+second order. With a given `steps_per_turn` SIMPLE stops guiding-centre runs with fewer steps than the bounce frequencies
 and the field lines need for `step_error` (section Automatic step), and names the smallest $N$. For symplectic Euler
 it demands
 
@@ -251,9 +250,9 @@ $s = 0.5$, devices scaled to a minor radius of 1.7 m:
 
 Coil ripple raises the limit: W7-X with coils needs 74. In ten such ladders the losses at the limit are
 up to 1.5 percentage points above those at small steps, and at twice the limit the difference is within the
-statistical error. `npoiper2 = 0` avoids this error by measuring it in the field of the run.
+statistical error. `steps_per_turn = 0` avoids this error by measuring it in the field of the run.
 
-Symplectic Euler (`integmode = 1` and `2`) is of first order. At the limit it loses more alphas than the midpoint
+Symplectic Euler (`integrator = 'expl_impl_euler'` and `'impl_expl_euler'`) is of first order. At the limit it loses more alphas than the midpoint
 rule, for example 206 instead of 182 of 2048 in the 2-period field above at $N=24$. SIMPLE warns above
 $h\omega = 0.06$, where the difference is within the statistical error.
 
@@ -271,7 +270,7 @@ Ryzen 9 5950X:
 | Boozer | 13.6 s | 2.3 s |
 | Meiss | 24.6 s | 3.0 s |
 
-Full orbits (`orbit_model = 7`) and Pauli particles (`orbit_model = 8`) in Boozer coordinates (`orbit_coord = 1`)
+Full orbits (`orbit_model = 'full'`) and Pauli particles (`orbit_model = 'pauli'`) in Boozer coordinates (`orbit_coord = 'boozer'`)
 step in the same way. The flux coordinates that locate the field are predicted from the last step and corrected by
 Newton iterations to $10^{-5}$ of the minor radius. Their error does not accumulate. The difference from
 `cpu_method = 'midpoint64'`, $6\cdot 10^{-6}$ in $s$ after 20 us for full orbits with 4096 steps, is below that from halving
@@ -280,9 +279,9 @@ Ryzen 9 5950X.
 
 ### Explicit methods
 
-`integmode = 23` steps explicitly and restores the energy after each step. `rk_table` selects the coefficients:
+These methods step explicitly and restore the energy after each step:
 
-| `rk_table` | Order | Field evaluations per step | Source |
+| `integrator` | Order | Field evaluations per step | Source |
 |---|---|---|---|
 | `rk4` | 4 | 4 | the classical method |
 | `cash-karp5` | 5 | 6 | Cash and Karp 1990 |
@@ -294,7 +293,7 @@ Ryzen 9 5950X.
 All take fixed steps in all coordinates, on the CPU and the GPU, with the field in single precision and the
 state in double precision.
 
-The error of the invariants grows with the trace time, unlike that of the midpoint rule. `npoiper2 = 0` takes the fewest
+The error of the invariants grows with the trace time, unlike that of the midpoint rule. `steps_per_turn = 0` takes the fewest
 steps that meet two conditions with the accepted error $\varepsilon$ = `step_error`:
 
 1. **From the field.** A step multiplies the oscillation $\mathrm e^{\mathrm i\omega t}$ by $R(\mathrm i y)$ with
@@ -311,8 +310,8 @@ $$\left\langle\min\left(1,\; e_R(y) + \frac{\omega T}{2y}\,\bigl||R(\mathrm i y)
    markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$. If no step meets this, SIMPLE takes the
    largest step whose extrapolated error is at most twice the smallest one.
 
-SIMPLE stops if a given `npoiper2` violates the first condition. The automatic step starts at 16 steps per $2\pi R_0$ also
-where both conditions allow fewer, and a given `npoiper2` below that causes a warning. With fewer steps passing alphas
+SIMPLE stops if a given `steps_per_turn` violates the first condition. The automatic step starts at 16 steps per $2\pi R_0$ also
+where both conditions allow fewer, and a given `steps_per_turn` below that causes a warning. With fewer steps passing alphas
 meet the ripple of $B$ at the same phase in every step, so that their radial drift does not average out. Lost of 2048
 alphas after 1 ms in the quasi-isodynamic field `071_QI_nfp1_beta1`, started at $s = 0.49$ and traced in reference
 coordinates:
@@ -327,7 +326,7 @@ coordinates:
 Of 1024 alphas from $s = 0.5$, `dop853` loses as many as with 96 steps from 4 steps on in a quasi-axisymmetric and from 8
 steps on in a quasi-helical field. In ARIES-CS it loses 159, 114, 103, 107 and 108 with 4, 8, 12, 16 and 96 steps.
 
-| `rk_table` | bound $e_R(y)$ | up to $y$ |
+| `integrator` | bound $e_R(y)$ | up to $y$ |
 |---|---|---|
 | `rk4` | $0.0231\,y^4 + 0.0334\,y^6$ | 1 |
 | `cash-karp5` | $0.00252\,y^4 + 0.0049\,y^6$ | 1.5 |
@@ -360,12 +359,12 @@ run with 256 steps, after 5 ms in canonical flux coordinates, only in the run + 
 | Field | Method | $N=24$ | 32 | 48 | 64 | 128 | 256 |
 |---|---|---|---|---|---|---|---|
 | quasi-isodynamic, 2 periods, $\beta$ = 0.5 %, 180 lost | midpoint | 6+4 | 3+3 | 2+0 | 2+0 | 0+0 | |
-| | Euler, `integmode = 1` | 51+25 | 41+20 | 29+15 | 23+14 | 13+6 | 5+4 |
-| | Euler, `integmode = 2` | 53+26 | 42+23 | 22+13 | 18+12 | 8+9 | 3+3 |
+| | `expl_impl_euler` | 51+25 | 41+20 | 29+15 | 23+14 | 13+6 | 5+4 |
+| | `impl_expl_euler` | 53+26 | 42+23 | 22+13 | 18+12 | 8+9 | 3+3 |
 | | RK4 | 0+0 | 0+0 | 0+0 | 0+0 | 0+0 | 0+0 |
 | quasi-isodynamic, 3 periods, $\beta$ = 2.5 %, 142 lost | midpoint | | 5+3 | 2+2 | 1+1 | 2+0 | |
-| | Euler, `integmode = 1` | | | | 8+9 | 2+7 | 5+3 |
-| | Euler, `integmode = 2` | | | | 13+5 | 5+2 | 1+2 |
+| | `expl_impl_euler` | | | | 8+9 | 2+7 | 5+3 |
+| | `impl_expl_euler` | | | | 13+5 | 5+2 | 1+2 |
 | | RK4 | | 2+1 | 4+2 | 2+2 | 3+1 | 3+1 |
 
 An Euler step is not cheaper than a midpoint step in double precision, and the same error takes 4 to 10 times as many steps.
@@ -375,25 +374,24 @@ without / with collisions, 256 steps, `relerr = 2.5d-8` for RK45:
 | Method | Boozer | canonical flux | Meiss | Albert |
 |---|---|---|---|---|
 | midpoint, single precision (default) | 3.5 / 4.3 | 7.2 / 6.2 | 6.6 / 8.2 | 6.8 / 8.4 |
-| RK4, `integmode = 23` | 4.6 / 8.5 | 6.2 / 12.3 | 15.7 / 16.1 | 8.0 / 15.9 |
+| `rk4` | 4.6 / 8.5 | 6.2 / 12.3 | 15.7 / 16.1 | 8.0 / 15.9 |
 | midpoint, double precision | 31 / 55 | 37 / 60 | 69 / 98 | 53 / 80 |
-| Euler, `integmode = 1` | 33 / 37 | 41 / 45 | 61 / 76 | 55 / 58 |
-| Euler, `integmode = 2` | 37 / 36 | 43 / 51 | 67 / 76 | 57 / 61 |
-| RK45, `integmode = 0` | 103 / 75 | 64 / 90 | 98 / 105 | 86 / 109 |
+| `expl_impl_euler` | 33 / 37 | 41 / 45 | 61 / 76 | 55 / 58 |
+| `impl_expl_euler` | 37 / 36 | 43 / 51 | 67 / 76 | 57 / 61 |
+| `rk45` | 103 / 75 | 64 / 90 | 98 / 105 | 86 / 109 |
 
 Beyond guiding centres, 128 alphas for 0.5 ms in W7-X take 0.22 s as guiding centres (midpoint, double precision, 128 steps),
 0.73 s as Pauli particles (512 steps) and 6.2 s as full orbits (4096 steps).
 
 ### GPU
 
-`gpu_mode = 'production'` traces with `gpu_method = 'auto'`: the midpoint rule in Boozer, canonical flux,
-Meiss and Albert coordinates and RK4 in reference coordinates. Both evaluate the field in single precision
+`gpu_mode = 'production'` traces with the midpoint rule in Boozer, canonical flux, Meiss and Albert
+coordinates and with the explicit methods there and in reference coordinates. Both evaluate the field in single precision
 and keep the state in double precision. The midpoint step takes two field evaluations and falls back to
-double precision for $s < 0.01$. `gpu_method = 'rk4'` is
-RK4 as above. Lost fraction and kernel time on an RTX 5060 Ti for alphas (3.5 MeV, start at $s = 0.3$) in
+double precision for $s < 0.01$. Lost fraction and kernel time on an RTX 5060 Ti for alphas (3.5 MeV, start at $s = 0.3$) in
 Boozer coordinates:
 
-| Field | Time | Markers | Midpoint, `npoiper2` | lost | time | RK4, `npoiper2` | lost | time |
+| Field | Time | Markers | Midpoint, `steps_per_turn` | lost | time | RK4, `steps_per_turn` | lost | time |
 |---|---|---|---|---|---|---|---|---|
 | W7-X with coils | 10 ms | 32768 | 74 | 24.3 % | 10 s | 80 | 24.2 % | 19 s |
 | | | | 148 | 24.2 % | 18 s | 160 | 24.4 % | 37 s |
@@ -407,27 +405,27 @@ The double-precision midpoint rule loses 7966 instead of 7969 markers in W7-X af
 
 ### Coordinates
 
-RK4 needs no canonical coordinates. In VMEC and reference coordinates (`integ_coords = 1` or `5`)
-`integmode = 23` steps the general guiding-centre equations and keeps the magnetic moment, and
-`orbit_coord = 3` steps the position there in Cartesian coordinates. CPU time and median end point
+RK4 needs no canonical coordinates. In VMEC and reference coordinates (`integ_coords = 'vmec'` or `'refcoords'`)
+it steps the general guiding-centre equations and keeps the magnetic moment, and
+`orbit_coord = 'cartesian'` steps the position there in Cartesian coordinates. CPU time and median end point
 difference of 64 alphas after 10 µs in a quasi-helical reactor from RK45 with a tolerance of 1e-13 in the same
 coordinates, with 256 steps:
 
 | Coordinates | CPU time (s) | Difference |
 |---|---|---|
-| Boozer (2) | 0.04 | |
-| Canonical flux (0), Meiss (3) | 0.06 | 2e-8 |
-| Albert (4) | 0.08 | |
-| Reference (5) | 0.16 | 4e-10 |
-| Reference (5), Cartesian position | 0.53 | 6e-8 |
-| VMEC (1) | 1.5 | 6e-7 |
+| Boozer | 0.04 | |
+| Canonical flux, Meiss | 0.06 | 2e-8 |
+| Albert | 0.08 | |
+| Reference | 0.16 | 4e-10 |
+| Reference, Cartesian position | 0.53 | 6e-8 |
+| VMEC | 1.5 | 6e-7 |
 
-`integ_coords = 1` differentiates the VMEC field numerically. `integ_coords = 5` splines the same field and
+`integ_coords = 'vmec'` differentiates the VMEC field numerically. `integ_coords = 'refcoords'` splines the same field and
 is the faster and more accurate choice.
 
 ### Adaptive methods and Euler
 
-RK45 (`integmode = 0`), Gauss-Radau (20), Bulirsch-Stoer (21), Cash-Karp in canonical variables (22) and TDRK (25)
+RK45 (`'rk45'`), Gauss-Radau (`'radau15'`), Bulirsch-Stoer (`'gbs16'`) and TDRK (`'tdrk24a'`)
 choose their steps from the tolerance `relerr`, within intervals of the largest accurate step of `cash-karp5`. Runs with
 collisions, a wall, orbit output or classification keep 256 intervals. `loss_error.dat` compares the losses with those at
 1/32 of the tolerance.
@@ -456,16 +454,16 @@ from $10^{-3}$ to $10^{-10}$ and 1 to 100 ms:
 | $10^{-1}$ to 1 | 60 | +0.5 | -1.4 | +9.6 |
 | above 1 | 101 | +8.2 | -3.6 | +66.0 |
 
-For symplectic Euler (`integmode = 1`, the default until December 2026) the limit is necessary but
+For symplectic Euler (`integrator = 'expl_impl_euler'`, the default until December 2026) the limit is necessary but
 not sufficient. It is of first order and can report spurious losses at 256 steps. Lost fraction of 1024 alphas
 (3.5 MeV, start at $s = 0.3$) after 1 s in the coil field of the ATEN stellarator:
 
-| `npoiper2` | 128 | 256 | 512 | 1024 | 2048 |
+| `steps_per_turn` | 128 | 256 | 512 | 1024 | 2048 |
 |---|---|---|---|---|---|
 | midpoint | 0 | 0 | 0 | 0 | not run |
 | Euler | 0.180 | 0.134 | 0.027 | 0.002 | 0 |
 
-To check a coarser step, run the same `start.dat` at two values of `npoiper2`
+To check a coarser step, run the same `start.dat` at two values of `steps_per_turn`
 and compare the loss statistics at the full trace time:
 
 ```bash
@@ -478,7 +476,7 @@ directions and cancel. `--error 0.01` sets the bias you accept, by default the 9
 `--markers 0.01 --loss 0.1` prints the markers for a Monte Carlo error of 0.01 at a loss fraction of
 0.1, here 3458.
 
-A full orbit (`orbit_model = 7`) must resolve the gyration. The Boris scheme stays bounded
+A full orbit (`orbit_model = 'full'`) must resolve the gyration. The Boris scheme stays bounded
 at every step, but it takes the field on a gyration circle that is too large by the factor
 
 $$\sqrt{1 + (\pi R_0/(N\rho_L))^2},$$
@@ -494,7 +492,7 @@ and markers whose outcome differs from $N = 8192$:
 | lost ($N = 8192$: 43) | 41 | 43 | 42 | 37 | 41 |
 | different outcome | 20 | 16 | 17 | 12 | 4 |
 
-The Pauli particle (`orbit_model = 8`) is unstable for large steps. SIMPLE stops
+The Pauli particle (`orbit_model = 'pauli'`) is unstable for large steps. SIMPLE stops
 unless
 
 $$N \ge \pi\sqrt{N_\mathrm{fp} R_0/\rho_L},$$
@@ -528,7 +526,7 @@ from it by more than $10^{-3}$. In a tokamak with up-down asymmetric shape, 1024
 alphas lose 5.5 % in 0.1 s as guiding centres, 8.8 % as Pauli particles with
 $N=256$ and 5.6 % with $N=512$. The error grows with the trace time: in an asymmetric heliotron
 Pauli particles with $N=512$ lose 25 % in 0.1 s, as guiding centres do, but 61 % in 1 s, where
-guiding centres still lose 25 %. Such fields need the symplectic guiding centre (`orbit_model = 0`)
+guiding centres still lose 25 %. Such fields need the symplectic guiding centre (`orbit_model = 'gc'`)
 for long times, or a convergence test in $N$ over the full trace time.
 
 ## LCFS event location
@@ -587,7 +585,7 @@ to avoid step-size underflow there (`src/field/field_can_meiss.f90`).
 With `deterministic = .true.`, each marker draws from its own stream, seeded
 from `ran_seed` and the marker identity $n = n_0 + i$: $n_0$ is
 `particle_index_offset` and $i$ the one-based row in `start.dat` (for
-`startmode = 4`, the original row stored in `batch.dat`). The same marker
+`start = 'batch'`, the original row stored in `batch.dat`). The same marker
 receives the same collision kicks for any thread
 count and for native or external sharding. For a contiguous external shard,
 set `particle_index_offset` to the number of rows before the shard (default
@@ -604,11 +602,10 @@ Collision substeps are chosen automatically; their bounds are in
 
 ## Particle energy, Lorentz collisions and radial potential
 
-- `particle_energy_eV` (default `-1`) sets the energy directly. With `-1` the
-  energy is `3.5d6/facE_al` eV. A nondefault `facE_al` must agree with an
-  explicit energy, otherwise input validation fails.
+- `particle_energy_eV` (default `-1`) sets the energy directly. `-1` stands
+  for 3.5 MeV.
 - `collision_model` (default `'full'`): `'lorentz_nustar'` selects
-  monoenergetic pitch-angle scattering for `swcoll = .true.`; requires
+  monoenergetic pitch-angle scattering for `collisions = .true.`; requires
   `nu_star_standard >= 0`, `lorentz_major_radius_cm > 0` and nonzero
   `lorentz_iota`, with `nu_star_standard = R0*nu/(abs(iota)*v0)`. `p_abs`
   stays unchanged. See {doc}`/model/collisions`.
@@ -621,8 +618,8 @@ Collision substeps are chosen automatically; their bounds are in
   the Boozer canonical Hamiltonian. `Phi` is added directly to the normalized
   `H = vpar**2/2 + mu*B + Phi`, so it is in the units of `H`, and the slope is
   per unit of the Boozer radial variable `r = s` (normalized toroidal flux).
-  A nonzero slope requires `integ_coords = 2` (Boozer), a symplectic
-  `integmode > 0`, `orbit_model = 0`, `gpu_mode = 'off'` and
+  A nonzero slope requires `integ_coords = 'boozer'` , a symplectic
+  `integrator`, `orbit_model = 'gc'`, `gpu_mode = 'off'` and
   `symplectic_newton_warning_mode = .false.` (the RK recovery of warning mode
   has no potential); other configurations stop with an error, since only the
   Boozer canonical field applies the potential.

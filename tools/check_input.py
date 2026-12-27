@@ -215,8 +215,15 @@ def check_rule(value, rule: dict) -> None:
         raise InputError("must be nonnegative")
 
 
-def check_file(path: Path, schema: dict) -> list[str]:
+def is_old_number(raw: str, item: dict) -> bool:
+    """A number of the versions before v2.1 for a key whose values now have names."""
+    return bool(INTEGER.fullmatch(raw)) and int(raw) in item.get("old_numbers", ())
+
+
+def check_file(path: Path, schema: dict, notes: list[str] | None = None) -> list[str]:
+    """Errors of an input file. Old names and numbers are added to the notes."""
     errors = []
+    notes = [] if notes is None else notes
     seen_groups = set()
     try:
         for group_token, entries in Parser(path.read_text(encoding="utf-8")).groups():
@@ -226,6 +233,8 @@ def check_file(path: Path, schema: dict) -> list[str]:
                 errors.append(f"{path}:{group_token.line}: unknown namelist '&{group}'")
                 continue
             variables = {v["name"]: v for v in schema["namelists"][group]["variables"]}
+            old = schema.get("old", {}) if group == "config" else {}
+            given = {key.text.lower() for key, _, _ in entries}
             for key, indices, supplied in entries:
                 name = key.text.lower()
                 prefix = f"{path}:{key.line}: &{group} {name}"
@@ -233,14 +242,21 @@ def check_file(path: Path, schema: dict) -> list[str]:
                 if name in removed:
                     errors.append(f"{prefix}: was removed: {removed[name]}")
                     continue
-                if name not in variables:
+                if name in old:
+                    new = old[name]["replaced_by"]
+                    if new in given and name != "face_al":
+                        errors.append(f"{prefix}: is the old name of {new}, delete it")
+                        continue
+                    advice = f"use {new}" if new else "delete it"
+                    notes.append(f"{prefix}: ends with v3.0, {advice}")
+                elif name not in variables:
                     suggestion = difflib.get_close_matches(
                         name, variables, n=1, cutoff=0.55
                     )
                     hint = f"; did you mean '{suggestion[0]}'?" if suggestion else ""
                     errors.append(f"{prefix}: unknown key{hint}")
                     continue
-                item = variables[name]
+                item = old[name] if name in old else variables[name]
                 try:
                     limit = capacity(item, indices)
                     count = sum(n for _, n in supplied)
@@ -251,6 +267,9 @@ def check_file(path: Path, schema: dict) -> list[str]:
                     for raw, _ in supplied:
                         if raw is None:
                             continue  # Null values leave the compiled default unchanged.
+                        if is_old_number(raw, item):
+                            notes.append(f"{prefix}: the number {raw} ends with v3.0")
+                            continue
                         value = scalar(raw, item["type"])
                         check_rule(value, item.get("validation", {}))
                 except (InputError, OverflowError, ValueError) as error:
@@ -275,7 +294,10 @@ def main(argv: list[str] | None = None) -> int:
         schema = json.loads(args.schema.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         parser.exit(1, f"Cannot read schema: {error}\n")
-    errors = [error for path in args.inputs for error in check_file(path, schema)]
+    notes: list[str] = []
+    errors = [e for path in args.inputs for e in check_file(path, schema, notes)]
+    if notes:
+        print("\n".join(notes))
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1

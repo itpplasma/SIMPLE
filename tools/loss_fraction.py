@@ -3,8 +3,8 @@
 
     python tools/loss_fraction.py build/simple.x simple.in --error 0.01
 
-1. SIMPLE names the smallest npoiper2 for the field of simple.in and half the error (guiding centre, RK4 with
-   integmode = 23 and the midpoint rule otherwise). The run uses twice that number, at least 32.
+1. SIMPLE names the smallest steps_per_turn for the field of simple.in and half the error (guiding centre, with an
+   explicit integrator of simple.in and the midpoint rule otherwise). The run uses twice that number, at least 32.
 2. A pilot of 256 markers estimates the loss fraction, which gives the number of markers for
    a statistical error of --error (95 %).
 3. The markers are traced at both steps from the same start.dat.
@@ -28,10 +28,16 @@ PILOT_MARKERS = 256
 MIN_STEPS = 16  # coarse run in fields with a lower limit
 
 
+EXPLICIT = "rk4|cash-karp5|dopri5|tsit5|vern7|dop853"
+# simple.in may have the old names until v3.0. An old and a new one together stop the run.
+OLD_NAMES = {"steps_per_turn": "npoiper2", "start": "startmode", "integrator": "integmode"}
+
+
 def set_keys(text, **keys):
     """simple.in with the given &config keys replaced or added."""
     for key, value in keys.items():
-        text = re.sub(rf"(?im)^\s*{key}\s*=.*\n", "", text)
+        for name in (key, OLD_NAMES.get(key, key)):
+            text = re.sub(rf"(?im)^\s*{name}\s*=.*\n", "", text)
         text = re.sub(r"(?i)&config[^\n]*\n", rf"\g<0>{key} = {value}\n", text, count=1)
     return text
 
@@ -57,7 +63,7 @@ def run(simple_x, source, work, text, start=None):
 
 
 def trace(simple_x, source, work, text, start):
-    text = set_keys(text, startmode=2, check_losses=".false.")
+    text = set_keys(text, start="'file'", check_losses=".false.")
     code, output = run(simple_x, source, work, text, start)
     if code != 0:
         raise SystemExit(f"SIMPLE failed in {work}:\n{output[-1500:]}")
@@ -65,10 +71,10 @@ def trace(simple_x, source, work, text, start):
 
 
 def step_limit(simple_x, source, work, text, error):
-    """The npoiper2 that SIMPLE names for the field and half the accepted error."""
-    keys = {"npoiper2": 1, "ntestpart": PILOT_MARKERS, "step_error": error / 2}
+    """The steps_per_turn that SIMPLE names for the field and half the accepted error."""
+    keys = {"steps_per_turn": 1, "ntestpart": PILOT_MARKERS, "step_error": error / 2}
     _, output = run(simple_x, source, work, set_keys(text, **keys))
-    named = re.search(r"the field needs npoiper2 >= +(\d+)", output)
+    named = re.search(r"the field needs steps_per_turn >= +(\d+)", output)
     if not named:
         raise SystemExit(
             "SIMPLE names no step limit. The tool needs orbit_model = 0:\n"
@@ -79,16 +85,19 @@ def step_limit(simple_x, source, work, text, error):
 
 def loss_fraction(simple_x, source, error, work, max_markers=100000):
     text = source.read_text()
-    if re.search(r"(?im)^\s*swcoll\s*=\s*\.t", text):
+    if re.search(r"(?im)^\s*(swcoll|collisions)\s*=\s*\.t", text):
         raise SystemExit(
             "collisions differ between two steps, so the runs cannot be paired"
         )
-    rk4 = re.search(r"(?im)^\s*integmode\s*=\s*23\b", text)
-    text = set_keys(text, integmode=23 if rk4 else 3, orbit_model=0)
+    explicit = re.search(rf"(?im)^\s*integrator\s*=\s*['\"]({EXPLICIT})['\"]", text)
+    method = explicit[1] if explicit else "midpoint"
+    if re.search(r"(?im)^\s*integmode\s*=\s*23\b", text):
+        method = "rk4"
+    text = set_keys(text, integrator=f"'{method}'", orbit_model="'gc'")
     limit = step_limit(simple_x, source, work / "limit", text, error)
     coarse_steps = max(MIN_STEPS, limit)
-    coarse = set_keys(text, npoiper2=coarse_steps)
-    fine = set_keys(text, npoiper2=2 * coarse_steps)
+    coarse = set_keys(text, steps_per_turn=coarse_steps)
+    fine = set_keys(text, steps_per_turn=2 * coarse_steps)
 
     def starts(n):
         seed = set_keys(coarse, ntestpart=n, generate_start_only=".True.")
@@ -142,7 +151,7 @@ def main():
     simple_x = str(Path(a.simple_x).resolve())
     r = loss_fraction(simple_x, a.config.resolve(), a.error, a.work, a.max_markers)
 
-    print(f"npoiper2 = {r['steps']}, ntestpart = {r['markers']}")
+    print(f"steps_per_turn = {r['steps']}, ntestpart = {r['markers']}")
     print(f"lost fraction       {r['loss']:.4f}")
     print(f"statistical band    {r['low']:.4f} to {r['high']:.4f} (95 %)")
     print(f"effect of the step  {r['step_low']:+.4f} to {r['step_high']:+.4f} (95 %)")
@@ -153,7 +162,7 @@ def main():
     if r["converged"]:
         print(f"step error within {a.error}")
     elif r["biased"]:
-        print(f"step error ABOVE {a.error}, raise npoiper2")
+        print(f"step error ABOVE {a.error}, raise steps_per_turn")
     else:
         print(f"step error not limited to {a.error} by this number of markers")
     raise SystemExit(

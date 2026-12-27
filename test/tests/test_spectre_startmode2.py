@@ -46,7 +46,7 @@ def run(binary, field, generate_start_only):
         if not generate_start_only:
             assert proc.returncode != 0
             output = proc.stdout + proc.stderr
-            assert "multi-volume SPECTRE tracing requires integmode > 0" in output
+            assert "multi-volume SPECTRE tracing requires a canonical integrator" in output
             assert "docs/development/design/spectre-rejected-interface-models.md" in output
             assert not (work / "times_lost.dat").exists()
             return

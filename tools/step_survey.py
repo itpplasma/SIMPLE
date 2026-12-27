@@ -68,20 +68,20 @@ FILES = {  # beta in percent: file, SHA-256
 COORDINATES = {"flux": 0, "Boozer": 2, "Meiss": 3, "Albert": 4}
 MINOR_RADIUS, FIELD = 1.7, 5.7
 CONFIG = """&config
-netcdffile = 'wout.nc'
+equil_input = 'wout.nc'
 vmec_RZ_scale = {length}
 vmec_B_scale = {field}
 integ_coords = {kind}
 integ_coords = {kind}
-startmode = 2
+start = 'file'
 ntestpart = {markers}
 trace_time = {time}
-ntimstep = 2
-npoiper2 = {steps}
+n_output_times = 2
+steps_per_turn = {steps}
 step_error = {error}
 check_losses = .false.
 notrace_passing = 0
-contr_pp = -1d10
+skip_passing_below = -1d10
 deterministic = .true.
 allow_poor_equilibrium = .true.
 poor_equilibrium_reason = 'survey'
@@ -198,7 +198,7 @@ def trace(simple_x, work, data, kind, time, error, steps, markers, radius):
     done = subprocess.run(
         [simple_x, "simple.in"], cwd=work, capture_output=True, text=True
     )
-    chosen = re.search(r"Automatic step: npoiper2 = (\d+)", done.stdout)
+    chosen = re.search(r"Automatic step: steps_per_turn = (\d+)", done.stdout)
     repeats = done.stdout.count("tracing the wrong markers again")
     if done.returncode:
         lines = (done.stdout + done.stderr).splitlines()
@@ -332,7 +332,7 @@ def main():
         "--error", type=float, nargs="+", default=[0.0], help="step_error, 0 = default"
     )
     survey.add_argument("--time", type=float, nargs="+", default=[1e-3, 1e-2])
-    survey.add_argument("--steps", type=int, default=0, help="npoiper2, 0 = automatic")
+    survey.add_argument("--steps", type=int, default=0, help="steps_per_turn, 0 = automatic")
     survey.add_argument(
         "--finer", type=int, default=0, help="compare with this many times the steps"
     )

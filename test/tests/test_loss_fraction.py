@@ -34,14 +34,15 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         case = Path(tmp)
         (case / "chartmap.nc").symlink_to(chartmap)
-        # Midpoint rule and RK4.
+        # An input with an old and one with a present name of the method.
         results = []
-        for integmode in (3, 23):
-            (case / "simple.in").write_text(lf.set_keys(CONFIG, integmode=integmode))
-            work = case / f"work{integmode}"
+        for key, method in (("integmode = 3", "midpoint"), ("integrator = 'rk4'", "rk4")):
+            text = CONFIG.replace("deterministic", f"{key}\ndeterministic")
+            (case / "simple.in").write_text(text)
+            work = case / method
             r = lf.loss_fraction(simple_x, case / "simple.in", 0.05, work)
             assert (
-                f"integmode = {integmode}\n"
+                f"integrator = '{method}'\n"
                 in (work / "fine" / "simple.in").read_text()
             )
             assert r["steps"] == 32, r
@@ -52,7 +53,7 @@ def main():
             results.append(r)
 
         # Independent reference: 4000 markers of the midpoint run at 16 times the step count.
-        text = lf.set_keys(CONFIG, npoiper2=512, ntestpart=4000)
+        text = lf.set_keys(CONFIG, steps_per_turn=512, ntestpart=4000)
         code, output = lf.run(simple_x, case / "simple.in", case / "fine", text)
         assert code == 0, output[-2000:]
         fine = sc.compare(*[case / "fine" / "times_lost.dat"] * 2)

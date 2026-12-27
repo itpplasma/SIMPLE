@@ -3,9 +3,9 @@ trace_time = 1d-2        ! tracing time, s
 sbeg = 0.3d0             ! starting s (normalized toroidal flux) for particles
 ntestpart = 128          ! number of test particles
 field_input = 'boozer_chartmap.nc'  ! Boozer chartmap NetCDF file for field data
-coord_input = 'boozer_chartmap.nc'  ! same file for reference coordinates
-integ_coords = 2       ! Boozer field type
+refcoord_input = 'boozer_chartmap.nc'  ! same file for reference coordinates
+integ_coords = 'boozer'  ! Boozer coordinates
 deterministic = .True.   ! fixed random seed for reproducibility
-integmode = 1            ! Euler symplectic integrator
+integrator = 'expl_impl_euler'  ! symplectic Euler
 multharm = 5             ! angular grid factor
 /

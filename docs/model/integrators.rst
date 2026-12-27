@@ -1,7 +1,7 @@
 Integrators
 ===========
 
-This page states the discrete equations each ``integmode`` solves, the step
+This page states the discrete equations each ``integrator`` solves, the step
 size, how a loss crossing is located inside a step, and what SIMPLE does
 when an implicit step fails. Usage: :doc:`/user-guide/running`.
 
@@ -13,14 +13,14 @@ The step is a whole fraction of the trace :math:`\tau = v_0\,\texttt{trace\_time
 .. math::
 
    \Delta\tau = \frac{\tau}{N}, \qquad
-   N = \Bigl\lceil \frac{\tau\,\texttt{npoiper2}}{2\pi R_0} \Bigr\rceil ,
+   N = \Bigl\lceil \frac{\tau\,\texttt{steps\_per\_turn}}{2\pi R_0} \Bigr\rceil ,
 
-so :math:`\Delta\tau \le 2\pi R_0/\texttt{npoiper2}` (``set_steps`` in ``src/params.f90``;
+so :math:`\Delta\tau \le 2\pi R_0/\texttt{steps\_per\_turn}` (``set_steps`` in ``src/params.f90``;
 :math:`R_0` from the VMEC or chartmap geometry). The symplectic schemes take
 :math:`h = \Delta\tau/\sqrt2` in the time :math:`\bar t` of
 :doc:`guiding-centre`.
 
-The ``ntimstep`` output times lie between the steps and do not change them. A loss
+The ``n_output_times`` output times lie between the steps and do not change them. A loss
 is located within its step, and a marker counts as confined at the output time
 :math:`t` if its loss time is later than :math:`t`. For the orbit output, a separate shorter
 step leads from the last step before :math:`t` to :math:`t`. The orbit goes on
@@ -38,16 +38,16 @@ the division and are solved by Newton's method with analytic Jacobians from
 the second field derivatives.
 
 .. csv-table::
-   :header: "Scheme (``integmode``)", "Order", "Newton unknowns", "Field evaluated at"
+   :header: "Scheme (``integrator``)", "Order", "Newton unknowns", "Field evaluated at"
    :widths: 22 10 32 36
 
-   "Euler 1 (``1``)", "1", ":math:`r^{n+1}, p_\varphi^{n+1}`", ":math:`(r^{n+1},\vartheta^n,\varphi^n,p_\varphi^{n+1})`"
-   "Euler 2 (``2``)", "1", ":math:`r^{n+1},\vartheta^{n+1},\varphi^{n+1}`", ":math:`(r^{n+1},\vartheta^{n+1},\varphi^{n+1},p_\varphi^n)`"
-   "Midpoint (``3``)", "2", ":math:`r^{n+1/2},\vartheta^{n+1},\varphi^{n+1},p_\varphi^{n+1}`", "averaged angles and :math:`p_\varphi`, radius :math:`r^{n+1/2}`"
-   "Gauss–Legendre (``4``–``7``)", ":math:`2s`", "all :math:`s` stage states (:math:`4s`)", "the :math:`s = 1..4` stages"
-   "Lobatto IIIA–IIIB (``15``)", "4", ":math:`4s-2 = 10`", "the :math:`s = 3` stages"
+   "Euler 1 (``expl_impl_euler``)", "1", ":math:`r^{n+1}, p_\varphi^{n+1}`", ":math:`(r^{n+1},\vartheta^n,\varphi^n,p_\varphi^{n+1})`"
+   "Euler 2 (``impl_expl_euler``)", "1", ":math:`r^{n+1},\vartheta^{n+1},\varphi^{n+1}`", ":math:`(r^{n+1},\vartheta^{n+1},\varphi^{n+1},p_\varphi^n)`"
+   "Midpoint (``midpoint``)", "2", ":math:`r^{n+1/2},\vartheta^{n+1},\varphi^{n+1},p_\varphi^{n+1}`", "averaged angles and :math:`p_\varphi`, radius :math:`r^{n+1/2}`"
+   "Gauss–Legendre (``gauss1``–``gauss4``)", ":math:`2s`", "all :math:`s` stage states (:math:`4s`)", "the :math:`s = 1..4` stages"
+   "Lobatto IIIA–IIIB (``lobatto3``)", "4", ":math:`4s-2 = 10`", "the :math:`s = 3` stages"
 
-**Euler 1** (default) is explicit in the angles and implicit in the momenta.
+**Euler 1** is explicit in the angles and implicit in the momenta.
 ``sympl_euler1_residual`` in ``src/orbit_symplectic_euler1.f90`` solves
 
 .. math::
@@ -94,7 +94,7 @@ Lubich and Wanner 2006); with early classification, loss computations cost
 about one order of magnitude less than with adaptive Runge–Kutta (Albert,
 Kasilov and Kernbichler 2020, JPP).
 
-Adaptive Runge–Kutta (``integmode = 0``)
+Adaptive Runge–Kutta (``integrator = 'rk45'``)
 ----------------------------------------
 
 The adaptive error scale has an absolute floor of one for the dimensionless

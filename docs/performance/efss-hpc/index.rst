@@ -33,9 +33,9 @@ Machine, build and case
      - simsopt ``wout_LandremanPaul2021_QA_reactorScale_lowres_reference.nc``,
        SHA-256 ``333ab8ce…e112e771``
    * - Settings
-     - ``integ_coords = 2`` (Boozer), ``integmode = 0`` (RK45,
+     - ``integ_coords = 'boozer'`` (Boozer), ``integrator = 'rk45'`` (RK45,
        ``relerr = 1e-9``), ``sbeg = 0.3``, ``trace_time = 0.01`` s,
-       ``ntimstep = 1001``, ``npoiper2 = 128``, ``contr_pp = -1e100`` (all
+       ``n_output_times = 1001``, ``steps_per_turn = 128``, ``skip_passing_below = -1e100`` (all
        markers traced), ``deterministic = .true.``, seed 42; no collisions,
        walls, classification or orbit output
    * - OpenMP

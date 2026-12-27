@@ -17,7 +17,7 @@ Run sequence
    (``params_init``: :math:`v_0`, :math:`\rho_0`, step :math:`\Delta\tau`) and
    initialises collisions.
 3. ``init_sampling_field`` and ``sample_start`` fill ``zstart`` according to
-   ``startmode`` (``src/samplers.f90``).
+   ``start`` (``src/samplers.f90``).
 4. ``init_tracing_field`` selects the integration field.
 5. ``trace_parallel`` runs ``trace_orbit`` for each marker in an OpenMP loop
    (``schedule(dynamic, 1)``). Loss runs take ``trace_parallel_simd``, which traces
@@ -119,7 +119,7 @@ Three layers separate field data from the coordinates used for integration.
    the file.
 2. **Reference coordinates** (``ref_coords``, a libneo
    ``coordinate_system_t``) are VMEC :math:`(s,\vartheta,\varphi)` or a
-   chartmap :math:`(\rho,\vartheta,\zeta)`, set by ``coord_input``.
+   chartmap :math:`(\rho,\vartheta,\zeta)`, set by ``refcoord_input``.
 3. **Integration coordinates** are chosen by ``integ_coords``
    (:doc:`/user-guide/field-sources`). Canonical choices fill a
    ``field_can_t`` with :math:`A_\vartheta, A_\varphi, h_\vartheta,
@@ -138,7 +138,7 @@ Integrators
 ``symplectic_integrator_t`` and full-orbit state. ``orbit_sympl_init`` maps ``integmode``
 (:doc:`/user-guide/running`) to a step routine ``raw_timestep_sympl`` and its
 quasi-symplectic fallback; ``orbit_timestep_sympl`` wraps it with the LCFS
-event search. RK45 (``integmode = 0``) integrates ``velo_can`` with libneo
+event search. RK45 (``integrator = 'rk45'``) integrates ``velo_can`` with libneo
 ``odeint_allroutines``. The GPU paths do not use procedure pointers: they
 evaluate the Boozer field locally and reuse the step algebra of
 ``orbit_symplectic_euler1`` and ``orbit_rk_core``.
@@ -179,7 +179,8 @@ Adding an integrator
    and returns a ``SYMPLECTIC_STEP_*`` status; reuse the Newton and LCFS
    event helpers.
 2. Add the case to ``orbit_sympl_init``.
-3. Document the new ``integmode`` value in ``examples/simple_full.in``.
+3. Name the new ``integmode`` value in ``CHOICES`` of ``src/config_names.f90`` and document
+   the name in ``examples/simple_full.in``.
 4. Test the convergence order on the analytic field (``test_symplectic_order``),
    the boundedness of :math:`H` and :math:`p_\varphi` and a short loss
    comparison against an existing scheme.

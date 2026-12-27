@@ -1,6 +1,6 @@
 # Fusion-weighted alpha births
 
-`startmode = 7` starts equal-weight 3.5 MeV alpha markers distributed like the
+`start = 'fusion'` starts equal-weight 3.5 MeV alpha markers distributed like the
 D-T fusion source, so that loss fractions and wall loads are weighted by where
 alphas are born, and writes the power each marker represents.
 
@@ -10,7 +10,7 @@ Add to a VMEC or Boozer-chartmap run:
 
 ```fortran
 &config
-startmode = 7
+start = 'fusion'
 num_surf = 0               ! s in [0,1]; 1: [0,sbeg(1)]; 2: [sbeg(1),sbeg(2)]
 ntestpart = 100000
 fusion_grid = 128, 32, 32  ! midpoint cells in s, poloidal, toroidal
@@ -26,8 +26,8 @@ Ti2_scale = 1d4
 
 Profile syntax: {doc}`/user-guide/running`; `&profiles` is read even without
 collisions. Required: species 1 = D, 2 = T (`am1 = 2`, `am2 = 3`,
-`Z1 = Z2 = 1`, the defaults), the default alpha (`n_d = 4`, `n_e = 2`,
-`facE_al = 1`) and a VMEC file or a Boozer chartmap with `integ_coords = 2`.
+`Z1 = Z2 = 1`, the defaults), the default alpha (`particle_mass = 4`, `particle_charge = 2`,
+3.5 MeV) and a VMEC file or a Boozer chartmap with `integ_coords = 'boozer'`.
 
 ## Source
 
@@ -47,7 +47,7 @@ $\sqrt{g} = \psi_a(\iota B_\vartheta + B_\varphi)/B^2$, $\psi_a$ the edge
 toroidal flux over $2\pi$ (`torflux`), and convert to
 reference coordinates for `start.dat` (radius $\rho=\sqrt{s}$). This
 Jacobian is physical only if the chartmap geometry and field describe the same
-equilibrium, which SIMPLE does not check. Unlike `startmode = 5`, the core
+equilibrium, which SIMPLE does not check. Unlike `start = 'volume'`, the core
 $s<0.01$ is included.
 
 `fusion_grid` (default `128, 32, 32`; each entry in $[1,1024]$, at most
@@ -95,7 +95,7 @@ Every marker has weight $1/N$, so the plain loss fraction is already
 source-weighted. Lost alpha power is `marker_power_W` times the number of lost
 markers (a steady rate; do not divide by `trace_time`). With collisions, use
 `marker_rate_per_s` times each marker's energy at loss. Read-back modes
-(`startmode` 2, 4) do not recompute `alpha_source.dat`; keep it with its
+(`start` = `'file'`, `'batch'`) do not recompute `alpha_source.dat`; keep it with its
 `start.dat`.
 
 Reference: H.-S. Bosch, G. M. Hale, Nucl. Fusion 32, 611 (1992),

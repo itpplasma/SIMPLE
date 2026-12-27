@@ -50,8 +50,8 @@ WOUT_SHA256 = "333ab8cef64c4b4f406e76209266fc3bf4d7976e9c28c162983c2120e112e771"
 SIMPLE_IN = """\
 &config
 field_input = 'wout.nc'   ! public QA equilibrium (see make_front.py)
-integ_coords = 2       ! Boozer canonical coordinates
-integmode = 1            ! symplectic Euler
+integ_coords = 'boozer' ! Boozer canonical coordinates
+integrator = 'expl_impl_euler' ! symplectic Euler
 trace_time = 5d-2        ! s
 sbeg = 0.5d0             ! start surface, normalized toroidal flux
 ntestpart = 3000

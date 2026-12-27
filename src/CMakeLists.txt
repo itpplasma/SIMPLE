@@ -79,6 +79,7 @@
     run_record.f90
     netcdf_results_output.f90
     callback.f90
+    config_names.f90
     params.f90
     sorting.f90
     check_orbit_type.f90

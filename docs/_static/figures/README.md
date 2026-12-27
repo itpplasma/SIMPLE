@@ -66,7 +66,7 @@ The left panel marks LCFS crossings (`zend`, checked against `xend_cart`) of
 initially trapped markers with discs and of passing markers with diamonds;
 these are guiding-centre crossings, not wall impacts. The right panel shows
 passing, trapped and total confined fractions from `times_lost`. Strongly
-passing markers with trapping parameter at or below `contr_pp = -1` count as
+passing markers with trapping parameter at or below `skip_passing_below = -1` count as
 confined without tracing.
 
 To regenerate the data with a new run (a few minutes on 32 cores):

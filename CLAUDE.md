@@ -57,7 +57,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### GVEC Input
 - SIMPLE links no GVEC library at runtime
-- Convert GVEC output with `tools/gvec_to_boozer_chartmap.py` to an extended Boozer chartmap NetCDF (schema: `docs/boozer-chartmap-schema.rst`), then set it as `field_input`/`coord_input`
+- Convert GVEC output with `tools/gvec_to_boozer_chartmap.py` to an extended Boozer chartmap NetCDF (schema: `docs/boozer-chartmap-schema.rst`), then set it as `field_input`/`refcoord_input`
 
 ## Architecture Overview
 
@@ -122,7 +122,7 @@ SIMPLE is a symplectic particle orbit tracer for fusion plasma physics, designed
 ### Output Files
 - `confined_fraction.dat`: Main confinement statistics over time
 - `times_lost.dat`: Individual particle loss times and classification
-- `start.dat`: Initial conditions (input/output depending on startmode)
+- `start.dat`: Initial conditions (input/output depending on `start`)
 - `fort.6601`: Newton iteration convergence diagnostics
 
 ### Example Usage

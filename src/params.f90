@@ -9,8 +9,9 @@ module params
                                   netcdffile, ns_s, ns_tp, multharm, vmec_B_scale, &
                                   vmec_RZ_scale
     use velo_mod, only: isw_field_type
-    use magfie_sub, only: TEST, CANFLUX, BOOZER
+    use magfie_sub, only: TEST, CANFLUX, BOOZER, SPECTRE, MEISS
     use field_boozer_chartmap, only: is_boozer_chartmap
+    use field_file_kind, only: field_file_kind_of, FIELD_FILE_SPECTRE, FIELD_FILE_COILS
     use field_can_mod, only: eval_field => evaluate, field_can_t, &
                              set_poor_equilibrium_override
     use field_can_base, only: set_radial_electric_potential_slope
@@ -21,6 +22,7 @@ module params
                                      symplectic_newton_warning_mode
     use vmecin_sub, only: stevvo
     use callback, only: output_orbits_macrostep
+    use config_names, only: UNSET, BORIS
 
     implicit none
 
@@ -106,7 +108,11 @@ module params
     !> kt_macro(i), its last step at or before that time.
     real(dp), allocatable :: output_time(:), output_fraction(:)
 
-    integer :: integmode = MIDPOINT
+    !> Set by the key integrator. UNSET follows from the orbit model and the coordinates.
+    integer :: integmode = UNSET
+    !> 'general' or 'canonical' form of the guiding-centre equations. '' follows from the
+    !> integrator and the coordinates. RK45 has both forms.
+    character(16) :: gc_equations = ''
     !> 'midpoint' steps many markers at once in single precision wherever the run allows
     !> it, 'midpoint64' traces every marker in double precision.
     character(16) :: cpu_method = 'midpoint'
@@ -282,7 +288,7 @@ module params
     real(dp) :: wall_query_rho_lcfs = -1.0_dp
     character(16) :: chart_boundary_kind = 'auto'
     character(16) :: chart_boundary_kind_effective = 'lcfs'
-    integer :: integ_coords = -1000  ! Sentinel: -1000 means user did not set it
+    integer :: integ_coords = UNSET
     !> SPECTRE interface treatment: only full orbit (3) is supported.
     integer :: crossing_level = 3
     !> Full orbit near SPECTRE interfaces: entry distance in radial gyroradii
@@ -324,7 +330,6 @@ module params
     end type removed_key_t
     !&<
     type(removed_key_t), parameter, private :: removed_keys(*) = [ &
-        removed_key_t('isw_field_type', 'use integ_coords, same values'), &
         removed_key_t('old_axis_healing', &
             'delete it, or set axis_healing = ''legacy'' for .false.'), &
         removed_key_t('old_axis_healing_boundary', &
@@ -356,7 +361,7 @@ module params
         nbi_file, nbi_path_step, nbi_path_length, nbi_torque_bins, &
         ntv_tally, ntv_drive, ntv_temperature_eV, ntv_bin, ntv_window_start, &
         ntv_flux_drive, &
-        special_ants_file, integmode, orbit_model, orbit_coord, relerr, &
+        special_ants_file, integmode, gc_equations, orbit_model, orbit_coord, relerr, &
         cpu_method, gpu_mode, gpu_backend, gpu_method, rk_table, gpu_num_devices, &
         loss_tau, max_weighted_loss, &
         symplectic_newton_warning_mode, max_rk_recoveries, &
@@ -415,42 +420,106 @@ contains
     end subroutine read_config
 
     subroutine read_config_namelist(config_file)
-        ! Read the &config group without resolving aliases or validating.
+        ! Read the &config group without resolving defaults or validating.
         character(*), intent(in) :: config_file
-        integer :: unit, status
-        character(256) :: message, line
-        character(:), allocatable :: removed
+        integer :: status
+        character(:), allocatable :: message
 
-        open (newunit=unit, file=config_file, status='old', action='read')
-        read (unit, nml=config, iostat=status, iomsg=message)
+        call read_config_text(text_of_file(config_file), status, message)
         if (status /= 0) then
-            ! Not every compiler names the rejected key, but the read stops there.
-            backspace (unit, iostat=status)
-            read (unit, '(a)', iostat=status) line
-            if (status /= 0) line = ''
             write (error_unit, '(a)') 'Cannot read &config of '//trim(config_file)// &
-                ': '//trim(message), 'near the line: '//trim(line)
-            removed = removed_keys_in_file(unit)
-            if (len(removed) > 0) write (error_unit, '(a)') 'Change the input:'//removed
+                ': '//message
             error stop 'invalid &config namelist'
         end if
-        close (unit)
+        if (len(message) > 0) write (error_unit, '(a)') &
+            'WARNING: '//trim(config_file)//' has '//message
     end subroutine read_config_namelist
 
-    !> Advice on every removed key that an open input file sets, empty if there is none.
-    function removed_keys_in_file(unit) result(found)
-        integer, intent(in) :: unit
-        character(:), allocatable :: found
+    !> Read the &config group of a text. The message names the error, or the old names
+    !> and what replaces them.
+    subroutine read_config_text(text, status, message)
+        use config_names, only: to_internal
+        character(*), intent(in) :: text
+        integer, intent(out) :: status
+        character(:), allocatable, intent(out) :: message
+        character(:), allocatable :: internal, advice, removed
+        character(256) :: reason
         character(1024) :: line
-        integer :: status
+        integer :: unit, line_status
+
+        call to_internal(text, internal, advice, message)
+        status = merge(1, 0, len(message) > 0)
+        if (status /= 0) return
+        open (newunit=unit, status='scratch', action='readwrite')
+        write (unit, '(a)') internal
+        rewind (unit)
+        reason = ''
+        read (unit, nml=config, iostat=status, iomsg=reason)
+        if (status == 0) then
+            if (len(advice) > 0) message = &
+                'old names, which end with v3.0. Replace'//new_line('a')//advice
+        else
+            message = trim(reason)
+            ! Not every compiler names the rejected key, but the read stops there.
+            backspace (unit, iostat=line_status)
+            if (line_status == 0) read (unit, '(a)', iostat=line_status) line
+            if (line_status == 0) message = message//new_line('a')// &
+                 'near the line: '//trim(line_of_input(text, internal, trim(line)))
+            removed = removed_keys_in(text)
+            if (len(removed) > 0) message = 'Change the input:'//removed// &
+                                            new_line('a')//message
+        end if
+        close (unit)
+    end subroutine read_config_text
+
+    !> The line of the input that became the given line with the names of the variables.
+    pure function line_of_input(text, internal, line) result(input)
+        character(*), intent(in) :: text, internal, line
+        character(:), allocatable :: input
+        integer :: at, number, i, next
+
+        input = line
+        at = index(internal, line)
+        if (at == 0) return
+        number = 0
+        do i = 1, at - 1
+            if (internal(i:i) == new_line('a')) number = number + 1
+        end do
+        at = 1
+        do i = 1, number
+            next = index(text(at:), new_line('a'))
+            if (next == 0) return
+            at = at + next
+        end do
+        next = index(text(at:)//new_line('a'), new_line('a'))
+        input = text(at:at + next - 2)
+    end function line_of_input
+
+    !> Advice on every removed key that a text sets, empty if there is none.
+    function removed_keys_in(text) result(found)
+        character(*), intent(in) :: text
+        character(:), allocatable :: found
+        integer :: at, next
 
         found = ''
-        rewind (unit, iostat=status)
-        do while (status == 0)
-            read (unit, '(a)', iostat=status) line
-            if (status == 0) call list_removed_keys(line, found)
+        at = 1
+        do while (at <= len(text))
+            next = index(text(at:)//new_line('a'), new_line('a'))
+            call list_removed_keys(text(at:at + next - 2), found)
+            at = at + next
         end do
-    end function removed_keys_in_file
+    end function removed_keys_in
+
+    function text_of_file(name) result(text)
+        use util, only: text_of_unit
+        character(*), intent(in) :: name
+        character(:), allocatable :: text
+        integer :: unit
+
+        open (newunit=unit, file=name, status='old', action='read')
+        text = text_of_unit(unit)
+        close (unit)
+    end function text_of_file
 
     subroutine reset_config
         ! Restore every &config value to its compiled default. The first call
@@ -474,7 +543,7 @@ contains
     !> in Boozer and canonical flux coordinates. In the gauge of Meiss and Albert coordinates
     !> p_phi varies so fast along the orbit that it needs twice the steps.
     subroutine select_rk4_equations
-        use magfie_sub, only: VMEC, MEISS, ALBERT, REFCOORDS
+        use magfie_sub, only: VMEC, ALBERT, REFCOORDS
         use orbit_symplectic_base, only: RK4, RK45
 
         if (integmode == RK4 .and. orbit_model == 0 .and. &
@@ -485,12 +554,62 @@ contains
             gc_rk4_general = .false.
         end if
        if (orbit_coord == ORBIT_COORD_CARTESIAN .and. .not. gc_rk4_general) error stop &
-            'orbit_coord=3 needs integmode=23, orbit_model=0 and integ_coords=1 or 5'
+            "orbit_coord = 'cartesian' needs an explicit integrator, orbit_model = 'gc' "// &
+            "and integ_coords = 'vmec' or 'refcoords'"
     end subroutine select_rk4_equations
 
+    !> The time stepping of a run whose input leaves it open, and the form of the
+    !> guiding-centre equations.
+    subroutine resolve_integrator
+        use magfie_sub, only: VMEC, ALBERT, REFCOORDS
+        use orbit_symplectic_base, only: RK4, RK45, CASHKARP45
+        logical :: canonical
+
+        canonical = all(isw_field_type /= [VMEC, REFCOORDS])
+        gc_equations = to_lower(trim(gc_equations))
+        if (all(gc_equations /= [character(9) :: '', 'general', 'canonical'])) &
+            error stop "gc_equations must be 'general', 'canonical' or ''"
+
+        if (orbit_model /= ORBIT_GC) then
+            if (gc_equations /= '') error stop &
+                "gc_equations needs orbit_model = 'gc'"
+            if (all(integmode /= [UNSET, BORIS])) print '(a)', &
+                " WARNING: orbit_model = 'full' and 'pauli' take integrator = 'boris'."// &
+                ' Another integrator stops the run from v3.0 on.'
+            ! The number only decides which fields are set up.
+            if (any(integmode == [UNSET, BORIS])) &
+                integmode = merge(MIDPOINT, RK45, canonical)
+            if (isw_field_type == REFCOORDS) integmode = RK45
+            return
+        end if
+
+        if (integmode == BORIS) error stop &
+            "integrator = 'boris' needs orbit_model = 'full' or 'pauli'"
+        if (integmode == UNSET) integmode = merge(MIDPOINT, RK4, canonical)
+
+        select case (integmode)
+        case (:RK45)
+            if (gc_equations == 'canonical') integmode = CASHKARP45
+        case (CASHKARP45)
+            if (gc_equations == 'general') integmode = RK45
+        case (RK4)
+            if (gc_equations == 'general' .and. &
+                all(isw_field_type /= [VMEC, MEISS, ALBERT, REFCOORDS])) error stop &
+                "explicit steps in these integ_coords need gc_equations = 'canonical'"
+            if (gc_equations == 'canonical' .and. &
+                any(isw_field_type == [VMEC, MEISS, ALBERT, REFCOORDS])) error stop &
+                "explicit steps in these integ_coords need gc_equations = 'general'"
+        case default
+            if (gc_equations == 'general') error stop &
+                "gc_equations = 'general' needs integrator = 'rk45' or an explicit method"
+        end select
+        if (integmode == CASHKARP45) gc_equations = 'canonical'
+    end subroutine resolve_integrator
+
     subroutine finalize_config
-        ! Resolve aliases, normalize and validate the current &config values.
+        ! Resolve defaults, normalize and validate the current &config values.
         call apply_config_aliases
+        call resolve_integrator
         call select_rk4_equations
 
         gpu_mode = to_lower(trim(gpu_mode))
@@ -547,7 +666,7 @@ contains
         end if
 
         if (crossing_level /= 3) then
-            error stop 'crossing_level must be 3; fixed-mu GC maps were removed'
+            error stop 'crossing_level must be 3, delete it'
         end if
         if (spectre_fo_entry_larmor <= 0.0_dp) &
             error stop 'spectre_fo_entry_larmor must be positive'
@@ -568,7 +687,7 @@ contains
         if (relerr == 0.0_dp) relerr = NEWTON_TOLERANCE
 
         if (npoiper2 < 0) &
-            error stop 'npoiper2 must be positive, or 0 for the automatic step'
+            error stop 'steps_per_turn must be positive, or 0 for the automatic step'
         if (.not. (step_error >= 0d0 .and. step_error < 1d0)) &
             error stop 'step_error must be in [0, 1)'
         call validate_gpu_config
@@ -578,7 +697,7 @@ contains
         ! Rows must align with start.dat; batch subsetting would reorder them.
         if (len_trim(marker_weight_file) == 0) return
         if (startmode /= 2 .and. startmode /= 6) &
-            error stop 'marker_weight_file requires startmode 2 or 6'
+            error stop "marker_weight_file requires start = 'file' or 'file_integ'"
         if (ntestpart > batch_size) &
             error stop 'marker_weight_file does not support batch subsets'
     end subroutine validate_marker_weight_file
@@ -614,7 +733,7 @@ contains
         if (isw_field_type /= BOOZER) error stop &
             'radial_electric_potential_slope requires Boozer integ_coords'
         if (integmode <= 0) error stop &
-            'radial_electric_potential_slope requires a symplectic integmode'
+            'radial_electric_potential_slope requires a canonical integrator'
         if (orbit_model /= ORBIT_GC) error stop &
             'radial_electric_potential_slope requires the guiding-center model'
         if (trim(gpu_mode) /= 'off') error stop &
@@ -627,7 +746,7 @@ contains
 
         call resolve_particle_energy(energy, energy_status)
         if (energy_status /= 0) &
-            error stop 'particle_energy_eV and facE_al specify inconsistent energies'
+            error stop 'particle_energy_eV and facE_al differ, delete facE_al'
 
         select case (trim(collision_model))
         case ('full', 'full_no_pitch', 'pitch_only', 'drag_only')
@@ -708,14 +827,14 @@ contains
             error stop 'cpu_method must be midpoint or midpoint64'
 
         select case (trim(gpu_method))
-        case ('auto', 'midpoint', 'rk4')
+        case ('auto', 'midpoint', 'rk4', 'none')
         case default
-            error stop 'gpu_method must be auto, midpoint or rk4'
+            error stop "the GPU takes integrator = 'midpoint' or an explicit method"
         end select
 
         rk_table = to_lower(trim(rk_table))
         if (all(METHODS /= rk_table)) error stop &
-            'unknown rk_table, see docs/reference/numerical-settings.md'
+            'unknown integrator, see docs/reference/numerical-settings.md'
         call set_table(rk_table)
         if (gpu_num_devices < 0) error stop 'gpu_num_devices must be nonnegative'
         if (loss_tau <= 0.0d0) error stop 'loss_tau must be positive'
@@ -1070,11 +1189,19 @@ contains
             coord_input = field_input
         end if
 
-        ! -1000: not set
-        if (integ_coords == -1000) then
-            ! A Boozer chartmap carries only the Boozer field, so it is the default.
+        if (integ_coords == UNSET) then
+            ! The coordinates in which the file gives the field.
             if (isw_field_type == CANFLUX .and. len_trim(field_input) > 0) then
-                if (is_boozer_chartmap(field_input)) isw_field_type = BOOZER
+                if (is_boozer_chartmap(field_input)) then
+                    isw_field_type = BOOZER
+                else
+                    select case (field_file_kind_of(field_input))
+                    case (FIELD_FILE_SPECTRE)
+                        isw_field_type = SPECTRE
+                    case (FIELD_FILE_COILS)
+                        isw_field_type = MEISS
+                    end select
+                end if
             end if
             integ_coords = isw_field_type
         else
@@ -1142,6 +1269,7 @@ contains
     function resolved_config() result(text)
         use orbit_symplectic_base, only: RK4
         use util, only: text_of_unit, without_fill
+        use config_names, only: to_public
         character(:), allocatable :: text
         integer :: unit, input_integmode, input_seed
         logical :: input_deterministic
@@ -1155,7 +1283,7 @@ contains
         open (newunit=unit, status='scratch', delim='apostrophe')
         write (unit, nml=config)
         rewind (unit)
-        text = without_fill(text_of_unit(unit))
+        text = to_public(without_fill(text_of_unit(unit)), orbit_model /= ORBIT_GC)
         close (unit)
         integmode = input_integmode
         ran_seed = input_seed

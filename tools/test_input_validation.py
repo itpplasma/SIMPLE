@@ -37,39 +37,75 @@ class InputValidationTests(unittest.TestCase):
                 self.assertEqual(check_file(path, SCHEMA), [])
         print(f"Validated {len(paths)} repository inputs")
 
+    def test_guides_use_present_names(self):
+        """Developer pages may name the variables of params, which kept the old names."""
+        old = [name for name in SCHEMA["old"] if name not in ("n_e", "n_d")]
+        pattern = re.compile(rf"(?i)(?<![\w%.])({'|'.join(old)})(?![\w(])")
+        number = re.compile(r"(integ_coords|orbit_model|orbit_coord) *= *-?\d")
+        pages = [ROOT / "README.md", ROOT / "python/README.rst"]
+        for folder in ("getting-started", "tutorials", "user-guide", "model", "hpc"):
+            pages += sorted((ROOT / "docs" / folder).rglob("*.*"))
+        checked = 0
+        for path in pages:
+            if path.suffix not in (".md", ".rst", ".py", ".in") or not path.exists():
+                continue
+            checked += 1
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                found = pattern.search(line) or number.search(line)
+                self.assertIsNone(found, f"{path.relative_to(ROOT)}:{i}: {line.strip()}")
+        self.assertGreater(checked, 10)
+
     def test_valid_syntax(self):
         for text in (
-            "&CONFIG NPER=10 /",
-            "&config startmode=7, fusion_grid=128,32,32 /",
-            "&config startmode=8, integmode=23, orbit_coord=3 /",
+            "&CONFIG START_LINE_PERIODS=10 /",
+            "&config start='fusion', fusion_grid=128,32,32 /",
+            "&config start='nbi', integrator='vern7', orbit_coord='cartesian' /",
             "&config collision_model='pitch_only', collision_scheme='euler' /",
             "&config field_input='it''s!/a=b.nc', debug=F /",
             "&config sbeg(2:4)=3*0.2, sbeg(1024)=0.1 /",
             "&config sbeg(4:2:-1)=0.1 0.2 0.3 /",
             "&config sbeg(:1:-1)=0.1, sbeg(1024::-1)=0.2 /",
-            "&config sbeg=,0.2,2*,0.3, nper=, /",
-            "&config nper=10 nper=20 /",  # Fortran permits later assignments.
+            "&config sbeg=,0.2,2*,0.3, multharm=, /",
+            "&config multharm=10 multharm=20 /",  # Fortran permits later assignments.
             "&config\n debug=.TRUE. ! slash / in a comment\n /",
-            "$config nper=10 $end",
+            "$config multharm=10 $end",
             "&config &end\n&profiles Te_coef(1:10)=1d0,9*0d0 /",
             "&poincare nturns=200 spectre_file='spectre.h5' /",
         ):
             with self.subTest(text=text):
                 self.assertEqual(self.check_text(text), [])
 
+    def test_old_names(self):
+        """Inputs of the versions before v2.1 are valid, with a note on every old name."""
+        text = "&config npoiper2=64 startmode=5\n integ_coords=2 integmode=23 facE_al=2 /"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "simple.in"
+            path.write_text(text)
+            notes = []
+            self.assertEqual(check_file(path, SCHEMA, notes), [])
+        advice = ("steps_per_turn", "start", "the number 2", "integrator", "particle_energy")
+        self.assertEqual(len(notes), len(advice), notes)
+        for note, words in zip(notes, advice):
+            self.assertIn(words, note)
+
     def test_invalid_syntax_and_values(self):
         for text, diagnostic in (
-            ("&config nperr=2 /", "did you mean 'nper'"),
-            ("&config nper=1.5 /", "expects integer"),
+            ("&config multharmm=2 /", "did you mean 'multharm'"),
+            ("&config multharm=1.5 /", "expects integer"),
             ("&config debug=banana /", "expects logical"),
             ("&config relerr=1e999 /", "expects real"),
             ("&config trace_time=-1 /", "must be positive"),
-            ("&config facE_al=0 /", "must be positive"),
+            ("&config n_output_times=1 /", "must be >= 2"),
             ("&config ntimstep=1 /", "must be >= 2"),
-            ("&config startmode=9 /", "must be <= 8"),
+            ("&config start='surfaces' /", "must be one of"),
+            ("&config startmode=9 /", "must be one of"),
+            ("&config integ_coords=9 /", "must be one of"),
+            ("&config rk_table='vern7' /", "unknown key"),
+            ("&config npoiper2=64 steps_per_turn=64 /", "is the old name of"),
+            ("&config gpu_method='rk4' integrator='rk4' /", "is the old name of"),
             ("&config fusion_grid=128,32,32,16 /", "at most 3"),
             ("&config gpu_mode='typo' /", "must be one of"),
-            ("&config nper=1,2 /", "at most 1"),
+            ("&config multharm=1,2 /", "at most 1"),
             ("&config sbeg(1025)=0.2 /", "outside 1:1024"),
             ("&config sbeg(1:2)=3*0.2 /", "at most 2"),
             ("&config sbeg(::-1)=0.1 /", "at most 0"),
@@ -78,9 +114,9 @@ class InputValidationTests(unittest.TestCase):
             ("&config sbeg=999999999999*0.2 /", "at most 1024"),
             ("&config sbeg(1:2:0)=0.2 /", "stride"),
             ("&config sbeg=0*0.2 /", "repetition count"),
-            ("&config nper=2", "unterminated &config"),
+            ("&config multharm=2", "unterminated &config"),
             ("&config field_input='unterminated /", "unterminated character"),
-            ("&config nper 2 /", "expected '='"),
+            ("&config multharm 2 /", "expected '='"),
             ("&config / trailing", "expected a namelist"),
             ("&typo /", "unknown namelist"),
             ("", "missing &config"),
@@ -93,7 +129,7 @@ class InputValidationTests(unittest.TestCase):
                 )
 
     def test_assignment_line_numbers(self):
-        errors = self.check_text("&config\n nper=10\n debug=banana\n /")
+        errors = self.check_text("&config\n multharm=10\n debug=banana\n /")
         self.assertIn(":3: &config debug:", errors[0])
 
     def test_cli_status(self):
@@ -107,12 +143,12 @@ class InputValidationTests(unittest.TestCase):
         self.assertEqual(good.returncode, 0, good.stderr)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "broken.in"
-            path.write_text("&config nperr=2 nper='wrong' trace_time=-1 /\n")
+            path.write_text("&config multharmm=2 multharm='wrong' trace_time=-1 /\n")
             bad = subprocess.run(
                 command + [str(path)], check=False, capture_output=True, text=True
             )
             self.assertEqual(bad.returncode, 1)
-            self.assertIn("did you mean 'nper'", bad.stderr)
+            self.assertIn("did you mean 'multharm'", bad.stderr)
             self.assertIn("expects integer", bad.stderr)
             self.assertIn("must be positive", bad.stderr)
 
@@ -259,8 +295,9 @@ end module
         config = {v["name"]: v for v in SCHEMA["namelists"]["config"]["variables"]}
         self.assertEqual(poincare["nturns"]["default"], "200")
         self.assertEqual(config["nturns"]["default"], "8")
-        self.assertEqual(config["integmode"]["default_value"], "3")
-        self.assertTrue(config["netcdffile"]["source"].startswith("libneo/"))
+        self.assertEqual(config["start"]["default_value"], "'surface'")
+        self.assertEqual(config["integrator"]["default_value"], "''")
+        self.assertTrue(config["equil_input"]["source"].startswith("libneo/"))
 
 
 if __name__ == "__main__":

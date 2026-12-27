@@ -196,7 +196,7 @@ contains
         ! Library callers can activate tracing after sampling-only initialization.
         if (run_input_kind() == INPUT_SPECTRE) then
             if (spectre_field%data%Mvol > 1 .and. integmode <= 0) error stop &
-      'multi-volume SPECTRE tracing requires integmode > 0 and crossing_level = 3; '// &
+      'multi-volume SPECTRE tracing requires a canonical integrator; '// &
                 'see docs/development/design/spectre-rejected-interface-models.md'
         end if
         if (run_input_kind() == INPUT_VMEC .or. run_input_kind() == INPUT_VMECPP) then
@@ -247,7 +247,7 @@ contains
         print '(a,f0.4)', ' WARNING: this field table error is above the accepted'// &
             ' error ', accepted_error()
         print '(a)', ' Increase multharm, or canonical_grid_ntheta and'// &
-            ' canonical_grid_nphi for integ_coords = 3 and 4'
+            ' canonical_grid_nphi for integ_coords = ''meiss'' and ''albert'''
     end subroutine check_field_table
 
     !> True if field and coordinates come from the equilibrium file.
@@ -352,7 +352,7 @@ contains
                             'canonical flux coordinates', traced, large)
         if (large .and. mpi_is_root()) print '(a)', &
             ' WARNING: Boozer coordinates change the losses by more than the'// &
-            ' accepted error, use integ_coords = 0'
+            ' accepted error, use integ_coords = ''flux'''
         ! The results file describes the run in Boozer coordinates.
         call kept%restore
         isw_field_type = BOOZER

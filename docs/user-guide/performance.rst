@@ -27,9 +27,9 @@ Physics settings
 
 * Cost is proportional to ``ntestpart`` × ``trace_time`` for confined
   markers; lost markers stop early.
-* ``contr_pp`` (default :math:`-1`) counts strongly passing markers as
+* ``skip_passing_below`` (default :math:`-1`) counts strongly passing markers as
   confined without tracing. In :doc:`/tutorials/loss-fraction` this skips 130
-  of 256 markers; ``contr_pp = -1d10`` traces them.
+  of 256 markers; ``skip_passing_below = -1d10`` traces them.
 * ``fast_class = .true.`` with ``tcut > 0`` stops regular trapped orbits after
   classification (:doc:`classification`).
 * ``macrostep_time_grid = 'log'`` resolves early losses in time without
@@ -38,12 +38,12 @@ Physics settings
 Numerical settings
 ------------------
 
-* ``npoiper2 = 0`` (default) takes the fewest steps that keep the errors of bounce
+* ``steps_per_turn = 0`` (default) takes the fewest steps that keep the errors of bounce
   frequency and energy below ``step_error``, by default half the statistical error of
   the loss fraction. It measures the energy error on some markers of the run
   (``docs/reference/numerical-settings.md``).
-* Higher-order integrators (``integmode`` 3 to 7, 15) cost more per step;
-  symplectic Euler (``integmode = 1``) is usually fastest for loss fractions.
+* Gauss and Lobatto methods cost more per step;
+  symplectic Euler (``integrator = 'expl_impl_euler'``) is usually fastest for loss fractions.
 * ``multharm``, ``ns_s`` and ``ns_tp`` set the VMEC spline resolution; lower
   values (for example ``multharm = 3``) speed up setup for scans.
 * ``canonical_grid_nr``, ``canonical_grid_ntheta``, ``canonical_grid_nphi``

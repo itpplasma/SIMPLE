@@ -37,7 +37,7 @@ call print_phase_time('Configuration reading completed')
     if (isw_field_type /= ALBERT_FIELD_TYPE) then
      write (*, '(A)') 'ERROR: Albert coordinate diagnostic requires Albert coordinates!'
         write (*, '(A,I0)') 'Current integ_coords = ', isw_field_type
-      write (*, '(A)') 'Please set integ_coords = 4 in simple.in for Albert coordinates'
+      write (*, '(A)') "Please set integ_coords = 'albert' in simple.in"
         write (*, '(A)') 'Field type mapping:'
         write (*, '(A)') '  -1: Testing'
         write (*, '(A)') '   0: Canonical (flux)'

@@ -23,7 +23,7 @@ Text files
 ----------
 
 ``confined_fraction.dat``
-   One row per output time (``ntimstep``): time, confined fraction of passing markers,
+   One row per output time (``n_output_times``): time, confined fraction of passing markers,
    confined fraction of trapped markers, number of resolved markers. Both
    fractions are divided by the resolved markers at that time; the loss
    fraction is :math:`1 - f_\text{pass} - f_\text{trap}`. Passing means
@@ -58,8 +58,8 @@ Text files
    One row per marker: index, exit code, loss time, radial residual and time
    width of the located boundary crossing.
 ``start.dat``
-   Start states, one per row (written by ``startmode`` 1, 5, 7; read by 2, 4,
-   6).
+   Start states, one per row (written by ``start`` = ``'surface'``, ``'volume'``, ``'fusion'``; read by ``'file'``,
+   ``'file_integ'``, ``'batch'``).
 ``avg_inverse_t_lost.dat``
    Mean of :math:`1/t_\text{loss}` over lost markers (0 if none).
 ``class_parts.dat``
@@ -69,9 +69,9 @@ Text files
    With classification and ``num_surf > 1``: :math:`s`,
    :math:`B_\text{min}(s)`, :math:`B_\text{max}(s)` in G.
 ``alpha_source.dat``
-   Source normalisation of ``startmode = 7`` (:doc:`/alpha-birth`).
+   Source normalisation of ``start = 'fusion'`` (:doc:`/alpha-birth`).
 ``nbi_birth_trials.dat``
-   Neutral beam injection (``startmode = 8``). Each row gives the marker index
+   Neutral beam injection (``start = 'nbi'``). Each row gives the marker index
    in ``nbi_births.dat`` and the 1-based draw ordinal, including rejected
    draws in the count. Match ordinals across runs that use the same random
    stream. The sampled birth positions can differ if the deposition changes.
@@ -88,7 +88,7 @@ Code    Meaning
 0       traced to ``trace_time``: confined
 1       lost through the LCFS (or a chartmap boundary declared ``'lcfs'``)
 2       lost to the wall (STL wall or chartmap boundary declared ``'wall'``)
-3       not traced (``contr_pp``, ``notrace_passing``); counted confined
+3       not traced (``skip_passing_below``, ``notrace_passing``); counted confined
 6       still inside when the weighted losses exceeded ``max_weighted_loss`` and
         the trace stopped; confined until the stop, unresolved afterwards
 101     unresolved: left the coordinate domain (``chart_boundary_kind = 'domain'``)
@@ -101,7 +101,7 @@ Code    Meaning
 Unresolved markers (101–105) are excluded from the confined fractions and
 counted in ``unresolved_fraction.dat`` from their last accepted state on;
 markers with exit code 6 likewise after the stop. A large unresolved fraction means a
-too large step (``npoiper2``), too coarse field splines or a bad equilibrium
+too large step (``steps_per_turn``), too coarse field splines or a bad equilibrium
 near the axis; it is not a physical loss.
 
 NetCDF results
@@ -110,7 +110,7 @@ NetCDF results
 Every run writes ``results.nc`` (off with ``output_results_netcdf = .false.``)
 with dimension
 ``particle`` (``ntestpart``) and global attributes holding the run settings
-(``trace_time``, ``ntestpart``, ``integmode``, ``cart_units``, input files,
+(``trace_time``, ``ntestpart``, ``integrator``, ``cart_units``, input files,
 ...).
 
 ======================================  ===============================================
@@ -150,9 +150,9 @@ used the field of the file.
 Repeating a run
 ~~~~~~~~~~~~~~~
 
-The steps or the tolerance that a run chose are the attributes ``npoiper2`` and
+The steps or the tolerance that a run chose are the attributes ``steps_per_turn`` and
 ``relerr`` of ``results.nc``. For a more accurate run of the same markers keep
-``start.dat`` and set ``startmode = 2`` and twice this ``npoiper2``, or for the adaptive
+``start.dat`` and set ``start = 'file'`` and twice this ``steps_per_turn``, or for the adaptive
 methods 1/32 of this ``relerr``. The end of the log contains both values.
 ``step_error`` instead scales the accepted error of the automatic choice.
 

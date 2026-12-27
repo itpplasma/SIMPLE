@@ -120,7 +120,7 @@ Reading the figures
 -------------------
 
 *Convergence.* Midpoint endpoint error against a 256-step Gauss 2 reference
-(``integmode = 5``) on the analytic TEST tokamak at normalised time 0.1; a
+(``integrator = 'gauss2'``) on the analytic TEST tokamak at normalised time 0.1; a
 128-step Gauss 2 run must agree with the reference to 1 % of the smallest
 midpoint error. The error is the larger absolute difference of the two
 unwrapped endpoint angles, because Gauss stores the last stage radius

@@ -137,7 +137,7 @@ contains
                     'file, not a field:'
                 print *, '  filename = ', trim(filename)
                 print *, &
-                    'Set coord_input to this chartmap file and set field_input', &
+                    'Set refcoord_input to this chartmap file and set field_input', &
                     ' to a VMEC wout or to a field on this chartmap.'
                 error stop
             case default

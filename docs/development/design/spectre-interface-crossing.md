@@ -9,7 +9,7 @@ across a sheet are not used is derived in
 
 ## Configuration
 
-Multi-volume tracing requires `integmode > 0` and `crossing_level = 3`
+Multi-volume tracing requires a symplectic `integrator`
 (the only accepted value); otherwise initialization stops with a message
 pointing to the rejected-model note. Single-volume RK45 GC tracing and
 sampling-only runs are unrestricted.

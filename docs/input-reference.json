@@ -14,7 +14,7 @@
           "extent": [],
           "default": "0",
           "default_value": "0",
-          "documentation": "1 = do not trace passing particles; they count as confined",
+          "documentation": "1 = skip all passing particles",
           "source": "src/params.f90",
           "validation": {
             "min": 0,
@@ -22,7 +22,7 @@
           }
         },
         {
-          "name": "nper",
+          "name": "start_line_periods",
           "type": "integer",
           "kind": "",
           "length": "",
@@ -30,14 +30,14 @@
           "extent": [],
           "default": "1000",
           "default_value": "1000",
-          "documentation": "field periods followed along the start field line",
+          "documentation": "'surface': field periods along the start field line",
           "source": "src/params.f90",
           "validation": {
             "min": 1
           }
         },
         {
-          "name": "npoiper",
+          "name": "start_line_points",
           "type": "integer",
           "kind": "",
           "length": "",
@@ -45,14 +45,14 @@
           "extent": [],
           "default": "100",
           "default_value": "100",
-          "documentation": "points per field period on the start field line",
+          "documentation": "'surface': points per field period",
           "source": "src/params.f90",
           "validation": {
             "min": 1
           }
         },
         {
-          "name": "ntimstep",
+          "name": "n_output_times",
           "type": "integer",
           "kind": "",
           "length": "",
@@ -60,7 +60,7 @@
           "extent": [],
           "default": "10000",
           "default_value": "10000",
-          "documentation": "output times over trace_time (rows of confined_fraction.dat), without effect on the steps",
+          "documentation": "rows of confined_fraction.dat, t = 0 included",
           "source": "src/params.f90",
           "validation": {
             "min": 2
@@ -75,7 +75,7 @@
           "extent": [],
           "default": "1024",
           "default_value": "1024",
-          "documentation": "number of test particles (markers)",
+          "documentation": "number of particles",
           "source": "src/params.f90",
           "validation": {
             "min": 1
@@ -90,7 +90,7 @@
           "extent": [],
           "default": "1d-1",
           "default_value": "1d-1",
-          "documentation": "total tracing time, s",
+          "documentation": "tracing time, s",
           "source": "src/params.f90",
           "validation": {
             "positive": true
@@ -105,7 +105,7 @@
           "extent": [],
           "default": "1",
           "default_value": "1",
-          "documentation": "startmode 5/7 range: 0 = [0,1], 1 = [0,sbeg(1)], 2 = [sbeg(1),sbeg(2)]; mode 5 clamps s >= 0.01 and stops if the upper bound is below 0.01. /= 1: Bmin/Bmax per surface",
+          "documentation": "range of 'volume' and 'fusion': 0 = [0,1], 1 = [0,sbeg(1)], 2 = [sbeg(1),sbeg(2)]; 'volume' starts at s >= 0.01. /= 1: Bmin and Bmax per surface",
           "source": "src/params.f90",
           "validation": {
             "min": 0,
@@ -125,7 +125,7 @@
           ],
           "default": "0.5d0",
           "default_value": "0.5d0",
-          "documentation": "start surfaces: normalized toroidal flux s (SPECTRE: rho_g unless spectre_sbeg_is_toroidal_flux; TEST field: r/a)",
+          "documentation": "start surfaces: normalized toroidal flux s (SPECTRE: rho_g unless spectre_sbeg_is_toroidal_flux; 'test': r/a)",
           "source": "src/params.f90"
         },
         {
@@ -137,7 +137,7 @@
           "extent": [],
           "default": "0d0",
           "default_value": "0d0",
-          "documentation": "toroidal angle of the start field line, rad (startmode 1)",
+          "documentation": "'surface': toroidal angle of the line start, rad",
           "source": "src/params.f90"
         },
         {
@@ -149,11 +149,11 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "poloidal angle of the start field line, rad (startmode 1)",
+          "documentation": "'surface': poloidal angle of the line start, rad",
           "source": "src/params.f90"
         },
         {
-          "name": "contr_pp",
+          "name": "skip_passing_below",
           "type": "real",
           "kind": "dp",
           "length": "",
@@ -161,23 +161,8 @@
           "extent": [],
           "default": "-1d0",
           "default_value": "-1d0",
-          "documentation": "passing particles with trapping parameter <= contr_pp are not traced and count as confined (dimensionless)",
+          "documentation": "passing particles up to this trapping parameter; -1d10 = trace all",
           "source": "src/params.f90"
-        },
-        {
-          "name": "face_al",
-          "type": "real",
-          "kind": "dp",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": "1d0",
-          "default_value": "1d0",
-          "documentation": "energy divisor: particle energy = 3.5 MeV / facE_al",
-          "source": "src/params.f90",
-          "validation": {
-            "positive": true
-          }
         },
         {
           "name": "particle_energy_ev",
@@ -188,11 +173,11 @@
           "extent": [],
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
-          "documentation": "0: particle energy in eV (facE_al must then be 1 or consistent)",
+          "documentation": "energy, eV; -1 = 3.5 MeV",
           "source": "src/params.f90"
         },
         {
-          "name": "npoiper2",
+          "name": "steps_per_turn",
           "type": "integer",
           "kind": "",
           "length": "",
@@ -200,7 +185,7 @@
           "extent": [],
           "default": "0",
           "default_value": "0",
-          "documentation": "integration microsteps per path length 2*pi*R0 at speed v0;; 0 = chosen from the field and step_error",
+          "documentation": "steps per path length 2 pi R0 at the start speed;; 0 = from the field and step_error",
           "source": "src/params.f90",
           "validation": {
             "min": 0
@@ -215,7 +200,7 @@
           "extent": [],
           "default": "0d0",
           "default_value": "0d0",
-          "documentation": "accepted relative error of bounce frequency and energy (npoiper2 = 0);; 0 = 1/(4 sqrt(ntestpart))",
+          "documentation": "accepted relative error of bounce frequency and energy for steps_per_turn = 0; 0 = 1/(4 sqrt(ntestpart))",
           "source": "src/params.f90",
           "validation": {
             "nonnegative": true
@@ -230,7 +215,7 @@
           "extent": [],
           "default": ".true.",
           "default_value": ".true.",
-          "documentation": "trace some markers again with twice the steps, see loss_error.dat",
+          "documentation": "trace some particles again with finer steps, see loss_error.dat",
           "source": "src/params.f90"
         },
         {
@@ -242,11 +227,11 @@
           "extent": [],
           "default": ".true.",
           "default_value": ".true.",
-          "documentation": "solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift, .false. keeps the field of the file",
+          "documentation": "solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift",
           "source": "libneo/src/equilibrium/equilibrium_files.f90"
         },
         {
-          "name": "n_e",
+          "name": "particle_charge",
           "type": "integer",
           "kind": "",
           "length": "",
@@ -254,11 +239,11 @@
           "extent": [],
           "default": "2",
           "default_value": "2",
-          "documentation": "test particle charge number Z",
+          "documentation": "charge number",
           "source": "src/params.f90"
         },
         {
-          "name": "n_d",
+          "name": "particle_mass",
           "type": "real",
           "kind": "dp",
           "length": "",
@@ -266,14 +251,14 @@
           "extent": [],
           "default": "4",
           "default_value": "4",
-          "documentation": "test particle mass number A",
+          "documentation": "mass number",
           "source": "src/params.f90",
           "validation": {
             "positive": true
           }
         },
         {
-          "name": "netcdffile",
+          "name": "equil_input",
           "type": "character",
           "kind": "",
           "length": "1000",
@@ -281,7 +266,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "VMEC wout file; default of field_input and coord_input. Needed only if neither is the equilibrium, as for coils on a chartmap; '' = 'wout.nc' where a VMEC file is required",
+          "documentation": "VMEC wout file, only needed if neither key above names the equilibrium, as for coils on a chartmap; '' = 'wout.nc' where a run needs one",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -293,7 +278,7 @@
           "extent": [],
           "default": "5",
           "default_value": "5",
-          "documentation": "spline order over s (VMEC R, Z, lambda; Boozer chartmap)",
+          "documentation": "spline order in s",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -305,7 +290,7 @@
           "extent": [],
           "default": "5",
           "default_value": "5",
-          "documentation": "spline order over the angles (VMEC; Boozer chartmap)",
+          "documentation": "spline order in the angles",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -317,7 +302,7 @@
           "extent": [],
           "default": "5",
           "default_value": "5",
-          "documentation": "VMEC angular spline grid: n_theta = m_max*multharm + 1, n_phi = n_max*multharm + 1",
+          "documentation": "angular grid points per highest harmonic",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -329,23 +314,31 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: write start.dat and stop without tracing",
+          "documentation": "write start.dat and stop",
           "source": "src/params.f90"
         },
         {
-          "name": "startmode",
-          "type": "integer",
+          "name": "start",
+          "type": "character",
           "kind": "",
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "1",
-          "default_value": "1",
-          "documentation": "initial conditions, see the list below; 1 = random on field line on surface sbeg(1), volume-weighted (grid if grid_density set); 2 = read start.dat (s, theta, phi in reference coordinates, v/v0, v_par/v); 3 = read ANTS-format start file (see special_ants_file); 4 = random batch of start.dat (see batch_size, reuse_batch); 5 = uniform random s in the range set by num_surf, random angles; 6 = read start.dat with positions in integration coordinates (e.g. Boozer); 7 = D-T fusion births from &profiles and the volume Jacobian; see docs/alpha-birth.md; 8 = neutral-beam births from nbi_file, Suzuki stopping on &profiles. Modes 1, 5 and 7 write start.dat. Random pitch v_par/v in [-1, 1].",
+          "default": "'surface'",
+          "default_value": "'surface'",
+          "documentation": "starting points: 'surface' = random on the surface sbeg(1), weighted with the volume 'volume' = uniform in s in the range of num_surf, random angles 'file' = start.dat: s, theta, phi in reference coordinates, v/v0, v_par/v 'file_integ' = start.dat with positions in integration coordinates 'batch' = random batch of start.dat, see batch_size and reuse_batch 'ants' = file in ANTS format, see special_ants_file 'fusion' = D-T fusion births from &profiles, see docs/alpha-birth.md 'nbi' = neutral-beam births from nbi_file, with Suzuki stopping on &profiles 'surface', 'volume' and 'fusion' write start.dat, with random pitch v_par/v in [-1, 1].",
           "source": "src/params.f90",
           "validation": {
-            "min": 1,
-            "max": 8
+            "choices": [
+              "surface",
+              "file",
+              "ants",
+              "batch",
+              "volume",
+              "file_integ",
+              "fusion",
+              "nbi"
+            ]
           }
         },
         {
@@ -361,7 +354,7 @@
           ],
           "default": "(/128, 32, 32/)",
           "default_value": "(/128, 32, 32/)",
-          "documentation": "mode 7 midpoint cells: s, poloidal, toroidal (full torus)",
+          "documentation": "cells in s, poloidal and toroidal angle",
           "source": "src/params.f90"
         },
         {
@@ -373,7 +366,7 @@
           "extent": [],
           "default": "0d0",
           "default_value": "0d0",
-          "documentation": "startmode 1: in (0,1) places markers on a (theta, phi) grid with int(1/grid_density-1)**2 points (overrides ntestpart);; 0 = random sampling",
+          "documentation": "'surface': in (0,1) = grid of angles with int(1/grid_density-1)**2 points instead of ntestpart",
           "source": "src/params.f90",
           "validation": {
             "min": 0,
@@ -389,7 +382,7 @@
           "extent": [],
           "default": "'nbi_beamlets.dat'",
           "default_value": "'nbi_beamlets.dat'",
-          "documentation": "mode 8 beamlets, one per line: name mass energy_eV power_W f_full f_half f_third x y z dx dy dz (m, Cartesian)",
+          "documentation": "beamlets, one per line: name mass energy_eV power_W f_full f_half f_third x y z dx dy dz (m, Cartesian)",
           "source": "src/params.f90"
         },
         {
@@ -401,7 +394,7 @@
           "extent": [],
           "default": "0.005d0",
           "default_value": "0.005d0",
-          "documentation": "mode 8 path step for the beam optical depth, m",
+          "documentation": "step along the beam, m",
           "source": "src/params.f90"
         },
         {
@@ -413,7 +406,7 @@
           "extent": [],
           "default": "8.0d0",
           "default_value": "8.0d0",
-          "documentation": "mode 8 path length from the source, m; must end outside the plasma (stops otherwise)",
+          "documentation": "path length from the source, m, must end outside the plasma",
           "source": "src/params.f90"
         },
         {
@@ -425,7 +418,7 @@
           "extent": [],
           "default": "50",
           "default_value": "50",
-          "documentation": "mode 8 radial bins in s of nbi_torque.dat",
+          "documentation": "radial bins of nbi_torque.dat; 0 = off",
           "source": "src/params.f90"
         },
         {
@@ -437,7 +430,7 @@
           "extent": [],
           "default": ".false.",
           "default_value": ".false.",
-          "documentation": "thermal delta-f NTV tally, writes thermal_ntv.dat",
+          "documentation": "write thermal_ntv.dat",
           "source": "src/params.f90"
         },
         {
@@ -453,7 +446,7 @@
           ],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "A_1, A_2 of the weight equation at fixed energy",
+          "documentation": "drives A_1, A_2",
           "source": "src/params.f90"
         },
         {
@@ -465,7 +458,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "background temperature T of the tally [eV]",
+          "documentation": "background temperature, eV",
           "source": "src/params.f90"
         },
         {
@@ -481,7 +474,7 @@
           ],
           "default": "(/0.0d0, 1.0d0/)",
           "default_value": "(/0.0d0, 1.0d0/)",
-          "documentation": "s range of the tally",
+          "documentation": "range in s",
           "source": "src/params.f90"
         },
         {
@@ -493,7 +486,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "tally start time [s]",
+          "documentation": "start of the tally, s",
           "source": "src/params.f90"
         },
         {
@@ -505,7 +498,7 @@
           "extent": [],
           "default": ".false.",
           "default_value": ".false.",
-          "documentation": "use ds in the weight drive",
+          "documentation": "use the flux displacement as drive",
           "source": "src/params.f90"
         },
         {
@@ -517,79 +510,114 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": "startmode 3: .true. reads start_ants.dat, .false. start.dat",
+          "documentation": "'ants': read start_ants.dat instead of start.dat",
           "source": "src/params.f90"
         },
         {
-          "name": "integmode",
-          "type": "integer",
+          "name": "integrator",
+          "type": "character",
           "kind": "",
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "MIDPOINT",
-          "default_value": "3",
-          "documentation": "integrator: 0 = RK45 (adaptive, non-canonical), 1 = symplectic Euler (explicit-implicit), 2 = symplectic Euler (implicit-explicit), 3 = midpoint, 4-7 = Gauss 1-4 stages, 15 = Lobatto IIIA-IIIB 3 stages, 20 = Gauss-Radau, 21 = Bulirsch-Stoer, 22 = Cash-Karp, 23 = RK4 (fixed step, energy restored after each step), 24 = TDRK (fixed step), 25 = TDRK (adaptive), -1 = RK45 without loading the field_input field object. Values > 0 other than 23 require a canonical integ_coords (not 1 or 5)",
+          "default": "''",
+          "default_value": "''",
+          "documentation": "time steps, '' = 'midpoint' in canonical coordinates, 'rk4' in 'vmec' and 'refcoords', 'boris' for 'full' and 'pauli': 'midpoint' = symplectic, second order 'expl_impl_euler', 'impl_expl_euler' = symplectic, first order 'gauss1', 'gauss2', 'gauss3', 'gauss4', 'lobatto3' = symplectic, by number of stages 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853' = explicit, fixed step 'rk45' = explicit, adaptive step with tolerance relerr 'radau15', 'gbs16', 'tdrk24', 'tdrk24a' = canonical, not symplectic, for comparison 'boris' = steps of the gyrating orbits",
           "source": "src/params.f90",
           "validation": {
             "choices": [
-              -1,
-              0,
-              1,
-              2,
-              3,
-              4,
-              5,
-              6,
-              7,
-              15,
-              20,
-              21,
-              22,
-              23,
-              24,
-              25
+              "",
+              "rk45",
+              "expl_impl_euler",
+              "impl_expl_euler",
+              "midpoint",
+              "gauss1",
+              "gauss2",
+              "gauss3",
+              "gauss4",
+              "lobatto3",
+              "radau15",
+              "gbs16",
+              "tdrk24",
+              "tdrk24a",
+              "boris",
+              "rk4",
+              "cash-karp5",
+              "dopri5",
+              "tsit5",
+              "vern7",
+              "dop853"
+            ]
+          }
+        },
+        {
+          "name": "gc_equations",
+          "type": "character",
+          "kind": "",
+          "length": "16",
+          "shape": [],
+          "extent": [],
+          "default": "''",
+          "default_value": "''",
+          "documentation": "guiding-centre equations: 'general' = in any coordinates, 'canonical' = in canonical coordinates; '' = from integrator and integ_coords. 'rk45' has both",
+          "source": "src/params.f90",
+          "validation": {
+            "choices": [
+              "",
+              "general",
+              "canonical"
             ]
           }
         },
         {
           "name": "orbit_model",
-          "type": "integer",
+          "type": "character",
           "kind": "",
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "ORBIT_GC",
-          "default_value": "0",
-          "documentation": "0 = guiding center, 7 = full orbit (Boris pusher)",
+          "default": "'gc'",
+          "default_value": "'gc'",
+          "documentation": "'gc' = guiding centre, 'full' = full orbit, 'pauli' = classical Pauli particle",
           "source": "src/params.f90",
           "validation": {
             "choices": [
-              0,
-              7,
-              8
+              "gc",
+              "full",
+              "pauli"
             ]
-          }
+          },
+          "old_numbers": [
+            0,
+            7,
+            8
+          ]
         },
         {
           "name": "orbit_coord",
-          "type": "integer",
+          "type": "character",
           "kind": "",
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "0",
-          "default_value": "0",
-          "documentation": "field of orbit_model = 7, 8: 1 = Boozer chartmap, 2 = coils in Cartesian position; 3 = Cartesian position for integmode = 23 with integ_coords = 1 or 5",
+          "default": "''",
+          "default_value": "''",
+          "documentation": "field of 'full' and 'pauli': 'boozer' = Boozer chartmap, 'coils' = coils in Cartesian position; 'cartesian' = Cartesian position of explicit 'gc' steps in 'vmec' or 'refcoords'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
-              0,
-              1,
-              2,
-              3
+              "",
+              "boozer",
+              "coils",
+              "cartesian"
             ]
-          }
+          },
+          "old_numbers": [
+            0,
+            1,
+            2,
+            3
+          ]
         },
         {
           "name": "relerr",
@@ -615,7 +643,7 @@
           "extent": [],
           "default": "'midpoint'",
           "default_value": "'midpoint'",
-          "documentation": "with integmode = 3 and integ_coords = 0, 2, 3, 4: 'midpoint' steps many markers at once in single precision, unless the run has collisions, a wall, a radial electric field, orbit output, classification or tallies; 'midpoint64' = double precision",
+          "documentation": "'midpoint' = many particles at once in single precision where the run allows it, 'midpoint64' = double precision",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -633,7 +661,7 @@
           "extent": [],
           "default": "'off'",
           "default_value": "'off'",
-          "documentation": "'off' (CPU/OpenMP) or 'production'",
+          "documentation": "'off' or 'production'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -651,54 +679,13 @@
           "extent": [],
           "default": "'auto'",
           "default_value": "'auto'",
-          "documentation": "'auto' (device of the build), 'cuda-native' or 'metal'",
+          "documentation": "'auto', 'cuda-native', 'metal'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
               "cuda-native",
               "metal",
               "auto"
-            ]
-          }
-        },
-        {
-          "name": "gpu_method",
-          "type": "character",
-          "kind": "",
-          "length": "16",
-          "shape": [],
-          "extent": [],
-          "default": "'auto'",
-          "default_value": "'auto'",
-          "documentation": "'midpoint' (integ_coords = 0, 2, 3, 4), 'rk4' (also 5) or 'auto': 'midpoint' where it exists, else 'rk4'",
-          "source": "src/params.f90",
-          "validation": {
-            "choices": [
-              "auto",
-              "midpoint",
-              "rk4"
-            ]
-          }
-        },
-        {
-          "name": "rk_table",
-          "type": "character",
-          "kind": "",
-          "length": "17",
-          "shape": [],
-          "extent": [],
-          "default": "'rk4'",
-          "default_value": "'rk4'",
-          "documentation": "explicit steps of integmode = 23: 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853'",
-          "source": "src/params.f90",
-          "validation": {
-            "choices": [
-              "rk4",
-              "cash-karp5",
-              "dopri5",
-              "tsit5",
-              "vern7",
-              "dop853"
             ]
           }
         },
@@ -711,7 +698,7 @@
           "extent": [],
           "default": "1",
           "default_value": "1",
-          "documentation": "GPUs per process; 0 = every visible GPU",
+          "documentation": "GPUs per process; 0 = all",
           "source": "src/params.f90",
           "validation": {
             "min": 0
@@ -726,7 +713,7 @@
           "extent": [],
           "default": "0.1d0",
           "default_value": "0.1d0",
-          "documentation": "decay time of the weight, s",
+          "documentation": "decay time of the loss weight, s",
           "source": "src/params.f90",
           "validation": {
             "positive": true
@@ -741,7 +728,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "stop all markers above this weighted loss fraction; 1 = never",
+          "documentation": "stop above this weighted loss; 1 = never",
           "source": "src/params.f90",
           "validation": {
             "nonnegative": true
@@ -756,7 +743,7 @@
           "extent": [],
           "default": ".true.",
           "default_value": ".true.",
-          "documentation": ".true.: accept bounded Newton corrections after maxit",
+          "documentation": "accept bounded Newton corrections and retry failed steps; .false. = end the particle there",
           "source": "src/orbit_symplectic_base.f90"
         },
         {
@@ -768,7 +755,7 @@
           "extent": [],
           "default": "1000",
           "default_value": "1000",
-          "documentation": "RK recoveries per marker before it counts as unresolved (#508) and retry failed steps (see docs/reference/numerical-settings.md); .false.: end the marker at the first exhausted recovery",
+          "documentation": "recovery steps before a particle counts as unresolved",
           "source": "src/params.f90"
         },
         {
@@ -780,7 +767,7 @@
           "extent": [],
           "default": "-1d0",
           "default_value": "-1d0",
-          "documentation": "fractional-step tolerance of the s = 1 event, dimensionless; positive, or -1 = derived from relerr",
+          "documentation": "tolerance of the crossing time; -1 = from relerr",
           "source": "src/orbit_symplectic_base.f90"
         },
         {
@@ -792,7 +779,7 @@
           "extent": [],
           "default": "-1d0",
           "default_value": "-1d0",
-          "documentation": "radial residual tolerance of the s = 1 event in integration coordinates; positive, or -1 = from relerr",
+          "documentation": "tolerance of the crossing radius; -1 = from relerr",
           "source": "src/orbit_symplectic_base.f90"
         },
         {
@@ -804,7 +791,7 @@
           "extent": [],
           "default": "62",
           "default_value": "62",
-          "documentation": "MEISS/ALBERT canonical map grid, radial; 6..512",
+          "documentation": "radial points, 6 to 512, at most 2097152 in total",
           "source": "src/params.f90",
           "validation": {
             "min": 6,
@@ -820,7 +807,7 @@
           "extent": [],
           "default": "63",
           "default_value": "63",
-          "documentation": "MEISS/ALBERT canonical map grid, poloidal; 6..512",
+          "documentation": "poloidal points, 6 to 512",
           "source": "src/params.f90",
           "validation": {
             "min": 6,
@@ -836,7 +823,7 @@
           "extent": [],
           "default": "64",
           "default_value": "64",
-          "documentation": "MEISS/ALBERT canonical map grid, toroidal; 6..512; nr*ntheta*nphi <= 2097152",
+          "documentation": "toroidal points, 6 to 512",
           "source": "src/params.f90",
           "validation": {
             "min": 6,
@@ -852,7 +839,7 @@
           "extent": [],
           "default": "1d-11",
           "default_value": "1d-11",
-          "documentation": "relative tolerance of the canonical transformation ODE",
+          "documentation": "tolerance of the transformation",
           "source": "src/params.f90",
           "validation": {
             "positive": true
@@ -867,7 +854,7 @@
           "extent": [],
           "default": "-1d0",
           "default_value": "-1d0",
-          "documentation": "classification cut time, s; > 0 enables regular/chaotic classification at tcut, -1 = off",
+          "documentation": "time of the fractal test, s; > 0 switches classification on",
           "source": "src/params.f90"
         },
         {
@@ -879,7 +866,7 @@
           "extent": [],
           "default": "8",
           "default_value": "8",
-          "documentation": "tip-footprint recurrences for J_parallel/ideal-orbit tests",
+          "documentation": "banana tip recurrences of the other two tests",
           "source": "src/params.f90"
         },
         {
@@ -891,7 +878,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": "per-particle diagnostic output; only in builds with SIMPLE_ENABLE_DEBUG_OUTPUT",
+          "documentation": "needs a debug build",
           "source": "src/params.f90"
         },
         {
@@ -903,7 +890,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: move starts to the cut phi and write classification plot data to fort.10000-10022, 20000, 40012-50032",
+          "documentation": "start at the cut and write plot data",
           "source": "src/params.f90"
         },
         {
@@ -915,7 +902,7 @@
           "extent": [],
           "default": "0d0",
           "default_value": "0d0",
-          "documentation": "cut phi as a fraction of one field period, [0, 1]",
+          "documentation": "toroidal cut, fraction of a field period",
           "source": "src/params.f90",
           "validation": {
             "min": 0,
@@ -931,7 +918,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: stop tracing trapped orbits classified regular by J_parallel; they count as confined (ignored with class_plot)",
+          "documentation": "stop trapped orbits that J_parallel finds regular, they count as confined; no effect with class_plot",
           "source": "src/params.f90"
         },
         {
@@ -943,7 +930,7 @@
           "extent": [],
           "default": "1d0",
           "default_value": "1d0",
-          "documentation": "factor applied to the VMEC magnetic field",
+          "documentation": "factor on the field",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -955,11 +942,11 @@
           "extent": [],
           "default": "1d0",
           "default_value": "1d0",
-          "documentation": "factor applied to the VMEC R and Z (device size)",
+          "documentation": "factor on the size",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
-          "name": "swcoll",
+          "name": "collisions",
           "type": "logical",
           "kind": "",
           "length": "",
@@ -967,7 +954,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: collisions with the background plasma (&profiles); incompatible with classification",
+          "documentation": "collisions with the plasma of &profiles",
           "source": "src/params.f90"
         },
         {
@@ -979,7 +966,7 @@
           "extent": [],
           "default": "'full'",
           "default_value": "'full'",
-          "documentation": "'full': Coulomb operator; 'lorentz_nustar': monoenergetic pitch-angle scattering, p_abs unchanged; 'full_no_pitch', 'pitch_only', 'drag_only': one part of the full operator (diagnostics)",
+          "documentation": "'full', 'full_no_pitch', 'pitch_only', 'drag_only', 'lorentz_nustar'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -1000,7 +987,7 @@
           "extent": [],
           "default": "'adaptive'",
           "default_value": "'adaptive'",
-          "documentation": "'euler': one Euler step per microstep, as ASCOT5",
+          "documentation": "'adaptive' or 'euler'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -1018,7 +1005,7 @@
           "extent": [],
           "default": "'random'",
           "default_value": "'random'",
-          "documentation": "euler noise: 'random', 'counter' (shared with ASCOT5) or 'zero'",
+          "documentation": "'random'; for 'euler' also 'counter' or 'zero'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -1037,7 +1024,7 @@
           "extent": [],
           "default": "0",
           "default_value": "0",
-          "documentation": "orbit steps per collision step; 0 = 1/16 of npoiper2",
+          "documentation": "orbit steps per collision step; 0 = 1/16 of steps_per_turn",
           "source": "src/params.f90",
           "validation": {
             "min": 0
@@ -1052,7 +1039,7 @@
           "extent": [],
           "default": "0",
           "default_value": "0",
-          "documentation": "seed of the counter noise",
+          "documentation": "seed of 'counter'",
           "source": "src/params.f90"
         },
         {
@@ -1064,7 +1051,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "stop a collisional marker once E < factor*T_i(s), counted confined (classification 5); 0 disables",
+          "documentation": "stop below this multiple of the ion temperature; 0 = off",
           "source": "src/params.f90"
         },
         {
@@ -1076,7 +1063,7 @@
           "extent": [],
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
-          "documentation": "Lorentz mode: nu* = R0*nu/(abs(iota)*v0), >= 0",
+          "documentation": "'lorentz_nustar': collisionality, >= 0",
           "source": "src/params.f90"
         },
         {
@@ -1088,7 +1075,7 @@
           "extent": [],
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
-          "documentation": "Lorentz mode: local major radius R0, cm, > 0",
+          "documentation": "'lorentz_nustar': major radius, cm",
           "source": "src/params.f90"
         },
         {
@@ -1100,7 +1087,7 @@
           "extent": [],
           "default": "0.0_dp",
           "default_value": "0.0_dp",
-          "documentation": "Lorentz mode: local rotational transform, nonzero",
+          "documentation": "'lorentz_nustar': rotational transform",
           "source": "src/params.f90"
         },
         {
@@ -1112,7 +1099,7 @@
           "extent": [],
           "default": "0.0_dp",
           "default_value": "0.0_dp",
-          "documentation": "Boozer integration: Phi(s) = slope*s added to H; 0 = off",
+          "documentation": "'boozer': Phi(s) = slope*s added to the Hamiltonian",
           "source": "src/params.f90"
         },
         {
@@ -1124,7 +1111,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: seed the random generator with ran_seed",
+          "documentation": "use ran_seed instead of a new seed",
           "source": "src/params.f90"
         },
         {
@@ -1136,7 +1123,7 @@
           "extent": [],
           "default": ".false.",
           "default_value": ".false.",
-          "documentation": ".true.: trace a VMEC file failing the Boozer checks",
+          "documentation": "go on when a file fails the Boozer checks",
           "source": "src/params.f90"
         },
         {
@@ -1148,7 +1135,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "required with allow_poor_equilibrium, logged",
+          "documentation": "required for allow_poor_equilibrium",
           "source": "src/params.f90"
         },
         {
@@ -1160,7 +1147,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "'smooth', 'legacy', 'legacy_adaptive', 'powerlaw' or 'polyfit'; '' = 'smooth'",
+          "documentation": "'smooth' (= ''), 'legacy', 'legacy_adaptive', 'powerlaw', 'polyfit'",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
           "validation": {
             "choices": [
@@ -1182,7 +1169,7 @@
           "extent": [],
           "default": "1.0d-2",
           "default_value": "1.0d-2",
-          "documentation": "normalized toroidal flux below which 'powerlaw' and 'polyfit' replace the harmonics; 'smooth': 8 s_axis_heal",
+          "documentation": "flux s below which 'powerlaw' and 'polyfit' replace the harmonics; 'smooth' uses 8 s_axis_heal",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -1194,7 +1181,7 @@
           "extent": [],
           "default": "3",
           "default_value": "3",
-          "documentation": "polynomial degree in s for 'polyfit'",
+          "documentation": "degree for 'polyfit'",
           "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90"
         },
         {
@@ -1206,7 +1193,7 @@
           "extent": [],
           "default": "2.0d0",
           "default_value": "2.0d0",
-          "documentation": "mass number of background ion species 1",
+          "documentation": "mass number, ion species 1",
           "source": "src/params.f90"
         },
         {
@@ -1218,7 +1205,7 @@
           "extent": [],
           "default": "3.0d0",
           "default_value": "3.0d0",
-          "documentation": "mass number of background ion species 2",
+          "documentation": "mass number, ion species 2",
           "source": "src/params.f90"
         },
         {
@@ -1230,7 +1217,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "charge number of background ion species 1",
+          "documentation": "charge number, ion species 1",
           "source": "src/params.f90"
         },
         {
@@ -1242,7 +1229,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "charge number of background ion species 2",
+          "documentation": "charge number, ion species 2",
           "source": "src/params.f90"
         },
         {
@@ -1254,7 +1241,7 @@
           "extent": [],
           "default": "2000000000",
           "default_value": "2000000000",
-          "documentation": "if < ntestpart: trace a random subset of batch_size particles (indices in batch.dat); ntestpart = batch_size",
+          "documentation": "trace a random subset of this size if below ntestpart",
           "source": "src/params.f90",
           "validation": {
             "min": 1
@@ -1269,7 +1256,7 @@
           "extent": [],
           "default": "42",
           "default_value": "42",
-          "documentation": "seed of the batch index draw and of deterministic runs",
+          "documentation": "seed",
           "source": "src/params.f90"
         },
         {
@@ -1281,7 +1268,7 @@
           "extent": [],
           "default": "0",
           "default_value": "0",
-          "documentation": "original rows before a contiguous external shard",
+          "documentation": "rows before this part of a divided run",
           "source": "src/params.f90"
         },
         {
@@ -1293,7 +1280,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: reuse the batch indices from batch.dat if present",
+          "documentation": "use the subset of batch.dat again",
           "source": "src/params.f90"
         },
         {
@@ -1305,11 +1292,11 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "field file, recognised by content: VMEC wout, Boozer chartmap, field on the coord_input chartmap, SPECTRE, frozen-current (libneo) or coils file; '' = use netcdffile. Coil and frozen-current fields with integ_coords = 5, integmode <= 0 and a chartmap coord_input use guiding-centre field tables",
+          "documentation": "magnetic field, recognised by content: VMEC wout, Boozer chartmap, field on a chartmap, SPECTRE, frozen current (libneo) or coils; '' = equil_input",
           "source": "src/params.f90"
         },
         {
-          "name": "coord_input",
+          "name": "refcoord_input",
           "type": "character",
           "kind": "",
           "length": "1000",
@@ -1317,7 +1304,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "reference coordinate file: VMEC wout or chartmap (.nc); '' = netcdffile, then field_input",
+          "documentation": "reference coordinates of starts and results: VMEC wout or chartmap; '' = equil_input, then field_input",
           "source": "src/params.f90"
         },
         {
@@ -1329,7 +1316,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "netCDF label s(R,phi,Z) as &profiles radius for integ_coords = 5 (src/profile_label.f90); '' = chart radius",
+          "documentation": "netCDF label s(R,phi,Z) as radius of &profiles in 'refcoords', 'meiss' and 'albert'; '' = radius of the chart",
           "source": "src/params.f90"
         },
         {
@@ -1341,7 +1328,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "one relative source weight per start.dat row (startmode 2 or 6), written to results.nc; '' = equal weights",
+          "documentation": "'file', 'file_integ': one weight per row of start.dat",
           "source": "src/params.f90"
         },
         {
@@ -1353,7 +1340,7 @@
           "extent": [],
           "default": "''",
           "default_value": "''",
-          "documentation": "STL wall file; '' = no wall; requires chartmap coord_input",
+          "documentation": "STL file of the wall, needs a chartmap as refcoord_input",
           "source": "src/params.f90"
         },
         {
@@ -1365,7 +1352,7 @@
           "extent": [],
           "default": "'m'",
           "default_value": "'m'",
-          "documentation": "length unit of the STL file: 'm' or 'mm'",
+          "documentation": "'m' or 'mm'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -1383,7 +1370,7 @@
           "extent": [],
           "default": "-1.0_dp",
           "default_value": "-1.0_dp",
-          "documentation": "query STL when a chord ends above this chart radius -1 uses chart LCFS, 0 queries every accepted chord",
+          "documentation": "test the wall above this radius; -1 = plasma edge, 0 = always",
           "source": "src/params.f90"
         },
         {
@@ -1395,7 +1382,7 @@
           "extent": [],
           "default": "'auto'",
           "default_value": "'auto'",
-          "documentation": "meaning of the chartmap outer boundary: 'lcfs' (loss, exit code 1), 'wall' (exit code 2), 'domain' (numerical exit 101), 'auto' = 'lcfs' if the chart rho_lcfs = 1, else 'domain'",
+          "documentation": "outer boundary of the chartmap: 'lcfs' (loss, exit code 1), 'wall' (exit code 2), 'domain' (numerical exit 101), 'auto' = 'lcfs' if rho_lcfs of the chart is 1, else 'domain'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -1408,32 +1395,39 @@
         },
         {
           "name": "integ_coords",
-          "type": "integer",
+          "type": "character",
           "kind": "",
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "-1000",
-          "default_value": "-1000",
-          "documentation": "integration coordinates: -1 = TEST (analytic tokamak), 0 = CANFLUX (canonical flux), 1 = VMEC, 2 = BOOZER, 3 = MEISS, 4 = ALBERT, 5 = REFCOORDS (field_input splined on coord_input), 6 = SPECTRE; -1000 = unset: CANFLUX, or BOOZER for a Boozer chartmap",
-          "source": "src/params.f90"
-        },
-        {
-          "name": "crossing_level",
-          "type": "integer",
-          "kind": "",
-          "length": "",
-          "shape": [],
-          "extent": [],
-          "default": "3",
-          "default_value": "3",
-          "documentation": "full orbit near interfaces (integmode > 0); fixed-mu levels 0/1 were removed",
+          "default": "''",
+          "default_value": "''",
+          "documentation": "integration coordinates, '' = from the kind of field_input: 'flux' = canonical flux coordinates of a VMEC field ('' for VMEC) 'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap ('' for a Boozer chartmap) 'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils) 'vmec' = VMEC coordinates, not canonical 'refcoords' = coordinates of refcoord_input, not canonical 'spectre' = Meiss coordinates in each SPECTRE volume ('' for SPECTRE) 'test' = analytic tokamak",
           "source": "src/params.f90",
           "validation": {
             "choices": [
-              3
+              "",
+              "flux",
+              "vmec",
+              "boozer",
+              "meiss",
+              "albert",
+              "refcoords",
+              "spectre",
+              "test"
             ]
-          }
+          },
+          "old_numbers": [
+            -1000,
+            -1,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
         },
         {
           "name": "spectre_fo_entry_larmor",
@@ -1444,7 +1438,7 @@
           "extent": [],
           "default": "1.5_dp",
           "default_value": "1.5_dp",
-          "documentation": "crossing_level 3: enter full orbit closer than this many radial gyroradii to an interface",
+          "documentation": "full orbit within this many gyroradii of an interface",
           "source": "src/params.f90",
           "validation": {
             "positive": true
@@ -1459,7 +1453,7 @@
           "extent": [],
           "default": "1.0e-9_dp",
           "default_value": "1.0e-9_dp",
-          "documentation": "relative tolerance of the 'rk45' full orbit",
+          "documentation": "tolerance of the full orbit",
           "source": "src/params.f90",
           "validation": {
             "positive": true
@@ -1478,7 +1472,7 @@
           ],
           "default": "(/32, 64, 32/)",
           "default_value": "(/32, 64, 32/)",
-          "documentation": "per-volume FO spline points: rho, theta, zeta",
+          "documentation": "spline points per volume: rho, theta, zeta",
           "source": "src/params.f90"
         },
         {
@@ -1490,7 +1484,7 @@
           "extent": [],
           "default": "'guiding_centre'",
           "default_value": "'guiding_centre'",
-          "documentation": "outer-boundary loss: 'guiding_centre' (as VMEC, GVEC) or 'particle' (finite Larmor radius)",
+          "documentation": "'guiding_centre' or 'particle'",
           "source": "src/params.f90",
           "validation": {
             "choices": [
@@ -1508,7 +1502,7 @@
           "extent": [],
           "default": "1.0e-3_dp",
           "default_value": "1.0e-3_dp",
-          "documentation": "interfaces with a smaller field jump are crossed by the guiding centre without full orbit",
+          "documentation": "no full orbit at interfaces with a smaller field jump",
           "source": "src/params.f90"
         },
         {
@@ -1520,7 +1514,7 @@
           "extent": [],
           "default": ".false.",
           "default_value": ".false.",
-          "documentation": "startmode 1: .true. reads sbeg(1) as normalized toroidal flux, .false. as rho_g",
+          "documentation": "read sbeg as toroidal flux instead of rho_g",
           "source": "src/params.f90"
         },
         {
@@ -1532,7 +1526,7 @@
           "extent": [],
           "default": "48",
           "default_value": "48",
-          "documentation": "per-volume Meiss construction grid, radial (integmode > 0)",
+          "documentation": "Meiss grid per volume, radial",
           "source": "src/params.f90",
           "validation": {
             "min": 1
@@ -1547,7 +1541,7 @@
           "extent": [],
           "default": "48",
           "default_value": "48",
-          "documentation": "per-volume Meiss construction grid, poloidal",
+          "documentation": "Meiss grid per volume, poloidal",
           "source": "src/params.f90",
           "validation": {
             "min": 1
@@ -1562,7 +1556,7 @@
           "extent": [],
           "default": "-1",
           "default_value": "-1",
-          "documentation": "per-volume construction grid, toroidal; -1 = automatic (8 if axisymmetric, else 32); > 0 = fixed",
+          "documentation": "Meiss grid per volume, toroidal; -1 = automatic",
           "source": "src/params.f90"
         },
         {
@@ -1574,7 +1568,7 @@
           "extent": [],
           "default": "5",
           "default_value": "5",
-          "documentation": "spline order of the per-volume construction",
+          "documentation": "spline order",
           "source": "src/params.f90",
           "validation": {
             "min": 1
@@ -1589,7 +1583,7 @@
           "extent": [],
           "default": "1000000",
           "default_value": "1000000",
-          "documentation": "step limit of the per-volume construction ODE",
+          "documentation": "step limit of the transformation",
           "source": "src/params.f90",
           "validation": {
             "min": 1
@@ -1604,7 +1598,7 @@
           "extent": [],
           "default": "1.0e-2_dp",
           "default_value": "1.0e-2_dp",
-          "documentation": "relative tolerance of the per-volume construction ODE",
+          "documentation": "tolerance of the transformation",
           "source": "src/params.f90",
           "validation": {
             "positive": true
@@ -1619,7 +1613,7 @@
           "extent": [],
           "default": ".True.",
           "default_value": ".True.",
-          "documentation": "results.nc with all results and settings",
+          "documentation": "write results.nc",
           "source": "src/params.f90"
         },
         {
@@ -1631,7 +1625,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: write each orbit at every output time to orbits.nc",
+          "documentation": "write every orbit at the output times to orbits.nc",
           "source": "src/callback.f90"
         },
         {
@@ -1661,7 +1655,7 @@
           "extent": [],
           "default": ".False.",
           "default_value": ".False.",
-          "documentation": ".true.: resume from times_lost.dat and orbit_exit_code.dat; particles that reached trace_time are not traced again; random starts need deterministic = .true.",
+          "documentation": "continue from times_lost.dat and orbit_exit_code.dat; random starts need deterministic = .true.",
           "source": "src/params.f90"
         }
       ]
@@ -1678,7 +1672,7 @@
           "extent": [],
           "default": "\"power_series\"",
           "default_value": "\"power_series\"",
-          "documentation": "'power_series' or 'two_power'; other values = power_series",
+          "documentation": "'power_series' or 'two_power'",
           "source": "src/profiles.f90"
         },
         {
@@ -1690,7 +1684,7 @@
           "extent": [],
           "default": "\"\"",
           "default_value": "\"\"",
-          "documentation": "optional table: count, then s Te Ti1 Ti2 ni1 ni2",
+          "documentation": "table: count, then s Te Ti1 Ti2 ni1 ni2",
           "source": "src/profiles.f90"
         },
         {
@@ -1702,7 +1696,7 @@
           "extent": [],
           "default": "1.0d4",
           "default_value": "1.0d4",
-          "documentation": "electron temperature scale, eV",
+          "documentation": "electron temperature, eV",
           "source": "src/profiles.f90"
         },
         {
@@ -1714,7 +1708,7 @@
           "extent": [],
           "default": "1.0d4",
           "default_value": "1.0d4",
-          "documentation": "ion species 1 temperature scale, eV",
+          "documentation": "ion 1 temperature, eV",
           "source": "src/profiles.f90"
         },
         {
@@ -1726,7 +1720,7 @@
           "extent": [],
           "default": "1.0d4",
           "default_value": "1.0d4",
-          "documentation": "ion species 2 temperature scale, eV",
+          "documentation": "ion 2 temperature, eV",
           "source": "src/profiles.f90"
         },
         {
@@ -1738,7 +1732,7 @@
           "extent": [],
           "default": "0.5d20",
           "default_value": "0.5d20",
-          "documentation": "ion species 1 density scale, m^-3",
+          "documentation": "ion 1 density, m^-3",
           "source": "src/profiles.f90"
         },
         {
@@ -1750,7 +1744,7 @@
           "extent": [],
           "default": "0.5d20",
           "default_value": "0.5d20",
-          "documentation": "ion species 2 density scale, m^-3",
+          "documentation": "ion 2 density, m^-3",
           "source": "src/profiles.f90"
         },
         {
@@ -1766,7 +1760,7 @@
           ],
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
-          "documentation": "electron temperature coefficients",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1782,7 +1776,7 @@
           ],
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
-          "documentation": "ion species 1 temperature coefficients",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1798,7 +1792,7 @@
           ],
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
-          "documentation": "ion species 2 temperature coefficients",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1814,7 +1808,7 @@
           ],
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
-          "documentation": "ion species 1 density coefficients",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1830,7 +1824,7 @@
           ],
           "default": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
           "default_value": "[1.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0,  0.0d0, 0.0d0, 0.0d0, 0.0d0, 0.0d0]",
-          "documentation": "ion species 2 density coefficients",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1842,7 +1836,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "electron temperature exponent p1",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1854,7 +1848,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "electron temperature exponent p2",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1866,7 +1860,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "ion species 1 temperature exponent p1",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1878,7 +1872,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "ion species 1 temperature exponent p2",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1890,7 +1884,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "ion species 2 temperature exponent p1",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1902,7 +1896,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "ion species 2 temperature exponent p2",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1914,7 +1908,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "ion species 1 density exponent p1",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1926,7 +1920,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "ion species 1 density exponent p2",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1938,7 +1932,7 @@
           "extent": [],
           "default": "1.0d0",
           "default_value": "1.0d0",
-          "documentation": "ion species 2 density exponent p1",
+          "documentation": "",
           "source": "src/profiles.f90"
         },
         {
@@ -1950,7 +1944,7 @@
           "extent": [],
           "default": "0.0d0",
           "default_value": "0.0d0",
-          "documentation": "ion species 2 density exponent p2",
+          "documentation": "",
           "source": "src/profiles.f90"
         }
       ]
@@ -2097,8 +2091,261 @@
       ]
     }
   },
+  "old": {
+    "nper": {
+      "name": "nper",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "1000",
+      "default_value": "1000",
+      "source": "src/params.f90",
+      "validation": {
+        "min": 1
+      },
+      "replaced_by": "start_line_periods"
+    },
+    "npoiper": {
+      "name": "npoiper",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "100",
+      "default_value": "100",
+      "source": "src/params.f90",
+      "validation": {
+        "min": 1
+      },
+      "replaced_by": "start_line_points"
+    },
+    "ntimstep": {
+      "name": "ntimstep",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "10000",
+      "default_value": "10000",
+      "source": "src/params.f90",
+      "validation": {
+        "min": 2
+      },
+      "replaced_by": "n_output_times"
+    },
+    "contr_pp": {
+      "name": "contr_pp",
+      "type": "real",
+      "kind": "dp",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "-1d0",
+      "default_value": "-1d0",
+      "source": "src/params.f90",
+      "validation": {},
+      "replaced_by": "skip_passing_below"
+    },
+    "face_al": {
+      "name": "face_al",
+      "type": "real",
+      "kind": "dp",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "1d0",
+      "default_value": "1d0",
+      "source": "src/params.f90",
+      "replaced_by": "particle_energy_ev"
+    },
+    "npoiper2": {
+      "name": "npoiper2",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "0",
+      "default_value": "0",
+      "source": "src/params.f90",
+      "validation": {
+        "min": 0
+      },
+      "replaced_by": "steps_per_turn"
+    },
+    "n_e": {
+      "name": "n_e",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "2",
+      "default_value": "2",
+      "source": "src/params.f90",
+      "validation": {},
+      "replaced_by": "particle_charge"
+    },
+    "n_d": {
+      "name": "n_d",
+      "type": "real",
+      "kind": "dp",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "4",
+      "default_value": "4",
+      "source": "src/params.f90",
+      "validation": {
+        "positive": true
+      },
+      "replaced_by": "particle_mass"
+    },
+    "netcdffile": {
+      "name": "netcdffile",
+      "type": "character",
+      "kind": "",
+      "length": "1000",
+      "shape": [],
+      "extent": [],
+      "default": "''",
+      "default_value": "''",
+      "source": "libneo/src/vmec_support/canonical_coordinates_mod.f90",
+      "validation": {},
+      "replaced_by": "equil_input"
+    },
+    "startmode": {
+      "name": "startmode",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "1",
+      "default_value": "1",
+      "source": "src/params.f90",
+      "validation": {
+        "choices": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "replaced_by": "start"
+    },
+    "integmode": {
+      "name": "integmode",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "UNSET",
+      "default_value": "-1000",
+      "source": "src/params.f90",
+      "validation": {
+        "choices": [
+          -1000,
+          -1,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          15,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "replaced_by": "integrator"
+    },
+    "gpu_method": {
+      "name": "gpu_method",
+      "type": "character",
+      "kind": "",
+      "length": "16",
+      "shape": [],
+      "extent": [],
+      "default": "'auto'",
+      "default_value": "'auto'",
+      "source": "src/params.f90",
+      "replaced_by": "integrator"
+    },
+    "swcoll": {
+      "name": "swcoll",
+      "type": "logical",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": ".False.",
+      "default_value": ".False.",
+      "source": "src/params.f90",
+      "validation": {},
+      "replaced_by": "collisions"
+    },
+    "coord_input": {
+      "name": "coord_input",
+      "type": "character",
+      "kind": "",
+      "length": "1000",
+      "shape": [],
+      "extent": [],
+      "default": "''",
+      "default_value": "''",
+      "source": "src/params.f90",
+      "validation": {},
+      "replaced_by": "refcoord_input"
+    },
+    "crossing_level": {
+      "name": "crossing_level",
+      "type": "integer",
+      "kind": "",
+      "length": "",
+      "shape": [],
+      "extent": [],
+      "default": "3",
+      "default_value": "3",
+      "source": "src/params.f90",
+      "replaced_by": ""
+    },
+    "isw_field_type": {
+      "name": "isw_field_type",
+      "type": "integer",
+      "extent": [],
+      "validation": {
+        "choices": [
+          -1000,
+          -1,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "replaced_by": "integ_coords"
+    }
+  },
   "removed": {
-    "isw_field_type": "use integ_coords, same values",
     "old_axis_healing": "delete it, or set axis_healing = 'legacy' for .false.",
     "old_axis_healing_boundary": "delete it, or set axis_healing = 'legacy_adaptive' for .false.",
     "axis_healing_power_law": "delete it, or set axis_healing = 'powerlaw' for .true.",

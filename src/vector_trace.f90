@@ -77,7 +77,7 @@ contains
             if (traced) return
         end if
         if (trim(gpu_mode) == 'production') error stop 'gpu_mode=production needs '// &
-            'quintic splines for guiding centres, orbit_coord=1 for full orbits, '// &
+            'quintic splines for guiding centres, orbit_coord = ''boozer'' for full orbits, '// &
             "cpu_method='midpoint', no radial electric field and with collisions "// &
             "collision_scheme='adaptive' and profiles over the radius"
 

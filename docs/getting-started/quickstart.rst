@@ -24,7 +24,7 @@ From the repository root, after :doc:`installation`:
 
 The run traces 128 alpha particles of 3.5 MeV for 10 ms, started on the
 surface :math:`s = 0.3` (normalised toroidal flux) with random angles and
-uniformly random pitch :math:`\lambda = v_\parallel/v`. ``integ_coords = 2``
+uniformly random pitch :math:`\lambda = v_\parallel/v`. ``integ_coords = 'boozer'``
 integrates in Boozer coordinates. All other keys keep the defaults of
 ``examples/simple_full.in``. The run takes 20–30 s on a workstation; most of
 it is field setup, which the log reports phase by phase.
@@ -48,7 +48,7 @@ optimised configuration 0 to a few of 128 markers are lost. Add
 ``deterministic = .true.`` for a fixed seed.
 
 ``orbit_exit_code.dat`` shows code 3 for about half of the markers: deeply
-passing markers (trapping parameter :math:`\le` ``contr_pp``) are counted as
+passing markers (trapping parameter :math:`\le` ``skip_passing_below``) are counted as
 confined without tracing. ``times_lost.dat`` holds the loss time and end state
 of every marker. :doc:`/user-guide/outputs` describes all files and codes.
 
