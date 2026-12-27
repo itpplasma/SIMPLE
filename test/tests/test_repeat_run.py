@@ -24,7 +24,7 @@ npoiper2 = 256
 sbeg = 0.6d0
 vmec_B_scale = 0.7d0
 """
-VMEC = "netcdffile = 'wout.nc'\nisw_field_type = 2\n" + COMMON
+VMEC = "netcdffile = 'wout.nc'\ninteg_coords = 2\n" + COMMON
 PROFILES = "&profiles\nTe_scale = 1.1d3\nni1_scale = 0.7d20\nni2_scale = 0.7d20\n/\n"
 # None sets `deterministic`: the seed is drawn in the run.
 CASES = {

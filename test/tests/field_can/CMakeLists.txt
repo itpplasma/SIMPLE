@@ -231,7 +231,7 @@ target_link_libraries(test_spectre_fo_spline.x simple)
 foreach(fixture IN ITEMS tok2vol ncsx_freeboundary)
     add_test(NAME test_spectre_fo_spline_${fixture}
         COMMAND $<TARGET_FILE:test_spectre_fo_spline.x>
-            ${CMAKE_CURRENT_SOURCE_DIR}/../data/${fixture}.h5)
+            ${TEST_DATA_DIR}/${fixture}.h5)
     set_tests_properties(test_spectre_fo_spline_${fixture} PROPERTIES
         LABELS "integration"
         ENVIRONMENT "OMP_NUM_THREADS=4"

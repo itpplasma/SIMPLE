@@ -52,7 +52,7 @@ def export_chartmap(export_x, wout, out):
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "wout.nc").symlink_to(wout)
         (Path(tmp) / "simple.in").write_text(
-            "&config\nnetcdffile = 'wout.nc'\nisw_field_type = 2\n/\n")
+            "&config\nnetcdffile = 'wout.nc'\ninteg_coords = 2\n/\n")
         subprocess.run([export_x, out], cwd=tmp, check=True, timeout=300,
                        stdout=subprocess.DEVNULL)
 
