@@ -1,10 +1,10 @@
 # CINECA Leonardo and Pitagora
 
 This page builds, tests and runs SIMPLE on the CINECA machines Leonardo and
-Pitagora. Tested on Leonardo (CPU, GCC 12.2, OpenMP) at SIMPLE `33aa8ca`:
+Pitagora. Tested on Leonardo (CPU, GCC 12.2, OpenMP) at SIMPLE `801c9d2`:
 build, the test selection and the smoke run below pass, also as a batch job.
 The CUDA build compiles but was not run on a GPU there. On the Pitagora
-Booster the CUDA build and its GPU tests pass on an H100 at SIMPLE `d1b8864`;
+Booster the CUDA build and its GPU tests pass on an H100 at SIMPLE `a07ef2c`;
 the Pitagora CPU partition and the batch templates have not been run.
 
 ## Access

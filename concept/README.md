@@ -50,4 +50,4 @@ Later studies
 
 The other directories hold derivations, proofs and trial implementations.
 Their large raw outputs are part of the release
-[v1.7.0](https://github.com/itpplasma/SIMPLE/tree/v1.7.0/concept).
+[v1.7.0 on Zenodo](https://doi.org/10.5281/zenodo.25283911).

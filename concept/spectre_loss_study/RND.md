@@ -10,8 +10,8 @@ The focused production changes are merged on main:
 [FO performance #534](https://github.com/itpplasma/SIMPLE/pull/534),
 [GC extrapolation #535](https://github.com/itpplasma/SIMPLE/pull/535), and
 [particle-wall repair #536](https://github.com/itpplasma/SIMPLE/pull/536).
-They merged as `15139f3`, `ee1cd2d` and `cbe4c75`, respectively. The frozen
-measurement baseline remains `eeff659`. Chris explicitly requested promotion;
+They merged as `33d97d2`, `eca2920` and `18b8df2`, respectively. The frozen
+measurement baseline remains `803ace5`. Chris explicitly requested promotion;
 independent human domain/senior review was not performed and CI was not awaited.
 Retained research and the updated plan are integrated by
 [#537](https://github.com/itpplasma/SIMPLE/pull/537). The requested

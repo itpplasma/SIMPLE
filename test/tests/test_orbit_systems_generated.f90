@@ -1,6 +1,6 @@
 program test_orbit_systems_generated
     ! The generated residuals and Jacobians of the implicit symplectic schemes
-    ! against the hand-derived formulas they replaced (SIMPLE 48efa57c), on
+    ! against the hand-derived formulas they replaced (SIMPLE 57d0bccc), on
     ! random field values. Every field_can_t entry is drawn independently, so
     ! a missing, extra or misindexed term changes the result at O(1).
     use, intrinsic :: iso_fortran_env, only: dp => real64
@@ -638,7 +638,7 @@ contains
     end subroutine check_field_derivatives
 
     !> The hand-written get_val, get_derivatives and get_derivatives2 of
-    !> SIMPLE 36b9cf92 through `order`.
+    !> SIMPLE 21526e4a through `order`.
     subroutine old_derivatives2(f, pphi, order)
         type(field_can_t), intent(inout) :: f
         real(dp), intent(in) :: pphi
@@ -683,7 +683,7 @@ contains
     end subroutine old_derivatives2
 
     !> The generated h_theta = B_theta/B and h_phi = B_phi/B kernels against
-    !> the hand-written chain of SIMPLE 36b9cf92. Untouched Hessian entries
+    !> the hand-written chain of SIMPLE 21526e4a. Untouched Hessian entries
     !> must keep their previous values.
     subroutine check_boozer_h()
         type(field_can_t) :: f, new, old
@@ -720,7 +720,7 @@ contains
                                          old%dhph, old%d2hph])
     end subroutine compare_h
 
-    !> The hand-written chain of eval_field_booz, SIMPLE 36b9cf92, with
+    !> The hand-written chain of eval_field_booz, SIMPLE 21526e4a, with
     !> b = (B_theta, dB_theta/dr, d2B_theta/dr2, B_phi, ...), restricted to
     !> the packed Hessian entries `hessian`.
     subroutine old_boozer_h(f, b, hessian)

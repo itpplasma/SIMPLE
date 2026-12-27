@@ -15,3 +15,11 @@ repos:
       - id: check-toml
       - id: detect-private-key
       - id: mixed-line-ending
+  - repo: local
+    hooks:
+      - id: repo-files
+        name: no data, run output or build products
+        entry: tools/check_repo_files.py
+        language: system
+        always_run: true
+        pass_filenames: false

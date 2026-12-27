@@ -1,6 +1,6 @@
 > Historical proof foundation recovered from `a27d1ec`. Paths and statements
 > about the then-shipped experiment refer to that revision. The current
-> concept-only layout and verification limits are in `README.md` and `PLAN.md` at 1544807a.
+> concept-only layout and verification limits are in `README.md` and `PLAN.md` at 52e72deb.
 
 # SPECTRE full-orbit Gauss2: proof chain and executable boundary
 
@@ -354,7 +354,7 @@ encoding and frozen-parameter formulas at those seeds (3.5 keV alpha ro0,
 speed sqrt(2)). They are not later checkpoints of the hybrid trajectories and
 do not reproduce all GC history. These physical-speed seeds already exceed the
 (.1,.2,.1) larger velocity used for the synthetic 100x starts. Their full initial
-canonical states and parameters are retained in [results.json](https://github.com/itpplasma/SIMPLE/blob/v1.7.0/concept/fo_symplectic_proof/results.json).
+canonical states and parameters are retained in [results.json](https://doi.org/10.5281/zenodo.25283911).
 
 These runs satisfy the unchanged 1e-5 finite energy-envelope criterion. The
 observed slopes are not all zero: seed 20 has a fitted 8.764e-13 per-step trend,
@@ -395,7 +395,7 @@ the table retains its nonzero fitted slope alongside the extrema.
    changed. This extra million-step experiment is incomplete; the first
    100,000-step block stayed within [-1.745e-8,1.717e-8].
 
-[results.json](https://github.com/itpplasma/SIMPLE/blob/v1.7.0/concept/fo_symplectic_proof/results.json) retains all final test outcomes, map measurements, completed
+[results.json](https://doi.org/10.5281/zenodo.25283911) retains all final test outcomes, map measurements, completed
 energy fits, starting states and failure diagnostics. Recreate it from captured
 verbose make-test logs with `python concept/fo_symplectic_proof/collect_results.py
 LOG...` (newer reruns replace earlier results for the same registered test).

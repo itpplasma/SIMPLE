@@ -37,7 +37,7 @@ scientific acceptance gap, not a reason to remove valid GC integrators.
 
 The closed-form polynomial canonical Hamiltonian witness in
 `test/tests/test_gc_field_extrapolation.f90` fails against unchanged production
-source (`9261c22`). It compares the actual Gauss update with independent
+source (`7e1f6bd`). It compares the actual Gauss update with independent
 Hamiltonian quadrature at the solved stages and checks the midpoint endpoint
 momentum against its closed expression. It exercises Gauss1–4 with/without a
 cyclic toroidal coordinate, and both midpoint volume branches. The error bound
@@ -66,7 +66,7 @@ steps, also for spacing disagreement). All five native selections pass in
 The previously failing NCSX midpoint/Gauss1 case gives 6.895e-6 / 6.264e-7,
 with spacing disagreement 2.583e-6. This improves the numerical oracle's
 resolution; it is not an exact floating-point symplecticity proof. Both
-stencils' records and the pre-fix failure are in [map_results.json](https://github.com/itpplasma/SIMPLE/blob/v1.7.0/concept/gc_symplectic_proof/map_results.json).
+stencils' records and the pre-fix failure are in [map_results.json](https://doi.org/10.5281/zenodo.25283911).
 The 100,000-step stellarator energy checks and NCSX step-halving control are complete; their original acceptance failures remain open as detailed below.
 
 ## Long energy/domain result
@@ -86,7 +86,7 @@ max2/max1=0.987. The trapped start still reaches the domain edge. The original
 energy acceptance selections therefore remain RED: no threshold is relaxed,
 start removed, domain exit turned into completion or proof closure claimed.
 Sparse samples, all-step summary metrics and the plotting source are retained
-under [results/energy](https://github.com/itpplasma/SIMPLE/tree/v1.7.0/concept/gc_symplectic_proof/results/energy) and `plot_energy.py`.
+under [results/energy](https://doi.org/10.5281/zenodo.25283911) and `plot_energy.py`.
 
 The first unsupported proof bridge remains the identification of the ideal
 exact-stage, fixed-step canonical theorem with the terminated-Newton,
