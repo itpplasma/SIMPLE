@@ -106,13 +106,14 @@ program test_sympl_testfield
                                               injected_stale_cache, &
                                               injected_radial_drift, &
                                               nan_state_step, injected_nan_component
-    use simple_main, only: update_momentum
+    use marker_state, only: update_momentum
     use classification, only: classify_classifier_exit
-    use simple_main, only: classify_orbit_exit, init_field, locate_linear_lcfs, &
-                           locate_validated_lcfs, macrostep, &
-                     recovery_state_has_valid_phase_space, recovery_state_is_physical, &
-                           validate_rk_state, &
-                           validate_rk_step_or_reference_boundary
+    use scalar_trace, only: classify_orbit_exit, macrostep
+    use run_field, only: init_field
+    use step_recovery, only: locate_linear_lcfs, locate_validated_lcfs, &
+                             recovery_state_has_valid_phase_space, &
+                             recovery_state_is_physical, validate_rk_state, &
+                             validate_rk_step_or_reference_boundary
     use simple, only: tracer_t, init_sympl, reseed_sympl, ORBIT_FO_LOSS, &
                       ORBIT_FO_NUMERICAL
     use params, only: isw_field_type, field_input, coord_input, integmode, &
@@ -336,7 +337,7 @@ contains
 
     subroutine test_collision_failure_propagation
         use collis_alp, only: set_uniform_coeffs, stost, tabulate_collisions
-        use simple_main, only: background_of_s, collisions_of_s, same_radius
+        use run_collisions, only: background_of_s, collisions_of_s, same_radius
         use parmot_mod, only: ro0
         use finite_check, only: is_finite
         use reference_coordinates, only: ref_coords
@@ -571,7 +572,7 @@ contains
         use libneo_coordinates, only: coordinate_system_t
         use cartesian_coordinates, only: cartesian_coordinate_system_t
         use params, only: dtaumin, relerr, wall_query_rho_lcfs
-        use simple_main, only: to_standard_z_coordinates
+        use marker_state, only: to_standard_z_coordinates
         type(tracer_t) :: local_orbit
         class(coordinate_system_t), allocatable :: saved_ref_coords
         real(dp) :: initial(5), z(5), x_previous(3), initial_mu
@@ -905,7 +906,7 @@ contains
         ! extrapolation, not the carried position; a collision kick must be
         ! encoded with the field at that position, as init_sympl does.
         use parmot_mod, only: ro0, rmu
-        use simple_main, only: to_standard_z_coordinates
+        use marker_state, only: to_standard_z_coordinates
         use field_can_base, only: field_can_t
         use orbit_symplectic, only: get_val
         type(tracer_t) :: local_orbit
@@ -1017,7 +1018,8 @@ contains
         use libneo_coordinates, only: coordinate_system_t
         use cartesian_coordinates, only: cartesian_coordinate_system_t
         use params, only: wall_query_rho_lcfs, dtaumin, relerr
-        use simple_main, only: crosses_reference_boundary, locate_reference_crossing
+        use step_recovery, only: crosses_reference_boundary, &
+                                 locate_reference_crossing
         real(dp), parameter :: z_before(5) = [0.9_dp, 0.2_dp, 0.3_dp, 1.0_dp, &
                                               -0.5_dp]
         real(dp), parameter :: z_crossing(5) = [1.1_dp, 0.4_dp, 0.5_dp, 1.004_dp, &

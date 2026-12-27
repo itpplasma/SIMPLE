@@ -15,7 +15,7 @@ inside the step (:doc:`integrators`); the exit code is 1.
 
 For chartmap reference coordinates ``chart_boundary_kind`` sets the meaning
 of the outer chartmap boundary (``init_stl_wall_if_enabled`` in
-``src/simple_main.f90``):
+``src/run_wall.f90``):
 
 .. csv-table::
    :header: "Value", "Crossing the outer chartmap boundary"

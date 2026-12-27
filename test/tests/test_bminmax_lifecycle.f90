@@ -41,7 +41,7 @@ program test_bminmax_lifecycle
     use magfie_sub, only: dp, magfie
     use new_vmec_stuff_mod, only: nper
     use params, only: class_plot, fast_class, ntcut, num_surf
-    use simple_main, only: needs_bminmax_cache
+    use run_output, only: needs_bminmax_cache
     use test_bminmax_backend, only: test_magfie_backend, amp_phi
     use test_utils, only: check, check_close
 

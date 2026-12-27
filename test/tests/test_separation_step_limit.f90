@@ -11,7 +11,7 @@ program test_separation_step_limit
                                 symplectic_integrator_t
     use params, only: coord_input, field_input
     use simple, only: init_params, init_sympl, tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use util, only: twopi
     use velo_mod, only: isw_field_type
     implicit none

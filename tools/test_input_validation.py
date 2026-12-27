@@ -31,7 +31,7 @@ class InputValidationTests(unittest.TestCase):
             return check_file(path, SCHEMA)
 
     def test_repository_inputs(self):
-        paths = [ROOT / "simple.in", *sorted((ROOT / "examples").rglob("*.in"))]
+        paths = sorted((ROOT / "examples").rglob("*.in"))
         for path in paths:
             with self.subTest(path=path.relative_to(ROOT)):
                 self.assertEqual(check_file(path, SCHEMA), [])
@@ -41,6 +41,8 @@ class InputValidationTests(unittest.TestCase):
         for text in (
             "&CONFIG NPER=10 /",
             "&config startmode=7, fusion_grid=128,32,32 /",
+            "&config startmode=8, integmode=23, orbit_coord=3 /",
+            "&config collision_model='pitch_only', collision_scheme='euler' /",
             "&config field_input='it''s!/a=b.nc', debug=F /",
             "&config sbeg(2:4)=3*0.2, sbeg(1024)=0.1 /",
             "&config sbeg(4:2:-1)=0.1 0.2 0.3 /",
@@ -64,7 +66,7 @@ class InputValidationTests(unittest.TestCase):
             ("&config trace_time=-1 /", "must be positive"),
             ("&config facE_al=0 /", "must be positive"),
             ("&config ntimstep=1 /", "must be >= 2"),
-            ("&config startmode=8 /", "must be <= 7"),
+            ("&config startmode=9 /", "must be <= 8"),
             ("&config fusion_grid=128,32,32,16 /", "at most 3"),
             ("&config gpu_mode='typo' /", "must be one of"),
             ("&config nper=1,2 /", "at most 1"),
@@ -97,7 +99,7 @@ class InputValidationTests(unittest.TestCase):
     def test_cli_status(self):
         command = [sys.executable, str(ROOT / "tools/check_input.py")]
         good = subprocess.run(
-            command + [str(ROOT / "simple.in")],
+            command + [str(ROOT / "examples/simple.in")],
             check=False,
             capture_output=True,
             text=True,
@@ -134,6 +136,10 @@ class ExtractionTests(unittest.TestCase):
         root = Path(directory)
         (root / "src").mkdir()
         (root / "docs").mkdir()
+        (root / "examples").mkdir()
+        (root / "examples/simple_full.in").write_text(
+            "&config\nalias = .true. ! write output:\n!      .true. = yes\n/\n"
+        )
         (root / "src/input.f90").write_text("""module input
  use imported, only: alias => actual
  implicit none
@@ -161,7 +167,7 @@ end module
         self.assertEqual(weights["documentation"], "Grid weights")
         self.assertEqual(
             (alias["name"], alias["type"], alias["default"], alias["documentation"]),
-            ("alias", "logical", ".true.", "enable output"),
+            ("alias", "logical", ".true.", "write output: .true. = yes"),
         )
 
     def test_unresolved_declaration_fails(self):

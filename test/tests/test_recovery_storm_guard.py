@@ -29,7 +29,7 @@ relerr = 1d-13
 facE_al = 1d0
 deterministic = .True.
 startmode = 1
-isw_field_type = -1
+integ_coords = -1
 {limit}/
 """
 RECOVERY_STORM = 106

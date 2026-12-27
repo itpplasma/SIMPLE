@@ -71,7 +71,7 @@ CONFIG = """&config
 netcdffile = 'wout.nc'
 vmec_RZ_scale = {length}
 vmec_B_scale = {field}
-isw_field_type = {kind}
+integ_coords = {kind}
 integ_coords = {kind}
 startmode = 2
 ntestpart = {markers}
@@ -268,7 +268,7 @@ def run(args):
 
 
 def summary(args):
-    """Table of DOC/config.md from the output of `run`."""
+    """Table of docs/reference/numerical-settings.md from the output of `run`."""
     line = re.compile(
         r"beta .* (\w+) +error (\S+) time (\S+) steps +(\d+) lost +(\d+)"
         r" mean \S+ \w+ (\S+)( unresolved)?(?: repeated (\d+))?"

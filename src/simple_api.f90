@@ -12,21 +12,25 @@ module simple_api
     use params, only: ntestpart, startmode, num_surf, sbeg, zstart, zend, &
         times_lost, trap_par, perp_inv, iclass, class_passing, class_lost, &
         ntimstep, bmod00, bmin, bmax, reallocate_arrays, reset_config, &
-        finalize_config, isw_field_type, config
+        finalize_config, isw_field_type, config, removed_keys_in_file, list_removed_keys
     use params, only: npoiper2, set_steps, steps_per_turn, DEFAULT_STEPS, orbit_model, &
                       ORBIT_GC
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
     use magfie_sub, only: TEST
     use field_can_mod, only: integ_to_ref
     use run_record, only: record_config_file
-    use simple_main, only: validate_gpu_production_config
-    use simple_main, only: validate_orbit_model_config, init_run, &
-        init_sampling_field, sample_start, init_tracing_field, init_counters, &
-        trace_parallel, classify_parallel, trace_orbit, write_output, &
-        compute_canonical_frequencies_flat, invariants_from_state_flat, &
-        potato_invariants_to_simple_flat, states_from_invariants_flat, &
-        trace_to_cut_flat
-    use simple_main, only: check_full_orbit_markers
+    use run_method, only: validate_gpu_production_config
+    use run_method, only: validate_orbit_model_config
+    use simple_main, only: init_run, init_tracing_field, init_counters
+    use run_start, only: init_sampling_field, sample_start
+    use vector_trace, only: trace_parallel
+    use scalar_trace, only: classify_parallel, trace_orbit
+    use run_output, only: write_output
+    use orbit_queries, only: compute_canonical_frequencies_flat, &
+                             invariants_from_state_flat, &
+                             potato_invariants_to_simple_flat, &
+                             states_from_invariants_flat, trace_to_cut_flat
+    use step_error, only: check_full_orbit_markers
 
     implicit none
     private
@@ -73,7 +77,7 @@ contains
     subroutine simple_reference_info(length_to_m, radial_kind, status)
         use reference_coordinates, only: ref_coords
         use libneo_coordinates, only: chartmap_coordinate_system_t
-        use simple_main, only: chartmap_cart_scale_to_m
+        use run_wall, only: chartmap_cart_scale_to_m
         use magfie_sub, only: SPECTRE
 
         real(dp), intent(out) :: length_to_m
@@ -171,12 +175,17 @@ contains
         character(len=256), intent(out) :: message
 
         integer :: unit
+        character(:), allocatable :: removed
 
         message = ''
         open (newunit=unit, file=config_file, status='old', action='read', &
             iostat=status, iomsg=message)
         if (status /= 0) return
         read (unit, nml=config, iostat=status, iomsg=message)
+        if (status /= 0) then
+            removed = removed_keys_in_file(unit)
+            if (len(removed) > 0) message = removed
+        end if
         close (unit)
         if (status /= 0) return
         call read_profiles(config_file)
@@ -189,9 +198,14 @@ contains
         character(*), intent(in) :: namelist_text
         integer, intent(out) :: status
         character(len=256), intent(out) :: message
+        character(:), allocatable :: removed
 
         message = ''
         read (namelist_text, nml=config, iostat=status, iomsg=message)
+        if (status == 0) return
+        removed = ''
+        call list_removed_keys(namelist_text, removed)
+        if (len(removed) > 0) message = removed
     end subroutine simple_set_config
 
     !> Validate the configuration and load the field, as simple.x does before

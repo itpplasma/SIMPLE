@@ -16,7 +16,7 @@ from pathlib import Path
 
 CONFIG = """&config
 netcdffile = '{wout}'
-isw_field_type = {kind}
+integ_coords = {kind}
 ntestpart = 1
 trace_time = 1d-7
 ntimstep = 2

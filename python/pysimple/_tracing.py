@@ -175,7 +175,7 @@ def init(
     sets ``netcdffile``, ``field_input`` and ``coord_input`` to one
     equilibrium file, and ``settings`` set further ``&config`` values. Later
     sources override earlier ones in this order. A Boozer chartmap selects
-    ``isw_field_type=2`` unless the field type is set.
+    ``integ_coords=2`` unless the field type is set.
 
     Raises ``ValueError`` for an unreadable file or an unknown ``&config``
     name.
@@ -377,7 +377,11 @@ def trace_orbit(
     integrator: str | int | None = None,
     return_trajectory: bool = False,
 ) -> dict[str, np.ndarray | float]:
-    """Trace one orbit; optionally return its ``ntimstep`` samples."""
+    """Trace one orbit; optionally return its ``ntimstep`` samples.
+
+    With ``npoiper2 = 0`` it takes 256 steps per turn. Only ``trace_parallel`` chooses
+    the number of steps from the trace time and the accepted error.
+    """
     _require_init()
     state = _state(position)
     _use_integrator(integrator)

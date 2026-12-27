@@ -5,7 +5,7 @@ program test_axis_unique
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use util, only: twopi
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: field_input, coord_input
     use field_can_mod, only: field_can_t, evaluate
     use velo_mod, only: isw_field_type

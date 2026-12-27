@@ -109,7 +109,7 @@ coord_input = 'chartmap.nc'
 netcdffile = 'wout.nc'
 wall_input = 'wall.stl'
 wall_units = 'm'
-isw_field_type = 5
+integ_coords = 5
 integmode = 0
 startmode = 2
 ntestpart = {len(starts)}
@@ -201,12 +201,12 @@ def main() -> None:
                          collisions=False, density=2.5e20)
     hit_ref = check_hits(reference, "collisionless")
     # Stored reference; allow small platform-dependent orbit shifts.
-    # Regenerated for the guiding-centre tables. On a chart of twice the
-    # resolution, tables and splined field give the same 22 hits with median
-    # loss-time difference 0.02 %; on this chart one marker differs.
-    assert abs(np.count_nonzero(hit_ref) - 22) <= 2, "collisionless hit-count drift"
-    np.testing.assert_allclose(np.mean(reference["times_lost"][hit_ref]),
-                               2.478447e-4, rtol=0.03, atol=0)
+    # Regenerated for the measured alpha mass (2704f9fb). With n_d = 4.0000001, the
+    # former mass, the run still gives the former 22 hits after 2.4774e-4 s on average.
+    assert abs(np.count_nonzero(hit_ref) - 20) <= 2, "collisionless hit-count drift"
+    np.testing.assert_allclose(
+        np.mean(reference["times_lost"][hit_ref]), 2.320254e-4, rtol=0.03, atol=0
+    )
     # Resolve the Cartesian segment interpolation independently of the stored
     # reference. Use known hits so this inexpensive subset covers real impacts.
     indices = np.flatnonzero(hit_ref)[:32]

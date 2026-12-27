@@ -9,7 +9,7 @@ program diag_orbit_main
    integmode, params_init, isw_field_type, dtaumin, relerr, ntestpart, ntimstep, ntau, &
          zstart, startmode, grid_density, special_ants_file, reuse_batch, num_surf, sbeg
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use magfie_sub, only: init_magfie, VMEC
     use samplers, only: init_starting_surf, sample, START_FILE
     use timing, only: init_timer, print_phase_time
@@ -78,7 +78,7 @@ program diag_orbit_main
     call init_starting_surf
     call print_phase_time('Starting surface initialization completed')
 
-! Perform particle sampling exactly like simple_main.f90
+! Perform particle sampling exactly like run_start.f90
     if (1 == startmode) then
         if ((0d0 < grid_density) .and. (1d0 > grid_density)) then
             call sample(zstart, grid_density)
@@ -127,7 +127,7 @@ print '(A,I0,A,I0,A,I0,A)', "Integration: ", ntimstep, " macrosteps × ", ntau, 
     print *
 
 ! NOTE: Symplectic integrator initialization happens per-particle in integrate_orbit_with_trajectory_debug
-! following the exact same sequence as simple_main.f90 trace_orbit()
+! following the exact same sequence as scalar_trace.f90 trace_orbit()
 
 ! Perform orbit trajectory diagnostic integration
     call integrate_orbit_with_trajectory_debug(si, field_can, particle_number)

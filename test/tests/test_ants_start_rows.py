@@ -28,7 +28,7 @@ ntestpart = 3
 startmode = 3
 special_ants_file = .true.
 netcdffile = 'wout.nc'
-isw_field_type = 2
+integ_coords = 2
 deterministic = .True.
 /
 """

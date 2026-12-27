@@ -19,7 +19,7 @@ import step_convergence as sc
 CONFIG = """&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'
-isw_field_type = 2
+integ_coords = 2
 sbeg = 0.5d0
 trace_time = 1d-5
 ntimstep = 11

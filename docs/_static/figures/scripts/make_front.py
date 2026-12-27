@@ -49,8 +49,8 @@ WOUT_SHA256 = "333ab8cef64c4b4f406e76209266fc3bf4d7976e9c28c162983c2120e112e771"
 
 SIMPLE_IN = """\
 &config
-netcdffile = 'wout.nc'   ! public QA equilibrium (see make_front.py)
-isw_field_type = 2       ! Boozer canonical coordinates
+field_input = 'wout.nc'   ! public QA equilibrium (see make_front.py)
+integ_coords = 2       ! Boozer canonical coordinates
 integmode = 1            ! symplectic Euler
 trace_time = 5d-2        ! s
 sbeg = 0.5d0             ! start surface, normalized toroidal flux

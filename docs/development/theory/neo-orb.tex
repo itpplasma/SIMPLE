@@ -48,9 +48,9 @@ Germany\\
 \date{\today}
 \maketitle
 
-\makeatletter 
-\def\ps@pprintTitle{ 
- \let\@oddhead\@empty 
+\makeatletter
+\def\ps@pprintTitle{
+ \let\@oddhead\@empty
  \let\@evenhead\@empty                         \def\@oddfoot{\footnotesize\itshape\hfill\today} \def\@evenfoot{\thepage\hfill}
 }
 \makeatother
@@ -76,7 +76,7 @@ written as
 \begin{equation}
 \dot{z}_{\mathrm{c}}^{\,\alpha}=J^{\alpha\beta}\frac{\partial H}{\partial z_{\mathrm{c}}^{\,\beta}},
 \end{equation}
-where 
+where
 \begin{equation}
 (J^{\alpha\beta})=\left(\begin{array}{cc}
 0 & (\delta_{i}^{j})\\
@@ -214,7 +214,7 @@ If we choose in addition
 \begin{equation}
 \Lambda^{ij}=-\frac{\varepsilon^{ijk}}{mB_{\parallel}^{\star}\sqrt{g}}\frac{B_{k}}{\omega_{c}}
 \end{equation}
-we obtain 
+we obtain
 \begin{equation}
 \dot{x}=\Lambda^{i4}\frac{\partial H}{\partial v_{\parallel}}+\Lambda^{ij}\frac{\partial H}{\partial x^{j}}=\frac{1}{B_{\parallel}^{\star}\sqrt{g}}\varepsilon^{ijk}\left(v_{\parallel}\frac{\partial A_{k}}{\partial x^{j}}+v_{\parallel}^{\ 2}\frac{\partial}{\partial x^{j}}\frac{B_{k}}{\omega_{c}}+\frac{B_{k}}{\omega_{c}}\frac{\partial U}{\partial x^{j}}\right).
 \end{equation}
@@ -228,7 +228,7 @@ computer accuracy will violate symplecticity.
 
 \subsection{Normalization in symplectic integrator module of NEO-ORB}
 
-With thermal velocity 
+With thermal velocity
 \begin{equation}
 v_{0}=\sqrt{\frac{T}{m}}
 \end{equation}
@@ -268,7 +268,7 @@ Derivatives:
 
 \subsection{Global normalization in NEO-ORB}
 
-With different thermal velocity 
+With different thermal velocity
 \begin{equation}
 v_{0s}=\sqrt{\frac{2T}{m}}=\sqrt{2}v_{0}
 \end{equation}
@@ -276,7 +276,7 @@ and normalised gyroradius
 \begin{equation}
 \rho_{0s}=\frac{mc}{e}v_{0s}=\sqrt{2}\rho_{0}.
 \end{equation}
-Additional parameter 
+Additional parameter
 \begin{align}
 \lambda & =\cos\,\Theta_{p}=\frac{v_{\parallel}}{v}=\frac{v_{\parallel}}{\sqrt{v_{\parallel}^{\,2}+v_{\perp}^{\,2}}}\nonumber \\
  & =\sqrt{\frac{m}{2}}\frac{v_{\parallel}}{\sqrt{mv_{\parallel}^{\,2}/2+\mu B}}=\sqrt{\frac{m}{2}}\frac{v_{\parallel}}{\sqrt{H-e\Phi}}.

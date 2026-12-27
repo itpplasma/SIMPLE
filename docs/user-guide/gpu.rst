@@ -27,7 +27,7 @@ which takes up to a minute.
 .. code-block:: fortran
 
    &config
-   isw_field_type = 2
+   integ_coords = 2
    gpu_mode = 'production'
    /
 

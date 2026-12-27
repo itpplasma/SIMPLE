@@ -59,7 +59,7 @@ def main() -> int:
 
     failures = []
     for name, field_type in (("meiss", 3), ("albert", 4)):
-        config = COMMON + f"isw_field_type = {field_type}\n"
+        config = COMMON + f"integ_coords = {field_type}\n"
         plain = loss_times(run_simple_case(
             simple_x, wout, f"plain_{name}", config + "tcut = -1d0\n/\n",
             timeout=300))

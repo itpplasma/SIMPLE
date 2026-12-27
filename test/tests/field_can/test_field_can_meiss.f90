@@ -4,7 +4,7 @@ program test_field_can_meiss
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
     use util, only: twopi
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use velo_mod, only: isw_field_type
     use field, only: vmec_field_t, create_vmec_field
     use field_can_mod, only: eval_field => evaluate, field_can_t

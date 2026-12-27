@@ -33,7 +33,7 @@ file and keyword settings, in this order:
 Keyword names are ``&config`` names and are case-insensitive. Unknown names
 raise ``ValueError``. The equilibrium argument sets ``netcdffile``,
 ``field_input`` and ``coord_input``. A Boozer chartmap selects
-``isw_field_type=2`` unless the field type is given. Read derived values from
+``integ_coords=2`` unless the field type is given. Read derived values from
 ``pysimple.params``, for example ``pysimple.params.v0``.
 
 Tracing

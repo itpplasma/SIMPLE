@@ -41,7 +41,7 @@ Numerical settings
 * ``npoiper2 = 0`` (default) takes the fewest steps that keep the errors of bounce
   frequency and energy below ``step_error``, by default half the statistical error of
   the loss fraction. It measures the energy error on some markers of the run
-  (``DOC/config.md``).
+  (``docs/reference/numerical-settings.md``).
 * Higher-order integrators (``integmode`` 3 to 7, 15) cost more per step;
   symplectic Euler (``integmode = 1``) is usually fastest for loss fractions.
 * ``multharm``, ``ns_s`` and ``ns_tp`` set the VMEC spline resolution; lower

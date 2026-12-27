@@ -24,7 +24,7 @@ npoiper2 = 256
 sbeg = 0.6d0
 vmec_B_scale = 0.7d0
 """
-VMEC = "netcdffile = 'wout.nc'\nisw_field_type = 2\n" + COMMON
+VMEC = "netcdffile = 'wout.nc'\ninteg_coords = 2\n" + COMMON
 PROFILES = "&profiles\nTe_scale = 1.1d3\nni1_scale = 0.7d20\nni2_scale = 0.7d20\n/\n"
 # None sets `deterministic`: the seed is drawn in the run.
 CASES = {
@@ -35,9 +35,9 @@ CASES = {
     "collisions_euler": VMEC + "swcoll = .true.\ncollision_scheme = 'euler'\n",
     "batch": VMEC + "swcoll = .true.\nstartmode = 4\nntestpart = 90\nbatch_size = 40\n"
     "particle_index_offset = 7\n",
-    "rk4_meiss": VMEC.replace("isw_field_type = 2", "isw_field_type = 3") + "integmode = 23\n",
+    "rk4_meiss": VMEC.replace("integ_coords = 2", "integ_coords = 3") + "integmode = 23\n",
     "adaptive": VMEC + "integmode = 0\nrelerr = 1d-9\n",
-    "test_field": "isw_field_type = -1\nntestpart = 8\ntrace_time = 20d0\nntimstep = 20\n",
+    "test_field": "integ_coords = -1\nntestpart = 8\ntrace_time = 20d0\nntimstep = 20\n",
 }
 
 

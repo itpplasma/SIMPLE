@@ -42,7 +42,20 @@ Module map
    * - ``params`` (``src/params.f90``)
      - ``&config`` keys, run state, exit codes, per-marker random streams
    * - ``simple_main``, ``simple_api``
-     - run sequence, per-orbit loop, wall and LCFS events, recovery, output
+     - run sequence
+   * - ``run_method``, ``run_field``, ``run_wall``, ``run_start``,
+       ``run_collisions``, ``run_output``
+     - parts of the set-up: checks of the settings, field, wall, start positions,
+       collisions; output files
+   * - ``step_error``
+     - number of steps, and the check of the losses with twice as many
+   * - ``vector_trace``, ``scalar_trace``
+     - many particles at once on the CPU or the GPU; one particle at a time
+   * - ``step_recovery``, ``marker_state``
+     - checks of a step and its replacement, crossing of the edge; coordinates and
+       pitch of a marker
+   * - ``orbit_queries``
+     - frequencies, invariants and cuts of single orbits
    * - ``simple`` (``src/simple.f90``)
      - ``tracer_t``, normalisation, ``encode_symplectic_state``
    * - ``samplers``, ``fusion_source``
@@ -122,8 +135,7 @@ Integrators
 -----------
 
 ``tracer_t`` (``src/simple.f90``) holds one marker's ``field_can_t``,
-``symplectic_integrator_t``, ``multistage_integrator_t`` (Gauss and Lobatto
-stages) and full-orbit state. ``orbit_sympl_init`` maps ``integmode``
+``symplectic_integrator_t`` and full-orbit state. ``orbit_sympl_init`` maps ``integmode``
 (:doc:`/user-guide/running`) to a step routine ``raw_timestep_sympl`` and its
 quasi-symplectic fallback; ``orbit_timestep_sympl`` wraps it with the LCFS
 event search. RK45 (``integmode = 0``) integrates ``velo_can`` with libneo
@@ -166,10 +178,9 @@ Adding an integrator
    ``orbit_symplectic.f90`` that advances ``si%z`` from a ``field_can_t``
    and returns a ``SYMPLECTIC_STEP_*`` status; reuse the Newton and LCFS
    event helpers.
-2. Add the case to ``orbit_sympl_init`` and, if it has stages, size
-   ``multistage_integrator_t``.
+2. Add the case to ``orbit_sympl_init``.
 3. Document the new ``integmode`` value in ``examples/simple_full.in``.
-4. Test the convergence order on the analytic field (``integ_coords = -1``),
+4. Test the convergence order on the analytic field (``test_symplectic_order``),
    the boundedness of :math:`H` and :math:`p_\varphi` and a short loss
    comparison against an existing scheme.
 

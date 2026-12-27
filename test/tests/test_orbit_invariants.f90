@@ -9,7 +9,7 @@ program test_orbit_invariants
     use params, only: params_init
     use parmot_mod, only: rho0 => ro0
     use simple, only: tracer_t, encode_symplectic_state, init_sympl
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use util, only: sqrt2
     use velo_mod, only: isw_field_type
 

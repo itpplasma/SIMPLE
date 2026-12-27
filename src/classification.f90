@@ -129,11 +129,6 @@ contains
         class_result%topology = 0
         class_result%exit_code = ORBIT_EXIT_COMPLETED
 
-        !  open(unit=10000+ipart, iostat=stat, status='old')
-        !  if (stat == 0) close(10000+ipart, status='delete')
-        !  open(unit=20000+ipart, iostat=stat, status='old')
-        !  if (stat == 0) close(20000+ipart, status='delete')
-
         z = zstart(:, ipart)
         r=z(1)
         theta_vmec=z(2)
@@ -377,8 +372,6 @@ contains
                         var_tip(2)=modulo(var_tip(2),twopi)
                         var_tip(3)=modulo(var_tip(3),twopi)
 
-                        !          write(10000+ipart,*) var_tip
-
                         ifp_tip=ifp_tip+1
                         if (ifp_tip .gt. nfp_tip) &
                             call grow_columns(zpoipl_tip, ifp_tip - 1, nfp_tip)
@@ -440,7 +433,6 @@ contains
                         var_tip=matmul(orb_sten(:,ipoi),coef(0,:))
                         var_tip(2)=modulo(var_tip(2),twopi)
                         var_tip(3)=modulo(var_tip(3),twopi)
-                        ! write(20000+ipart,*) var_tip
                         ifp_per=ifp_per+1
                         if (ifp_per .gt. nfp_per) &
                             call grow_columns(zpoipl_per, ifp_per - 1, nfp_per)
@@ -493,7 +485,6 @@ contains
                 if(ierr.ne.0) then
                     if (class_plot .and. .not. passing) exit
                 endif
-                !    write(999, *) kt*dtaumin/v0, z
             enddo
             if(ierr.ne.0) exit
             if(passing) then

@@ -44,3 +44,10 @@ Reference
 [1] C. G. Albert, S. V. Kasilov, and W. Kernbichler, *Symplectic integration with
 non-canonical quadrature for guiding-center orbits in magnetic confinement
 devices*, Mar. 2019, arXiv:1903.06885. Submitted to J. Comput. Phys.
+
+Later studies
+-------------
+
+The other directories hold derivations, proofs and trial implementations.
+Their large raw outputs are part of the release
+[v1.7.0](https://github.com/itpplasma/SIMPLE/tree/v1.7.0/concept).

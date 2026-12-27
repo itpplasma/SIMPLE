@@ -9,7 +9,7 @@ Sources read: the prototype at `SIMPLE-gcho/concept/gc_higher_order`, commit
 598f041 (README, gen/derive_canonical.py, gen/derive_gc.f90 lines 100-200,
 gen/gc_second_order.f90); SIMPLE `src/field/field_can_base.f90`,
 `src/field_can.f90` (get_derivatives, get_derivatives2),
-`src/field/field_can_meiss.f90`, DOC/coordinates-and-fields.md section 6;
+`src/field/field_can_meiss.f90`, docs/development/design/coordinates-and-fields.md section 6;
 libneo `spl_three_to_five.f90`.
 
 ## Unit mapping (READ FROM CODE, not proved)

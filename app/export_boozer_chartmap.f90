@@ -10,12 +10,12 @@ program export_boozer_chartmap_app
 !>
 !> Usage: export_boozer_chartmap.x <out.nc> [config.in]   (default simple.in)
 
-use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, &
-    integmode, params_init, isw_field_type
-use simple, only: tracer_t
-use simple_main, only: init_field
-use boozer_chartmap, only: export_boozer_chartmap
-use timing, only: init_timer, print_phase_time
+    use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, &
+                      integmode, params_init, isw_field_type
+    use simple, only: tracer_t
+    use run_field, only: init_field
+    use boozer_chartmap, only: export_boozer_chartmap
+    use timing, only: init_timer, print_phase_time
 
 implicit none
 
@@ -40,11 +40,11 @@ end if
 call read_config(config_file)
 call print_phase_time('Configuration reading completed')
 
-if (isw_field_type /= BOOZER_FIELD_TYPE) then
-    write(*, '(A,I0)') 'ERROR: export_boozer_chartmap needs isw_field_type = 2 &
-        &(Boozer); got ', isw_field_type
-    error stop 'incorrect field type for Boozer chartmap export'
-end if
+    if (isw_field_type /= BOOZER_FIELD_TYPE) then
+        write (*, '(A,I0)') 'ERROR: export_boozer_chartmap needs integ_coords = 2 &
+            &(Boozer); got ', isw_field_type
+        error stop 'incorrect field type for Boozer chartmap export'
+    end if
 
 call init_field(norb, netcdffile, ns_s, ns_tp, multharm, integmode)
 call params_init

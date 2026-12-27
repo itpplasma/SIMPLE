@@ -31,7 +31,7 @@ program test_fo_boris
   use parmot_mod, only: ro0
     use simple, only: init_params, init_fo, orbit_timestep_fo, &
                       tracer_t
-  use simple_main, only: init_field
+    use run_field, only: init_field
     use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_step_rkng, &
                               fo_step_rkng_adaptive, &
                               fo_energy, fo_mu, fo_to_gc, FO_OK, &

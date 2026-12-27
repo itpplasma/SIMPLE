@@ -132,7 +132,7 @@ Invariants and trapping parameter
 ---------------------------------
 
 For each marker the outputs report, at the start point
-(``compute_pitch_angle_params`` in ``src/simple_main.f90``),
+(``compute_pitch_angle_params`` in ``src/marker_state.f90``),
 
 .. math::
 

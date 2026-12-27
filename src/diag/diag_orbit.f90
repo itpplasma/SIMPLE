@@ -41,7 +41,7 @@ contains
             return
         end if
 
-        ! CRITICAL: Follow simple_main.f90 trace_orbit EXACTLY
+        ! CRITICAL: Follow scalar_trace.f90 trace_orbit EXACTLY
         ! 1. Reset random seed if deterministic
         call reset_seed
 

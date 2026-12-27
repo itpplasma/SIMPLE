@@ -20,18 +20,18 @@ module gc_step_check
     public :: field_table_error
 
     ! Largest h omega at which the loss statistics of 13 equilibria do not depend on h
-    ! (DOC/config.md).
+    ! (docs/reference/numerical-settings.md).
     real(dp), parameter :: MAX_STEP_RATE = 0.4_dp
 
     ! Largest step times the separation rate for the same.
     real(dp), parameter :: MAX_STEP_SEPARATION = 0.15_dp
 
     ! Largest h omega at which symplectic Euler, of first order, loses as many alphas as the
-    ! midpoint rule within 5 ms (DOC/config.md, comparison of the integrators).
+    ! midpoint rule within 5 ms (docs/reference/numerical-settings.md, comparison of the integrators).
     real(dp), parameter :: EULER_STEP_RATE = 0.06_dp
 
     ! Largest relerr omega T of RK45. Its error of the invariants grows by up to relerr
-    ! per step, linearly in the time T (DOC/config.md).
+    ! per step, linearly in the time T (docs/reference/numerical-settings.md).
     real(dp), parameter :: MAX_TOLERANCE_PHASE = 1.0e-2_dp
 
 contains
@@ -96,7 +96,7 @@ contains
     !> Largest h omega of RK4 for a trace over the phase omega T. RK4 multiplies the energy of
     !> an oscillation by 1 - (h omega)**6/72 + ... per step, omega T (h omega)**5/72 in total.
     !> With this product fixed, (h omega) (omega T)**(1/5) <= 3 keeps the loss statistics of
-    !> the equilibria in DOC/config.md from 1 to 100 ms. Above h omega = 1 the rate is wrong.
+    !> the equilibria in docs/reference/numerical-settings.md from 1 to 100 ms. Above h omega = 1 the rate is wrong.
     elemental real(dp) function max_step_rate_rk4(phase)
         real(dp), intent(in) :: phase
 
