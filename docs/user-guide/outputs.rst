@@ -143,7 +143,9 @@ value is ``-1`` when no wall is configured or the default cutoff has no
 
 ``equilibrium_radial_current`` is the radial drift by the radial current of the
 equilibrium file relative to the grad-B drift (root mean square over the
-plasma). An equilibrium has none. Above 0.01 the losses can be wrong.
+plasma). An equilibrium has none. ``equilibrium_lambda_solved`` is 1 if the run used
+the field without this current on the surfaces of the file (above 0.01), and 0 if it
+used the field of the file.
 
 Repeating a run
 ~~~~~~~~~~~~~~~

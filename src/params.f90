@@ -1,6 +1,7 @@
 module params
     use, intrinsic :: iso_fortran_env, only: int8, int64, error_unit
     use neo_random, only: random_number, random_seed
+    use equilibrium_files, only: remove_radial_current
     use util, only: pi, c, e_charge, p_mass, ev, ion_mass
     use parmot_mod, only: ro0, rmu
     use new_vmec_stuff_mod, only: axis_healing, s_axis_heal, &
@@ -346,6 +347,7 @@ module params
     namelist /config/ notrace_passing, nper, npoiper, ntimstep, ntestpart, &
         trace_time, num_surf, sbeg, phibeg, thetabeg, contr_pp, &
         facE_al, particle_energy_eV, npoiper2, step_error, check_losses, &
+        remove_radial_current, &
         n_e, n_d, netcdffile, &
         ns_s, ns_tp, multharm, &
         generate_start_only, startmode, fusion_grid, grid_density, &
@@ -707,6 +709,8 @@ contains
         if (all(METHODS /= rk_table)) error stop &
             'unknown rk_table, see docs/reference/numerical-settings.md'
         call set_table(rk_table)
+        if (rk_table == 'vern6' .and. trace_time > 1.0e-2_dp) print '(a)', &
+            ' WARNING: vern6 changes the losses after 10 ms by rounding, use vern7'
         if (gpu_num_devices < 0) error stop 'gpu_num_devices must be nonnegative'
         if (loss_tau <= 0.0d0) error stop 'loss_tau must be positive'
        if (max_weighted_loss < 0.0d0) error stop 'max_weighted_loss must be nonnegative'

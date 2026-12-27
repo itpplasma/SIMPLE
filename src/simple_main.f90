@@ -2,7 +2,7 @@
 module simple_main
     use simple, only: tracer_t
     use diag_mod, only: icounter
-    use equilibrium_files, only: radial_current
+    use equilibrium_files, only: radial_current, lambda_solved
     use magfie_sub, only: SPECTRE
     use simple_mpi, only: mpi_rank, mpi_ranks, mpi_is_root, mpi_owned_count, &
                           mpi_broadcast_r64
@@ -271,42 +271,40 @@ contains
         if (field_file_kind_of(field_input) == FIELD_FILE_COILS) return
         print '(a,f0.2,a)', ' Radial current of the equilibrium file: ', &
             100.0_dp*radial_current, ' % of the grad-B drift'
-        if (radial_current > LARGE_RADIAL_CURRENT) print '(a)', &
-            ' WARNING: an equilibrium has no radial current. The losses of this', &
-            '   file can be wrong in all coordinates and codes. Solve the', &
-            '   equilibrium with more poloidal and toroidal modes.'
+        if (lambda_solved) then
+            print '(a)', ' WARNING: an equilibrium has no radial current. '// &
+                'Lambda was solved again', &
+                '   without it. The error of the flux surfaces remains. Solve the', &
+                '   equilibrium with more poloidal and toroidal modes.'
+        else if (radial_current > LARGE_RADIAL_CURRENT) then
+            print '(a)', ' WARNING: an equilibrium has no radial current. '// &
+                'The losses of this', &
+                '   file can be wrong in all coordinates and codes. Solve the', &
+                '   equilibrium with more poloidal and toroidal modes.'
+        end if
     end subroutine report_radial_current
 
     !> Writes by how much the losses change in the field without radial current on the same
-    !> flux surfaces.
+    !> flux surfaces, if the run used that of the file.
     subroutine report_equilibrium_effect(norb)
-        use equilibrium_lambda, only: register_consistent_equilibrium
-        use params, only: allow_poor_equilibrium, coord_input, field_input, &
-                          netcdffile, ns_s, ns_tp, multharm, set_steps, steps_per_turn
+        use equilibrium_consistency, only: LARGE_RADIAL_CURRENT
+        use params, only: allow_poor_equilibrium, netcdffile, ns_s, ns_tp, multharm, &
+                          remove_radial_current, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
-        character(*), parameter :: SOLVED = 'equilibrium without radial current'
-        !> Two equilibria of 0.3 % lost as many markers of 2048 as with more modes.
-        real(dp), parameter :: NEGLIGIBLE = 3.0e-3_dp
         logical, allocatable :: traced(:)
         logical :: large, allow
         integer :: steps
-        real(dp) :: field_error
-        character(len(netcdffile)) :: file
         type(losses_t) :: kept
 
         if (.not. losses_comparable() .or. .not. field_from_equilibrium()) return
-        if (radial_current < NEGLIGIBLE) return
+        if (remove_radial_current .or. radial_current <= LARGE_RADIAL_CURRENT) return
         steps = steps_per_turn
         kept = losses_of_run()
-        file = netcdffile
-        call register_consistent_equilibrium(trim(file), SOLVED, field_error)
-        if (mpi_is_root()) print '(a,es8.1)', &
-            ' Error of the magnetic field by the radial current of the file: ', &
-            field_error
+        remove_radial_current = .true.
         ! The run is complete, and a poor comparison must not stop it.
         allow = allow_poor_equilibrium
         allow_poor_equilibrium = .true.
-        call read_field(SOLVED)
+        call init_field(norb, netcdffile, ns_s, ns_tp, multharm, integmode)
         call init_tracing_field
         ! See report_radial_effect.
         call set_steps(2*max(steps, steps_per_turn))
@@ -315,20 +313,11 @@ contains
         if (large .and. mpi_is_root()) print '(a)', &
             ' WARNING: the radial current of the equilibrium file changes the'// &
             ' losses by more than the accepted error'
-        call read_field(trim(file))
+        remove_radial_current = .false.
+        call init_field(norb, netcdffile, ns_s, ns_tp, multharm, integmode)
         allow_poor_equilibrium = allow
         call kept%restore
         call set_steps(steps)
-
-    contains
-
-        subroutine read_field(name)
-            character(*), intent(in) :: name
-
-            if (field_input /= '') field_input = name
-            if (coord_input /= '') coord_input = name
-            call init_field(norb, name, ns_s, ns_tp, multharm, integmode)
-        end subroutine read_field
     end subroutine report_equilibrium_effect
 
     !> Writes by how much canonical flux coordinates change the lost fraction of a run in

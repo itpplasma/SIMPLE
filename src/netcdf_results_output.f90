@@ -15,7 +15,7 @@ module netcdf_results_output
 
     use, intrinsic :: iso_fortran_env, only: dp => real64, int8
     use netcdf
-    use equilibrium_files, only: radial_current
+    use equilibrium_files, only: radial_current, lambda_solved
     implicit none
 
     private
@@ -414,6 +414,9 @@ contains
             status = nf90_put_att(ncid, nf90_global, 'equilibrium_radial_current', &
                                   radial_current)
             call check_nc(status, 'put_att equilibrium_radial_current')
+            status = nf90_put_att(ncid, nf90_global, 'equilibrium_lambda_solved', &
+                                  merge(1, 0, lambda_solved))
+            call check_nc(status, 'put_att equilibrium_lambda_solved')
         end if
         status = nf90_put_att(ncid, nf90_global, 'cartesian_frame', &
             'Right-handed Cartesian frame shared with field/chart and wall mesh')

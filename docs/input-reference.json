@@ -234,6 +234,18 @@
           "source": "src/params.f90"
         },
         {
+          "name": "remove_radial_current",
+          "type": "logical",
+          "kind": "",
+          "length": "",
+          "shape": [],
+          "extent": [],
+          "default": ".true.",
+          "default_value": ".true.",
+          "documentation": "solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift, .false. keeps the field of the file",
+          "source": "libneo/src/equilibrium/equilibrium_files.f90"
+        },
+        {
           "name": "n_e",
           "type": "integer",
           "kind": "",
