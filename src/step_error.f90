@@ -36,6 +36,9 @@ module step_error
 
     integer, parameter :: dp = kind(1.0d0)
 
+    !> RK45 compares the error of a step, of fifth order in its length, with the tolerance.
+    real(dp), parameter :: HALF_STEPS = 2.0_dp**5
+
     !> The markers of a short trace that measures the energy error of a step.
     type, extends(worker_t) :: pilot_t
     contains
@@ -293,8 +296,7 @@ contains
     !> true. It stops where that does not halve the mean, since the steps are not the cause.
     logical function markers_to_repeat() result(repeat)
         use gc_step_check, only: bounce_error, bounce_phases
-        use params, only: dtaumin, npoiper2, ORBIT_EXIT_NUMERICAL_DOMAIN, restart, &
-                          set_steps
+        use params, only: dtaumin, npoiper2, ORBIT_EXIT_NUMERICAL_DOMAIN, restart
         use new_vmec_stuff_mod, only: rmajor
         use orbit_symplectic_base, only: MIDPOINT
         real(dp) :: change, bounce, error, traced, turn
@@ -338,8 +340,9 @@ contains
         bounce = mpi_sum_r64(sum(bounce_part(indices)))/traced
         if (max(change, bounce) <= error) return
 
-        repeat = npoiper2 == 0 .and. orbit_model == ORBIT_GC .and. .not. restart &
-                 .and. whole_traces_suffice() .and. max_weighted_loss >= 1.0_dp &
+        repeat = steps_are_automatic() .and. orbit_model == ORBIT_GC &
+                 .and. .not. restart .and. whole_traces_suffice() &
+                 .and. max_weighted_loss >= 1.0_dp &
                  .and. max(change, bounce) <= 0.5_dp*last
         last = max(change, bounce)
         if (.not. repeat) then
@@ -353,17 +356,16 @@ contains
         particle_done(indices) = &
             .not. (change > error .and. energy_part > error) .and. &
             .not. (bounce > error .and. bounce_part(indices) > error)
-        call set_steps(2*steps)
+        call refine_steps
         call forget_unfinished_markers
-        if (mpi_is_root()) print '(a,2es8.1,a,es8.1,a,i0)', &
+        if (mpi_is_root()) print '(a,2es8.1,a,es8.1,a)', &
             ' The errors of energy and bounce frequency', change, bounce, &
             ' exceed the accepted ', error, &
-            ', tracing the wrong markers again with npoiper2 = ', 2*steps
+            ', tracing the wrong markers again with '//present_accuracy()
     end function markers_to_repeat
 
     !> Whether compare_losses describes the losses of this run.
     logical function losses_comparable()
-        use orbit_symplectic_base, only: RK45
         use params, only: check_losses, restart
         !> Fewer markers have a statistical error above 5 %.
         integer, parameter :: FEWEST_MARKERS = 100
@@ -372,8 +374,7 @@ contains
                             orbit_model == ORBIT_GC .and. .not. swcoll .and. &
                             radial_electric_potential_slope == 0.0_dp .and. &
                             .not. restart .and. whole_traces_suffice() .and. &
-                            max_weighted_loss >= 1.0_dp .and. &
-                            fixed_step_method() /= RK45
+                            max_weighted_loss >= 1.0_dp
     end function losses_comparable
 
     !> Doubles the steps, after the output is written, and writes by how much this changes the
@@ -384,39 +385,90 @@ contains
     !> exceeds both the accepted error and twice its own standard error. The result is then
     !> true, and the output has to be written again.
     logical function finer_steps_taken(norb) result(taken)
-        use params, only: npoiper2, set_steps, steps_per_turn
         type(tracer_t), intent(inout) :: norb
         !> The error falls at least fourfold each time. More doublings do not help.
         integer, parameter :: MOST_DOUBLINGS = 3
         integer, save :: doublings = 0
         logical, allocatable :: traced(:)
         logical :: large
+        character(32) :: cause
         type(losses_t) :: kept
 
         taken = .false.
         if (.not. losses_comparable()) return
         kept = losses_of_run()
-        call set_steps(2*steps_per_turn)
-        call compare_losses(norb, 'loss_error.dat', 'twice the steps', traced, large)
-        if (large .and. (npoiper2 /= 0 .or. doublings == MOST_DOUBLINGS)) then
+        call refine_steps
+        cause = 'twice the steps'
+        if (tolerance_sets_steps()) cause = 'a smaller tolerance'
+        call compare_losses(norb, 'loss_error.dat', trim(cause), traced, large)
+        if (large .and. &
+            (.not. steps_are_automatic() .or. doublings == MOST_DOUBLINGS)) then
             if (mpi_is_root()) print '(a)', &
                 ' WARNING: the steps change the losses by more than the accepted error'
             large = .false.
         end if
         if (.not. large) then
             call kept%restore
-            call set_steps(steps_per_turn/2)
+            call coarsen_steps
             return
         end if
         doublings = doublings + 1
         taken = .true.
-        if (mpi_is_root()) print '(a,i0)', &
-            ' This exceeds the accepted error, all markers take npoiper2 = ', &
-            steps_per_turn
+        if (mpi_is_root()) print '(a)', &
+            ' This exceeds the accepted error, all markers take '//present_accuracy()
         particle_done = traced
         call forget_unfinished_markers
         call trace_parallel(norb)
     end function finer_steps_taken
+
+    !> RK45 chooses each step from the tolerance.
+    logical function tolerance_sets_steps()
+        use orbit_symplectic_base, only: RK45
+
+        ! integmode = -1 is RK45 as well.
+        tolerance_sets_steps = fixed_step_method() <= RK45
+    end function tolerance_sets_steps
+
+    logical function steps_are_automatic()
+        use params, only: automatic_relerr, npoiper2
+
+        steps_are_automatic = npoiper2 == 0
+        if (tolerance_sets_steps()) steps_are_automatic = automatic_relerr
+    end function steps_are_automatic
+
+    function present_accuracy() result(text)
+        use params, only: relerr, steps_per_turn
+        character(:), allocatable :: text
+        character(32) :: buffer
+
+        if (tolerance_sets_steps()) then
+            write (buffer, '(a,es7.1)') 'relerr = ', relerr
+        else
+            write (buffer, '(a,i0)') 'npoiper2 = ', steps_per_turn
+        end if
+        allocate (text, source=trim(buffer))
+    end function present_accuracy
+
+    !> Half the steps, for RK45 by the tolerance.
+    subroutine refine_steps
+        use params, only: relerr, set_steps, steps_per_turn
+
+        if (tolerance_sets_steps()) then
+            relerr = relerr/HALF_STEPS
+        else
+            call set_steps(2*steps_per_turn)
+        end if
+    end subroutine refine_steps
+
+    subroutine coarsen_steps
+        use params, only: relerr, set_steps, steps_per_turn
+
+        if (tolerance_sets_steps()) then
+            relerr = relerr*HALF_STEPS
+        else
+            call set_steps(steps_per_turn/2)
+        end if
+    end subroutine coarsen_steps
 
     type(losses_t) function losses_of_run() result(kept)
         kept%time = times_lost
@@ -617,7 +669,7 @@ contains
         use params, only: automatic_relerr, dtaumin, npoiper2, rk_table, set_steps
         !> RK45 finds its first step from the tolerance only.
         real(dp), parameter :: LOOSEST = 1.0e-6_dp
-        real(dp) :: rate, limit, turn, least
+        real(dp) :: rate, limit, turn, least, interval
         integer :: min_steps, steps
         logical :: euler
         character(200) :: message
@@ -641,6 +693,11 @@ contains
       'this tolerance, set relerr <= ', limit, ' (docs/reference/numerical-settings.md)'
                     error stop trim(message)
                 end if
+                interval = largest_step('cash-karp5', rate*trace_time*v0)
+                ! RK45 starts anew in each interval, so that short ones instead of the
+                ! tolerance would set its steps. Collisions and records act between them.
+                if (npoiper2 == 0 .and. .not. swcoll .and. whole_traces_suffice()) &
+                    call set_steps(ceiling(turn*rate/interval))
                 return
             end if
             limit = MAX_STEP_RATE

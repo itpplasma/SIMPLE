@@ -79,6 +79,23 @@ def check_steps(simple_x, wout):
     assert "WARNING: the steps change the losses" in output
 
 
+def check_tolerance(simple_x, wout):
+    """RK45 takes a tolerance instead of steps. The steps halve at 2**-5 of it."""
+    keys = ("integmode = 0\ntrace_time = 4d-3\nntimstep = 201\nntestpart = 512\n"
+            "relerr = {}")
+    tables, coarse, _ = lost_over_time(simple_x, wout, ".true.", keys.format(1.5e-7))
+    _, fine, _ = lost_over_time(simple_x, wout, ".false.", keys.format(1.5e-7/32))
+    _, lost, _, _, change, error = tables["loss_error"].T
+    expected = coarse - fine
+    print(f"RK45: lost {1 - coarse[-1]:.4f} and {1 - fine[-1]:.4f}, "
+          f"loss_error.dat {change[-1]:+.4f} +- {error[-1]:.4f}, "
+          f"largest change {abs(change).max():.4f}")
+    assert abs(lost[-1] - (1 - coarse[-1])) < 1e-6
+    assert np.all(abs(change - expected) <= 4*error)
+    # Some markers are lost at another time, and none without a change of the tolerance.
+    assert np.any(change != 0)
+
+
 def check_radial_component(simple_x, wout):
     """Automatic steps, so that only the field differs."""
     tables, boozer, _ = lost_over_time(simple_x, wout, ".true.")
@@ -126,6 +143,7 @@ def check_radial_current(simple_x, wout):
 def main():
     simple_x, wout, finite_beta = (str(Path(a).resolve()) for a in sys.argv[1:4])
     check_steps(simple_x, wout)
+    check_tolerance(simple_x, wout)
     check_radial_component(simple_x, finite_beta)
     check_radial_current(simple_x, wout)
 

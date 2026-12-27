@@ -404,7 +404,9 @@ is the faster and more accurate choice.
 
 ### RK45 and Euler
 
-RK45 (`integmode = 0`) chooses its own step. Its error of the invariants grows linearly with the trace
+RK45 (`integmode = 0`) chooses its own step from the tolerance, within intervals of the largest stable step of
+`cash-karp5`. Runs with collisions, a wall, orbit output or classification keep 256 intervals. `loss_error.dat` compares
+the losses with those at 1/32 of the tolerance, which halves the steps of this fifth-order method. Its error of the invariants grows linearly with the trace
 time, so the tolerance has to fall with it. SIMPLE stops unless
 
 $$\mathtt{relerr}\;\omega T \le 0.01,$$
