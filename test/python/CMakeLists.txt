@@ -19,6 +19,7 @@ add_pytest(test_simple_api "simple_api;slow" 900)
 set_tests_properties(test_simple_api PROPERTIES
     ENVIRONMENT "${PYSIMPLE_PATH};SIMPLE_TEST_CHARTMAP=${CMAKE_BINARY_DIR}/test/tests/test_boozer_chartmap.nc"
     DEPENDS generate_test_boozer_chartmap_data)
+add_pytest(test_old_names "simple_api" 120)
 add_pytest(test_orbit_macro "orbit;slow" 300)
 add_pytest(test_classify_parity "classification;slow" 300)
 add_pytest(test_examples "examples;slow" 300)

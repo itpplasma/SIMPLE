@@ -37,6 +37,24 @@ class InputValidationTests(unittest.TestCase):
                 self.assertEqual(check_file(path, SCHEMA), [])
         print(f"Validated {len(paths)} repository inputs")
 
+    def test_guides_use_present_names(self):
+        """Developer pages may name the variables of params, which kept the old names."""
+        old = [name for name in SCHEMA["old"] if name not in ("n_e", "n_d")]
+        pattern = re.compile(rf"(?i)(?<![\w%.])({'|'.join(old)})(?![\w(])")
+        number = re.compile(r"(integ_coords|orbit_model|orbit_coord) *= *-?\d")
+        pages = [ROOT / "README.md", ROOT / "python/README.rst"]
+        for folder in ("getting-started", "tutorials", "user-guide", "model", "hpc"):
+            pages += sorted((ROOT / "docs" / folder).rglob("*.*"))
+        checked = 0
+        for path in pages:
+            if path.suffix not in (".md", ".rst", ".py", ".in") or not path.exists():
+                continue
+            checked += 1
+            for i, line in enumerate(path.read_text().splitlines(), 1):
+                found = pattern.search(line) or number.search(line)
+                self.assertIsNone(found, f"{path.relative_to(ROOT)}:{i}: {line.strip()}")
+        self.assertGreater(checked, 10)
+
     def test_valid_syntax(self):
         for text in (
             "&CONFIG START_LINE_PERIODS=10 /",
