@@ -33,7 +33,7 @@ Machine, build and case
      - simsopt ``wout_LandremanPaul2021_QA_reactorScale_lowres_reference.nc``,
        SHA-256 ``333ab8ce…e112e771``
    * - Settings
-     - ``isw_field_type = 2`` (Boozer), ``integmode = 0`` (RK45,
+     - ``integ_coords = 2`` (Boozer), ``integmode = 0`` (RK45,
        ``relerr = 1e-9``), ``sbeg = 0.3``, ``trace_time = 0.01`` s,
        ``ntimstep = 1001``, ``npoiper2 = 128``, ``contr_pp = -1e100`` (all
        markers traced), ``deterministic = .true.``, seed 42; no collisions,

@@ -11,7 +11,7 @@ target_link_libraries(study_canonical_switch.x PRIVATE gc_switch_concept)
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/fields.json"
     CONTENT "{\"g3v3\":\"${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5\"}\n")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/smoke.in"
-    "ncsx '${CMAKE_SOURCE_DIR}/test/tests/data/ncsx_freeboundary.h5' 1 0.5 0.4 0.3 0.3 0.7 0.0025 1 1000 20\n")
+    "ncsx '${TEST_DATA_DIR}/ncsx_freeboundary.h5' 1 0.5 0.4 0.3 0.3 0.7 0.0025 1 1000 20\n")
 add_test(NAME study_canonical_switch
     COMMAND ${CMAKE_COMMAND}
         -DSTUDY=$<TARGET_FILE:study_canonical_switch.x>
@@ -25,7 +25,7 @@ set_tests_properties(study_canonical_switch PROPERTIES
 add_executable(test_switch_field_jets.x tests/test_switch_field_jets.f90)
 target_link_libraries(test_switch_field_jets.x PRIVATE gc_switch_concept)
 add_test(NAME test_switch_field_jets_ncsx COMMAND test_switch_field_jets.x
-    "${CMAKE_SOURCE_DIR}/test/tests/data/ncsx_freeboundary.h5")
+    "${TEST_DATA_DIR}/ncsx_freeboundary.h5")
 add_test(NAME test_switch_field_jets_g3v3 COMMAND test_switch_field_jets.x
     "${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5")
 set_tests_properties(test_switch_field_jets_ncsx test_switch_field_jets_g3v3 PROPERTIES
@@ -36,7 +36,7 @@ add_executable(test_switch_pullback.x tests/test_switch_pullback.f90)
 target_link_libraries(test_switch_pullback.x PRIVATE gc_switch_concept)
 add_test(NAME test_switch_pullback_analytic COMMAND test_switch_pullback.x)
 add_test(NAME test_switch_pullback_ncsx COMMAND test_switch_pullback.x
-    "${CMAKE_SOURCE_DIR}/test/tests/data/ncsx_freeboundary.h5")
+    "${TEST_DATA_DIR}/ncsx_freeboundary.h5")
 add_test(NAME test_switch_pullback_g3v3 COMMAND test_switch_pullback.x
     "${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5")
 set_tests_properties(test_switch_pullback_analytic test_switch_pullback_ncsx

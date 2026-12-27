@@ -30,7 +30,7 @@ RHO = np.sqrt(0.58)
 CONFIG = """&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'
-isw_field_type = 2
+integ_coords = 2
 integmode = {integmode}
 startmode = 2
 ntestpart = {n}
@@ -57,7 +57,7 @@ ni2_scale = 0d0
 ALPHAS = [("1500d0\nn_d = 2\nn_e = 1", "3.5d6"), ("3d-3", "3d-4"), ("2048", "256"),
           ("1.5d3", "1d3"), ("ni1_scale = 2d19", "ni1_scale = 2d21")]
 MEISS = ALPHAS + [("field_input = 'chartmap.nc'\ncoord_input = 'chartmap.nc'\n"
-                   "isw_field_type = 2", "netcdffile = 'wout.nc'\nisw_field_type = 3"),
+                   "integ_coords = 2", "netcdffile = 'wout.nc'\nisw_field_type = 3"),
                   ("ni1_scale = 2d21", "ni1_scale = 2d22")]
 
 

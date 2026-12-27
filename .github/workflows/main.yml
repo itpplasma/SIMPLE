@@ -572,24 +572,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             latexmk \
-            lyx \
             texlive-latex-extra \
             texlive-publishers \
             texlive-science
 
       - name: Build LaTeX documents
         run: |
-          cd DOC
+          cd docs/development/theory
           latexmk -pdf canonical_and_boozer_flux_coords_via_VMEC.tex
-          lyx --export pdf2 neo-orb.lyx
+          latexmk -pdf neo-orb.tex
 
       - name: Upload documentation artifacts
         uses: actions/upload-artifact@v6
         with:
           name: documentation
           path: |
-            DOC/canonical_and_boozer_flux_coords_via_VMEC.pdf
-            DOC/neo-orb.pdf
+            docs/development/theory/canonical_and_boozer_flux_coords_via_VMEC.pdf
+            docs/development/theory/neo-orb.pdf
 
   verification-report:
     name: Generate Verification Report

@@ -41,7 +41,7 @@ module simple_main
                       wall_query_min_rho, wall_query_rho_lcfs, &
                       chart_boundary_kind, chart_boundary_kind_effective, &
                      wall_hit_normal_cart, wall_hit_cos_incidence, wall_hit_angle_rad, &
-                  ntau_macro, kt_macro, checkpoint_interval, orbit_model, orbit_coord, &
+                      ntau_macro, kt_macro, orbit_model, orbit_coord, &
                       gc_rk4_general, &
                       gpu_mode, gpu_backend, gpu_method, &
                       loss_tau, max_weighted_loss, &
@@ -253,7 +253,7 @@ contains
         end if
         if (mpi_ranks > 1) print '(a,i0,a,i0)', ' MPI ranks = ', mpi_ranks, &
             ', particles on this rank = ', mpi_owned_count(mpi_rank, ntestpart)
-        call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
+        call progress_init(mpi_owned_count(mpi_rank, ntestpart))
         do
             call trace_parallel(norb)
             if (.not. markers_to_repeat()) exit
@@ -437,7 +437,7 @@ contains
         if (run_input_kind() == INPUT_SPECTRE) then
             if (spectre_field%data%Mvol > 1 .and. integmode <= 0) error stop &
       'multi-volume SPECTRE tracing requires integmode > 0 and crossing_level = 3; '// &
-                'see DOC/spectre-rejected-interface-models.md'
+                'see docs/development/design/spectre-rejected-interface-models.md'
         end if
         if (run_input_kind() == INPUT_VMEC .or. run_input_kind() == INPUT_VMECPP) then
             call init_magfie(isw_field_type)
@@ -489,7 +489,7 @@ contains
         print '(a,f0.4)', ' WARNING: this field table error is above the accepted'// &
             ' error ', accepted_error()
         print '(a)', ' Increase multharm, or canonical_grid_ntheta and'// &
-            ' canonical_grid_nphi for isw_field_type = 3 and 4'
+            ' canonical_grid_nphi for integ_coords = 3 and 4'
     end subroutine check_field_table
 
     !> Fewest steps per path length 2 pi R0 of the midpoint rule for guiding centres.
@@ -553,7 +553,7 @@ contains
         write (message, '(a,f0.4,a)') &
             'The grid does not resolve the field for about ', &
             minval(change), ' of the markers at any step. Increase multharm or use '// &
-            'isw_field_type = 2 (DOC/config.md)'
+            'integ_coords = 2 (docs/reference/numerical-settings.md)'
         if (.not. allow_poor_equilibrium) error stop trim(message)
         print '(a)', ' WARNING: '//trim(message)
     end function automatic_steps
@@ -755,7 +755,7 @@ contains
         if (.not. repeat) then
             if (mpi_is_root()) print '(a,es8.1,a)', &
                 ' WARNING: the error of the steps exceeds the accepted', error, &
-                ' (DOC/config.md)'
+                ' (docs/reference/numerical-settings.md)'
             return
         end if
         if (.not. allocated(particle_done)) allocate (particle_done(ntestpart))
@@ -862,7 +862,7 @@ contains
                             'the radial field component', traced, large)
         if (large .and. mpi_is_root()) print '(a)', &
             ' WARNING: Boozer coordinates change the losses by more than the'// &
-            ' accepted error, use isw_field_type = 0'
+            ' accepted error, use integ_coords = 0'
         ! The results file describes the run in Boozer coordinates.
         call kept%restore
         isw_field_type = BOOZER
@@ -1054,7 +1054,7 @@ contains
         weighted_loss = sum(exp(-times_lost/loss_tau), &
                           mask=particle_done .and. (orbit_exit_code == ORBIT_EXIT_LCFS &
                                      .or. orbit_exit_code == ORBIT_EXIT_WALL))/ntestpart
-        call progress_init(checkpoint_interval, mpi_owned_count(mpi_rank, ntestpart))
+        call progress_init(mpi_owned_count(mpi_rank, ntestpart))
     end subroutine forget_unfinished_markers
 
     !> Integrator of a run that traces guiding centres with a fixed step, else RK45.
@@ -1107,7 +1107,7 @@ contains
                 if (relerr > limit*(1d0 + 1d-9)) then
                     write (message, '(a,es8.1,a)') &
                         'guiding-centre losses are wrong at '// &
-                        'this tolerance, set relerr <= ', limit, ' (DOC/config.md)'
+      'this tolerance, set relerr <= ', limit, ' (docs/reference/numerical-settings.md)'
                     error stop trim(message)
                 end if
                 return
@@ -1130,13 +1130,13 @@ contains
         end if
         if (turn/dtaumin < least*(1d0 - 1d-9)) then
             write (message, '(a,i0,a)') 'guiding-centre losses are wrong at this step, &
-                &set npoiper2 >= ', min_steps, ' (DOC/config.md)'
+                &set npoiper2 >= ', min_steps, ' (docs/reference/numerical-settings.md)'
             error stop trim(message)
         end if
         if (euler .and. dtaumin*rate > EULER_STEP_RATE) print '(a,i0,a)', &
             ' WARNING: symplectic Euler is of first order and can report spurious '// &
             'losses at this step, use integmode = 3 or npoiper2 >= ', &
-            ceiling(turn*rate/EULER_STEP_RATE), ' (DOC/config.md)'
+           ceiling(turn*rate/EULER_STEP_RATE), ' (docs/reference/numerical-settings.md)'
     end subroutine check_guiding_centre_step
 
     !> Choose the step of full orbits and Pauli particles, or stop if npoiper2 is too small
@@ -1502,7 +1502,7 @@ contains
             case (VMEC)
                 error stop &
                     'Symplectic guiding-center integrators require '// &
-                    'canonical field representation (set isw_field_type to TEST, '// &
+                    'canonical field representation (set integ_coords to TEST, '// &
                     'CANFLUX, BOOZER, MEISS, ALBERT, or SPECTRE)'
             case (TEST, CANFLUX, BOOZER, MEISS, ALBERT, SPECTRE)
                 continue
@@ -1658,7 +1658,7 @@ contains
         if (sf%data%Mvol > 1 .and. integmode <= 0 .and. &
             .not. generate_start_only) error stop &
       'multi-volume SPECTRE tracing requires integmode > 0 and crossing_level = 3; '// &
-            'see DOC/spectre-rejected-interface-models.md'
+            'see docs/development/design/spectre-rejected-interface-models.md'
         call set_magfie_spectre_field(sf)
 
         ! Shared by simple.x and simple_api, before any parallel tracing.

@@ -229,6 +229,10 @@ def check_file(path: Path, schema: dict) -> list[str]:
             for key, indices, supplied in entries:
                 name = key.text.lower()
                 prefix = f"{path}:{key.line}: &{group} {name}"
+                removed = schema.get("removed", {}) if group == "config" else {}
+                if name in removed:
+                    errors.append(f"{prefix}: was removed: {removed[name]}")
+                    continue
                 if name not in variables:
                     suggestion = difflib.get_close_matches(
                         name, variables, n=1, cutoff=0.55

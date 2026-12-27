@@ -41,7 +41,7 @@ class TestNetCDFResultsOutput:
                 deterministic=True,
                 trace_time=1e-5,
                 ntestpart=8,
-                isw_field_type=3,
+                integ_coords=3,
                 contr_pp=-1e10,
                 notrace_passing=0,
             )
@@ -139,7 +139,7 @@ class TestNetCDFResultsOutput:
                 trace_time=1e-5,
                 ntestpart=4,
                 output_results_netcdf=False,
-                isw_field_type=3,
+                integ_coords=3,
             )
             particles = pysimple.sample_surface(4, s=0.5)
             pysimple.trace_parallel(particles)
@@ -164,7 +164,7 @@ class TestNetCDFResultsOutput:
                 trace_time=1e-5,
                 ntestpart=8,
                 output_results_netcdf=True,
-                isw_field_type=3,
+                integ_coords=3,
             )
             particles = pysimple.sample_surface(8, s=0.5)
             pysimple.trace_parallel(particles)
@@ -200,7 +200,7 @@ class TestNetCDFResultsOutput:
                 trace_time=1e-5,
                 ntestpart=16,
                 output_results_netcdf=True,
-                isw_field_type=3,
+                integ_coords=3,
             )
             particles = pysimple.sample_surface(16, s=0.5)
             pysimple.trace_parallel(particles)
@@ -232,7 +232,7 @@ class TestNetCDFResultsOutput:
                 trace_time=1e-5,
                 ntestpart=16,
                 output_results_netcdf=True,
-                isw_field_type=3,
+                integ_coords=3,
             )
             particles = pysimple.sample_surface(16, s=0.5)
             pysimple.trace_parallel(particles)

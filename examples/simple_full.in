@@ -16,7 +16,7 @@ startmode = 1                    ! initial conditions, see the list below
 !   5 = uniform random s in the range set by num_surf, random angles
 !   6 = read start.dat with positions in integration coordinates (e.g. Boozer)
 !   7 = D-T fusion births from &profiles and the volume Jacobian; see docs/alpha-birth.md
-!   8 = neutral-beam births from nbi_file, Suzuki stopping on &profiles
+!   8 = neutral-beam births from nbi_file, Suzuki stopping on &profiles.
 !   Modes 1, 5 and 7 write start.dat. Random pitch v_par/v in [-1, 1].
 fusion_grid = 128, 32, 32        ! mode 7 midpoint cells: s, poloidal, toroidal (full torus)
 nbi_file = 'nbi_beamlets.dat'    ! mode 8 beamlets, one per line: name mass energy_eV power_W
@@ -80,7 +80,7 @@ orbit_coord = 0                  ! field of orbit_model = 7, 8: 1 = Boozer chart
 !                                  3 = Cartesian position for integmode = 23 with integ_coords = 1 or 5
 symplectic_newton_warning_mode = .true. ! .true.: accept bounded Newton corrections after maxit
 max_rk_recoveries = 1000          ! RK recoveries per marker before it counts as unresolved (#508)
-!                                  and retry failed steps (see DOC/config.md);
+!                                  and retry failed steps (see docs/reference/numerical-settings.md);
 !                                  .false.: end the marker at the first exhausted recovery
 boundary_event_fraction_tolerance = -1d0 ! fractional-step tolerance of the s = 1 event,
 !                                  dimensionless; positive, or -1 = derived from relerr
@@ -92,7 +92,7 @@ field_input = ''                 ! field file, recognised by content: VMEC wout,
 !                                  Boozer chartmap, field on the coord_input chartmap,
 !                                  SPECTRE, frozen-current (libneo) or coils file;
 !                                  '' = use netcdffile. Coil and frozen-current fields
-!                                  with isw_field_type = 5, integmode <= 0 and a chartmap
+!                                  with integ_coords = 5, integmode <= 0 and a chartmap
 !                                  coord_input use guiding-centre field tables
 coord_input = ''                 ! reference coordinate file: VMEC wout or chartmap (.nc);
 !                                  '' = netcdffile, then field_input
@@ -100,15 +100,15 @@ profile_label_file = ''          ! netCDF label s(R,phi,Z) as &profiles radius f
 !                                  integ_coords = 5 (src/profile_label.f90); '' = chart radius
 marker_weight_file = ''          ! one relative source weight per start.dat row (startmode
 !                                  2 or 6), written to results.nc; '' = equal weights
-netcdffile = ''                  ! VMEC wout file; deprecated fallback for field_input and
-!                                  coord_input; '' = 'wout.nc' where a VMEC file is required
+netcdffile = ''                  ! VMEC wout file; default of field_input and coord_input.
+!                                  Needed only if neither is the equilibrium, as for coils on
+!                                  a chartmap; '' = 'wout.nc' where a VMEC file is required
 radial_electric_potential_slope = 0d0 ! Boozer integration: Phi(s) = slope*s added to H; 0 = off
 integ_coords = -1000             ! integration coordinates: -1 = TEST (analytic tokamak),
 !                                  0 = CANFLUX (canonical flux), 1 = VMEC, 2 = BOOZER,
 !                                  3 = MEISS, 4 = ALBERT, 5 = REFCOORDS (field_input splined
-!                                  on coord_input), 6 = SPECTRE; -1000 = unset, use
-!                                  isw_field_type
-isw_field_type = 0               ! deprecated alias of integ_coords, same codes
+!                                  on coord_input), 6 = SPECTRE; -1000 = unset: CANFLUX, or
+!                                  BOOZER for a Boozer chartmap
 allow_poor_equilibrium = .false. ! .true.: trace a VMEC file failing the Boozer checks
 poor_equilibrium_reason = ''     ! required with allow_poor_equilibrium, logged
 ns_s = 5                         ! spline order over s (VMEC R, Z, lambda; Boozer chartmap)
@@ -125,16 +125,10 @@ canonical_ode_relerr = 1d-11     ! relative tolerance of the canonical transform
 
 ! VMEC axis healing (near-axis continuation of the VMEC harmonics)
 axis_healing = ''                ! 'smooth', 'legacy', 'legacy_adaptive', 'powerlaw' or
-!                                  'polyfit'; '' = 'smooth' unless a deprecated switch is set
+!                                  'polyfit'; '' = 'smooth'
 s_axis_heal = 1d-2               ! normalized toroidal flux below which 'powerlaw' and
 !                                  'polyfit' replace the harmonics; 'smooth': 8 s_axis_heal
 axis_healing_polyfit_degree = 3  ! polynomial degree in s for 'polyfit'
-old_axis_healing = .true.        ! deprecated; legacy modes: .true. = parabolic,
-!                                  .false. = linear extrapolation to the axis
-old_axis_healing_boundary = .true. ! deprecated; with axis_healing = '':
-!                                  .false. = 'legacy_adaptive'
-axis_healing_power_law = .false. ! deprecated; with axis_healing = '': .true. = 'powerlaw'
-rho_axis_heal = -1d0             ! deprecated; > 0 sets s_axis_heal = rho_axis_heal**2
 
 ! Classification
 tcut = -1d0                      ! classification cut time, s; > 0 enables regular/chaotic
@@ -167,17 +161,11 @@ am1 = 2d0                        ! mass number of background ion species 1
 am2 = 3d0                        ! mass number of background ion species 2
 Z1 = 1d0                         ! charge number of background ion species 1
 Z2 = 1d0                         ! charge number of background ion species 2
-densi1 = 5d13                    ! rejected if changed: densities come from &profiles (ni1_scale)
-densi2 = 5d13                    ! rejected if changed: densities come from &profiles (ni2_scale)
-tempi1 = 1d4                     ! rejected if changed: temperatures come from &profiles (Ti1_scale)
-tempi2 = 1d4                     ! rejected if changed: temperatures come from &profiles (Ti2_scale)
-tempe = 1d4                      ! rejected if changed: temperatures come from &profiles (Te_scale)
 deterministic = .false.          ! .true.: seed the random generator with ran_seed
 
 ! Output
 output_results_netcdf = .true.   ! results.nc with all results and settings
 output_orbits_macrostep = .false. ! .true.: write each orbit at every macrostep to orbits.nc
-output_error = .false.           ! read but not used
 debug = .false.                  ! per-particle diagnostic output; only in builds with
 !                                  SIMPLE_ENABLE_DEBUG_OUTPUT
 
@@ -190,7 +178,6 @@ reuse_batch = .false.            ! .true.: reuse the batch indices from batch.da
 restart = .false.                ! .true.: resume from times_lost.dat and orbit_exit_code.dat;
 !                                  particles that reached trace_time are not traced again;
 !                                  random starts need deterministic = .true.
-checkpoint_interval = 10d0       ! read for input compatibility; no effect
 
 ! Walls and charts
 wall_input = ''                  ! STL wall file; '' = no wall; requires chartmap coord_input
@@ -233,13 +220,6 @@ gpu_num_devices = 1              ! GPUs per process; 0 = every visible GPU
 ! Loss objective (arXiv:2606.19523): losses weighted with exp(-t/loss_tau)
 loss_tau = 1d-1                  ! decay time of the weight, s
 max_weighted_loss = 1d0          ! stop all markers above this weighted loss fraction; 1 = never
-
-! Removed keys: read for old input files and ignored; a non-default value prints a warning.
-local = .true.
-loopskip = 0
-bmod_ref = 5d4
-macrostep_log_ratio = 1d3
-field_tables_order = 0
 /
 
 &profiles

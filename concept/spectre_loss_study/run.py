@@ -55,7 +55,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     # Both revisions use the same equilibrium bytes, independently of checkout.
     source_root = Path(__file__).resolve().parents[2]
-    fixture = (source_root / "test/tests/data/ncsx_freeboundary.h5"
+    fixture = (source_root / "test/test_data/ncsx_freeboundary.h5"
                if args.field == "ncsx" else source_root /
                "build/_deps/libneo-src/test/spectre/data/spectre_test.h5")
     config = args.output / "study.in"

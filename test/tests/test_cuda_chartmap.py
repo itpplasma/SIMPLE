@@ -17,7 +17,7 @@ import numpy as np
 CONFIG = """&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'
-isw_field_type = 2
+integ_coords = 2
 integmode = {integmode}
 sbeg = 0.5d0
 ntestpart = 256

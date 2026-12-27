@@ -5,7 +5,7 @@ contr_pp = -1e10         ! Trace all passing particles
 trace_time = 1d-4        ! slowing down time, s
 sbeg = 0.3d0             ! starting s for particles
 ntestpart = 32           ! number of test particles
-isw_field_type = -1      ! TEST: analytic circular tokamak (no input files needed)
+integ_coords = -1      ! TEST: analytic circular tokamak (no input files needed)
 deterministic = .True.   ! reproducible random walk
 integmode = 1            ! symplectic Euler, kept for the stored results
 /

@@ -23,7 +23,7 @@ from pathlib import Path
 CONFIG = """&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'
-isw_field_type = 2
+integ_coords = 2
 orbit_model = 8
 orbit_coord = 1
 sbeg = 0.25d0

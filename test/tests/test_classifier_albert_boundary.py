@@ -36,7 +36,7 @@ integmode = 1
 relerr = 1d-13
 deterministic = .True.
 startmode = 2
-isw_field_type = 4
+integ_coords = 4
 netcdffile = 'wout.nc'
 tcut = {tcut}
 /

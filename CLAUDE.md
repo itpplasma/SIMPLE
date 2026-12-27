@@ -25,12 +25,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Fast tests only**: `make test-fast` - Excludes slow and regression tests
 - **All tests**: `make test-regression` - Includes all tests including regression tests
 - **Python tests**: Located in `test/python/` directory
-- **Golden record testing**: Use `examples/golden_record.py` to compare against reference behavior
+- **Golden records**: `test/golden_record/`, run by `make test-regression`
 - **Review evidence**: Nontrivial pull requests must fill `.github/pull_request_template.md`; see `CONTRIBUTING.md` for risk tiers, correctness contracts, and golden-record rules
 - **PR labels**: Every pull request needs exactly one `tier/T0` through `tier/T4` label and one size label. Size labels use changed lines: `size/XS` <= 10, `size/S` <= 100, `size/M` <= 300, `size/L` <= 1000, `size/XL` > 1000
 - **Verbose output**: Now default for all test targets. Use `VERBOSE=0` to disable
 - **Single test**: `make test TEST=test_name` - Run specific test by name
-- Note: Test system is currently under development
 
 ### Build Configuration
 - Preferred build for normal development, tests, and physics runs: `make CONFIG=Fast`
@@ -67,9 +66,9 @@ SIMPLE is a symplectic particle orbit tracer for fusion plasma physics, designed
 - VMEC implementation in `field_vmec.f90`
 - Canonical coordinates: Boozer, flux, Meiss, Albert variants
 - Runtime field selection via function pointers
-- **Detailed documentation**: See `DOC/coordinates-and-fields.md` for comprehensive coverage of coordinate systems, field representations, magfie interface, splined fields, canonical coordinates, and libneo integration
+- **Detailed documentation**: See `docs/development/design/coordinates-and-fields.md` for comprehensive coverage of coordinate systems, field representations, magfie interface, splined fields, canonical coordinates, and libneo integration
 
-**⚠️ MAINTENANCE REQUIREMENT**: When changing or refactoring ANY code related to coordinates or fields, you MUST revise `DOC/coordinates-and-fields.md` to reflect the current reality. This includes changes to:
+**⚠️ MAINTENANCE REQUIREMENT**: When changing or refactoring ANY code related to coordinates or fields, you MUST revise `docs/development/design/coordinates-and-fields.md` to reflect the current reality. This includes changes to:
 - Coordinate system implementations (VMEC, chartmap, Cartesian)
 - Magnetic field classes and their evaluation
 - magfie interface modes and procedure pointers
@@ -79,7 +78,7 @@ SIMPLE is a symplectic particle orbit tracer for fusion plasma physics, designed
 
 **Integration System:**
 - `orbit_symplectic_base.f90`: Base integrator types and RK coefficients
-- `orbit_symplectic.f90`: Multiple symplectic methods (Euler, midpoint, Gauss, Lobatto)
+- `orbit_symplectic.f90`: Symplectic methods (Euler, midpoint, Gauss, Lobatto)
 - `orbit_symplectic_quasi.f90`: Quasi-symplectic and RK45 methods
 
 **Coordinate Transformations** (`coordinates/`):
@@ -122,7 +121,6 @@ SIMPLE is a symplectic particle orbit tracer for fusion plasma physics, designed
 - Run with example input: `./build/simple.x` (requires `simple.in` in working directory)
 
 - Some important routines on fields and splines and ode integrators are found in ../libneo which is built and linked as a dependency in our build process
-- a prototype of meiss and albert coordinate implementation for tokamak geometry with or without perturbations is found in ../letter-canonical
 
 ## CRITICAL: Angle Conventions
 

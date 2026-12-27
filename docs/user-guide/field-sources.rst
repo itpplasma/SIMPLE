@@ -19,15 +19,15 @@ Input files
    an equilibrium file or a chartmap. Empty means ``netcdffile``, then
    ``field_input``.
 ``netcdffile`` (default ``''``)
-   VMEC ``wout``, DESC or GVEC file; fallback for both keys above. Where an
+   VMEC ``wout``, DESC or GVEC file; default of both keys above. It is needed only
+   if neither of them is the equilibrium, as for coils on a chartmap. Where an
    equilibrium is required and all three are empty, ``wout.nc`` is used.
 
 Integration coordinates
 -----------------------
 
-``integ_coords`` selects the coordinates in which orbits are integrated. Its
-older alias ``isw_field_type`` (default 0) applies when ``integ_coords`` is
-unset (default ``-1000``).
+``integ_coords`` selects the coordinates in which orbits are integrated. Unset
+(``-1000``), it is 0, or 2 for a Boozer chartmap.
 
 =====  ===========  ======================================  ==============================
 Value  Name         Coordinates                             Use
@@ -160,7 +160,7 @@ coordinates unless ``coord_input`` is a chartmap:
    &config
    netcdffile = 'wout.nc'
    field_input = 'coils.simple'
-   isw_field_type = 3      ! Meiss
+   integ_coords = 3      ! Meiss
    /
 
 SIMPLE does not check that coils and equilibrium describe the same field.

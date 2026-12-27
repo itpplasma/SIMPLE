@@ -122,8 +122,7 @@ Integrators
 -----------
 
 ``tracer_t`` (``src/simple.f90``) holds one marker's ``field_can_t``,
-``symplectic_integrator_t``, ``multistage_integrator_t`` (Gauss and Lobatto
-stages) and full-orbit state. ``orbit_sympl_init`` maps ``integmode``
+``symplectic_integrator_t`` and full-orbit state. ``orbit_sympl_init`` maps ``integmode``
 (:doc:`/user-guide/running`) to a step routine ``raw_timestep_sympl`` and its
 quasi-symplectic fallback; ``orbit_timestep_sympl`` wraps it with the LCFS
 event search. RK45 (``integmode = 0``) integrates ``velo_can`` with libneo
@@ -166,10 +165,9 @@ Adding an integrator
    ``orbit_symplectic.f90`` that advances ``si%z`` from a ``field_can_t``
    and returns a ``SYMPLECTIC_STEP_*`` status; reuse the Newton and LCFS
    event helpers.
-2. Add the case to ``orbit_sympl_init`` and, if it has stages, size
-   ``multistage_integrator_t``.
+2. Add the case to ``orbit_sympl_init``.
 3. Document the new ``integmode`` value in ``examples/simple_full.in``.
-4. Test the convergence order on the analytic field (``integ_coords = -1``),
+4. Test the convergence order on the analytic field (``test_symplectic_order``),
    the boundedness of :math:`H` and :math:`p_\varphi` and a short loss
    comparison against an existing scheme.
 

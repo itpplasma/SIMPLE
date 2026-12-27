@@ -38,9 +38,9 @@ swcoll = {collisions}
 PATHS = {"double": "cpu_method = 'midpoint64'",
          "vector": "cpu_method = 'midpoint'",
          "gpu": "gpu_mode = 'production'\ngpu_method = '{method}'"}
-VMEC = "netcdffile = '{wout}'\nmultharm = 5\nisw_field_type = {kind}"
+VMEC = "netcdffile = '{wout}'\nmultharm = 5\ninteg_coords = {kind}"
 CHARTMAP = ("field_input = 'chartmap.nc'\ncoord_input = 'chartmap.nc'\n"
-            "isw_field_type = 2\norbit_model = {kind}\norbit_coord = 1")
+            "integ_coords = 2\norbit_model = {kind}\norbit_coord = 1")
 # Fraction of the effect of the collisions by which the paths may differ, last entry.
 CASES = {"canonical flux": (VMEC, 0, 256, 1e-3), "Boozer": (VMEC, 2, 256, 1e-3),
          "Meiss": (VMEC, 3, 256, 1e-3), "Albert": (VMEC, 4, 256, 1e-3),
@@ -94,7 +94,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "simple.in").write_text(
-            f"&config\nnetcdffile = '{wout}'\nisw_field_type = 2\n/\n")
+            f"&config\nnetcdffile = '{wout}'\ninteg_coords = 2\n/\n")
         subprocess.run([export, "chartmap.nc"], cwd=work, check=True, timeout=300,
                        stdout=subprocess.DEVNULL)
         np.savetxt(work / "start.dat", start, fmt="%.17e")

@@ -142,7 +142,7 @@ gives its length unit, because STL carries none. Write ``simple.in``:
    netcdffile = 'wout_ncsx.nc'       ! VMEC equilibrium: start positions
    field_input = 'coils.simple'      ! Biot-Savart field of the coils
    coord_input = 'chartmap_wall.nc'  ! reference coordinates beyond the LCFS
-   isw_field_type = 3                ! Meiss canonical coordinates
+   integ_coords = 3                ! Meiss canonical coordinates
    integmode = 1                     ! symplectic Euler
    wall_input = 'wall.stl'           ! triangulated first wall
    wall_units = 'm'
@@ -159,7 +159,7 @@ gives its length unit, because STL carries none. Write ``simple.in``:
    ../../build-cgal/simple.x simple.in > simple.log
 
 Most of the run time is the Biot–Savart field on the spline grid and the
-canonical transformation. Meiss coordinates (``isw_field_type = 3``) do not
+canonical transformation. Meiss coordinates (``integ_coords = 3``) do not
 assume flux surfaces and remain valid between LCFS and wall
 (:doc:`/model/coordinates`). ``facE_al = 100`` lowers the energy to 35 keV:
 with a minor radius of about 0.3 m and a 3.5 MeV gyroradius of about 18 cm at
@@ -192,7 +192,7 @@ give the load per triangle with ``pysimple.wall_heat_load.TriangleHeatLoad``
 (:doc:`/user-guide/wall-heat-loads`).
 
 The same case with the field splined on the chartmap and adaptive RK45
-(``isw_field_type = 5``, ``integmode = 0``) gives 44 hits of 64. Agreement
+(``integ_coords = 5``, ``integmode = 0``) gives 44 hits of 64. Agreement
 within counting error checks both input paths but does not bound
 discretisation bias; a quantitative study also checks convergence in step size
 and field resolution.

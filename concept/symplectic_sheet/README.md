@@ -11,7 +11,7 @@ The executable study selectors are `rk45`, `poincare` and `poincare_gauss2`.
 The latter two require a resolved smooth layer and compare that explicitly
 different field model. The `naive`, `midpoint_region` and `landing` selectors,
 sharp-branch/energy-kick implementation and their dedicated tests were removed.
-See the [removal ledger](../../DOC/spectre-rejected-interface-models.md#implementation-removal-ledger).
+See the [removal ledger](../../docs/development/design/spectre-rejected-interface-models.md#implementation-removal-ledger).
 The following measurements and descriptions of removed schemes are historical.
 
 ## Model
@@ -91,7 +91,7 @@ error at the end):
 ## Historical Boris comparison (removed)
 
 The Boris implementation is retained only in git history; see
-[the removal record](../../DOC/spectre-interface-crossing.md#removal-of-the-smoothed-layer-boris-option).
+[the removal record](../../docs/development/design/spectre-interface-crossing.md#removal-of-the-smoothed-layer-boris-option).
 These are recorded measurements. The former `boris_step` (Cartesian, field of the local region) keeps `|v|` and phase-space
 volume exactly but is not symplectic. Strong sheet (`a_out = 2`,
 `p_phi = 0.45`), rms dmu/mu against the RK45 reference 1.68e-2:
@@ -219,4 +219,4 @@ and are not a direct speed comparison.
 For strong interfaces use `crossing_level = 3` with `integmode > 0`;
 sharp-field RK45 with exact crossings is the full-orbit integrator. The GC direction-jump ordering and
 operational warning are documented in
-[`DOC/spectre-interface-crossing.md`](../../DOC/spectre-interface-crossing.md#warning-guiding-centre-maps-at-strong-interface-jumps).
+[`docs/development/design/spectre-interface-crossing.md`](../../docs/development/design/spectre-interface-crossing.md#warning-guiding-centre-maps-at-strong-interface-jumps).

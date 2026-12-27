@@ -175,7 +175,7 @@ def init(
     sets ``netcdffile``, ``field_input`` and ``coord_input`` to one
     equilibrium file, and ``settings`` set further ``&config`` values. Later
     sources override earlier ones in this order. A Boozer chartmap selects
-    ``isw_field_type=2`` unless the field type is set.
+    ``integ_coords=2`` unless the field type is set.
 
     Raises ``ValueError`` for an unreadable file or an unknown ``&config``
     name.

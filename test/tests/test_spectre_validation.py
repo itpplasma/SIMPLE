@@ -103,7 +103,7 @@ def main():
             assert ("multi-volume SPECTRE tracing requires" if level == 3 else
                     "crossing_level must be 3") in output
             if level == 3:
-                assert "DOC/spectre-rejected-interface-models.md" in output
+                assert "docs/development/design/spectre-rejected-interface-models.md" in output
             assert "spectre_construction_grid:" not in output
             assert not os.path.exists(os.path.join(work, "times_lost.dat"))
     # Removed controls must fail during namelist reading, even at old defaults.
@@ -141,7 +141,7 @@ def main():
         assert "SPECTRE sampling-only configuration accepted" in output
         assert proc.returncode != 0
         assert "multi-volume SPECTRE tracing requires" in output
-        assert "DOC/spectre-rejected-interface-models.md" in output
+        assert "docs/development/design/spectre-rejected-interface-models.md" in output
     failures = []
     with axis_volume(source) as field:
         classification(binary, field, failures)

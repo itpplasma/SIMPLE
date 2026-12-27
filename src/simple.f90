@@ -3,16 +3,16 @@ module simple
   use new_vmec_stuff_mod, only : netcdffile, multharm, ns_s, ns_tp, &
                                  vmec_B_scale, vmec_RZ_scale
 
-  use parmot_mod, only : rmu, ro0
-  use velo_mod,   only : isw_field_type
-  use field_can_mod, only : field_can_t
-  use orbit_symplectic, only : symplectic_integrator_t, multistage_integrator_t, &
-    orbit_sympl_init, orbit_timestep_sympl
-  use field, only : vmec_field_t
-  use field_can_mod, only : eval_field => evaluate, init_field_can, field_can_t, get_val
-  use orbit_fo_boris, only : fo_state_t, fo_init, fo_step, fo_to_gc
-  use diag_mod, only : icounter
-  use chamb_sub, only : chamb_can
+    use parmot_mod, only: rmu, ro0
+    use velo_mod, only: isw_field_type
+    use field_can_mod, only: field_can_t
+    use orbit_symplectic, only: symplectic_integrator_t, &
+                                orbit_sympl_init, orbit_timestep_sympl
+    use field, only: vmec_field_t
+   use field_can_mod, only: eval_field => evaluate, init_field_can, field_can_t, get_val
+    use orbit_fo_boris, only: fo_state_t, fo_init, fo_step, fo_to_gc
+    use diag_mod, only: icounter
+    use chamb_sub, only: chamb_can
 
   implicit none
 
@@ -38,7 +38,6 @@ public
 
         type(field_can_t) :: f
         type(symplectic_integrator_t) :: si
-        type(multistage_integrator_t) :: mi
         type(fo_state_t) :: fo   ! full-orbit Boris state (orbit_model=ORBIT_FULL_ORBIT)
     end type tracer_t
 
@@ -339,7 +338,7 @@ contains
         if (orbit_model == ORBIT_CPP_BORIS) &
             message = 'orbit_model=8 is unstable at this step'
         write (message, '(2a,i0,a)') trim(message), ', set npoiper2 >= ', min_steps, &
-            ' (DOC/config.md)'
+            ' (docs/reference/numerical-settings.md)'
         error stop trim(message)
     end subroutine stop_full_orbit_step
 
@@ -375,7 +374,7 @@ contains
             stable = ceiling(REFINE*stable)
         end do
         error stop 'orbit_model=8: v_perp exceeds 0.1 v at every tested step, the '// &
-            'field varies too fast for the Pauli particle (DOC/config.md)'
+   'field varies too fast for the Pauli particle (docs/reference/numerical-settings.md)'
     end function stable_pauli_steps
 
     !> Number of test particles whose gyration runs away within 200 field periods. The
@@ -412,7 +411,7 @@ contains
         if (asymmetry < MAX_ASYMMETRY) return
         print '(a,es8.1,a)', 'WARNING: |B| deviates from stellarator symmetry by ', &
             asymmetry, '. Pauli particles (orbit_model=8) then drift radially at '// &
-            'a rate ~ 1/npoiper2**2. Use orbit_model=0 for long times (DOC/config.md).'
+            'a rate ~ 1/npoiper2**2. Use orbit_model=0 for long times (docs/reference/numerical-settings.md).'
     end subroutine warn_pauli_asymmetry
 
     function pauli_field_strength(u) result(bmod)

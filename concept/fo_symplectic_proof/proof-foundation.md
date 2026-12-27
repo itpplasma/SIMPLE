@@ -218,7 +218,7 @@ The evidence is from **3D stellarator geometry**. Axisymmetric tokamak output
 is only a 1,000-step sanity smoke and is excluded from acceptance evidence.
 The registered tests use:
 
-* `test/tests/data/ncsx_freeboundary.h5`: Nfp=3, Ntor=2, 18 nonzero toroidal
+* `test/test_data/ncsx_freeboundary.h5`: Nfp=3, Ntor=2, 18 nonzero toroidal
   modes; its existing provenance describes a low-resolution field/transition
   fixture rather than a force-minimized equilibrium.
 * `${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5`: the complete
@@ -354,7 +354,7 @@ encoding and frozen-parameter formulas at those seeds (3.5 keV alpha ro0,
 speed sqrt(2)). They are not later checkpoints of the hybrid trajectories and
 do not reproduce all GC history. These physical-speed seeds already exceed the
 (.1,.2,.1) larger velocity used for the synthetic 100x starts. Their full initial
-canonical states and parameters are retained in `results.json`.
+canonical states and parameters are retained in [results.json](https://github.com/itpplasma/SIMPLE/blob/v1.7.0/concept/fo_symplectic_proof/results.json).
 
 These runs satisfy the unchanged 1e-5 finite energy-envelope criterion. The
 observed slopes are not all zero: seed 20 has a fitted 8.764e-13 per-step trend,
@@ -395,7 +395,7 @@ the table retains its nonzero fitted slope alongside the extrema.
    changed. This extra million-step experiment is incomplete; the first
    100,000-step block stayed within [-1.745e-8,1.717e-8].
 
-`results.json` retains all final test outcomes, map measurements, completed
+[results.json](https://github.com/itpplasma/SIMPLE/blob/v1.7.0/concept/fo_symplectic_proof/results.json) retains all final test outcomes, map measurements, completed
 energy fits, starting states and failure diagnostics. Recreate it from captured
 verbose make-test logs with `python concept/fo_symplectic_proof/collect_results.py
 LOG...` (newer reruns replace earlier results for the same registered test).

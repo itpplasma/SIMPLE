@@ -40,8 +40,6 @@ Repository layout
      - Example inputs and scripts; ``simple_full.in`` lists every key.
    * - ``test/``
      - Unit, integration, Python and golden-record tests (:doc:`testing`).
-   * - ``DOC/``
-     - Implementation notes shown under :doc:`design-notes`.
    * - ``docs/``
      - This documentation (Sphinx).
    * - ``RUN/``, ``examples/hpc/``
