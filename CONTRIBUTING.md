@@ -101,10 +101,11 @@ reference output without that explanation.
 
 ## Merging
 
-- Pull requests merge at once with `gh pr merge --squash`, without a required
-  check. After each merge CI builds and tests that commit, and the full suite
-  runs at night and files an issue if it fails. Whoever merges reads the result
-  and fixes a failure at once.
+- Pull requests merge with `gh pr merge --squash --auto`. One check is required,
+  "No data, run output or build products", which takes a few seconds. After each
+  merge CI builds and tests that commit, and the full suite runs at night and
+  files an issue if it fails. Whoever merges reads the result and fixes a
+  failure at once.
 - Run the affected tests before merging. The golden records compare with `main`,
   so they can show a change only before the merge.
 - Review and land a stack bottom-up, one squashed commit per layer. Keep each
