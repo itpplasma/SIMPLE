@@ -157,8 +157,9 @@ v1.7.0 does not accept this W7-X equilibrium in Boozer coordinates. Other dashes
 | SIMPLE, RK4, Boozer | 22 s (1.9×), 8.5 ± 0.6 % | 45 s (1.4×), 26.5 ± 1.0 % | 58 s (1.9×), 30.6 ± 1.0 % |
 | SIMPLE, midpoint, 1024 steps, Boozer | 269 s (23×), 8.3 ± 0.6 % | 448 s (14×), 26.6 ± 1.0 % | 167 s (5.6×), 30.5 ± 1.0 % |
 | FIRM3D, single, tolerance 1e-6 | 24 s (2.1×), 8.6 ± 0.6 % | 63 s (1.9×), 30.2 ± 1.0 % ! | 92 s (3.1×), 45.7 ± 1.1 % ! |
-| FIRM3D, double, tolerance 1e-6 | 132 s (11×), 8.5 ± 0.6 % | 354 s (11×), 30.2 ± 1.0 % ! | – |
-| FIRM3D, double, tolerance 1e-9 | 881 s (76×), 8.2 ± 0.6 % | 3114 s (96×), 26.8 ± 1.0 % | – |
+| FIRM3D, double, tolerance 1e-6 | 132 s (11×), 8.5 ± 0.6 % | 354 s (11×), 30.2 ± 1.0 % ! | 769 s (26×), 45.8 ± 1.1 % ! |
+| FIRM3D, double, tolerance 1e-9 | 881 s (76×), 8.2 ± 0.6 % | 3114 s (96×), 26.8 ± 1.0 % | 5600 s (187×), 29.9 ± 1.0 % |
+| ASCOT5, tolerance 1e-6 | 523 s (45×), 11.8 ± 0.7 % ! | 981 s (30×), 27.2 ± 1.0 % | 1089 s (36×), 36.9 ± 1.1 % ! |
 
 1 s, 16 cores
 
