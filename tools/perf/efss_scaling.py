@@ -82,7 +82,7 @@ def run(args):
  trace_time = {args.trace_time:.12e}
  ntimstep = 1001
  npoiper2 = 128
- isw_field_type = 2
+ integ_coords = 2
  integmode = 0
  relerr = 1d-9
  deterministic = .true.

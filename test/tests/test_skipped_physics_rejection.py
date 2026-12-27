@@ -35,27 +35,27 @@ CASES = (
      "field_input = 'spectre.h5'\nintegmode = 1\nswcoll = .True.",
      "swcoll is not supported for SPECTRE fields"),
     ("wall_classification",
-     "netcdffile = 'wout.nc'\nisw_field_type = 2\nwall_input = 'wall.stl'\n"
+     "netcdffile = 'wout.nc'\ninteg_coords = 2\nwall_input = 'wall.stl'\n"
      "tcut = 5d-7",
      "wall_input is not supported with orbit classification"),
     ("potential_recovery",
-     "netcdffile = 'wout.nc'\nisw_field_type = 2\nintegmode = 1\n"
+     "netcdffile = 'wout.nc'\ninteg_coords = 2\nintegmode = 1\n"
      "radial_electric_potential_slope = 0.1d0",
      "radial_electric_potential_slope needs"),
     ("full_orbit_tcut",
-     "netcdffile = 'wout.nc'\nisw_field_type = 2\norbit_model = 7\n"
+     "netcdffile = 'wout.nc'\ninteg_coords = 2\norbit_model = 7\n"
      "orbit_coord = 1\ntcut = 5d-7",
      "does not support orbit classification"),
     ("full_orbit_vmec_coords",
-     "netcdffile = 'wout.nc'\nisw_field_type = 2\norbit_model = 7\n"
+     "netcdffile = 'wout.nc'\ninteg_coords = 2\norbit_model = 7\n"
      "orbit_coord = 1",
      "needs coord_input = a Boozer chartmap"),
     ("coil_orbit_without_coils",
-     "netcdffile = 'wout.nc'\nfield_input = 'wout.nc'\nisw_field_type = 5\n"
+     "netcdffile = 'wout.nc'\nfield_input = 'wout.nc'\ninteg_coords = 5\n"
      "integmode = 0\norbit_model = 8\norbit_coord = 2",
      "needs field_input = a coils file"),
     ("volume_start_below_clamp",
-     "netcdffile = 'wout.nc'\nisw_field_type = 2\nstartmode = 5\n"
+     "netcdffile = 'wout.nc'\ninteg_coords = 2\nstartmode = 5\n"
      "num_surf = 1\nsbeg = 0.005d0\ngenerate_start_only = .True.",
      "startmode 5 needs an upper s bound of at least 0.01"),
 )

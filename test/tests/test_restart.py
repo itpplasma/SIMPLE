@@ -11,7 +11,7 @@ from pathlib import Path
 
 CONFIG_TEMPLATE = """\
 &config
-  isw_field_type = -1
+  integ_coords = -1
   ntestpart = 32
   ntimstep = 50
   npoiper = 10
@@ -19,7 +19,6 @@ CONFIG_TEMPLATE = """\
   deterministic = .true.
   integmode = 0
   sbeg = 0.3
-  checkpoint_interval = 0.0
   {restart_line}
 /
 """

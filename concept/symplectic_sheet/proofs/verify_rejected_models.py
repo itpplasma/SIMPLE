@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exact algebra for DOC/spectre-rejected-interface-models.md (SymPy only).
+"""Exact algebra for docs/development/design/spectre-rejected-interface-models.md (SymPy only).
 
 No numerical probes. Analysis hypotheses, bounds, and cited BEA theorems are
 proved/stated in the document, not certified by a computer algebra system.

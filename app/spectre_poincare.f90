@@ -24,11 +24,17 @@ program spectre_poincare
     real(dp), parameter :: s_terminate = 1.0_dp - 1.0e-10_dp
     integer, parameter :: max_volumes = 128
 
-    character(len=1024) :: spectre_file, seed_file
-    real(dp) :: zeta0
-    integer :: nturns, nsteps_per_period, nseeds_per_volume
-    integer :: spline_n_s, spline_n_theta, spline_n_zeta, spline_order
-    integer :: volumes(max_volumes)
+    character(len=1024) :: spectre_file  !< SPECTRE file (HDF5)
+    character(len=1024) :: seed_file  !< start points; '' = nseeds_per_volume per volume
+    real(dp) :: zeta0  !< toroidal angle of the section, rad
+    integer :: nturns  !< toroidal turns of each field line
+    integer :: nsteps_per_period  !< steps per field period
+    integer :: nseeds_per_volume  !< field lines per volume
+    integer :: spline_n_s  !< radial spline points per volume
+    integer :: spline_n_theta  !< poloidal spline points
+    integer :: spline_n_zeta  !< toroidal spline points per field period
+    integer :: spline_order  !< spline order
+    integer :: volumes(max_volumes)  !< volumes to trace; -1 = all
     namelist /poincare/ spectre_file, zeta0, nturns, &
         nsteps_per_period, nseeds_per_volume, volumes, seed_file, spline_n_s, &
         spline_n_theta, spline_n_zeta, spline_order

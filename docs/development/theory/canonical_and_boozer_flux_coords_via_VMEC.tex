@@ -1,9 +1,9 @@
 \documentclass[12pt]{article}
-%\sloppy 
-\textheight24.7cm                                                              
-\textwidth18.0cm                                                               
-\topmargin-1.5cm                                                               
-\oddsidemargin-1.0cm                                                            
+%\sloppy
+\textheight24.7cm
+\textwidth18.0cm
+\topmargin-1.5cm
+\oddsidemargin-1.0cm
 \evensidemargin0.0cm
 \usepackage{times}
 \usepackage{amsmath}
@@ -65,7 +65,7 @@
 \newcommand{\pdone}[1]{\frac{\partial}{\partial #1}}
 \newcommand{\pdtwo}[2]{\frac{\partial #1}{\partial #2}}
 \newcommand{\ds}{\displaystyle}
-%\newcommand{\bc}{\begin{center} 
+%\newcommand{\bc}{\begin{center}
 %\newcommand{\ec}{\end{center}}
 %\input{prespan}
 
@@ -76,15 +76,15 @@
 \subsection{VMEC data}
 \label{ssec:vmecdata}
 
-VMEC code provides the data in his own flux coordinates $(s,\theta,\varphi)$ where 
-$s=\psi_{\rm tor}/\psi_{\rm tor}^{(a)}$ is the toroidal flux $\psi_{\rm tor}$ normalized 
-by its value $\psi_{\rm tor}^{(a)}$ at the last closed magnetic surface, 
+VMEC code provides the data in his own flux coordinates $(s,\theta,\varphi)$ where
+$s=\psi_{\rm tor}/\psi_{\rm tor}^{(a)}$ is the toroidal flux $\psi_{\rm tor}$ normalized
+by its value $\psi_{\rm tor}^{(a)}$ at the last closed magnetic surface,
 $\theta$ - poloidal angle of VMEC and $\varphi$ - usual azimuth of cylindrical coordinates.
 Angles here do not make a straight field line coordinate system.
-Output of the code consists of three 3D function which are poloidal coordinates $R(s,\theta,\varphi)$ 
+Output of the code consists of three 3D function which are poloidal coordinates $R(s,\theta,\varphi)$
 and $Z(s,\theta,\varphi)$, and the stream function $\lambda(s,\theta,\varphi)$, and of three 1D functions
 which are the rotational transform angle $\iota(s)$, normalized poloidal flux $\psi_{\rm pol}(s)$ and
-toroidal magnetic field flux $\psi_{\rm tor}(s)$ (linear function). Normalized magnetic field fluxes 
+toroidal magnetic field flux $\psi_{\rm tor}(s)$ (linear function). Normalized magnetic field fluxes
 differ from full fluxes $\Psi_{\rm pol}$ and $\Psi_{\rm tor}$ by a factor of $2\pi$,
 $\Psi_{\rm pol}=2\pi\psi_{\rm pol}$, $\Psi_{\rm tor}=2\pi\psi_{\rm tor}$.
 
@@ -105,7 +105,7 @@ Z(s,\theta,\varphi) &=& \sum_{k=1}^{N_F} Z_{m_k n_k}(s)\sin(m_k\theta-n_k\varphi
 \eea
 where poloidal, $m_k$, and toroidal, $n_k$, Fourier harmonic indices are numbered in the single list by list index $k$
 with total number of harmonics $N_F$. Fourier amplitudes $R_{m_k n_k}$, $Z_{m_k n_k}$ and $\lambda_{m_k n_k}$ as well
-as 1D quantities $\iota$, $\psi_{\rm pol}$ and $\psi_{\rm tor}$ are given at knots $s=s_j$ of an equidistant grid 
+as 1D quantities $\iota$, $\psi_{\rm pol}$ and $\psi_{\rm tor}$ are given at knots $s=s_j$ of an equidistant grid
 in $s$ with $1\le j \le N_s$ such that $s_{j_{N_s}}=1$.
 
 \noindent
@@ -116,7 +116,7 @@ With this, magnetic field is presented in the form
 =\nabla\times\left(A_\vartheta\nabla\vartheta+A_\varphi\nabla\varphi\right),
 \ee
 where $A_\vartheta=\psi_{\rm tor}$ and $A_\varphi=-\psi_{\rm pol}$ are covariant components of vector-potential.
-Since $\iota$, poloidal and toroidal fluxes are linked together by the relation~\eq{iotadef} below, 
+Since $\iota$, poloidal and toroidal fluxes are linked together by the relation~\eq{iotadef} below,
 information about these
 1D quantities is redundant. Therefore, one should use only $\iota(s)$ or $\psi_{\rm pol}(s)$ for data consistency,
 and reconstruct the other one from~\eq{iotadef}.
@@ -124,26 +124,26 @@ and reconstruct the other one from~\eq{iotadef}.
 \subsection{Flux coordinates with $B_r=0$}
 
 \noindent
-From now on we would formally introduce more general notation for the flux surfaces label $r$, which would 
+From now on we would formally introduce more general notation for the flux surfaces label $r$, which would
 play a role of radial coordinate, although all results will be obtained later setting $r=s$.
-In order to find suitable, ``canonical'' coordinates with zero radial covariant magnetic field component, 
+In order to find suitable, ``canonical'' coordinates with zero radial covariant magnetic field component,
 $B_r=0$, we start from some straight field line flux coordinates $\bx=(r,\vartheta,\varphi)$ which in our case
-are symmetry flux coordinates. 
+are symmetry flux coordinates.
 General properties of straight field line flux coordinates are the following.
 \begin{itemize}
-\item 
+\item
 Vector potential is already of the desired form,
 \be{Aflux}
 \bA = A_\vartheta\nabla\vartheta+A_\varphi\nabla\varphi,
 \ee
-where covariant components $A_\vartheta=\psi_{\rm tor}(r)$ and 
+where covariant components $A_\vartheta=\psi_{\rm tor}(r)$ and
 $A_\varphi=-\psi_{\rm pol}(r)$ are expressed through the
 poloidal and toroidal fluxes divided by $2\pi$, respectively.
 \item
 Magnetic field, consequently, is expressed through the contra-variant components
 as
 \be{Bflux}
-\bB = 
+\bB =
 \nabla A_\vartheta\times\nabla\vartheta
 +\nabla A_\varphi\times\nabla\varphi
 =
@@ -162,15 +162,15 @@ where metric determinant $g$ is given by
 \ee
 Namely, Eq.~\eq{Bflux} gives for the contra-variant components
 \be{conraBcomp}
-B^r=0,  
-\qquad B^\vartheta 
+B^r=0,
+\qquad B^\vartheta
 = -\frac{A_\varphi^\prime}{\sqrt{g}}
 =\frac{\psi_{\rm pol}^\prime}{\sqrt{g}},
-\qquad B^\varphi 
+\qquad B^\varphi
 = \frac{A_\vartheta^\prime}{\sqrt{g}}
 = \frac{\psi_{\rm tor}^\prime}{\sqrt{g}},
 \ee
-and, as a consequence, 
+and, as a consequence,
 the property of straight field lines $B^\vartheta=\iota(r) B^\varphi$
 where
 \be{iotadef}
@@ -187,16 +187,16 @@ B_i = g_{ij}B^j=g_{i\vartheta}B^\vartheta+g_{i\varphi}B^\varphi
 =\difp{\br}{x^i}\cdot\difp{\br}{\vartheta}B^\vartheta+\difp{\br}{x^i}\cdot\difp{\br}{\varphi}B^\varphi.
 \ee
 \item
-Different straight field line flux coordinate systems $\bx=(r,\vartheta,\varphi)$ and 
-$\bx_c=(r_c,\vartheta_c,\varphi_c)$ (which always assume 
-that $r_c=f(r)$ where $f(r)$ is a monotonous function) 
+Different straight field line flux coordinate systems $\bx=(r,\vartheta,\varphi)$ and
+$\bx_c=(r_c,\vartheta_c,\varphi_c)$ (which always assume
+that $r_c=f(r)$ where $f(r)$ is a monotonous function)
 are linked with each other by the transform of angles
 \be{transangles}
 \vartheta_c = \vartheta+\iota(r)G(\bx),
 \qquad
 \varphi_c = \varphi+G(\bx),
 \ee
-where $G(\bx)$ is a single valued function 
+where $G(\bx)$ is a single valued function
 (periodic function of angles $\vartheta$ and $\varphi$).
 Since all properties~\eq{Bflux}-\eq{conraBcomp} follow from~\eq{Aflux}
 let us check its invariance
@@ -213,7 +213,7 @@ where we used~\eq{iotadef}. Last term is a gradient and can be removed from
 the vector potential (what means a gauge transformation) which leaves then co-variant components unchanged.
 \end{itemize}
 In the following we will not modify the flux surface label such that $r_c=r$.
-When looking for the coordinate system $\bx_c$ with zero co-variant radial magnetic 
+When looking for the coordinate system $\bx_c$ with zero co-variant radial magnetic
 field component it is more convenient to look for the inverse
 transform
 \be{invtrans}
@@ -234,7 +234,7 @@ and the condition $B^c_r=0$ we obtain the nonlinear ODE for $G_c$,
 +B_\varphi(r,\vartheta,\varphi)},
 \ee
 where $\vartheta=\vartheta(\bx_c)$ and $\varphi=\varphi(\bx_c)$ must be substituted from Eq.~\eq{invtrans}.
-In the tokamak case, magnetic field components are independent of the 
+In the tokamak case, magnetic field components are independent of the
 toroidal angle and, therefore, $G_c=G_c(r,\vartheta_c)$. As a result, components
 of the magnetic field are independent of $\varphi_c$ in the new coordinates
 too.
@@ -244,7 +244,7 @@ Set of quantities required for the formulation of guiding center equations in th
 is covariant components of vector potential, $A_\vartheta^c=A_\vartheta$ and $A_\varphi^c=A_\varphi$,
 magnetic field strength $B$ and covariant components of the magnetic field $B_\vartheta^c$ and $B_\varphi^c$.
 Using the relations~\eq{Bcovar} and~\eq{invtrans},
-the latter two are expressed with help of function $G_c$ via corresponding components 
+the latter two are expressed with help of function $G_c$ via corresponding components
 $B_\vartheta$ and $B_\varphi$ in symmetry flux coordinates as follows,
 \bea{covarBcan}
 B_\vartheta^c
@@ -263,7 +263,7 @@ As one can see from the structure of VMEC data in section~\ref{ssec:vmecdata}
 3D functions are explicitly given as functions of intrinsic VMEC coordinates $\bx_V=(s,\theta,\varphi)$
 but of symmetry flux coordinates $\bx=(s,\vartheta,\varphi)$. It is convenient to avoid transformation
 of 3D functions to functions of $\bx$ and obtain final results in canonical coordinates $\bx_c$
-directly from VMEC coordinates $\bx_V$. For this purpose we denote covariant magnetic filed 
+directly from VMEC coordinates $\bx_V$. For this purpose we denote covariant magnetic filed
 components in symmetry flux coordinates $B_k$ expressed as functions of VMEC coordinates $\bx_V$ as
 follows
 \be{dentcov}
@@ -289,13 +289,13 @@ computed by Newton method. The covariant canonical components of the magnetic fi
 \bea{covarBcan_VMEC}
 B_\vartheta^c(\bx_c)
 &=&
-\cB_\vartheta\left(r,\theta(\bx_c),\varphi(\bx_c)\right) + 
+\cB_\vartheta\left(r,\theta(\bx_c),\varphi(\bx_c)\right) +
 \left(\iota(r) \cB_\vartheta\left(r,\theta(\bx_c),\varphi(\bx_c)\right)
 +\cB_\varphi\left(r,\theta(\bx_c),\varphi(\bx_c)\right)\right)\difp{}{\vartheta_c}G_c(\bx_c),
 \nonumber \\
 B_\varphi^c(\bx_c)
 &=&
-\cB_\varphi\left(r,\theta(\bx_c),\varphi(\bx_c)\right) 
+\cB_\varphi\left(r,\theta(\bx_c),\varphi(\bx_c)\right)
 + \left(\iota(r) \cB_\vartheta\left(r,\theta(\bx_c),\varphi(\bx_c)\right)
 +\cB_\varphi\left(r,\theta(\bx_c),\varphi(\bx_c)\right)\right)\difp{}{\varphi_c}G_c(\bx_c).
 \eea
@@ -309,8 +309,8 @@ B^r_c(\bx_c)=0,
 \qquad B^\varphi_c(\bx_c)
 = \frac{A_\vartheta^\prime(r)}{\sqrt{g_c(\bx_c)}}.
 \ee
-First, let us compute using Jacobians metric determinant of VMEC coordinates, $g_V$, 
-via metric determinant of cylindrical coordinates $(R,\varphi,Z)$ which are known functions of VMEC coordinates 
+First, let us compute using Jacobians metric determinant of VMEC coordinates, $g_V$,
+via metric determinant of cylindrical coordinates $(R,\varphi,Z)$ which are known functions of VMEC coordinates
 $\bx_V=(s,\theta,\varphi)=(r,\theta,\varphi)$,
 \be{g_VMEC}
 \sqrt{g_V(\bx_V)}=\difp{(\br)}{(\bx_V)}=R\difp{(R,\varphi,Z)}{(r,\theta,\varphi)}=R\difp{(R,Z)}{(\theta,r)}
@@ -335,7 +335,7 @@ and with $\sqrt{\cg(\bx_V)}$ we denote the Jacobian of symmetry flux coordinates
 $\sqrt{\cg(\bx_V)}=\sqrt{g\left(\bx(\bx_V)\right)}$.
 
 \noindent
-What is still missing here, it is functions $\cB_k$ used in Eq.~\eq{eqforG_VMEC} and in~\eq{covarBcan_VMEC}. 
+What is still missing here, it is functions $\cB_k$ used in Eq.~\eq{eqforG_VMEC} and in~\eq{covarBcan_VMEC}.
 We obtain these functions from contra-variant components in symmetry flux coordinates, $B^k$
 \be{covar_symm}
 B_k = g_{k\vartheta} B^\vartheta+g_{k\varphi} B^\varphi
@@ -376,7 +376,7 @@ Explicitly, components of this matrix are
 \bea{cbar_elements}
 & & \bar c^r_r=1, \qquad \bar c^r_\theta=0, \qquad \bar c^r_\varphi=0,
 \nonumber \\
-& & \bar c^\vartheta_r=\difp{\lambda}{r}, 
+& & \bar c^\vartheta_r=\difp{\lambda}{r},
 \qquad \bar c^\vartheta_\theta=1+\difp{\lambda}{\theta}, \qquad \bar c^\vartheta_\varphi=\difp{\lambda}{\varphi},
 \nonumber \\
 & & \bar c^\varphi_r=0, \qquad \bar c^\varphi_\theta=0, \qquad \bar c^\varphi_\varphi=1.
@@ -385,8 +385,8 @@ Respectively, components of matrix $c^i_j$ are
 \bea{c_elements}
 & & c^r_r=1, \qquad c^r_\vartheta=0, \qquad c^r_\varphi=0,
 \nonumber \\
-& & c^\theta_r=-\difp{\lambda}{r}\left(1+\difp{\lambda}{\theta}\right)^{-1}, 
-\qquad c^\theta_\vartheta=\left(1+\difp{\lambda}{\theta}\right)^{-1}, 
+& & c^\theta_r=-\difp{\lambda}{r}\left(1+\difp{\lambda}{\theta}\right)^{-1},
+\qquad c^\theta_\vartheta=\left(1+\difp{\lambda}{\theta}\right)^{-1},
 \qquad c^\theta_\varphi=-\difp{\lambda}{\varphi}\left(1+\difp{\lambda}{\theta}\right)^{-1},
 \nonumber \\
 & & c^\varphi_r=0, \qquad c^\varphi_\vartheta=0, \qquad c^\varphi_\varphi=1.
@@ -403,18 +403,18 @@ near the last closed magnetic surface and near the magnetic axis VMEC data suffe
 Integration constant will be fixed to zero.
 
 For numerics, we spline $R(\bx_V)$, $Z(\bx_V)$ and $\lambda(\bx_V)$ in 3D using 5-th order splines (periodic
-in $\theta$ and $\varphi$) and spline $A_\varphi$ and $A_\vartheta$ in 1D. Then all necessary derivatives of 
-these functions are available. Equation~\eq{eqforG_VMEC} is solved then by RK4/5 for each node of the 
+in $\theta$ and $\varphi$) and spline $A_\varphi$ and $A_\vartheta$ in 1D. Then all necessary derivatives of
+these functions are available. Equation~\eq{eqforG_VMEC} is solved then by RK4/5 for each node of the
 equidistant grid in $\vartheta_c$ and $\varphi_c$, and the transformation function $G_c$ is again splined
 in 3D on $\bx_c$ grid. Using these two kinds of 3D splines (on $\bx_V$ grid and on $\bx_c$ grid) the covariant
 components $B^c_\vartheta$ and $B^c_\varphi$ and metric determinant $\sqrt{g_c}$ can be computed on $\bx_c$
-grid. The rest quantities (contra-variant components $B_c^\vartheta$ and $B_c^\varphi$, module of magnetic field 
-$B$) can be computed using 3D spline interpolation of those 3 quantities and 1D spline interpolation for 
+grid. The rest quantities (contra-variant components $B_c^\vartheta$ and $B_c^\varphi$, module of magnetic field
+$B$) can be computed using 3D spline interpolation of those 3 quantities and 1D spline interpolation for
 covariant components of vector potentials $A_\vartheta$ and $A_\varphi$.
 
 
 
-\subsection{Canonical form of guiding center equations} 
+\subsection{Canonical form of guiding center equations}
 
 Guiding center Lagrangian, which has in general curvilinear coordinates $\bx$ the following form,
 \be{lagrgencoord}
@@ -427,7 +427,7 @@ H=J_\perp\omega_c+\frac{mv_\parallel^2}{2}+e\Phi,
 in canonical straight field line coordinates $\bx_c$ where covariant radial components of both, vector potential
 and magnetic field are zeros, $A_r^c=B_r^c=0$, takes a short form
 \be{lagrcancoord}
-L_{gc} = 
+L_{gc} =
 \left(mv_\parallel h_\vartheta^c+\frac{e}{c}A_\vartheta^c\right)\dot \vartheta_c
 +
 \left(mv_\parallel h_\varphi^c+\frac{e}{c}A_\varphi^c\right)\dot \varphi_c
@@ -445,22 +445,22 @@ we obtain the canonical form of the Lagrangian,
 \be{Lagr_can}
 L_{gc}=p_\vartheta\dot\vartheta_c+p_\varphi\dot\varphi_c- J_\perp\dot\phi-H.
 \ee
-Note that we did not specify here the independent variables. Lagrangian does 
+Note that we did not specify here the independent variables. Lagrangian does
 not depend on this choice. If we choose $p_\vartheta$ and $p_\varphi$ instead
 of $r$ and $H$, we obtain Hamiltonian equations of motion,
 \be{hameqs}
 \dot J_\perp = 0, \quad \dot\phi=-\difp{H}{J_\perp},
 \qquad
-\dot p_\vartheta = - \difp{H}{\vartheta_c}, \quad 
+\dot p_\vartheta = - \difp{H}{\vartheta_c}, \quad
 \dot \vartheta_c = \difp{H}{p_\vartheta},
 \qquad
-\dot p_\varphi = - \difp{H}{\varphi_c}, \quad 
+\dot p_\varphi = - \difp{H}{\varphi_c}, \quad
 \dot \varphi_c = \difp{H}{p_\varphi},
 \ee
 where $H=H(\vartheta_c,\varphi_c,J_\perp,p_\vartheta,p_\varphi)$. These equations
 are still different from the usual form because of the sign of the Hamiltonian
-in the first pair (sign in the equation for $\dot\phi$). Standard form can be 
-obtained by either changing the sign of $J_\perp\rightarrow -J_\perp$ 
+in the first pair (sign in the equation for $\dot\phi$). Standard form can be
+obtained by either changing the sign of $J_\perp\rightarrow -J_\perp$
 (usual way in the literature) or by changing the sign of the gyrophase,
 $\phi\rightarrow-\phi$, as in our cylindrical model where the gyrophase is
 counted clockwise (in mathematically negative direction).
@@ -472,7 +472,7 @@ counted clockwise (in mathematically negative direction).
 
 We denote here a set of Boozer flux coordinates as $\bx_B=(r,\vartheta_B,\varphi_B)$.
 In these coordinates, field is fully described by two 3D functions, namely, module
-of $B=B(r,\vartheta_B,\varphi_B)$ and covariant radial field components 
+of $B=B(r,\vartheta_B,\varphi_B)$ and covariant radial field components
 $B_r^B=B_r^B(r,\vartheta_B,\varphi_B)$ while the other two covariant components
 are 1D, $B_\vartheta^B=B_\vartheta^B(r)$ and $B_\varphi^B=B_\varphi^B(r)$.
 Our task is to obtain generating function $G_B(\bx_b)$ in the inverse transform
@@ -498,8 +498,8 @@ as
 \qquad
 \rd {\bf l}_{\rm tor}=\difp{\br(\bx_V)}{\varphi}\rd\varphi,
 \ee
-so that both line elements are tangential to the magnetic flux surface $r=const$ we obtain in the 
-l.h.s of~\eq{stokes} toroidal and poloidal currents through the areas $S_{\rm pol}$ and $S_{\rm tor}$ 
+so that both line elements are tangential to the magnetic flux surface $r=const$ we obtain in the
+l.h.s of~\eq{stokes} toroidal and poloidal currents through the areas $S_{\rm pol}$ and $S_{\rm tor}$
 limited by poloidal and toroidal contours $\partial S_{\rm pol}$ and $\partial S_{\rm tor}$,
 respectively,
 \be{currents}
@@ -538,8 +538,8 @@ and $\theta$, respectively, however some weak dependence may appear due to numer
 imperfections. Therefore, we compute Boozer components as double integrals
 \be{boozcovar_double}
 B_{\vartheta,\varphi}^B(r)=\frac{1}{4\pi^2}
-\int\limits_0^{2\pi}\rd\theta 
-\int\limits_0^{2\pi}\rd\varphi 
+\int\limits_0^{2\pi}\rd\theta
+\int\limits_0^{2\pi}\rd\varphi
 B_{\theta,\varphi}^V(\bx_V),
 \ee
 well approximated by the sums over equidistant grid
@@ -567,12 +567,12 @@ we finally obtain
 \bea{dGdphi}
 \difp{G_F}{\varphi}\equiv \difp{(\theta,G_F)}{(\theta,\varphi)}
 &=&
-\frac{1}{\iota B_\vartheta^B+B_\varphi^B}\left(B_\varphi-B_\varphi^B 
+\frac{1}{\iota B_\vartheta^B+B_\varphi^B}\left(B_\varphi-B_\varphi^B
 +\difp{\lambda}{\varphi}\left(B_\vartheta-B_\vartheta^B\right)
 \right)
 \nonumber \\
 &=&
-\frac{1}{\iota B_\vartheta^B+B_\varphi^B}\left(B_\varphi^V-B_\varphi^B 
+\frac{1}{\iota B_\vartheta^B+B_\varphi^B}\left(B_\varphi^V-B_\varphi^B
 -\difp{\lambda}{\varphi}B_\vartheta^B\right)
 \eea
 with~\eq{covvmec} used in the last expression. Similarly we obtain another partial derivative,
@@ -623,7 +623,7 @@ re-interpolating over $\vartheta_B$ keeping $\varphi$ fixed (one needs previousl
 variable from $[0,2\pi]$ to $[-2\pi,4\pi]$ in order to avoid problems with periodic boundaries)
 to get $\Delta\vartheta_{BV}(r,\theta(\vartheta_B,\varphi),\varphi)$ and
 $\Delta\varphi_{BV}(r,\theta(\vartheta_B,\varphi),\varphi)$
-and then over $\varphi_B$ keeping $\vartheta_B$ fixed (similar range extension is needed than for the toroidal 
+and then over $\varphi_B$ keeping $\vartheta_B$ fixed (similar range extension is needed than for the toroidal
 angle).
 Re-interpolating $G_F(r,\theta,\varphi)$ and $B(r,\theta,\varphi)$ together with transformation functions
 one obtains $G_B(\bx_B)$ and $B(\bx_B)$ specified on the equidistant grid of Boozer angles.
@@ -634,14 +634,14 @@ due to multi-valuedness of angles.
 
 For the radial component, we have an expression via symmetry flux components
 \bea{B_rsf}
-B_r^B &=& 
+B_r^B &=&
 B_r+B_\vartheta\difp{}{r}\vartheta(\bx_B)+B_\varphi\difp{}{r}\varphi(\bx_B)
 \nonumber \\
 &=&
 B_r-B_\vartheta\difp{}{r}\iota(r)G_B(\bx_B)-B_\varphi\difp{}{r}G_B(\bx_B).
 \eea
-Re-interpolating covariant symmetry flux components $B_k(\bx_V)$ to the equidistant grid of Boozer angles 
-(within the transformation of the previous section) gives us $B_k(\bx_B)$. 
+Re-interpolating covariant symmetry flux components $B_k(\bx_V)$ to the equidistant grid of Boozer angles
+(within the transformation of the previous section) gives us $B_k(\bx_B)$.
 Thus, all quantities in the r.h.s. of~\eq{B_rsf} are specified on the equidistant grid of Boozer angles.
 What remains is to compute
 radial derivatives by finite difference scheme (we use 4-th order Lagrange polynomial for this).
@@ -649,10 +649,10 @@ radial derivatives by finite difference scheme (we use 4-th order Lagrange polyn
 \bigskip
 Finally, we store and spline interpolate up to six 3D functions. Arguments of these functions
 indicate equidistant angular grid in particular variables ($\bx_V$ means VMEC grid and $\bx_B$ means Boozer grid).
-These functions are $B(\bx_B)$ which is mandatory, $B_r(\bx_B)$ which is optional (needed if one uses usual 
+These functions are $B(\bx_B)$ which is mandatory, $B_r(\bx_B)$ which is optional (needed if one uses usual
 integrator for exact orbits), $\Delta \vartheta_{BV}(\bx_V)$ and $\Delta\varphi_{BV}(\bx_V)$ which are also
 mandatory but are needed only for the conversion of initial starting points from VMEC to Boozer coordinates
-and backward conversion of final points by 2D Newton method (i.e. they are not needed by the integrators), and 
+and backward conversion of final points by 2D Newton method (i.e. they are not needed by the integrators), and
 $\Delta \vartheta_{BV}(\bx_B)$ and $\Delta\varphi_{BV}(\bx_B)$ (optional). Last two quantities
 provide the first iteration for the inverse transformation $\bx_B\rightarrow\bx_V$ however they can be safely
 ignored since they save only one iteration (normally 4 Newton iterations converge up to computer accuracy).

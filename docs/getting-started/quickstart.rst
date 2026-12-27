@@ -24,7 +24,7 @@ From the repository root, after :doc:`installation`:
 
 The run traces 128 alpha particles of 3.5 MeV for 10 ms, started on the
 surface :math:`s = 0.3` (normalised toroidal flux) with random angles and
-uniformly random pitch :math:`\lambda = v_\parallel/v`. ``isw_field_type = 2``
+uniformly random pitch :math:`\lambda = v_\parallel/v`. ``integ_coords = 2``
 integrates in Boozer coordinates. All other keys keep the defaults of
 ``examples/simple_full.in``. The run takes 20–30 s on a workstation; most of
 it is field setup, which the log reports phase by phase.

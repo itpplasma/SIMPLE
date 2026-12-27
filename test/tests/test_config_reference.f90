@@ -1,9 +1,10 @@
 program test_config_reference
     !> The documented input reference must name every &config and &profiles
     !> value with its compiled default, reset_config must restore those
-    !> defaults, and input files using removed keys must still be read.
-    use params, only: config, reset_config, read_config_namelist, read_config, &
-        trace_time, ntestpart
+    !> defaults, and input files using removed keys are rejected with advice.
+    use params, only: config, reset_config, read_config_namelist, &
+                      trace_time
+    use simple_api, only: simple_read_config, simple_set_config
     use simple_profiles, only: profiles, reset_profiles, read_profiles, Te_scale
 
     implicit none
@@ -11,7 +12,8 @@ program test_config_reference
     character(*), parameter :: removed_keys_file = 'removed_keys.in'
     character(1024) :: reference_file
     character(1024), allocatable :: defaults(:), documented(:)
-    integer :: nerr = 0
+    character(256) :: message
+    integer :: nerr = 0, status
 
     if (command_argument_count() /= 1) error stop 'usage: test_config_reference.x FILE'
     call get_command_argument(1, reference_file)
@@ -34,8 +36,15 @@ program test_config_reference
     call compare(defaults, documented, 'reset vs compiled defaults')
 
     call write_removed_keys_file
-    call read_config(removed_keys_file)
-    if (ntestpart /= 3) call fail('file with removed keys was not read')
+    call simple_read_config(removed_keys_file, status, message)
+    if (status == 0) call fail('file with removed keys was read')
+    if (index(message, 'local was removed') == 0 .or. &
+        index(message, 'use vmec_B_scale') == 0) call fail('no advice: '//trim(message))
+    if (index(message, 'loopskip') /= 0) call fail('advice on a key in a comment')
+    call reset_config
+    call simple_set_config('&config isw_field_type = 2 /', status, message)
+    if (status == 0 .or. index(message, 'use integ_coords') == 0) &
+        call fail('no advice for namelist text: '//trim(message))
 
     if (nerr > 0) error stop 'test_config_reference failed'
     print *, 'test_config_reference passed'
@@ -112,7 +121,7 @@ contains
 
         open (newunit=unit, file=removed_keys_file, status='replace')
         write (unit, '(a)') '&config', 'ntestpart = 3', 'local = .false.', &
-            'loopskip = 2', 'bmod_ref = 3d4', 'macrostep_log_ratio = 10d0', '/'
+            '! loopskip = 2', 'bmod_ref = 3d4', '/'
         close (unit)
     end subroutine write_removed_keys_file
 

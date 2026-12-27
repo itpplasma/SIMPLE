@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         The README, `examples/simple_full.in` (every input key with its
-        default), `DOC/` and `python/README.rst` answer many questions.
+        default), `docs/` and `python/README.rst` answer many questions.
   - type: textarea
     id: question
     attributes:

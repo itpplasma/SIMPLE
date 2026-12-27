@@ -28,7 +28,6 @@ module alpha_lifetime_sub
 
 contains
 
-    !ToDo make module from all global things like this one
     !ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
     !
     subroutine elefie_can(x,derphi)

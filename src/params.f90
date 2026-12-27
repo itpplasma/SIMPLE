@@ -3,9 +3,7 @@ module params
     use neo_random, only: random_number, random_seed
     use util, only: pi, c, e_charge, p_mass, ev, ion_mass
     use parmot_mod, only: ro0, rmu
-    use new_vmec_stuff_mod, only: old_axis_healing, old_axis_healing_boundary, &
-                                  axis_healing_power_law, rho_axis_heal, &
-                                  axis_healing, s_axis_heal, &
+    use new_vmec_stuff_mod, only: axis_healing, s_axis_heal, &
                                   axis_healing_polyfit_degree, &
                                   netcdffile, ns_s, ns_tp, multharm, vmec_B_scale, &
                                   vmec_RZ_scale
@@ -15,13 +13,13 @@ module params
     use field_can_mod, only: eval_field => evaluate, field_can_t, &
                              set_poor_equilibrium_override
     use field_can_base, only: set_radial_electric_potential_slope
-    use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
+    use orbit_symplectic_base, only: symplectic_integrator_t, &
                                      MIDPOINT, &
                                      boundary_event_fraction_tolerance, &
                                      boundary_event_radial_tolerance, &
                                      symplectic_newton_warning_mode
     use vmecin_sub, only: stevvo
-    use callback, only: output_error, output_orbits_macrostep
+    use callback, only: output_orbits_macrostep
 
     implicit none
 
@@ -148,10 +146,6 @@ module params
 
     real(dp) :: relerr = 1d-13
 
-    ! Legacy progress/checkpoint interval, retained for input compatibility.
-    ! Tracing performs no timed I/O; results and event totals are emitted after
-    ! the OpenMP team joins.
-    real(dp) :: checkpoint_interval = 10.0d0
     integer :: canonical_grid_nr = 62
     integer :: canonical_grid_ntheta = 63
     integer :: canonical_grid_nphi = 64
@@ -185,11 +179,9 @@ module params
     logical :: fast_class = .False.
     !if .true. quit immeadiately after fast classification
 
-    ! Colliding with D-T reactor plasma. TODO: Make configurable
+    ! Background ions of the collisions, by default D and T.
     logical :: swcoll = .False.
-    real(dp) :: am1 = 2.0d0, am2 = 3.0d0, Z1 = 1.0d0, Z2 = 1.0d0, &
-                densi1 = 0.5d14, densi2 = 0.5d14, tempi1 = 1.0d4, tempi2 = 1.0d4, &
-                tempe = 1.0d4
+    real(dp) :: am1 = 2.0d0, am2 = 3.0d0, Z1 = 1.0d0, Z2 = 1.0d0
     real(dp) :: dchichi, slowrate, dchichi_norm, slowrate_norm
     logical :: deterministic = .False.
 
@@ -316,20 +308,41 @@ module params
     integer :: spectre_ncon_ode_max_steps = 1000000
     real(dp) :: spectre_ncon_ode_relerr = 1.0e-2_dp
 
-    ! Removed &config keys. They are still read so that old input files run;
-    ! a value other than the historical default prints a warning.
-    logical :: local = .true.
-    integer :: loopskip = 0
-    real(dp) :: bmod_ref = 5.0d4
-    real(dp) :: macrostep_log_ratio = 1.0d3
-    integer :: field_tables_order = 0
+    ! Keys of &config up to v1.7.0. A run that sets one stops with the advice.
+    type, private :: removed_key_t
+        character(25) :: name
+        character(80) :: advice
+    end type removed_key_t
+    !&<
+    type(removed_key_t), parameter, private :: removed_keys(*) = [ &
+        removed_key_t('isw_field_type', 'use integ_coords, same values'), &
+        removed_key_t('old_axis_healing', &
+            'delete it, or set axis_healing = ''legacy'' for .false.'), &
+        removed_key_t('old_axis_healing_boundary', &
+            'delete it, or set axis_healing = ''legacy_adaptive'' for .false.'), &
+        removed_key_t('axis_healing_power_law', &
+            'delete it, or set axis_healing = ''powerlaw'' for .true.'), &
+        removed_key_t('rho_axis_heal', 'use s_axis_heal = rho_axis_heal**2'), &
+        removed_key_t('densi1', 'set the density in &profiles, ni1_scale'), &
+        removed_key_t('densi2', 'set the density in &profiles, ni2_scale'), &
+        removed_key_t('tempi1', 'set the temperature in &profiles, Ti1_scale'), &
+        removed_key_t('tempi2', 'set the temperature in &profiles, Ti2_scale'), &
+        removed_key_t('tempe', 'set the temperature in &profiles, Te_scale'), &
+        removed_key_t('bmod_ref', 'use vmec_B_scale to scale the field'), &
+        removed_key_t('local', 'use num_surf = 0 for starts in the volume'), &
+        removed_key_t('loopskip', 'delete it, it had no effect'), &
+        removed_key_t('macrostep_log_ratio', 'delete it, it had no effect'), &
+        removed_key_t('field_tables_order', 'delete it, it had no effect'), &
+        removed_key_t('checkpoint_interval', 'delete it, it had no effect'), &
+        removed_key_t('output_error', 'delete it, it had no effect')]
+    !&>
 
     namelist /config/ notrace_passing, nper, npoiper, ntimstep, ntestpart, &
         trace_time, num_surf, sbeg, phibeg, thetabeg, contr_pp, &
         facE_al, particle_energy_eV, npoiper2, step_error, check_losses, &
         n_e, n_d, netcdffile, &
         ns_s, ns_tp, multharm, &
-        isw_field_type, generate_start_only, startmode, fusion_grid, grid_density, &
+        generate_start_only, startmode, fusion_grid, grid_density, &
         nbi_file, nbi_path_step, nbi_path_length, nbi_torque_bins, &
         ntv_tally, ntv_drive, ntv_temperature_eV, ntv_bin, ntv_window_start, &
         ntv_flux_drive, &
@@ -347,11 +360,8 @@ module params
         collision_noise_seed, thermal_stop_factor, nu_star_standard, &
         lorentz_major_radius_cm, lorentz_iota, radial_electric_potential_slope, &
         deterministic, allow_poor_equilibrium, poor_equilibrium_reason, &
-        old_axis_healing, &
-        old_axis_healing_boundary, axis_healing_power_law, rho_axis_heal, &
         axis_healing, s_axis_heal, axis_healing_polyfit_degree, &
         am1, am2, Z1, Z2, &
-        densi1, densi2, tempi1, tempi2, tempe, &  ! no effect, see &profiles
         batch_size, ran_seed, particle_index_offset, reuse_batch, &
         field_input, coord_input, profile_label_file, &
         marker_weight_file, &
@@ -363,10 +373,7 @@ module params
         spectre_ncon_phi, spectre_ncon_order, spectre_ncon_ode_max_steps, &
         spectre_ncon_ode_relerr, &
         output_results_netcdf, &
-        output_error, output_orbits_macrostep, &  ! callback
-        macrostep_time_grid, checkpoint_interval, restart, &
-        local, loopskip, bmod_ref, macrostep_log_ratio, &  ! removed, ignored
-        field_tables_order
+        output_orbits_macrostep, macrostep_time_grid, restart
 
     integer(int8), allocatable :: wall_hit(:)
     integer, allocatable :: wall_hit_triangle(:)
@@ -396,6 +403,7 @@ contains
         character(*), intent(in) :: config_file
         integer :: unit, status
         character(256) :: message, line
+        character(:), allocatable :: removed
 
         open (newunit=unit, file=config_file, status='old', action='read')
         read (unit, nml=config, iostat=status, iomsg=message)
@@ -404,12 +412,29 @@ contains
             backspace (unit, iostat=status)
             read (unit, '(a)', iostat=status) line
             if (status /= 0) line = ''
-        write (error_unit, '(a)') 'Cannot read &config of '//trim(config_file)//': '// &
-                trim(message), 'near the line: '//trim(line)
+            write (error_unit, '(a)') 'Cannot read &config of '//trim(config_file)// &
+                ': '//trim(message), 'near the line: '//trim(line)
+            removed = removed_keys_in_file(unit)
+            if (len(removed) > 0) write (error_unit, '(a)') 'Change the input:'//removed
             error stop 'invalid &config namelist'
         end if
         close (unit)
     end subroutine read_config_namelist
+
+    !> Advice on every removed key that an open input file sets, empty if there is none.
+    function removed_keys_in_file(unit) result(found)
+        integer, intent(in) :: unit
+        character(:), allocatable :: found
+        character(1024) :: line
+        integer :: status
+
+        found = ''
+        rewind (unit, iostat=status)
+        do while (status == 0)
+            read (unit, '(a)', iostat=status) line
+            if (status == 0) call list_removed_keys(line, found)
+        end do
+    end function removed_keys_in_file
 
     subroutine reset_config
         ! Restore every &config value to its compiled default. The first call
@@ -424,6 +449,7 @@ contains
         end if
         rewind (defaults_unit)
         read (defaults_unit, nml=config)
+        isw_field_type = CANFLUX
         gc_rk4_general = .false.
     end subroutine reset_config
 
@@ -447,7 +473,6 @@ contains
 
     subroutine finalize_config
         ! Resolve aliases, normalize and validate the current &config values.
-        call warn_removed_config_keys
         call apply_config_aliases
         call select_rk4_equations
 
@@ -536,18 +561,27 @@ contains
             error stop 'marker_weight_file does not support batch subsets'
     end subroutine validate_marker_weight_file
 
-    subroutine warn_removed_config_keys
-        if (.not. local) print *, 'WARNING: removed &config key local is ignored; ', &
-            'use num_surf=0 for volume sampling'
-        if (loopskip /= 0) print *, 'WARNING: removed &config key loopskip is ignored'
-        if (bmod_ref /= 5.0d4) print *, 'WARNING: removed &config key bmod_ref ', &
-            'is ignored; use vmec_B_scale to scale the field'
-        if (macrostep_log_ratio /= 1.0d3) print *, 'WARNING: removed &config key ', &
-            'macrostep_log_ratio is ignored'
-        if (field_tables_order /= 0) print *, 'WARNING: removed &config key ', &
-            'field_tables_order is ignored; guiding-centre tables are used ', &
-            'whenever field_input and the run allow them'
-    end subroutine warn_removed_config_keys
+    !> Names the removed &config keys set in a line of input and what replaces them.
+    subroutine list_removed_keys(line, found)
+        character(*), intent(in) :: line
+        character(:), allocatable, intent(inout) :: found
+        character(:), allocatable :: code, name
+        integer :: k, at
+
+        code = to_lower(line)//' '
+        if (index(code, '!') > 0) code = code(:index(code, '!') - 1)//' '
+        do k = 1, size(removed_keys)
+            name = trim(removed_keys(k)%name)
+            at = index(code, name)
+            if (at == 0) cycle
+            if (at > 1) then
+                if (verify(code(at - 1:at - 1), ' ,'//achar(9)) /= 0) cycle
+            end if
+            if (index(adjustl(code(at + len(name):)), '=') /= 1) cycle
+            found = found//new_line('a')//'  '//name//' was removed: '// &
+                    trim(removed_keys(k)%advice)
+        end do
+    end subroutine list_removed_keys
 
     subroutine validate_radial_electric_potential
         ! Only field_can_boozer sets Phie; every other field, the RK path, full
@@ -587,10 +621,6 @@ contains
                 'drag_only or lorentz_nustar'
         end select
         if (collision_interval < 0) error stop 'collision_interval must be nonnegative'
-        ! The background plasma comes from &profiles alone.
-        if (swcoll .and. (any([densi1, densi2] /= 0.5e14_dp) .or. &
-                          any([tempi1, tempi2, tempe] /= 1.0e4_dp))) error stop &
-            'densi1, densi2, tempi1, tempi2 and tempe have no effect: use &profiles'
         select case (trim(collision_scheme))
         case ('adaptive')
             if (trim(collision_noise) /= 'random') &
@@ -1012,18 +1042,9 @@ contains
     end function should_skip
 
     subroutine apply_config_aliases
-        ! Handle deprecated aliases and apply fallback logic for config parameters.
-        ! Priority: new name > deprecated alias > default
-        !
-        ! Aliases:
-        !   netcdffile -> fallback for field_input and coord_input (deprecated)
-        !   isw_field_type -> integ_coords (deprecated)
-        !
-        ! Fallback chain:
-        !   field_input: explicit > netcdffile > ''
-        !   coord_input: explicit > netcdffile > field_input > ''
-
-        ! netcdffile serves as fallback for both field_input and coord_input
+        ! netcdffile names the equilibrium for field_input and coord_input. It is needed
+        ! itself where neither of them is the equilibrium, as for the field of coils in
+        ! the coordinates of a chartmap.
         if (field_input == '' .and. len_trim(netcdffile) > 0) then
             field_input = netcdffile
         end if
@@ -1037,13 +1058,7 @@ contains
             coord_input = field_input
         end if
 
-        ! Do not force netcdffile to follow coord_input:
-        ! - coord_input may point to a chartmap file (reference coordinates)
-        ! - netcdffile is still used as the VMEC equilibrium file by legacy code paths
-        ! The VMEC file selection is handled in simple_main.init_field.
-
-        ! isw_field_type is deprecated alias for integ_coords
-        ! integ_coords == -1000 means user did not set it
+        ! -1000: not set
         if (integ_coords == -1000) then
             ! A Boozer chartmap carries only the Boozer field, so it is the default.
             if (isw_field_type == CANFLUX .and. len_trim(field_input) > 0) then

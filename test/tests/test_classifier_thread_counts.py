@@ -26,7 +26,7 @@ ntimstep = 3
 ntestpart = 20000
 sbeg = 0.5d0
 netcdffile = 'wout.nc'
-isw_field_type = 2
+integ_coords = 2
 deterministic = .True.
 tcut = 1d-6
 /

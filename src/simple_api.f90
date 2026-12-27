@@ -12,7 +12,7 @@ module simple_api
     use params, only: ntestpart, startmode, num_surf, sbeg, zstart, zend, &
         times_lost, trap_par, perp_inv, iclass, class_passing, class_lost, &
         ntimstep, bmod00, bmin, bmax, reallocate_arrays, reset_config, &
-        finalize_config, isw_field_type, config
+        finalize_config, isw_field_type, config, removed_keys_in_file, list_removed_keys
     use params, only: npoiper2, set_steps, steps_per_turn, DEFAULT_STEPS, orbit_model, &
                       ORBIT_GC
     use simple_profiles, only: read_profiles, reset_profiles, set_profile_table
@@ -171,12 +171,17 @@ contains
         character(len=256), intent(out) :: message
 
         integer :: unit
+        character(:), allocatable :: removed
 
         message = ''
         open (newunit=unit, file=config_file, status='old', action='read', &
             iostat=status, iomsg=message)
         if (status /= 0) return
         read (unit, nml=config, iostat=status, iomsg=message)
+        if (status /= 0) then
+            removed = removed_keys_in_file(unit)
+            if (len(removed) > 0) message = removed
+        end if
         close (unit)
         if (status /= 0) return
         call read_profiles(config_file)
@@ -189,9 +194,14 @@ contains
         character(*), intent(in) :: namelist_text
         integer, intent(out) :: status
         character(len=256), intent(out) :: message
+        character(:), allocatable :: removed
 
         message = ''
         read (namelist_text, nml=config, iostat=status, iomsg=message)
+        if (status == 0) return
+        removed = ''
+        call list_removed_keys(namelist_text, removed)
+        if (len(removed) > 0) message = removed
     end subroutine simple_set_config
 
     !> Validate the configuration and load the field, as simple.x does before

@@ -43,7 +43,7 @@ num_surf = 1
 sbeg = 0.3
 notrace_passing = 1
 netcdffile = 'wout.nc'
-isw_field_type = 2
+integ_coords = 2
 integmode = 3
 deterministic = .True.
 /
@@ -75,7 +75,7 @@ ntestpart = {ntestpart}
 sbeg = 0.6
 npoiper2 = 512
 netcdffile = 'wout.nc'
-isw_field_type = 2
+integ_coords = 2
 trace_time = 1.5d-2
 deterministic = .True.
 {extra}

@@ -70,7 +70,7 @@ npoiper2 = 32
 ntimstep = 2
 sbeg = 0.2, 0.4
 netcdffile = 'wout.nc'
-isw_field_type = 2
+integ_coords = 2
 deterministic = .True.
 /
 """
@@ -108,7 +108,7 @@ deterministic = .True.
     trapping = []
     for name, coordinates in (("trapping_boozer", 2), ("trapping_meiss", 3)):
         config = (
-            common.replace("isw_field_type = 2", f"isw_field_type = {coordinates}")
+            common.replace("integ_coords = 2", f"integ_coords = {coordinates}")
             .replace("ntestpart = 2", "ntestpart = 16\nnotrace_passing = 1")
             .replace("sbeg = 0.2, 0.4", "sbeg = 0.4")
         )

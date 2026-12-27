@@ -51,6 +51,18 @@ set(WOUT_ITER_FILE "${TEST_DATA_DIR}/wout_iter_model.nc")
 simple_fetch_test_data("${SIMPLE_SIMSOPT_TEST_FILES}/wout_ITERModel_reference.nc"
     "${WOUT_ITER_FILE}" e6695c3da8fa823838d6b2bb493b2e2a048fc918169a74e2fa092463235f1ddb)
 
+# SPECTRE equilibria and a reference Poincare section, kept in the release v1.7.0
+# instead of the source tree. test/tests/data/*.PROVENANCE.md describes them.
+set(SPECTRE_DATA_URL
+    "https://raw.githubusercontent.com/itpplasma/SIMPLE/v1.7.0/test/tests/data")
+simple_fetch_test_data("${SPECTRE_DATA_URL}/tok2vol.h5" "${TEST_DATA_DIR}/tok2vol.h5"
+    bdd829513f9660e6ca27641a5be789fba869eb04d2a4fbcdb13ac9ab75d49072)
+simple_fetch_test_data("${SPECTRE_DATA_URL}/ncsx_freeboundary.h5"
+    "${TEST_DATA_DIR}/ncsx_freeboundary.h5"
+    225976b7c5e2f5cd9480b2e2d233fda2a68a590028f36f24cd63f17aa29b24d9)
+simple_fetch_test_data("${SPECTRE_DATA_URL}/poincare.npz" "${TEST_DATA_DIR}/poincare.npz"
+    180f000ef19cec09ad5dd7210680bbae2acca12576b3ef7434311d7cf474ea25)
+
 # Create symlink in test binary directory for backward compatibility
 file(CREATE_LINK "${WOUT_FILE}" "${CMAKE_CURRENT_BINARY_DIR}/wout.nc" SYMBOLIC)
 file(CREATE_LINK "${WOUT_QH_FILE}" "${CMAKE_CURRENT_BINARY_DIR}/wout_qh.nc" SYMBOLIC)
@@ -885,7 +897,7 @@ add_executable(test_spectre_freeboundary.x test_spectre_freeboundary.f90)
 target_link_libraries(test_spectre_freeboundary.x simple)
 add_test(NAME test_spectre_freeboundary
     COMMAND test_spectre_freeboundary.x
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5)
+        ${TEST_DATA_DIR}/ncsx_freeboundary.h5)
 set_tests_properties(test_spectre_freeboundary PROPERTIES
     LABELS "integration"
     TIMEOUT 120)
@@ -983,7 +995,7 @@ if(SIMPLE_ENABLE_PYTHON_TOOLS)
             ${CMAKE_CURRENT_SOURCE_DIR}/test_skipped_physics_rejection.py
             $<TARGET_FILE:simple.x>
             ${WOUT_FILE}
-            ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
+            ${TEST_DATA_DIR}/tok2vol.h5
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
     set_tests_properties(test_skipped_physics_rejection PROPERTIES
         LABELS "integration"
@@ -1130,17 +1142,14 @@ foreach(case field rk full_orbit gpu)
         PASS_REGULAR_EXPRESSION "radial_electric_potential_slope (requires|is not)")
 endforeach()
 
-add_executable(test_collision_config.x test_collision_config.f90)
-target_link_libraries(test_collision_config.x simple)
-foreach(case defaults no_collisions density temperature)
-    add_test(NAME test_collision_config_${case}
-        COMMAND test_collision_config.x ${case})
-    set_tests_properties(test_collision_config_${case} PROPERTIES LABELS "unit")
-endforeach()
-foreach(case density temperature)
-    set_tests_properties(test_collision_config_${case} PROPERTIES
-        PASS_REGULAR_EXPRESSION "tempe have no effect")
-endforeach()
+# Input files of v1.7.0 stop with the replacement of every removed key.
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/v170_input.in
+    "&config\n  isw_field_type = 2 ! Boozer\n  densi1=3d13, rho_axis_heal = 0.1d0\n/\n")
+add_test(NAME test_removed_keys
+    COMMAND simple.x ${CMAKE_CURRENT_BINARY_DIR}/v170_input.in)
+set_tests_properties(test_removed_keys PROPERTIES LABELS "unit"
+    PASS_REGULAR_EXPRESSION
+    "isw_field_type was removed: use integ_coords.*rho_axis_heal was removed: use s_axis_heal.*densi1 was removed: set the density in &profiles")
 
 # Unit tests for refactored modules
 add_executable(test_continuous_classifier_scores.x
@@ -1442,9 +1451,9 @@ add_executable(test_newton_solver_status.x test_newton_solver_status.f90)
 target_link_libraries(test_newton_solver_status.x simple)
 add_test(NAME test_newton_solver_status COMMAND test_newton_solver_status.x)
 
-add_executable(test_composition_order.x test_composition_order.f90)
-target_link_libraries(test_composition_order.x simple_quasi_implicit)
-add_test(NAME test_composition_order COMMAND test_composition_order.x)
+add_executable(test_symplectic_order.x test_symplectic_order.f90)
+target_link_libraries(test_symplectic_order.x simple)
+add_test(NAME test_symplectic_order COMMAND test_symplectic_order.x)
 
 add_executable(test_boundary_event_config.x test_boundary_event_config.f90)
 target_link_libraries(test_boundary_event_config.x simple)
@@ -1677,7 +1686,7 @@ trace_time = 1d-3
 sbeg = 0.3d0
 ntestpart = 64
 netcdffile = 'wout.nc'
-isw_field_type = 2
+integ_coords = 2
 deterministic = .true.
 gpu_mode = 'production'
 gpu_backend = 'cuda-native'
@@ -1752,7 +1761,7 @@ add_test(NAME test_spectre_poincare
         ${CMAKE_CURRENT_SOURCE_DIR}/test_spectre_poincare.py
         $<TARGET_FILE:spectre_poincare.x>
         ${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/poincare.npz
+        ${TEST_DATA_DIR}/poincare.npz
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(test_spectre_poincare PROPERTIES
     LABELS "integration;python"
@@ -1842,7 +1851,7 @@ add_test(NAME test_spectre_construction_grid
     COMMAND ${BOOZER_CHARTMAP_PYTHON}
         ${CMAKE_CURRENT_SOURCE_DIR}/test_spectre_construction_grid.py
         $<TARGET_FILE:simple.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(test_spectre_construction_grid PROPERTIES
     LABELS "integration;python"
@@ -1854,7 +1863,7 @@ add_test(NAME test_spectre_validation
     COMMAND ${BOOZER_CHARTMAP_PYTHON}
         ${CMAKE_CURRENT_SOURCE_DIR}/test_spectre_validation.py
         $<TARGET_FILE:simple.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
         $<TARGET_FILE:test_spectre_sympl_volume.x>
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(test_spectre_validation PROPERTIES
@@ -2083,6 +2092,7 @@ set_tests_properties(test_gc_gauss_endpoint PROPERTIES
 # from simple.in. Built here so the generated-kernel proof chain stays executable.
 set(FO_PROOF_DIR "${CMAKE_SOURCE_DIR}/concept/fo_symplectic_proof")
 add_library(fo_gauss2_concept STATIC
+    ${FO_PROOF_DIR}/lapack_interfaces.f90
     ${FO_PROOF_DIR}/generated/fo_kernel.f90
     ${FO_PROOF_DIR}/generated/fo_joint_kernel.f90
     ${FO_PROOF_DIR}/spectre_fo_gauss2.f90)
@@ -2105,15 +2115,15 @@ target_compile_options(test_fo_symplectic.x PRIVATE ${SIMPLE_COMPILE_OPTIONS})
 set_target_properties(test_fo_symplectic.x PROPERTIES
     Fortran_MODULE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/fo_proof_modules)
 add_test(NAME test_fo_symplectic COMMAND test_fo_symplectic.x
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 1000 1 -1 0 1e-12 64)
+    ${TEST_DATA_DIR}/tok2vol.h5
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 1000 1 -1 0 1e-12 64)
 set_tests_properties(test_fo_symplectic PROPERTIES LABELS "integration" TIMEOUT 900)
 # Schedule independent long energy orbits concurrently. Step-count-independent
 # derivative and map checks run in the corresponding 1000-step tests.
 function(add_fo_long_markers name field nsteps velocity)
     foreach(marker IN LISTS ARGN)
         add_test(NAME ${name}_marker${marker} COMMAND test_fo_symplectic.x
-            ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
+            ${TEST_DATA_DIR}/tok2vol.h5
             ${field} ${nsteps} ${velocity} ${marker})
         set_tests_properties(${name}_marker${marker} PROPERTIES
             LABELS "slow;integration" TIMEOUT 14400
@@ -2121,20 +2131,20 @@ function(add_fo_long_markers name field nsteps velocity)
     endforeach()
 endfunction()
 add_fo_long_markers(test_fo_symplectic_long
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 1000000 1
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 1000000 1
     0 1 2 9 20 21 120)
 
 add_test(NAME test_fo_symplectic_resolved COMMAND test_fo_symplectic.x
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 1000 100 -1 0 1e-12 64)
+    ${TEST_DATA_DIR}/tok2vol.h5
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 1000 100 -1 0 1e-12 64)
 set_tests_properties(test_fo_symplectic_resolved PROPERTIES
     LABELS "integration" TIMEOUT 900)
 add_fo_long_markers(test_fo_symplectic_resolved_long
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 1000000 100 0 1 2)
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 1000000 100 0 1 2)
 
 add_test(NAME test_fo_symplectic_newton_boundary COMMAND test_fo_symplectic.x
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 1 failure)
+    ${TEST_DATA_DIR}/tok2vol.h5
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 1 failure)
 set_tests_properties(test_fo_symplectic_newton_boundary PROPERTIES
     LABELS "integration" TIMEOUT 30)
 
@@ -2158,7 +2168,7 @@ foreach(fo_suffix IN ITEMS second second_resolved)
     endif()
     set(fo_map_args -1 0 1e-12 64)
     add_test(NAME test_fo_symplectic_${fo_suffix} COMMAND test_fo_symplectic.x
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
         ${FO_SECOND_FIELD} 1000 ${fo_velocity} ${fo_map_args})
     set_tests_properties(test_fo_symplectic_${fo_suffix} PROPERTIES
         LABELS "integration" TIMEOUT 900)
@@ -2188,8 +2198,8 @@ foreach(fo_probe IN ITEMS base half quarter tight base_short captured)
         set(probe_factor 0.5)
     endif()
     add_test(NAME test_fo_gauss2_resolution_${fo_probe} COMMAND test_fo_symplectic.x
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
+        ${TEST_DATA_DIR}/ncsx_freeboundary.h5
         ${probe_steps} 1 ${probe_marker} ${probe_factor} ${probe_tol})
     set_tests_properties(test_fo_gauss2_resolution_${fo_probe} PROPERTIES
         LABELS "regression;integration;slow" TIMEOUT 3600)
@@ -2197,8 +2207,8 @@ endforeach()
 
 # Also retain the original proof's larger-velocity map oracle at base h.
 add_test(NAME test_fo_gauss2_original_oracle COMMAND test_fo_symplectic.x
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 1000 100 -1 1 1e-12 64)
+    ${TEST_DATA_DIR}/tok2vol.h5
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 1000 100 -1 1 1e-12 64)
 set_tests_properties(test_fo_gauss2_original_oracle PROPERTIES
     LABELS "integration" TIMEOUT 900)
 
@@ -2206,7 +2216,7 @@ set_tests_properties(test_fo_gauss2_original_oracle PROPERTIES
 # Retain every original 1000-step composition (and its energy checks) in slow.
 foreach(fo_case IN ITEMS base resolved second second_resolved original_oracle)
     set(fo_name test_fo_symplectic)
-    set(fo_field ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5)
+    set(fo_field ${TEST_DATA_DIR}/ncsx_freeboundary.h5)
     set(fo_velocity 1)
     set(fo_factor 0)
     if(NOT fo_case STREQUAL "base")
@@ -2223,7 +2233,7 @@ foreach(fo_case IN ITEMS base resolved second second_resolved original_oracle)
         set(fo_factor 1)
     endif()
     add_test(NAME ${fo_name}_full COMMAND test_fo_symplectic.x
-        ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
         ${fo_field} 1000 ${fo_velocity} -1 ${fo_factor})
     set_tests_properties(${fo_name}_full PROPERTIES
         LABELS "integration;slow" TIMEOUT 900
@@ -2232,8 +2242,8 @@ endforeach()
 
 # Same fictitious duration as the original P2 million-step larger-velocity run.
 add_test(NAME test_fo_gauss2_resolution_large_matched_policy COMMAND test_fo_symplectic.x
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/tok2vol.h5
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/ncsx_freeboundary.h5 33333334 100 0 0)
+    ${TEST_DATA_DIR}/tok2vol.h5
+    ${TEST_DATA_DIR}/ncsx_freeboundary.h5 33333334 100 0 0)
 set_tests_properties(test_fo_gauss2_resolution_large_matched_policy PROPERTIES
     LABELS "regression;integration;slow" TIMEOUT 3600)
 

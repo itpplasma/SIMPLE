@@ -23,7 +23,7 @@ startmode = 5
 num_surf = 1
 sbeg = {sbeg}
 netcdffile = 'wout.nc'
-isw_field_type = {field}
+integ_coords = {field}
 deterministic = .True.
 generate_start_only = .True.
 /

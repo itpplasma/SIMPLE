@@ -40,8 +40,9 @@ class TestSlowingDownCurve:
     def test_load_bundled_curve(self):
         """Test loading bundled slowing-down curve."""
         times, energy = load_slowing_down_curve()
-        assert len(times) == 100000
-        assert len(energy) == 100000
+        assert len(times) == len(energy)
+        # Value at a tenth of the time of the 100000-point curve in v1.7.0.
+        assert np.isclose(np.interp(0.1, times, energy), 0.56939, atol=1e-4)
         assert times[0] == 0.0
         assert np.isclose(times[-1], 1.0, rtol=1e-4)
         assert np.isclose(energy[0], 1.0, rtol=1e-4)

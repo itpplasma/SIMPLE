@@ -2,7 +2,6 @@ module callback
 
 implicit none
 
-logical :: output_error = .False.
 logical :: output_orbits_macrostep = .False.
 
 public :: get_output_orbits_macrostep

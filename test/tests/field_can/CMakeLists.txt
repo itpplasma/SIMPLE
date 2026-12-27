@@ -87,7 +87,7 @@ set_tests_properties(test_spectre_sympl_volume_construction PROPERTIES
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_pphi)
 add_test(NAME test_spectre_sympl_volume_pphi
     COMMAND $<TARGET_FILE:test_spectre_sympl_volume.x> pphi
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_pphi)
 set_tests_properties(test_spectre_sympl_volume_pphi PROPERTIES
     LABELS "integration"
@@ -98,7 +98,7 @@ target_link_libraries(test_spectre_multivolume_init.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_multivolume_init)
 add_test(NAME test_spectre_multivolume_init
     COMMAND $<TARGET_FILE:test_spectre_multivolume_init.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_multivolume_init)
 set_tests_properties(test_spectre_multivolume_init PROPERTIES
     LABELS "integration"
@@ -126,7 +126,7 @@ target_link_libraries(test_spectre_fo_interfaces.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_interfaces_rk45)
 add_test(NAME test_spectre_fo_interfaces_rk45
     COMMAND $<TARGET_FILE:test_spectre_fo_interfaces.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_interfaces_rk45)
 set_tests_properties(test_spectre_fo_interfaces_rk45 PROPERTIES
     LABELS "integration;slow"
@@ -138,7 +138,7 @@ target_link_libraries(test_spectre_smooth_crossing.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_smooth_crossing)
 add_test(NAME test_spectre_smooth_crossing
     COMMAND $<TARGET_FILE:test_spectre_smooth_crossing.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_smooth_crossing)
 set_tests_properties(test_spectre_smooth_crossing PROPERTIES
     LABELS "integration"
@@ -150,7 +150,7 @@ target_link_libraries(test_spectre_switch_mu_bias.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_switch_mu_bias)
 add_test(NAME test_spectre_switch_mu_bias
     COMMAND $<TARGET_FILE:test_spectre_switch_mu_bias.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_switch_mu_bias)
 set_tests_properties(test_spectre_switch_mu_bias PROPERTIES
     LABELS "integration"
@@ -162,7 +162,7 @@ target_link_libraries(test_spectre_fo_events.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_events)
 add_test(NAME test_spectre_fo_events
     COMMAND $<TARGET_FILE:test_spectre_fo_events.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_events)
 set_tests_properties(test_spectre_fo_events PROPERTIES
     LABELS "integration"
@@ -173,7 +173,7 @@ target_link_libraries(test_spectre_fo_recovery_exit.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_recovery_exit)
 add_test(NAME test_spectre_fo_recovery_exit
     COMMAND $<TARGET_FILE:test_spectre_fo_recovery_exit.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_recovery_exit)
 set_tests_properties(test_spectre_fo_recovery_exit PROPERTIES
     LABELS "integration"
@@ -184,7 +184,7 @@ target_link_libraries(test_spectre_fo_neighbour_sheet.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_neighbour_sheet)
 add_test(NAME test_spectre_fo_neighbour_sheet
     COMMAND $<TARGET_FILE:test_spectre_fo_neighbour_sheet.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/ncsx_freeboundary.h5
+        ${TEST_DATA_DIR}/ncsx_freeboundary.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_neighbour_sheet)
 set_tests_properties(test_spectre_fo_neighbour_sheet PROPERTIES
     LABELS "integration"
@@ -195,7 +195,7 @@ target_link_libraries(test_spectre_fo_locate_winding.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_locate_winding)
 add_test(NAME test_spectre_fo_locate_winding
     COMMAND $<TARGET_FILE:test_spectre_fo_locate_winding.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_fo_locate_winding)
 set_tests_properties(test_spectre_fo_locate_winding PROPERTIES
     LABELS "integration"
@@ -206,7 +206,7 @@ target_link_libraries(test_spectre_fo_throughput.x simple)
 foreach(threads IN ITEMS 1 4)
     add_test(NAME test_spectre_fo_throughput_${threads}
         COMMAND $<TARGET_FILE:test_spectre_fo_throughput.x>
-            ${CMAKE_CURRENT_SOURCE_DIR}/../data/ncsx_freeboundary.h5)
+            ${TEST_DATA_DIR}/ncsx_freeboundary.h5)
     set_tests_properties(test_spectre_fo_throughput_${threads} PROPERTIES
         LABELS "performance"
         ENVIRONMENT "OMP_NUM_THREADS=${threads}"
@@ -220,7 +220,7 @@ target_link_libraries(study_spectre_orbits.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_study)
 add_test(NAME study_spectre_orbits
     COMMAND $<TARGET_FILE:study_spectre_orbits.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/ncsx_freeboundary.h5
+        ${TEST_DATA_DIR}/ncsx_freeboundary.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_study)
 set_tests_properties(study_spectre_orbits PROPERTIES
     LABELS "performance;research"
@@ -231,7 +231,7 @@ target_link_libraries(test_spectre_fo_spline.x simple)
 foreach(fixture IN ITEMS tok2vol ncsx_freeboundary)
     add_test(NAME test_spectre_fo_spline_${fixture}
         COMMAND $<TARGET_FILE:test_spectre_fo_spline.x>
-            ${CMAKE_CURRENT_SOURCE_DIR}/../data/${fixture}.h5)
+            ${TEST_DATA_DIR}/${fixture}.h5)
     set_tests_properties(test_spectre_fo_spline_${fixture} PROPERTIES
         LABELS "integration"
         ENVIRONMENT "OMP_NUM_THREADS=4"
@@ -255,7 +255,7 @@ target_link_libraries(test_spectre_switch_roundtrip.x simple)
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_switch_roundtrip)
 add_test(NAME test_spectre_switch_roundtrip
     COMMAND $<TARGET_FILE:test_spectre_switch_roundtrip.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/ncsx_freeboundary.h5
+        ${TEST_DATA_DIR}/ncsx_freeboundary.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/spectre_switch_roundtrip)
 set_tests_properties(test_spectre_switch_roundtrip PROPERTIES
     LABELS "integration"
@@ -269,7 +269,7 @@ target_link_libraries(test_magfie_spectre_analytic.x simple)
 
 add_test(NAME test_magfie_spectre_analytic_tok
     COMMAND $<TARGET_FILE:test_magfie_spectre_analytic.x>
-        ${CMAKE_CURRENT_SOURCE_DIR}/../data/tok2vol.h5
+        ${TEST_DATA_DIR}/tok2vol.h5
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 set_tests_properties(test_magfie_spectre_analytic_tok PROPERTIES
     LABELS "integration"
@@ -286,11 +286,11 @@ set_tests_properties(test_magfie_spectre_analytic_stell PROPERTIES
 add_executable(test_spectre_fo_gauss2.x test_spectre_fo_gauss2.f90)
 target_link_libraries(test_spectre_fo_gauss2.x PRIVATE fo_gauss2_concept)
 add_test(NAME test_spectre_fo_gauss2 COMMAND test_spectre_fo_gauss2.x
-    ${CMAKE_SOURCE_DIR}/test/tests/data/tok2vol.h5 field)
+    ${TEST_DATA_DIR}/tok2vol.h5 field)
 set_tests_properties(test_spectre_fo_gauss2 PROPERTIES LABELS "integration" TIMEOUT 120)
 # A non-exact interface gauge jump must be rejected during configuration.
 add_test(NAME test_spectre_fo_gauss2_incompatible_gauge COMMAND test_spectre_fo_gauss2.x
-    ${CMAKE_SOURCE_DIR}/test/tests/data/tok2vol.h5 incompatible)
+    ${TEST_DATA_DIR}/tok2vol.h5 incompatible)
 set_tests_properties(test_spectre_fo_gauss2_incompatible_gauge PROPERTIES
     LABELS "unit" TIMEOUT 60
     PASS_REGULAR_EXPRESSION "interface normal fields disagree")

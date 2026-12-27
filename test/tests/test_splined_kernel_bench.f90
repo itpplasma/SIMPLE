@@ -1,6 +1,6 @@
 program test_splined_kernel_bench
     !> Baseline measurement instrument for the first generated consumer
-    !> (splined field evaluation, see DOC/first-generated-kernel.md).
+    !> (splined field evaluation, see docs/development/design/first-generated-kernel.md).
     !>
     !> This program measures the hand-written splined field kernel on a
     !> realistic NCSX workload and reports the two numbers that SIMPLE itself
@@ -62,7 +62,7 @@ program test_splined_kernel_bench
 
     print *, ''
     print *, '=================================================================='
-    print *, 'Splined field kernel baseline instrument (DOC/first-generated-kernel.md)'
+    print *, 'Splined field kernel baseline instrument (docs/development/design/first-generated-kernel.md)'
     print *, '------------------------------------------------------------------'
     print *, 'kernel: splined_evaluate / splined_evaluate_with_der'
     print *, 'reference: direct Biot-Savart coils field (wout_ncsx.nc)'

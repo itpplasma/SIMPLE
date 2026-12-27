@@ -3,11 +3,11 @@ module orbit_symplectic_quasi
     use util, only: pi, twopi
     use field_can_mod, only: eval_field => evaluate, field_can_t, get_derivatives, &
                              get_derivatives2
-use orbit_symplectic_base, only: symplectic_integrator_t, multistage_integrator_t, &
+    use orbit_symplectic_base, only: symplectic_integrator_t, &
    orbit_timestep_quasi_i, coeff_rk_gauss, coeff_rk_lobatto, f_rk_lobatto, sympl_rmax, &
           SYMPLECTIC_STEP_OK, SYMPLECTIC_STEP_OUTSIDE_DOMAIN, SYMPLECTIC_STEP_MAXITER, &
                                      SYMPLECTIC_STEP_LINEAR_SOLVE
-    use orbit_symplectic_base, only: S_MAX, symplectic_newton_warning_mode, &
+    use orbit_symplectic_base, only: symplectic_newton_warning_mode, &
                                      EXPL_IMPL_EULER, IMPL_EXPL_EULER
     use orbit_systems_generated, only: euler1_residual, euler2_residual, &
                                     gauss1_residual, gauss2_residual, gauss3_residual, &

@@ -29,7 +29,20 @@ RULES = {
         ]
     },
     "wall_units": {"choices": ["m", "mm"]},
-    "collision_model": {"choices": ["full", "lorentz_nustar"]},
+    "collision_model": {
+        "choices": [
+            "full",
+            "full_no_pitch",
+            "pitch_only",
+            "drag_only",
+            "lorentz_nustar",
+        ]
+    },
+    "collision_scheme": {"choices": ["adaptive", "euler"]},
+    "collision_noise": {"choices": ["random", "counter", "zero"]},
+    "collision_interval": {"min": 0},
+    "spectre_outer_loss": {"choices": ["guiding_centre", "particle"]},
+    "step_error": {"nonnegative": True},
     "chart_boundary_kind": {"choices": ["auto", "lcfs", "wall", "domain"]},
     "macrostep_time_grid": {"choices": ["linear", "log"]},
     "axis_healing": {
@@ -51,10 +64,10 @@ RULES = {
     "npoiper2": {"min": 0},
     "notrace_passing": {"min": 0, "max": 1},
     "num_surf": {"min": 0, "max": 2},
-    "startmode": {"min": 1, "max": 7},
-    "integmode": {"choices": [-1, 0, 1, 2, 3, 4, 5, 6, 7, 15]},
+    "startmode": {"min": 1, "max": 8},
+    "integmode": {"choices": [-1, 0, 1, 2, 3, 4, 5, 6, 7, 15, 20, 21, 22, 23, 24, 25]},
     "orbit_model": {"choices": [0, 7, 8]},
-    "orbit_coord": {"choices": [0, 1, 2]},
+    "orbit_coord": {"choices": [0, 1, 2, 3]},
     "grid_density": {"min": 0, "max": 1},
     "cut_in_per": {"min": 0, "max": 1},
     "crossing_level": {"choices": [3]},
@@ -98,7 +111,7 @@ def split_comment(line: str) -> tuple[str, str]:
             elif quote is None:
                 quote = char
         elif char == "!" and quote is None:
-            return line[:i], line[i + 1 :].strip().lstrip(">").strip()
+            return line[:i], line[i + 1 :].strip().lstrip("<>").strip()
         i += 1
     return line, ""
 
@@ -280,6 +293,37 @@ def read_scopes(path: Path, source: str) -> dict[str, Scope]:
     return scopes
 
 
+def read_descriptions(path: Path) -> dict[tuple[str, str], str]:
+    """Comments of every key in the commented input file, continuation lines included."""
+    descriptions, group, key = {}, "", None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        code, comment = split_comment(line)
+        begin = re.fullmatch(r"&(\w+)", code.strip())
+        assignment = re.match(r"([a-z_]\w*)\s*=", code.strip(), re.IGNORECASE)
+        if begin:
+            group, key = begin[1].lower(), None
+        elif assignment:
+            key = (group, assignment[1].lower())
+            descriptions[key] = comment
+        elif key and re.match(r"!\s{3,}\S", line):
+            item = re.match(r"!\s+\d+ = ", line)
+            separator = "; " if item and descriptions[key][-1:] != "," else " "
+            descriptions[key] = (descriptions[key] + separator + comment).strip()
+        else:
+            key = None
+    return descriptions
+
+
+def read_removed_keys(path: Path) -> dict[str, str]:
+    """Removed &config keys with the advice that SIMPLE prints for them."""
+    if not path.exists():
+        return {}
+    entries = re.findall(
+        r"removed_key_t\('(\w+)',[\s&]*'((?:[^']|'')*)'\)", path.read_text("utf-8")
+    )
+    return {name: advice.replace("''", "'") for name, advice in entries}
+
+
 def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
     libneo_source = libneo_source or root / "build/_deps/libneo-src"
     scopes = {}
@@ -325,6 +369,7 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
             return constant(owner, decl.default)
         return text
 
+    described = read_descriptions(root / "examples/simple_full.in")
     groups = {}
     for scope in local_scopes:
         for group, line, names in scope.groups:
@@ -350,7 +395,8 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
                     "extent": [int(constant(owner, size)) for size in shape],
                     "default": declaration.default,
                     "default_value": constant(owner, declaration.default),
-                    "documentation": declaration.comment,
+                    "documentation": described.get((group, name), "")
+                    or declaration.comment,
                     "source": declaration.source,
                 }
                 # Rules belong to &config, not to same-named app variables.
@@ -365,6 +411,7 @@ def build_schema(root: Path, libneo_source: Path | None = None) -> dict:
         "schema_version": 1,
         "generated_by": "tools/generate_input_reference.py",
         "namelists": groups,
+        "removed": read_removed_keys(root / "src/params.f90"),
     }
 
 
@@ -390,9 +437,9 @@ def render_rst(schema: dict) -> str:
         "named constants are also resolved in JSON's ``default_value`` and ``extent``.",
         "A scalar initializer for an array applies to every element. Character lengths",
         "are shown with the type. Defaults precede runtime alias resolution and depend",
-        "on the libneo sources selected for generation. An empty documentation cell",
-        "means no adjacent declaration comment was found; see ``examples/simple_full.in``",
-        "and ``DOC/config.md`` for additional usage, units and option interactions.",
+        "on the libneo sources selected for generation. The descriptions come from",
+        "``examples/simple_full.in``. :doc:`/reference/numerical-settings` explains the",
+        "step size, event location and random streams.",
         "",
     ]
     for group, data in schema["namelists"].items():
@@ -411,7 +458,7 @@ def render_rst(schema: dict) -> str:
             "     - Kind",
             "     - Shape",
             "     - Initial default",
-            "     - Declaration documentation",
+            "     - Description",
         ]
         for item in data["variables"]:
             shape = ", ".join(item["shape"]) if item["shape"] else "scalar"
@@ -428,6 +475,16 @@ def render_rst(schema: dict) -> str:
                 f"     - ``{shape}``",
                 f"     - ``{item['default']}``",
                 f"     - {doc}",
+            ]
+        out.append("")
+    if schema["removed"]:
+        out += ["Removed keys", "------------", ""]
+        out += ["SIMPLE stops if ``&config`` sets one of these.", ""]
+        out += [".. list-table::", "   :widths: 30 70", ""]
+        for name, advice in schema["removed"].items():
+            out += [
+                f"   * - ``{name}``",
+                f"     - {advice.replace('**', chr(92) + '*' + chr(92) + '*')}",
             ]
         out.append("")
     return "\n".join(line.rstrip() for line in out).rstrip() + "\n"
