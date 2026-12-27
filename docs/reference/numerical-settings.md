@@ -103,7 +103,7 @@ than that of the solution, and prints the change of the field and the drift that
 field of the file is kept. The error of the surfaces remains, so solving the equilibrium with more modes is better.
 
 Against the field of the coils in 272 vacuum equilibria of QUASR devices, the median error of the radial grad-B drift
-falls from 28.5 to 4.1 % in files with 5 poloidal modes, and from 12.7 to 1.3 % with 8.
+falls from 28.5 to 4.1 % in files with 5 poloidal modes, and from 12.7 to 1.2 % with 8.
 
 `remove_radial_current = .false.` keeps the field of the file, for example to compare with other codes. SIMPLE then
 traces such a selection of markers with $\lambda^*$, in the coordinates of the run, and writes
