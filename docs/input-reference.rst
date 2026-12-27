@@ -288,7 +288,7 @@ Source: ``src/params.f90``.
      - ``dp``
      - ``scalar``
      - ``0d0``
-     - relative tolerance of the Newton solves and of RK45;; 0 = 1d-13 for Newton, for RK45 what the trace time allows
+     - relative tolerance of the Newton solves and of the adaptive methods; 0 = 1d-13 for Newton, for the others what step_error and the trace time allow
    * - ``cpu_method``
      - ``character(len=16)``
      - ``default``

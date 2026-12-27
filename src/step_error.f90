@@ -509,8 +509,8 @@ contains
         if (.not. mpi_is_root()) return
         print '(a)', ' The losses are those with '//present_accuracy()
         call refine_steps
-        print '(a)', ' To check them, trace the same start.dat with startmode = 2 and '// &
-            present_accuracy()
+        print '(3a)', ' To check them, trace the same start.dat with startmode = 2', &
+            ' and ', present_accuracy()
         call coarsen_steps
     end subroutine print_accuracy
 

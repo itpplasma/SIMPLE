@@ -150,6 +150,12 @@ used the field of the file.
 Repeating a run
 ~~~~~~~~~~~~~~~
 
+The steps or the tolerance that a run chose are the attributes ``npoiper2`` and
+``relerr`` of ``results.nc``. For a more accurate run of the same markers keep
+``start.dat`` and set ``startmode = 2`` and twice this ``npoiper2``, or for the adaptive
+methods 1/32 of this ``relerr``. The end of the log contains both values.
+``step_error`` instead scales the accepted error of the automatic choice.
+
 ``results.nc`` holds all a run depends on except the input files themselves:
 
 ==========================  ====================================================

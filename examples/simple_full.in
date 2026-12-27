@@ -75,8 +75,9 @@ cpu_method = 'midpoint'          ! with integmode = 3 and integ_coords = 0, 2, 3
 !                                  the run has collisions, a wall, a radial electric field,
 !                                  orbit output, classification or tallies;
 !                                  'midpoint64' = double precision
-relerr = 0d0                     ! relative tolerance of the Newton solves and of RK45;
-!                                  0 = 1d-13 for Newton, for RK45 what the trace time allows
+relerr = 0d0                     ! relative tolerance of the Newton solves and of the
+!                                  adaptive methods; 0 = 1d-13 for Newton, for the others
+!                                  what step_error and the trace time allow
 rk_table = 'rk4'                 ! explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4',
 !                                  'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'
 orbit_model = 0                  ! 0 = guiding center, 7 = full orbit (Boris pusher)
