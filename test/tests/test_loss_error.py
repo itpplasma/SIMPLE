@@ -80,11 +80,15 @@ def check_steps(simple_x, wout):
 
 
 def check_tolerance(simple_x, wout):
-    """RK45 takes a tolerance instead of steps. The steps halve at 2**-5 of it."""
-    keys = ("integmode = 0\ntrace_time = 4d-3\nntimstep = 201\nntestpart = 512\n"
-            "relerr = {}")
-    tables, coarse, _ = lost_over_time(simple_x, wout, ".true.", keys.format(1.5e-7))
-    _, fine, _ = lost_over_time(simple_x, wout, ".false.", keys.format(1.5e-7/32))
+    """RK45 takes a tolerance instead of steps, and the check 1/32 of it.
+
+    The largest accepted error and long traces from the outer half, because the losses
+    from this file do not depend on any tolerance that SIMPLE accepts by default.
+    """
+    keys = ("integmode = 0\nsbeg = 0.7d0\ntrace_time = 16d-3\nntimstep = 2001\n"
+            "ntestpart = 512\nstep_error = 0.9d0\nrelerr = {}")
+    tables, coarse, _ = lost_over_time(simple_x, wout, ".true.", keys.format(1e-6))
+    _, fine, _ = lost_over_time(simple_x, wout, ".false.", keys.format(1e-6/32))
     _, lost, _, _, change, error = tables["loss_error"].T
     expected = coarse - fine
     print(f"RK45: lost {1 - coarse[-1]:.4f} and {1 - fine[-1]:.4f}, "
