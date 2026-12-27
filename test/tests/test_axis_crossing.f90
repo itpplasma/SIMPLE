@@ -12,7 +12,8 @@ program test_axis_crossing
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use util, only: twopi
     use simple, only: tracer_t, init_sympl, init_params
-    use simple_main, only: init_field, macrostep
+    use run_field, only: init_field
+    use scalar_trace, only: macrostep
     use params, only: field_input, coord_input, integmode, dtaumin, swcoll
     use magfie_sub, only: init_magfie
     use new_vmec_stuff_mod, only: rmajor

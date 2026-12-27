@@ -6,7 +6,7 @@ program test_profile_radius
     !> at profile_s(z) with those at s.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use velo_mod, only: isw_field_type
     use magfie_sub, only: CANFLUX, VMEC, BOOZER, MEISS, ALBERT, REFCOORDS, &
                           SPECTRE, set_magfie_spectre_field

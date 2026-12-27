@@ -42,7 +42,20 @@ Module map
    * - ``params`` (``src/params.f90``)
      - ``&config`` keys, run state, exit codes, per-marker random streams
    * - ``simple_main``, ``simple_api``
-     - run sequence, per-orbit loop, wall and LCFS events, recovery, output
+     - run sequence
+   * - ``run_method``, ``run_field``, ``run_wall``, ``run_start``,
+       ``run_collisions``, ``run_output``
+     - parts of the set-up: checks of the settings, field, wall, start positions,
+       collisions; output files
+   * - ``step_error``
+     - number of steps, and the check of the losses with twice as many
+   * - ``vector_trace``, ``scalar_trace``
+     - many particles at once on the CPU or the GPU; one particle at a time
+   * - ``step_recovery``, ``marker_state``
+     - checks of a step and its replacement, crossing of the edge; coordinates and
+       pitch of a marker
+   * - ``orbit_queries``
+     - frequencies, invariants and cuts of single orbits
    * - ``simple`` (``src/simple.f90``)
      - ``tracer_t``, normalisation, ``encode_symplectic_state``
    * - ``samplers``, ``fusion_source``

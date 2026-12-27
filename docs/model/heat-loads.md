@@ -105,7 +105,7 @@ the guiding-centre step chord $\hat{\mathbf s}$ and the facet normal
 $\hat{\mathbf n}$ (0 is normal incidence), not a gyrophase-resolved velocity.
 The normal follows the STL vertex winding and need not point outward. The
 loss time is interpolated linearly along the intersecting chord
-(`locate_wall_segment` in `src/simple_main.f90`).
+(`locate_wall_segment` in `src/run_wall.f90`).
 
 ## Accuracy
 

@@ -9,7 +9,7 @@ program test_orbit_simd
                       gpu_mode, gpu_method, kt_macro, ntimstep
     use simple_api, only: simple_reset_config, simple_set_config, simple_init, &
                           simple_set_start, simple_trace, simple_get_results
-    use simple_main, only: simd_tracing_applies
+    use run_method, only: simd_tracing_applies
     implicit none
 
     integer, parameter :: N = 48, NAXIS = 8

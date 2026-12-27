@@ -94,6 +94,18 @@
     spline_nodes.f90
     orbit_tracer.f90
     orbit_fo_tracer.f90
+    run_wall.f90
+    run_field.f90
+    run_start.f90
+    run_collisions.f90
+    run_method.f90
+    step_recovery.f90
+    marker_state.f90
+    scalar_trace.f90
+    vector_trace.f90
+    step_error.f90
+    orbit_queries.f90
+    run_output.f90
     simple_main.f90
     simple_api.f90
     simple_entry.f90
@@ -102,7 +114,7 @@
     set_source_files_properties(version.F90 PROPERTIES
         COMPILE_DEFINITIONS SIMPLE_HAS_VERSIONS
         INCLUDE_DIRECTORIES ${CMAKE_CURRENT_BINARY_DIR}/versions)
-    set_source_files_properties(magfie.f90 simple_main.f90
+    set_source_files_properties(magfie.f90 run_field.f90 run_start.f90 run_method.f90 scalar_trace.f90 vector_trace.f90 simple_main.f90
         orbit_kernels.f90 orbit_tracer.f90
         PROPERTIES Fortran_PREPROCESS ON)
     if(SIMPLE_ENABLE_VMECPP)

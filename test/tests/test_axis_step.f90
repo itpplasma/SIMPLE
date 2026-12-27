@@ -7,7 +7,7 @@ program test_axis_step
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use util, only: twopi
     use simple, only: tracer_t, init_sympl, init_params
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: field_input, coord_input
     use new_vmec_stuff_mod, only: rmajor
     use orbit_symplectic, only: orbit_timestep_sympl

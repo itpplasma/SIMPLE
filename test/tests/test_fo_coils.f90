@@ -4,7 +4,7 @@ program test_fo_coils
     ! Pauli particle (orbit_model = 8) through init_fo and orbit_timestep_fo.
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use simple, only: init_params, init_fo, orbit_timestep_fo, tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use orbit_fo_boris, only: fo_state_t
     use orbit_fo_coils, only: fo_coils_field, fo_coils_cart, fo_coils_locate, &
                               COILS_INSIDE, COILS_OUTSIDE

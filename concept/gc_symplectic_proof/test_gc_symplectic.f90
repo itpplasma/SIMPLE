@@ -15,7 +15,7 @@ program test_gc_symplectic
     use field_can_mod, only: field_can_t, eval_field => evaluate, get_val, &
         get_derivatives, field_can_from_name, field_can_init
     use simple, only: tracer_t, init_params, encode_symplectic_state
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: coord_input, field_input
     use velo_mod, only: isw_field_type
 

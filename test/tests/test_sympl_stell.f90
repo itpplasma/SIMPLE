@@ -5,7 +5,7 @@ program test_sympl
     use orbit_symplectic_quasi, only: f_quasi => f, si_quasi => si
     use orbit_quasi_implicit, only: orbit_timestep_quasi, select_quasi_stepper
     use simple
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: coord_input, field_input
     use new_vmec_stuff_mod, only: rmajor
     use diag_mod, only: icounter

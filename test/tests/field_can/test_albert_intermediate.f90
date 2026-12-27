@@ -15,7 +15,7 @@ program test_albert_intermediate
 
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use simple, only: tracer_t
-    use simple_main, only: init_field
+    use run_field, only: init_field
     use params, only: read_config, netcdffile, ns_s, ns_tp, multharm, field_input
     use field_can_meiss, only: spl_field_batch, xmin, xmax, n_r, n_th, n_phi, order
     use field_can_albert, only: rho_inner, rho_outer, rho_of_x, Ath_norm, &

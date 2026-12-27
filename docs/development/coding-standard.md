@@ -84,7 +84,7 @@ unchanged).
 ### Performance
 
 - No allocation or deallocation inside the per-step integration loop. Allocate
-  work arrays once per particle or per thread, as `simple_main` does for the
+  work arrays once per particle or per thread, as `vector_trace` does for the
   trajectory buffers.
 - Loop with the leftmost array index innermost.
 - No I/O inside the tracing loop except where output is the purpose; guard

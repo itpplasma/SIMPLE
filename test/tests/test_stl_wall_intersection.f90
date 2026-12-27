@@ -4,8 +4,8 @@ program test_stl_wall_intersection
                                      stl_wall_first_hit_segment_with_normal, &
                                      stl_wall_first_hit_segment
     use test_utils, only: check, check_close, check_close_vec
-    use simple_main, only: main_wall => wall, chartmap_cart_scale_to_m, &
-                           init_stl_wall_if_enabled, locate_wall_segment
+    use run_wall, only: main_wall => wall, chartmap_cart_scale_to_m, &
+                        init_stl_wall_if_enabled, locate_wall_segment
     use params, only: wall_hit, wall_hit_cart, wall_hit_normal_cart, &
                       wall_hit_cos_incidence, wall_hit_angle_rad, wall_hit_triangle, &
                       wall_query_rho_lcfs, reallocate_arrays, ntestpart, &

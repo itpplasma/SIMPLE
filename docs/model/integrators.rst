@@ -163,7 +163,7 @@ Failure recovery
 
 With ``symplectic_newton_warning_mode = .true.`` (default) a microstep whose
 equations are not solved goes through these stages
-(``src/orbit_symplectic.f90``, ``src/simple_main.f90``):
+(``src/orbit_symplectic.f90``, ``src/step_recovery.f90``):
 
 1. At the iteration limit, accept a final correction of at most 100
    (SPECTRE: 10) times the convergence threshold.
