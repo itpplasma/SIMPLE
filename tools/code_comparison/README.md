@@ -48,7 +48,7 @@ Default method and steps of both versions on the same 1024 births and 16 cores. 
 statistical error. The check of the losses, new in v2.0.0 and on by default, is not included. With it a run takes about
 1.7 times as long.
 Flux means canonical flux coordinates, the default.
-v1.7.0 does not accept this W7-X equilibrium in Boozer coordinates. Other dashes mark cases that were not run.
+v1.7.0 does not accept this W7-X equilibrium in Boozer coordinates.
 
 | Trace time | Coordinates | QA | ARIES-CS | W7-X |
 |---|---|---|---|---|
@@ -58,7 +58,8 @@ v1.7.0 does not accept this W7-X equilibrium in Boozer coordinates. Other dashes
 | 10 ms | flux | 64 → 2.35 s (27×) | 84 → 3.60 s (23×) | 39 → 3.46 s (11×) |
 | 100 ms | Boozer | 387 → 11 s (36×) | 495 → 14 s (35×) | – |
 | 100 ms | flux | 675 → 23 s (29×) | 815 → 41 s (20×) | 380 → 29 s (13×) |
-| 1 s | Boozer | 3812 → 100 s (38×) | – | – |
+| 1 s | Boozer | 3812 → 100 s (38×) | 4760 → 149 s (32×) | – |
+| 1 s | flux | 6116 → 217 s (28×) | 7405 → 462 s (16×) | 3406 → 326 s (10×) |
 
 ### All codes
 
