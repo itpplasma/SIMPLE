@@ -220,7 +220,7 @@ def parse_tau_line(stdout: str) -> tuple[float | None, int | None]:
     for line in stdout.splitlines():
         if line.strip().startswith("tau:"):
             parts = line.split()
-            return float(parts[2].replace("D", "E")), int(parts[4])
+            return float(parts[2].replace("D", "E")), int(parts[3])
     return None, None
 
 

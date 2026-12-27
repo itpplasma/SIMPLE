@@ -9,7 +9,7 @@ setting at a time and compare loss statistics, not single trajectories.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that each macrostep holds a whole number of steps. 0 chooses $N$ from the field and `step_error` |
+| `npoiper2` | 0 | microsteps per path length $2\pi R_0$: step $\Delta\tau \le 2\pi R_0/N$ (cm) with $N$ = `npoiper2`, reduced so that the trace holds a whole number of steps. The output times do not change it. 0 chooses $N$ from the field and `step_error` |
 | `step_error` | 0 | accepted relative error of bounce frequency and energy for `npoiper2 = 0`. 0 stands for $1/(4\sqrt{n})$ with $n$ = `ntestpart` |
 | `check_losses` | `.true.` | trace some markers again with $2N$ steps, without the radial current of the equilibrium file, and from Boozer in canonical flux coordinates, and write the effects on the losses to `loss_error*.dat` |
 | `rk_table` | `'rk4'` | coefficients of the explicit steps of `integmode = 23` ([table](#explicit-methods)) |
@@ -314,7 +314,21 @@ $$\left\langle\min\left(1,\; e_R(y) + \frac{\omega T}{2y}\,\bigl||R(\mathrm i y)
    $\delta\,\rho R/(\iota a^2)$ in $s$, with the gyroradius $\rho$, and at most $0.5\,\delta$ counts. Its mean over the
    markers, extrapolated linearly to the end of the run, stays below $\varepsilon/2$.
 
-SIMPLE stops if a given `npoiper2` violates the first condition.
+SIMPLE stops if a given `npoiper2` violates the first condition. The automatic step starts at 16 steps per $2\pi R_0$ also
+where both conditions allow fewer, and a given `npoiper2` below that causes a warning. With fewer steps passing alphas
+meet the ripple of $B$ at the same phase in every step, so that their radial drift does not average out. Lost of 2048
+alphas after 1 ms in the quasi-isodynamic field `071_QI_nfp1_beta1`, started at $s = 0.49$ and traced in reference
+coordinates:
+
+| Steps per $2\pi R_0$ | 6 | 8 | 10 | 12 | 16 | 64 |
+|---|---|---|---|---|---|---|
+| `rk4` | stops | stops | 596 | 551 | 532 | |
+| `cash-karp5` | 620 | 561 | 546 | 534 | 529 | |
+| `vern7` | 903 | 737 | 619 | 554 | 532 | |
+| `dop853` | 863 | 626 | 550 | 533 | 532 | 532 |
+
+Of 1024 alphas from $s = 0.5$, `dop853` loses as many as with 96 steps from 4 steps on in a quasi-axisymmetric and from 8
+steps on in a quasi-helical field. In ARIES-CS it loses 159, 114, 103, 107 and 108 with 4, 8, 12, 16 and 96 steps.
 
 | `rk_table` | bound $e_R(y)$ | up to $y$ |
 |---|---|---|

@@ -2,13 +2,13 @@
 module run_output
     use simple_mpi, only: mpi_ranks, mpi_gather_r64, mpi_gather_int, &
                           mpi_reduce_sum_r64, mpi_reduce_sum_int
-    use params, only: ntestpart, num_surf, dtaumin, v0, confpart_pass, &
+    use params, only: ntestpart, num_surf, confpart_pass, &
                       confpart_trap, unresolved_orbits, times_lost, orbit_exit_code, &
                       boundary_event_radial_residual, boundary_event_time_width, &
                       iclass, zstart, zend, trap_par, perp_inv, class_scores, &
                       ntimstep, classification_enabled, wall_hit, wall_hit_triangle, &
                       wall_hit_cart, wall_hit_normal_cart, wall_hit_cos_incidence, &
-                      wall_hit_angle_rad, kt_macro, ORBIT_EXIT_LCFS, &
+                      wall_hit_angle_rad, output_time, ORBIT_EXIT_LCFS, &
                       ORBIT_EXIT_WALL, ORBIT_EXIT_NUMERICAL_DOMAIN, &
                       orbit_warning_hold_count, orbit_first_warning_step, &
                       orbit_terminal_exit_code, orbit_terminal_time
@@ -213,7 +213,7 @@ contains
                 pass_fraction = quiet_nan()
                 trap_fraction = quiet_nan()
             end if
-            write (unit, *) dble(kt_macro(i))*dtaumin/v0, pass_fraction, &
+            write (unit, *) output_time(i), pass_fraction, &
                 trap_fraction, resolved_count
         end do
         close (unit)
@@ -221,7 +221,7 @@ contains
         open (newunit=unit, file='unresolved_fraction.dat', status='replace', &
               action='write', recl=1024)
         do i = 1, ntimstep
-            write (unit, *) dble(kt_macro(i))*dtaumin/v0, &
+            write (unit, *) output_time(i), &
                 real(unresolved_orbits(i), dp)/norm, ntestpart
         end do
         close (unit)

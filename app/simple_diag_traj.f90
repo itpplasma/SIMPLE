@@ -2,7 +2,7 @@ program diag_traj_main
 !> Stream the trajectory of one particle through the PRODUCTION integrator
 !> selected by integmode (RK orbit_timestep_axis for integmode<=0, symplectic
 !> orbit_timestep_gc_sympl otherwise). Unlike diag_orbit.x it does not hardcode a
-!> solver and does not preallocate ntimstep*ntau points: it writes s, theta, phi,
+!> solver and does not store the whole orbit: it writes s, theta, phi,
 !> pphi, H every `stride` substeps and reports min(s), loss time, and the number
 !> of steps next to the axis (EVT_AXIS_STEP). Built to localize the symplectic-vs-RK
 !> non-prompt loss discrepancy on the internal Boozer field (#370).

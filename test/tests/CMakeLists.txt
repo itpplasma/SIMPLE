@@ -1232,6 +1232,19 @@ set_tests_properties(test_continuous_classifier_scores PROPERTIES LABELS "unit")
         LABELS "integration;python"
         TIMEOUT 120
         FIXTURES_REQUIRED boozer_chartmap_test_data)
+    add_test(NAME test_output_interval
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/test_output_interval.py
+            $<TARGET_FILE:simple.x>
+            ${CMAKE_CURRENT_BINARY_DIR}/wout.nc
+            ${CMAKE_CURRENT_BINARY_DIR}/test_boozer_chartmap.nc
+            ${libneo_SOURCE_DIR}/test/spectre/data/spectre_test.h5)
+    set_tests_properties(test_output_interval PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        LABELS "integration;python"
+        TIMEOUT 300
+        PROCESSORS 4
+        FIXTURES_REQUIRED boozer_chartmap_test_data)
     add_test(NAME test_loss_fraction
         COMMAND ${Python3_EXECUTABLE}
             ${CMAKE_CURRENT_SOURCE_DIR}/test_loss_fraction.py

@@ -7,7 +7,7 @@ module vector_trace
     use params, only: swcoll, ntestpart, dtaumin, v0, kpart, confpart_pass, &
                       confpart_trap, times_lost, integmode, relerr, zstart, &
                       trap_par, perp_inv, ntimstep, should_skip, particle_stream_id, &
-                      ntau_macro, orbit_model, gc_rk4_general, gpu_mode, &
+                      n_microsteps_total, orbit_model, gc_rk4_general, gpu_mode, &
                       gpu_backend, max_weighted_loss, ORBIT_GC, ORBIT_CPP_BORIS, &
                       max_rk_recoveries
     use diag_counters, only: count_event, EVT_CPP_RESTART, EVT_LEFT_VECTOR_PATH
@@ -71,7 +71,7 @@ contains
             call init_orbit_netcdf(ntestpart, ntimstep)
         end if
 
-        trace_steps = sum(int(ntau_macro(2:ntimstep), 8))
+        trace_steps = n_microsteps_total
         if (simd_tracing_applies() .or. fo_simd_tracing_applies()) then
             call trace_parallel_simd(norb, traced)
             if (traced) return
@@ -82,7 +82,7 @@ contains
             "collision_scheme='adaptive' and profiles over the radius"
 
         !$omp parallel firstprivate(norb) private(traj, times, i)
-        allocate (traj(5, ntimstep), times(ntimstep))
+        if (output_orbits_macrostep) allocate (traj(5, ntimstep), times(ntimstep))
 
         ! Independent markers have highly nonuniform trace costs. One-marker
         ! dynamic chunks keep unfinished work available to every thread instead
@@ -108,9 +108,10 @@ contains
             end if
 #endif
 
-            call trace_orbit(norb, i, traj, times)
-
-            if (output_orbits_macrostep) then
+            if (.not. output_orbits_macrostep) then
+                call trace_orbit(norb, i)
+            else
+                call trace_orbit(norb, i, traj, times)
                 !$omp critical
                 call write_orbit_to_netcdf(i, traj, times)
                 !$omp end critical
@@ -249,7 +250,7 @@ contains
         logical :: passing
         integer :: i
 
-        nsteps = sum(ntau_macro(2:ntimstep))
+        nsteps = n_microsteps_total
         associate (orbit => self%orbit(lane))
             do
                 !$omp atomic capture
@@ -410,7 +411,7 @@ contains
             call state_of_marker(self%fo(lane), self%orbit(lane)%fo)
             call trace_orbit(self%orbit(lane), self%marker(lane), resume_steps=steps)
         end if
-        if (steps < sum(ntau_macro(2:ntimstep)) .and. times_lost(self%marker(lane)) > &
+        if (steps < n_microsteps_total .and. times_lost(self%marker(lane)) > &
            (real(steps, dp) + 1.5_dp)*dtaumin/v0) call count_event(EVT_LEFT_VECTOR_PATH)
         call progress_tick
     end subroutine finish_marker

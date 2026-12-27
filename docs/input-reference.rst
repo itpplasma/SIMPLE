@@ -60,7 +60,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``10000``
-     - macrosteps over trace_time (rows of confined_fraction.dat)
+     - output times over trace_time (rows of confined_fraction.dat), without effect on the steps
    * - ``ntestpart``
      - ``integer``
      - ``default``
@@ -726,13 +726,13 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``.False.``
-     - .true.: write each orbit at every macrostep to orbits.nc
+     - .true.: write each orbit at every output time to orbits.nc
    * - ``macrostep_time_grid``
      - ``character(len=16)``
      - ``default``
      - ``scalar``
      - ``'linear'``
-     - macrostep spacing: 'linear' or 'log' (last/first interval = 10, same total number of microsteps)
+     - spacing of the output times: 'linear' or 'log' (last/first interval = 10)
    * - ``restart``
      - ``logical``
      - ``default``

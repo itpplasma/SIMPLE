@@ -10,7 +10,8 @@ module scalar_trace
                       integmode, relerr, trace_time, class_plot, zstart, zend, &
                       trap_par, perp_inv, ntimstep, should_skip, reset_seed, &
                       particle_stream_id, classification_enabled, isw_field_type, &
-                      ntau_macro, kt_macro, orbit_model, gc_rk4_general, loss_tau, &
+                      ntau_macro, kt_macro, output_time, output_fraction, &
+                      outputs_until, orbit_model, gc_rk4_general, loss_tau, &
                       max_weighted_loss, ORBIT_GC, ORBIT_FULL_ORBIT, &
                       ORBIT_CPP_BORIS, ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, &
                       ORBIT_EXIT_WALL, ORBIT_EXIT_SKIPPED, ORBIT_EXIT_STOPPED, &
@@ -182,9 +183,9 @@ contains
 
         real(dp), dimension(5) :: z
         real(dp) :: u_ref_prev(3), x_prev(3), x_prev_m(3), exit_step
-        integer :: it, ierr_orbit, it_final, it_f
+        integer :: it, ierr_orbit, it_final, it_f, confined, last
         integer :: first_unresolved_it, hold_streak, recoveries
-        integer(8) :: kt, kt_end
+        integer(8) :: kt, kt_start
         logical :: passing, faulted, numerical_hold, physical_exit
         logical :: thermalized_exit, recovery_storm, stopped
         type(classification_result_t) :: class_result
@@ -263,7 +264,6 @@ contains
         end if
 
         kt = 0
-        kt_end = 0
         it_final = 0
         if (present(resume_steps)) kt = resume_steps
         if (present(resume_steps) .and. orbit_model /= ORBIT_GC) then
@@ -281,28 +281,26 @@ contains
         if (ntv_tally_enabled) call ntv_tally_begin(ipart, z)
         if (present(resume_steps)) then
             it_final = count(kt_macro <= kt)
-            kt_end = kt_macro(it_final)
-            !$omp atomic update
-            confined_until(it_final, merge(1, 2, passing)) = &
-                confined_until(it_final, merge(1, 2, passing)) + 1
         end if
         do it = it_final + 1, ntimstep
-            if (it >= 2) kt_end = kt_end + ntau_macro(it)
-            if (kt < kt_end) then
+            kt_start = kt
+            if (kt < kt_macro(it)) then
                 stopped = weighted_losses() > max_weighted_loss
                 if (stopped) then
-                    first_unresolved_it = it
+                    first_unresolved_it = outputs_until(real(kt, dp)) + 1
                     exit
                 end if
                 if (wall_enabled) then
                     ! Use microstep-level wall checking for STL walls
-                    call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
+                    call macrostep(anorb, z, kt, ierr_orbit, &
+                                   int(kt_macro(it) - kt), &
                                    exit_step, hold_streak=hold_streak, &
                                    numerical_hold_any=numerical_hold, &
                                    recoveries=recoveries, ipart=ipart, &
                                    x_prev_m=x_prev_m)
                 else
-                    call macrostep(anorb, z, kt, ierr_orbit, int(kt_end - kt), &
+                    call macrostep(anorb, z, kt, ierr_orbit, &
+                                   int(kt_macro(it) - kt), &
                                    exit_step, hold_streak=hold_streak, &
                                    numerical_hold_any=numerical_hold, &
                                    recoveries=recoveries, ipart=ipart)
@@ -311,28 +309,18 @@ contains
                     .not. recovery_storm) then
                     recovery_storm = .true.
                     call count_event(EVT_RECOVERY_STORM)
-                    if (first_unresolved_it == 0) first_unresolved_it = it
+                    if (first_unresolved_it == 0) &
+                        first_unresolved_it = outputs_until(real(kt_start, dp)) + 1
                 end if
             end if
 
             if (ierr_orbit .ne. 0) then
                 orbit_exit_code(ipart) = classify_orbit_exit( &
                              ierr_orbit, orbit_model, integmode, map_boundary_exit_code)
-                it_final = it
                 thermalized_exit = orbit_exit_code(ipart) == ORBIT_EXIT_THERMALIZED
-                if (thermalized_exit) then
-                    ! Joined the thermal population: confined from here on.
-                    do it_f = it, ntimstep
-                        call increase_confined_count(it_f, passing)
-                    end do
-                end if
                 physical_exit = orbit_exit_code(ipart) == ORBIT_EXIT_LCFS .or. &
                                 orbit_exit_code(ipart) == ORBIT_EXIT_WALL
                 if (physical_exit) then
-                    if (present(orbit_traj)) then
-                        orbit_traj(:, it) = z
-                        orbit_times(it) = exit_step*dtaumin/v0
-                    end if
                     if (orbit_exit_code(ipart) == ORBIT_EXIT_LCFS .and. &
                         orbit_model == ORBIT_GC .and. integmode > 0 .and. &
                         ierr_orbit == SYMPLECTIC_STEP_BOUNDARY) then
@@ -342,21 +330,37 @@ contains
                             anorb%si%last_event_fraction_width*dtaumin/v0
                     end if
                 else if (.not. thermalized_exit) then
-                    if (first_unresolved_it == 0) first_unresolved_it = it
+                    if (first_unresolved_it == 0) &
+                        first_unresolved_it = outputs_until(real(kt, dp)) + 1
                     faulted = .true.
                 end if
                 exit
             end if
 
-            ! Store trajectory data (after macrostep so time is correct)
-            if (present(orbit_traj)) then
-                orbit_traj(:, it) = z
-                orbit_times(it) = kt*dtaumin/v0
-            end if
-
-            if (first_unresolved_it == 0) call increase_confined_count(it, passing)
-            it_final = it
+            if (present(orbit_traj)) &
+                call record_output(it, orbit_at_output(anorb, z, output_fraction(it)), &
+                                   orbit_traj, orbit_times)
         end do
+
+        ! Thermalized markers have joined the thermal population and stay confined.
+        confined = ntimstep
+        if (first_unresolved_it > 0) then
+            confined = first_unresolved_it - 1
+        else if (physical_exit) then
+            confined = outputs_before(exit_step)
+        end if
+        call count_confined(confined, passing)
+        if (present(orbit_traj) .and. ierr_orbit /= 0) then
+            ! Outputs within the last step came before its end was known.
+            last = outputs_until(real(kt, dp))
+            if (physical_exit) then
+                last = outputs_before(exit_step) + 1
+                orbit_traj(:, last) = z
+                orbit_times(last) = exit_step*dtaumin/v0
+            end if
+            orbit_traj(:, last + 1:) = quiet_nan()
+            orbit_times(last + 1:) = quiet_nan()
+        end if
 
         if (first_unresolved_it > 0) then
             do it_f = first_unresolved_it, ntimstep
@@ -395,15 +399,19 @@ contains
         !$omp end critical
     end subroutine trace_orbit
 
-    subroutine record_spectre_warning_holds(ipart, hold_count, it, first_unresolved_it)
+    !> kt_start is the last step before those that may have been held.
+    subroutine record_spectre_warning_holds(ipart, hold_count, it, &
+                                            first_unresolved_it, kt_start)
         ! Each tracing worker owns one marker slot; global fractions remain atomic.
         integer, intent(in) :: ipart, hold_count, it
         integer, intent(inout) :: first_unresolved_it
+        integer(8), intent(in) :: kt_start
 
         orbit_warning_hold_count(ipart) = hold_count
         if (hold_count == 0) return
         if (orbit_first_warning_step(ipart) == 0) orbit_first_warning_step(ipart) = it
-        if (first_unresolved_it == 0) first_unresolved_it = it
+        if (first_unresolved_it == 0) &
+            first_unresolved_it = outputs_until(real(kt_start, dp)) + 1
     end subroutine record_spectre_warning_holds
 
     subroutine finalize_spectre_warning_holds(ipart)
@@ -434,13 +442,13 @@ contains
         integer, intent(in) :: ipart
         real(dp), intent(inout) :: z(5)
         logical, intent(in) :: passing
-        real(dp), intent(out) :: orbit_traj(:, :)
-        real(dp), intent(out) :: orbit_times(:)
+        real(dp), intent(inout), optional :: orbit_traj(:, :)
+        real(dp), intent(inout), optional :: orbit_times(:)
 
         type(sympl_spectre_state_t) :: state
-        integer :: it, it_f, ktau, ierr_orbit, it_final
+        integer :: it, it_f, ktau, ierr_orbit, confined
         integer :: first_unresolved_it
-        integer(8) :: kt
+        integer(8) :: kt, kt_start
         real(dp) :: t_stop, t_frac
 
         call sympl_spectre_reset(state, anorb%si, spectre_mvol, integmode, &
@@ -449,12 +457,12 @@ contains
         orbit_first_warning_step(ipart) = 0
 
         kt = 0
-        it_final = 0
         ierr_orbit = SYMPL_SPECTRE_OK
         t_frac = 1.0d0
         first_unresolved_it = 0
 
         do it = 1, ntimstep
+            kt_start = kt
             if (it >= 2) then
                 do ktau = 1, ntau_macro(it)
                     call orbit_microstep_sympl_spectre(state, anorb%si, anorb%f, &
@@ -465,9 +473,8 @@ contains
             end if
 
             call record_spectre_warning_holds(ipart, state%warning_hold_count, &
-                                              it, first_unresolved_it)
+                                              it, first_unresolved_it, kt_start)
             if (ierr_orbit /= SYMPL_SPECTRE_OK) then
-                it_final = it
                 select case (ierr_orbit)
                 case (SYMPL_SPECTRE_LOSS)
                     orbit_exit_code(ipart) = ORBIT_EXIT_LCFS
@@ -477,20 +484,23 @@ contains
                     orbit_exit_code(ipart) = ORBIT_EXIT_NUMERICAL_EVENT
                 end select
                 if (ierr_orbit /= SYMPL_SPECTRE_LOSS .and. &
-                    first_unresolved_it == 0) first_unresolved_it = it
+                    first_unresolved_it == 0) &
+                    first_unresolved_it = outputs_until(real(kt, dp)) + 1
                 exit
             end if
 
-            if (state%fo%active .and. state%fo%has_y) then
-                z = state%fo%last_y
-            else
-                call to_standard_z_coordinates(anorb, z)
-            end if
-            orbit_traj(:, it) = z
-            orbit_times(it) = kt*dtaumin/v0
-            if (first_unresolved_it == 0) call increase_confined_count(it, passing)
-            it_final = it
+            if (present(orbit_traj)) &
+                call record_output(it, spectre_orbit_at_output(anorb, state, &
+                                   output_fraction(it)), orbit_traj, orbit_times)
         end do
+
+        confined = ntimstep
+        if (first_unresolved_it > 0) then
+            confined = first_unresolved_it - 1
+        else if (ierr_orbit == SYMPL_SPECTRE_LOSS) then
+            confined = outputs_before(real(kt, dp) + t_frac)
+        end if
+        call count_confined(confined, passing)
 
         if (first_unresolved_it > 0) then
             do it_f = first_unresolved_it, ntimstep
@@ -499,11 +509,11 @@ contains
             end do
         end if
 
-        if (it_final < ntimstep) then
-            do it = it_final + 1, ntimstep
-                orbit_traj(:, it) = quiet_nan()
-                orbit_times(it) = quiet_nan()
-            end do
+        if (present(orbit_traj) .and. ierr_orbit /= SYMPL_SPECTRE_OK) then
+            it = outputs_until(real(kt, dp))
+            if (ierr_orbit == SYMPL_SPECTRE_LOSS) it = outputs_before(real(kt, dp) + t_frac)
+            orbit_traj(:, it + 1:) = quiet_nan()
+            orbit_times(it + 1:) = quiet_nan()
         end if
 
         if (ierr_orbit == SYMPL_SPECTRE_OK) then
@@ -540,15 +550,14 @@ contains
         integer, intent(in) :: ipart
         real(dp), intent(inout) :: z(5)
         logical, intent(in) :: passing
-        real(dp), intent(out) :: orbit_traj(:, :)
-        real(dp), intent(out) :: orbit_times(:)
+        real(dp), intent(inout), optional :: orbit_traj(:, :)
+        real(dp), intent(inout), optional :: orbit_times(:)
 
-        integer :: it, it_f, ktau, ierr_orbit, it_final
+        integer :: it, it_f, ktau, ierr_orbit, confined, status
         integer(8) :: kt
-        real(dp) :: t_stop, t_frac
+        real(dp) :: t_stop, t_frac, z_output(5), fraction
 
         kt = 0
-        it_final = 0
         ierr_orbit = SPECTRE_OK
         do it = 1, ntimstep
             if (it >= 2) then
@@ -570,31 +579,37 @@ contains
                 end do
             end if
 
-            if (ierr_orbit /= SPECTRE_OK) then
-                it_final = it
-                if (ierr_orbit == SPECTRE_BOUNDARY) then
-                    orbit_exit_code(ipart) = ORBIT_EXIT_LCFS
-                else
-                    orbit_exit_code(ipart) = ORBIT_EXIT_NUMERICAL_EVENT
-                    do it_f = it, ntimstep
-                        !$omp atomic update
-                        unresolved_orbits(it_f) = unresolved_orbits(it_f) + 1
-                    end do
-                end if
-                exit
-            end if
+            if (ierr_orbit /= SPECTRE_OK) exit
 
-            orbit_traj(:, it) = z
-            orbit_times(it) = kt*dtaumin/v0
-            call increase_confined_count(it, passing)
-            it_final = it
+            if (present(orbit_traj)) then
+                z_output = z
+                status = SPECTRE_OK
+                if (output_fraction(it) > 0.0_dp) call orbit_timestep_spectre( &
+                    z_output, output_fraction(it)*dtaumin, relerr, status, fraction)
+                if (status /= SPECTRE_OK) z_output = quiet_nan()
+                call record_output(it, z_output, orbit_traj, orbit_times)
+            end if
         end do
 
-        if (it_final < ntimstep) then
-            do it = it_final + 1, ntimstep
-                orbit_traj(:, it) = quiet_nan()
-                orbit_times(it) = quiet_nan()
+        confined = ntimstep
+        if (ierr_orbit == SPECTRE_BOUNDARY) then
+            orbit_exit_code(ipart) = ORBIT_EXIT_LCFS
+            confined = outputs_before(real(kt, dp) + t_frac)
+        else if (ierr_orbit /= SPECTRE_OK) then
+            orbit_exit_code(ipart) = ORBIT_EXIT_NUMERICAL_EVENT
+            confined = outputs_until(real(kt, dp))
+            do it_f = confined + 1, ntimstep
+                !$omp atomic update
+                unresolved_orbits(it_f) = unresolved_orbits(it_f) + 1
             end do
+        end if
+        call count_confined(confined, passing)
+
+        if (present(orbit_traj) .and. ierr_orbit /= SPECTRE_OK) then
+            it = outputs_until(real(kt, dp))
+            if (ierr_orbit == SPECTRE_BOUNDARY) it = outputs_before(real(kt, dp) + t_frac)
+            orbit_traj(:, it + 1:) = quiet_nan()
+            orbit_times(it + 1:) = quiet_nan()
         end if
 
         if (ierr_orbit == SPECTRE_BOUNDARY) then
@@ -901,17 +916,110 @@ contains
             numerical_hold_any = numerical_hold_any_local
     end subroutine macrostep
 
-    subroutine increase_confined_count(it, passing)
-        integer, intent(in) :: it
-        logical, intent(in) :: passing
+    !> Number of outputs before a loss at a time in steps. All markers start confined.
+    pure integer function outputs_before(position)
+        real(dp), intent(in) :: position
 
-        if (passing) then
+        outputs_before = max(1, count(kt_macro + output_fraction < position))
+    end function outputs_before
+
+    !> Count a marker as confined at its first outputs.
+    subroutine count_confined(outputs, passing)
+        integer, intent(in) :: outputs
+        logical, intent(in) :: passing
+        integer :: it
+
+        if (allocated(confined_until)) then
             !$omp atomic update
-            confpart_pass(it) = confpart_pass(it) + 1.d0
+            confined_until(outputs, merge(1, 2, passing)) = &
+                confined_until(outputs, merge(1, 2, passing)) + 1
+        else if (passing) then
+            do it = 1, outputs
+                !$omp atomic update
+                confpart_pass(it) = confpart_pass(it) + 1.d0
+            end do
         else
-            !$omp atomic update
-            confpart_trap(it) = confpart_trap(it) + 1.d0
+            do it = 1, outputs
+                !$omp atomic update
+                confpart_trap(it) = confpart_trap(it) + 1.d0
+            end do
         end if
-    end subroutine increase_confined_count
+    end subroutine count_confined
+
+    subroutine record_output(it, z, orbit_traj, orbit_times)
+        integer, intent(in) :: it
+        real(dp), intent(in) :: z(5)
+        real(dp), intent(inout) :: orbit_traj(:, :), orbit_times(:)
+
+        orbit_traj(:, it) = z
+        orbit_times(it) = output_time(it)
+    end subroutine record_output
+
+    !> Position a fraction of a step after z, the state of anorb, from a shorter step that
+    !> leaves the orbit as it is. NaN if this step ends outside or fails.
+    function orbit_at_output(anorb, z, fraction) result(z_output)
+        use orbit_rk4_general, only: orbit_timestep_gc
+        use orbit_symplectic_quasi, only: explicit_h_carry
+        use finite_check, only: quiet_nan
+        type(tracer_t), intent(in) :: anorb
+        real(dp), intent(in) :: z(5), fraction
+        real(dp) :: z_output(5), carried_step
+        type(tracer_t) :: copy
+        integer :: status
+
+        z_output = z
+        if (fraction <= 0.0_dp) return
+        copy = anorb
+        if (orbit_model /= ORBIT_GC) then
+            copy%fo%dt = fraction*copy%fo%dt
+            call orbit_timestep_fo(copy%fo, z_output, status, report=.true.)
+        else if (integmode <= 0) then
+            call orbit_timestep_gc(z_output, fraction*dtaumin, relerr, status, &
+                                   aside=.true.)
+        else
+            copy%si%dt = fraction*copy%si%dt
+            carried_step = explicit_h_carry
+            call orbit_timestep_gc_sympl(copy%si, copy%f, status)
+            explicit_h_carry = carried_step
+            if (status == 0) call to_standard_z_coordinates(copy, z_output)
+        end if
+        if (status /= 0) z_output = quiet_nan()
+    end function orbit_at_output
+
+    !> orbit_at_output for the guiding centres and full orbits of a SPECTRE field.
+    function spectre_orbit_at_output(anorb, state, fraction) result(z_output)
+        use spectre_sympl_orbit, only: sympl_spectre_state_t, SYMPL_SPECTRE_OK, &
+                                       orbit_microstep_sympl_spectre
+        use field_can_spectre, only: set_spectre_volume_lock
+        use orbit_symplectic_quasi, only: explicit_h_carry
+        use finite_check, only: quiet_nan
+        type(tracer_t), intent(in) :: anorb
+        type(sympl_spectre_state_t), intent(in) :: state
+        real(dp), intent(in) :: fraction
+        real(dp) :: z_output(5), used, carried_step
+        type(tracer_t) :: copy
+        type(sympl_spectre_state_t) :: ahead
+        integer :: status
+
+        copy = anorb
+        ahead = state
+        status = SYMPL_SPECTRE_OK
+        if (fraction > 0.0_dp) then
+            ahead%dt_std = fraction*state%dt_std
+            copy%si%dt = ahead%dt_std
+            carried_step = explicit_h_carry
+            call orbit_microstep_sympl_spectre(ahead, copy%si, copy%f, status, used)
+            explicit_h_carry = carried_step
+        end if
+        if (status /= SYMPL_SPECTRE_OK) then
+            z_output = quiet_nan()
+        else if (ahead%fo%active .and. ahead%fo%has_y) then
+            z_output = ahead%fo%last_y
+        else
+            call to_standard_z_coordinates(copy, z_output)
+        end if
+        ! The step may have moved the field to the next volume.
+        call set_spectre_volume_lock(nint(state%home_hi))
+    end function spectre_orbit_at_output
 
 end module scalar_trace

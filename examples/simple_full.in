@@ -52,15 +52,15 @@ contr_pp = -1d0                  ! passing particles with trapping parameter <= 
 
 ! Time stepping and integrator
 trace_time = 1d-1                ! total tracing time, s
-ntimstep = 10000                 ! macrosteps over trace_time (rows of confined_fraction.dat)
+ntimstep = 10000                 ! output times over trace_time (rows of confined_fraction.dat), without effect on the steps
 npoiper2 = 0                     ! integration microsteps per path length 2*pi*R0 at speed v0;
 !                                  0 = chosen from the field and step_error
 step_error = 0d0                 ! accepted relative error of bounce frequency and energy (npoiper2 = 0);
 !                                  0 = 1/(4 sqrt(ntestpart))
 check_losses = .true.      ! trace some markers again with twice the steps, see loss_error.dat
 remove_radial_current = .true. ! solve lambda of a VMEC file again if its radial current exceeds 1 % of the grad-B drift, .false. keeps the field of the file
-macrostep_time_grid = 'linear'   ! macrostep spacing: 'linear' or 'log' (last/first interval
-!                                  = 10, same total number of microsteps)
+macrostep_time_grid = 'linear'   ! spacing of the output times: 'linear' or 'log' (last/first
+!                                  interval = 10)
 integmode = 3                    ! integrator: 0 = RK45 (adaptive, non-canonical),
 !                                  1 = symplectic Euler (explicit-implicit),
 !                                  2 = symplectic Euler (implicit-explicit), 3 = midpoint,
@@ -170,7 +170,7 @@ deterministic = .false.          ! .true.: seed the random generator with ran_se
 
 ! Output
 output_results_netcdf = .true.   ! results.nc with all results and settings
-output_orbits_macrostep = .false. ! .true.: write each orbit at every macrostep to orbits.nc
+output_orbits_macrostep = .false. ! .true.: write each orbit at every output time to orbits.nc
 debug = .false.                  ! per-particle diagnostic output; only in builds with
 !                                  SIMPLE_ENABLE_DEBUG_OUTPUT
 

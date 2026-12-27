@@ -2,7 +2,7 @@
 module orbit_queries
     use simple, only: init_sympl, tracer_t
     use field_can_mod, only: evaluate_field => evaluate, integ_to_ref, ref_to_integ
-    use params, only: dtau, dtaumin, v0, integmode, relerr
+    use params, only: dtaumin, v0, integmode, relerr
     use reference_coordinates, only: ref_coords
     use run_wall, only: invariant_edge_radius
 

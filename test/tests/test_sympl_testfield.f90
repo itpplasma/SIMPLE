@@ -1189,11 +1189,11 @@ contains
         use parmot_mod, only: ro0
         use classification, only: trace_orbit_with_classifiers, &
                                   classification_result_t
-        use params, only: ntestpart, ntimstep, ntau, nplagr, nder, npl_half, nfp, &
+        use params, only: ntestpart, ntimstep, nplagr, nder, npl_half, nfp, &
                           fper, num_surf, bmin, bmax, notrace_passing, contr_pp, &
                           class_plot, dtaumin, relerr, v0, zstart, times_lost, &
                           orbit_exit_code, unresolved_orbits, reallocate_arrays, &
-                          ntau_macro
+                          ntau_macro, kt_macro, output_fraction
         type(tracer_t) :: local_orbit
         type(classification_result_t) :: class_result
         real(dp) :: saved_ro0
@@ -1206,11 +1206,10 @@ contains
         saved_warning_mode = symplectic_newton_warning_mode
         ntestpart = 1
         ntimstep = 3
-        ntau = 2
         ! The classifier advances macrostep it by ntau_macro(it) (#705).
-        if (allocated(ntau_macro)) deallocate (ntau_macro)
-        allocate (ntau_macro(ntimstep))
-        ntau_macro = ntau
+        ntau_macro = [0, 2, 2]
+        kt_macro = [0_8, 2_8, 4_8]
+        output_fraction = [0.0_dp, 0.0_dp, 0.0_dp]
         nplagr = 4
         nder = 0
         npl_half = 2

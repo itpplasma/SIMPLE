@@ -7,12 +7,12 @@ module classification
         class_plot, ntcut, nturns, fast_class, n_tip_vars, nplagr, nder, npl_half, &
                       class_scores, &
         nfp, fper, zerolam, num_surf, bmax, bmin, dtaumin, v0, cut_in_per, &
-        integmode, relerr, ntau, should_skip, orbit_exit_code, unresolved_orbits, &
+        integmode, relerr, should_skip, orbit_exit_code, unresolved_orbits, &
         max_consecutive_warning_holds, &
         ORBIT_EXIT_COMPLETED, ORBIT_EXIT_LCFS, ORBIT_EXIT_SKIPPED, &
         ORBIT_EXIT_NUMERICAL_DOMAIN, ORBIT_EXIT_NUMERICAL_MAXITER, &
         ORBIT_EXIT_NUMERICAL_LINEAR, ORBIT_EXIT_NUMERICAL_EVENT
-    use params, only: ntau_macro
+    use params, only: ntau_macro, outputs_until
     use util, only: twopi, sqrt2
     use velo_mod,   only : isw_field_type
     use orbit_symplectic, only: advance_symplectic_with_retry, get_val
@@ -93,7 +93,7 @@ contains
         real(dp) :: bmod,sqrtg
         real(dp) :: surf_bmin, surf_bmax, boundary_x(3)
         real(dp), dimension(3) :: bder, hcovar, hctrvr, hcurl
-        integer :: first_unresolved_it, hold_streak, it, ktau, it_f
+        integer :: hold_streak, it, ktau, confined
         integer(8) :: kt
         logical :: passing
 
@@ -235,15 +235,7 @@ contains
 
 
         kt = 0
-        first_unresolved_it = 0
         hold_streak = 0
-        if (passing) then
-            !$omp atomic
-            confpart_pass(1)=confpart_pass(1)+1.d0
-        else
-            !$omp atomic
-            confpart_trap(1)=confpart_trap(1)+1.d0
-        end if
 
         !--------------------------------
         ! Initialize tip detector
@@ -269,13 +261,6 @@ contains
         regular = .False.
         do it=2,ntimstep
             if (regular) then ! regular orbit, will not be lost
-                if(passing) then
-                    !$omp atomic
-                    confpart_pass(it)=confpart_pass(it)+1.d0
-                else
-                    !$omp atomic
-                    confpart_trap(it)=confpart_trap(it)+1.d0
-                endif
                 kt = kt + ntau_macro(it)
                 cycle
             endif
@@ -487,14 +472,19 @@ contains
                 endif
             enddo
             if(ierr.ne.0) exit
-            if(passing) then
+        enddo
+
+        ! A lost marker is confined until the step before its loss.
+        confined = outputs_until(real(kt, dp))
+        do it = 1, confined
+            if (passing) then
                 !$omp atomic
-                confpart_pass(it)=confpart_pass(it)+1.d0
+                confpart_pass(it) = confpart_pass(it) + 1.d0
             else
                 !$omp atomic
-                confpart_trap(it)=confpart_trap(it)+1.d0
-            endif
-        enddo
+                confpart_trap(it) = confpart_trap(it) + 1.d0
+            end if
+        end do
 
         !$omp critical
         zend(:,ipart) = z
@@ -514,10 +504,9 @@ contains
         !$omp end critical
         deallocate (zpoipl_tip, zpoipl_per)
         if (class_result%exit_code >= ORBIT_EXIT_NUMERICAL_DOMAIN) then
-            if (first_unresolved_it == 0) first_unresolved_it = min(it, ntimstep)
-            do it_f = first_unresolved_it, ntimstep
+            do it = confined + 1, ntimstep
                 !$omp atomic update
-                unresolved_orbits(it_f) = unresolved_orbits(it_f) + 1
+                unresolved_orbits(it) = unresolved_orbits(it) + 1
             end do
         end if
         !  close(unit=10000+ipart)

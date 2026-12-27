@@ -8,20 +8,23 @@ when an implicit step fails. Usage: :doc:`/user-guide/running`.
 Step size
 ---------
 
-With :math:`\Delta\tau_\text{macro} = v_0\,\texttt{trace\_time}/(\texttt{ntimstep}-1)`
-the microstep is
+The step is a whole fraction of the trace :math:`\tau = v_0\,\texttt{trace\_time}`,
 
 .. math::
 
-   \Delta\tau = \frac{\Delta\tau_\text{macro}}{N_\tau}, \qquad
-   N_\tau = \Bigl\lceil \frac{\Delta\tau_\text{macro}\,\texttt{npoiper2}}{2\pi R_0} \Bigr\rceil ,
+   \Delta\tau = \frac{\tau}{N}, \qquad
+   N = \Bigl\lceil \frac{\tau\,\texttt{npoiper2}}{2\pi R_0} \Bigr\rceil ,
 
-so :math:`\Delta\tau \le 2\pi R_0/\texttt{npoiper2}` and every macrostep holds
-an integer number of microsteps (``params_init`` in ``src/params.f90``;
+so :math:`\Delta\tau \le 2\pi R_0/\texttt{npoiper2}` (``set_steps`` in ``src/params.f90``;
 :math:`R_0` from the VMEC or chartmap geometry). The symplectic schemes take
 :math:`h = \Delta\tau/\sqrt2` in the time :math:`\bar t` of
-:doc:`guiding-centre`. Losses are resolved within a microstep; confined
-fractions are recorded per macrostep.
+:doc:`guiding-centre`.
+
+The ``ntimstep`` output times lie between the steps and do not change them. A loss
+is located within its step, and a marker counts as confined at the output time
+:math:`t` if its loss time is later than :math:`t`. For the orbit output, a separate shorter
+step leads from the last step before :math:`t` to :math:`t`. The orbit goes on
+from that last step.
 
 Symplectic schemes
 ------------------

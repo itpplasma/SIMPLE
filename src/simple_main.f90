@@ -7,7 +7,7 @@ module simple_main
     use simple_mpi, only: mpi_rank, mpi_ranks, mpi_is_root, mpi_owned_count, &
                           mpi_broadcast_r64
     use field_can_mod, only: ref_to_integ
-    use params, only: swcoll, ntestpart, dtau, dtaumin, ntau, v0, kpart, &
+    use params, only: swcoll, ntestpart, tau, dtaumin, n_microsteps_total, v0, kpart, &
                       confpart_pass, confpart_trap, unresolved_orbits, times_lost, &
                       orbit_exit_code, boundary_event_radial_residual, &
                       boundary_event_time_width, integmode, generate_start_only, &
@@ -360,9 +360,7 @@ contains
     end subroutine report_radial_effect
 
     subroutine print_parameters
-        print *, 'tau: ', dtau, dtaumin, min(dabs(mod(dtau, dtaumin)), &
-                                             dabs(mod(dtau, dtaumin) - &
-                                                  dtaumin))/dtaumin, ntau
+        print *, 'tau: ', tau, dtaumin, n_microsteps_total
         print *, 'v0 = ', v0
     end subroutine print_parameters
 
