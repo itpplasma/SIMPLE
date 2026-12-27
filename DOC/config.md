@@ -72,10 +72,10 @@ given `npoiper2` SIMPLE prints a warning instead. A difference below twice the e
 error of the losses from the steps is known to $|\Delta|$ plus twice its error. If the error of the losses falls as
 $N^{-2}$, that of the run with $N$ steps is $4/3$ of the difference to $2N$.
 
-In 123 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ up to 5 %, in Boozer and Meiss
+In 144 runs of 2048 alphas for 100 ms in ConStellaration equilibria of $\beta$ up to 5 %, in Boozer and Meiss
 coordinates, the lost fraction with the first $N$ differs from that with $8N$ by 0.50 % in the root mean square and by
-at most 3.7 %. The comparison doubles the steps in 8 % of them, which leaves 0.28 % and at most 1.0 %. Chance alone
-gives 0.24 %, and the statistical error of 2048 alphas is up to 1.1 %.
+at most 3.5 %. The comparison doubles the steps in 10 % of them, which leaves 0.34 % and at most 2.0 %. Chance alone
+gives 0.25 %, and the statistical error of 2048 alphas is up to 1.1 %.
 
 **Radial field component.** Boozer coordinates leave out the covariant component $B_s$, which vanishes without pressure
 gradient. SIMPLE prints a bound of the relative change of the radial drift. If it exceeds 0.1 % in a run from a VMEC
@@ -105,8 +105,9 @@ nodes per VMEC mode and adds nodes until splines through them agree with splines
 derivative of $|B|$ along the angles within 0.2 % (root mean square, mean over eight surfaces). The error of the table
 is then at most 0.21 %, if every harmonic of $|B|$ has more than two nodes per period. At high $\beta$ these angles are compressed. With
 `multharm = 5` alone this error is 28 % in a quasi-axisymmetric equilibrium with $\beta = 5$ %, and its losses in 20 ms are 20 % too
-low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.26 percentage points in the
-root mean square over the 80 equilibria, of which chance gives 0.18. The grid stops at eight times its first size, with
+low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coordinates by 0.27 percentage points in the
+root mean square over the 80 equilibria, of which chance gives 0.18. The rest is the accepted error of the steps: with
+$\varepsilon/16$ the eight largest differences relative to chance fall below 2.5 standard errors. The grid stops at eight times its first size, with
 a warning. Meiss coordinates (`isw_field_type = 3`) are not compressed. Increase `multharm`, or in Meiss and Albert
 coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. Boozer coordinates leave out
 the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared there.
@@ -119,30 +120,30 @@ limit of the gyration. Runs with a wall, orbit output, classification or tallies
 RK45, the test field and SPECTRE fields, for which $\omega$ is not computed.
 
 Alphas in ConStellaration equilibria at 0 to 5 % beta (`tools/step_survey.py`), 1024 markers from $s = 0.3$, or 2048
-for 100 ms. The energy change is a mean over the confined markers. The same markers with $4N$ steps give the last
-column. *Stopped* counts fields that the grid does not resolve. The devices of the rows with $\varepsilon$ = 7.8e-3
-were not used to develop the rule.
+for 100 ms, without the check of the losses. The energy change is a mean over the confined markers. The same markers
+with $4N$ steps give the last column. *Grid warning* counts fields whose angles are not resolved at eight times the first
+grid. The devices of the rows with $\varepsilon$ = 7.8e-3 and 5.5e-3 were not used to develop the rule.
 
-| Coordinates | Accepted | Time | Runs | Stopped | N, median, largest | Energy change / accepted, median, 95 %, largest | More lost than with finer steps |
+| Coordinates | Accepted | Time | Runs | Grid warning | N, median, largest | Energy change / accepted, median, 95 %, largest | More lost than with finer steps |
 |---|---|---|---|---|---|---|---|
-| Boozer | 7.8e-03 | 1 ms | 137 | 0 | 62, 292 | 0.19, 0.38, 0.49 | -0.00 ± 0.04 % |
-| Boozer | 7.8e-03 | 10 ms | 137 | 0 | 65, 351 | 0.18, 0.41, 0.69 | -0.00 ± 0.04 % |
-| Boozer | 5.5e-03 | 100 ms | 43 | 0 | 87, 264 | 0.20, 0.43, 0.58 | +0.03 ± 0.03 % |
-| Boozer | 1.0e-03 | 1 ms | 95 | 1 | 161, 579 | 0.29, 0.42, 0.50 | +0.02 ± 0.04 % |
-| Boozer | 2.5e-04 | 1 ms | 95 | 1 | 320, 1152 | 0.30, 0.42, 0.50 | +0.04 ± 0.03 % |
-| Canonical flux | 7.8e-03 | 1 ms | 137 | 0 | 50, 748 | 0.17, 0.58, 0.80 | +0.07 ± 0.04 % |
-| Canonical flux | 7.8e-03 | 10 ms | 135 | 2 | 57, 1072 | 0.17, 0.48, 0.86 | +0.14 ± 0.04 % |
-| Canonical flux | 5.5e-03 | 100 ms | 39 | 3 | 84, 393 | 0.18, 0.38, 0.58 | +0.27 ± 0.04 % |
-| Canonical flux | 1.0e-03 | 1 ms | 92 | 4 | 140, 622 | 0.25, 0.38, 0.56 | -0.00 ± 0.03 % |
-| Canonical flux | 2.5e-04 | 1 ms | 92 | 4 | 267, 1239 | 0.26, 0.41, 0.46 | -0.03 ± 0.03 % |
-| Meiss | 7.8e-03 | 1 ms | 137 | 0 | 109, 1207 | 0.18, 0.36, 0.47 | -0.01 ± 0.04 % |
-| Meiss | 7.8e-03 | 10 ms | 137 | 0 | 118, 1207 | 0.17, 0.42, 0.60 | +0.05 ± 0.04 % |
-| Meiss | 5.5e-03 | 100 ms | 37 | 0 | 147, 950 | 0.23, 0.41, 0.44 | -0.02 ± 0.04 % |
-| Meiss | 1.0e-03 | 1 ms | 95 | 1 | 346, 1940 | 0.21, 0.39, 0.41 | -0.02 ± 0.04 % |
-| Meiss | 2.5e-04 | 1 ms | 94 | 2 | 672, 3353 | 0.22, 0.41, 0.46 | -0.01 ± 0.03 % |
+| Boozer | 7.8e-03 | 1 ms | 79 | 9 | 47, 202 | 0.24, 0.50, 0.71 | +0.03 ± 0.06 % |
+| Boozer | 7.8e-03 | 10 ms | 79 | 9 | 57, 359 | 0.26, 0.76, 0.97 | +0.19 ± 0.06 % |
+| Boozer | 5.5e-03 | 100 ms | 31 | 6 | 87, 540 | 0.19, 0.37, 0.54 | +0.11 ± 0.05 % |
+| Boozer | 1.0e-03 | 1 ms | 96 | 13 | 122, 920 | 0.33, 0.51, 0.94 | -0.07 ± 0.04 % |
+| Boozer | 2.5e-04 | 1 ms | 96 | 13 | 240, 1822 | 0.35, 0.50, 0.72 | -0.02 ± 0.04 % |
+| Canonical flux | 7.8e-03 | 1 ms | 79 | 9 | 47, 312 | 0.23, 0.67, 0.86 | +0.12 ± 0.06 % |
+| Canonical flux | 7.8e-03 | 10 ms | 79 | 9 | 57, 375 | 0.18, 0.42, 0.65 | +0.15 ± 0.06 % |
+| Canonical flux | 5.5e-03 | 100 ms | 31 | 6 | 83, 596 | 0.16, 0.36, 0.40 | +0.29 ± 0.05 % |
+| Canonical flux | 1.0e-03 | 1 ms | 96 | 13 | 125, 1785 | 0.29, 0.48, 0.73 | +0.03 ± 0.04 % |
+| Canonical flux | 2.5e-04 | 1 ms | 96 | 13 | 204, 1740 | 0.29, 0.54, 0.84 | -0.03 ± 0.04 % |
+| Meiss | 7.8e-03 | 1 ms | 79 | 0 | 80, 344 | 0.25, 0.48, 0.54 | +0.08 ± 0.05 % |
+| Meiss | 7.8e-03 | 10 ms | 79 | 0 | 93, 342 | 0.24, 0.52, 0.71 | +0.17 ± 0.06 % |
+| Meiss | 5.5e-03 | 100 ms | 31 | 0 | 128, 485 | 0.20, 0.52, 0.61 | +0.25 ± 0.05 % |
+| Meiss | 1.0e-03 | 1 ms | 96 | 0 | 251, 1120 | 0.31, 0.50, 0.56 | +0.08 ± 0.04 % |
+| Meiss | 2.5e-04 | 1 ms | 96 | 0 | 495, 2252 | 0.31, 0.51, 0.64 | +0.04 ± 0.04 % |
 
-In canonical flux coordinates the loss is too large by up to half of $\varepsilon$, mostly in the devices with the
-largest energy errors, and by nothing measurable at $\varepsilon = 10^{-3}$. In Boozer coordinates, with
+The energy changes by less than $\varepsilon$ in all runs. The losses are too large by up to 0.3 % in the mean at the
+default $\varepsilon$, and by nothing measurable at $\varepsilon = 10^{-3}$. In Boozer coordinates, with
 65536 markers and 100 ms, the losses of four published devices between 0.4 and 30 % change by at most 0.05 ± 0.05 %
 when the 32 to 143 steps are refined.
 
