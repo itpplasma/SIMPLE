@@ -586,12 +586,12 @@
           "length": "",
           "shape": [],
           "extent": [],
-          "default": "1d-13",
-          "default_value": "1d-13",
-          "documentation": "relative tolerance of the implicit (Newton) and RK solves",
+          "default": "0d0",
+          "default_value": "0d0",
+          "documentation": "relative tolerance of the Newton solves and of RK45;; 0 = 1d-13 for Newton, for RK45 what the trace time allows",
           "source": "src/params.f90",
           "validation": {
-            "positive": true
+            "nonnegative": true
           }
         },
         {
@@ -665,6 +665,30 @@
               "auto",
               "midpoint",
               "rk4"
+            ]
+          }
+        },
+        {
+          "name": "rk_table",
+          "type": "character",
+          "kind": "",
+          "length": "17",
+          "shape": [],
+          "extent": [],
+          "default": "'rk4'",
+          "default_value": "'rk4'",
+          "documentation": "explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'",
+          "source": "src/params.f90",
+          "validation": {
+            "choices": [
+              "bogacki-shampine3",
+              "rk4",
+              "cash-karp5",
+              "dopri5",
+              "tsit5",
+              "vern6",
+              "vern7",
+              "dop853"
             ]
           }
         },

@@ -92,6 +92,7 @@
     simple_mpi.F90
     spline_field.f90
     spline_nodes.f90
+    explicit_tables.f90
     orbit_tracer.f90
     orbit_fo_tracer.f90
     run_wall.f90
@@ -115,7 +116,7 @@
         COMPILE_DEFINITIONS SIMPLE_HAS_VERSIONS
         INCLUDE_DIRECTORIES ${CMAKE_CURRENT_BINARY_DIR}/versions)
     set_source_files_properties(magfie.f90 run_field.f90 run_start.f90 run_method.f90 scalar_trace.f90 vector_trace.f90 simple_main.f90
-        orbit_kernels.f90 orbit_tracer.f90
+        orbit_kernels.f90 explicit_tables.f90 orbit_tracer.f90
         PROPERTIES Fortran_PREPROCESS ON)
     if(SIMPLE_ENABLE_VMECPP)
         list(APPEND SOURCES field/field_vmecpp.f90)

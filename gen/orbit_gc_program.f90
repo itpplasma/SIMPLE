@@ -34,6 +34,10 @@ module orbit_gc_program
         real(dp) :: reach
         integer :: num_points(3), node_count(2), aphi_points, bcov_points
         real(sp) :: mean(8)
+        ! The explicit method: its stages, whether it restores the energy, and its table,
+        ! see rk4_step.
+        integer :: stages, restores_energy
+        real(sp), pointer :: weights(:)
     end type gc_field_t
 
     !> A marker between two steps: z = (r, theta, phi, p_phi) with an extrapolated r, which

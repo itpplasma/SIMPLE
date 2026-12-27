@@ -281,8 +281,8 @@ Source: ``src/params.f90``.
      - ``real``
      - ``dp``
      - ``scalar``
-     - ``1d-13``
-     - relative tolerance of the implicit (Newton) and RK solves
+     - ``0d0``
+     - relative tolerance of the Newton solves and of RK45;; 0 = 1d-13 for Newton, for RK45 what the trace time allows
    * - ``cpu_method``
      - ``character(len=16)``
      - ``default``
@@ -307,6 +307,12 @@ Source: ``src/params.f90``.
      - ``scalar``
      - ``'auto'``
      - 'midpoint' (integ_coords = 0, 2, 3, 4), 'rk4' (also 5) or 'auto': 'midpoint' where it exists, else 'rk4'
+   * - ``rk_table``
+     - ``character(len=17)``
+     - ``default``
+     - ``scalar``
+     - ``'rk4'``
+     - explicit steps of integmode = 23: 'bogacki-shampine3', 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern6', 'vern7', 'dop853'
    * - ``gpu_num_devices``
      - ``integer``
      - ``default``

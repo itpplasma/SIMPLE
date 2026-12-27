@@ -6,6 +6,14 @@ integration coordinates, coils, chart maps, SPECTRE, full and Pauli orbits, coll
 and comparing it with the commit before. Commits that are not listed gave identical
 results or differ by rounding, below 1e-10 in s for orbits that do not amplify it.
 
+## Unreleased, since v2.0.0
+
+| Commit | Change | Effect | Previous behaviour |
+|---|---|---|---|
+| (this change) | `rk_table` selects the explicit method of `integmode = 23`: orders 3 to 8, among them Cash-Karp, Dormand-Prince and DOP853 | New option. The default is RK4 as before | not applicable |
+| (this change) | `npoiper2 = 0` with `integmode = 23` takes as many steps as a pilot without energy correction needs, from 4 upwards | RK4 takes fewer steps in smooth fields and more in W7-X. The pilot could not see its errors before | `npoiper2` |
+| (this change) | `relerr = 0`, the new default, is 1e-13 for the Newton solves and for RK45 (`integmode = 0`) the largest tolerance that the trace time allows | RK45 took 1e-13 too, which only cost time | `relerr = 1d-13` |
+
 ## v2.0.0, since v1.7.0
 
 | Commit | Change | Effect | Previous behaviour |

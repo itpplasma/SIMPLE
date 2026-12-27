@@ -115,6 +115,11 @@ if(SIMPLE_ENABLE_PYTHON_TOOLS)
         LABELS "integration;python" TIMEOUT 300)
 endif()
 
+add_executable(test_explicit_tables.x test_explicit_tables.f90)
+target_link_libraries(test_explicit_tables.x simple)
+add_test(NAME test_explicit_tables COMMAND test_explicit_tables.x)
+set_tests_properties(test_explicit_tables PROPERTIES LABELS "unit")
+
 if(SIMPLE_ENABLE_PYTHON_TOOLS)
     add_test(NAME test_repeat_run
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_repeat_run.py

@@ -15,7 +15,7 @@ module gc_step_check
     implicit none
     private
     public :: MAX_STEP_RATE, MAX_STEP_SEPARATION, MAX_TOLERANCE_PHASE, EULER_STEP_RATE
-    public :: max_step_rate_rk4, max_bounce_rate, max_separation_rate
+    public :: max_bounce_rate, max_separation_rate
     public :: bounce_phases, bounce_error, steps_for_bounce, steps_for_separation
     public :: field_table_error
 
@@ -92,17 +92,6 @@ contains
         end do
         !$omp end parallel do
     end function bounce_phases
-
-    !> Largest h omega of RK4 for a trace over the phase omega T. RK4 multiplies the energy of
-    !> an oscillation by 1 - (h omega)**6/72 + ... per step, omega T (h omega)**5/72 in total.
-    !> With this product fixed, (h omega) (omega T)**(1/5) <= 3 keeps the loss statistics of
-    !> the equilibria in docs/reference/numerical-settings.md from 1 to 100 ms. Above h omega = 1 the rate is wrong.
-    elemental real(dp) function max_step_rate_rk4(phase)
-        real(dp), intent(in) :: phase
-
-        max_step_rate_rk4 = 1.0_dp
-        if (phase > 3.0_dp**5) max_step_rate_rk4 = 3.0_dp/phase**0.2_dp
-    end function max_step_rate_rk4
 
     !> Largest omega/v = sqrt(|d2B/dl2|/(2B)) (1/cm) on 0.01 <= s <= 0.99 in the active
     !> tracing field. The integration coordinates of s come from ref_to_integ.

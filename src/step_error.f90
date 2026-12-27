@@ -95,11 +95,13 @@ contains
         integer, intent(in) :: min_steps
         ! A passing particle then moves by at most 1/5 of a radian around the torus per step.
         integer, parameter :: FEWEST = 32
+        ! The pilot alone decides for the explicit steps, whose tables have up to 12 stages.
+        integer, parameter :: FEWEST_EXPLICIT = 4
         real(dp), parameter :: INCREASE = 1.2_dp
         ! A few markers carry most of the energy change, so the pilot can miss part of it.
         real(dp), parameter :: MARGIN = 0.5_dp
-        ! 1.2**12 = 9 times as many steps divide the error of a resolved field by 80.
-        integer, parameter :: PILOTS = 13
+        ! 1.2**20 = 38 times as many steps resolve every field that the grid resolves.
+        integer, parameter :: PILOTS = 21
         real(dp) :: error, change(PILOTS)
         type(orbit_tracer_t), target :: tracer
         logical :: vector
@@ -107,13 +109,13 @@ contains
         character(300) :: message
 
         error = accepted_error()
-        first = max(FEWEST, min_steps)
+        call create_pilot_tracer(tracer, vector)
+        first = max(merge(FEWEST_EXPLICIT, FEWEST, vector .and. tracer%explicit), min_steps)
         ! Walls are hit between two steps, and classifiers and tallies count single steps.
         if (.not. whole_traces_suffice() .or. startmode == 8 .or. ntv_tally) &
             first = max(first, DEFAULT_STEPS)
         steps = first
         if (radial_electric_potential_slope /= 0.0_dp) return
-        call create_pilot_tracer(tracer, vector)
         do i = 1, PILOTS
             given(i) = steps
             call set_steps(steps)
@@ -166,6 +168,11 @@ contains
         real(dp), parameter :: SHARE = 0.01_dp
         real(dp), parameter :: FEWEST_TURNS = 10.0_dp
         integer, parameter :: STAGES = 3
+        ! The run restores the energy after every explicit step, which the pilot does not. A
+        ! relative energy error then leaves a shift in s of rho R/(iota a**2) times the error,
+        ! with the gyroradius rho and the radii R and a: 0.46 in a quasi-axisymmetric reactor
+        ! with iota = 0.42, less at a higher iota.
+        real(dp), parameter :: SHIFT = 0.5_dp
         real(dp) :: length, path, mean, before, growth
         integer :: count, stage
         integer(8) :: steps
@@ -200,6 +207,7 @@ contains
             steps = steps + pilot_steps
             if (fixed_step_method() == RK4) then
                 change = mean*path/(steps*dtaumin)
+                if (vector) change = SHIFT*change
             else
                 change = sqrt(mean**2 + growth*max(0.0_dp, path/dtaumin - steps))
             end if
@@ -219,6 +227,8 @@ contains
         if (orbit_model == ORBIT_GC) then
             call create_gc_tracer(tracer, sympl_rmax, fixed_step_method() == RK4, &
                                   NO_COLLISIONS, exists)
+            ! Restoring the energy would hide the error of the explicit steps.
+            tracer%gc%restores_energy = 0
         else
             call create_fo_tracer(tracer, orbit_model == ORBIT_CPP_BORIS, &
                                   NO_COLLISIONS, exists)
@@ -598,11 +608,14 @@ contains
     subroutine check_guiding_centre_step
         use gc_step_check, only: MAX_STEP_RATE, MAX_STEP_SEPARATION, &
                                  MAX_TOLERANCE_PHASE, EULER_STEP_RATE, &
-                                 max_step_rate_rk4, max_bounce_rate, &
+                                 max_bounce_rate, &
                                  max_separation_rate
         use orbit_symplectic_base, only: EXPL_IMPL_EULER, IMPL_EXPL_EULER, MIDPOINT
         use new_vmec_stuff_mod, only: nper, rmajor
-        use params, only: dtaumin, npoiper2, set_steps
+        use explicit_tables, only: largest_step
+        use params, only: automatic_relerr, dtaumin, npoiper2, rk_table, set_steps
+        !> RK45 finds its first step from the tolerance only.
+        real(dp), parameter :: LOOSEST = 1.0e-6_dp
         real(dp) :: rate, limit, turn, least
         integer :: min_steps, steps
         logical :: euler
@@ -617,6 +630,10 @@ contains
             if (fixed_step_method() <= 0) then
                 limit = MAX_TOLERANCE_PHASE/max(rate*trace_time*v0, MAX_TOLERANCE_PHASE)
                 print '(a,es8.1)', ' Guiding centre: the field needs relerr <= ', limit
+                if (automatic_relerr) then
+                    relerr = min(limit, LOOSEST)
+                    print '(a,es8.1)', ' Automatic tolerance: relerr = ', relerr
+                end if
                 if (relerr > limit*(1d0 + 1d-9)) then
                     write (message, '(a,es8.1,a)') &
                         'guiding-centre losses are wrong at '// &
@@ -627,7 +644,7 @@ contains
             end if
             limit = MAX_STEP_RATE
             if (fixed_step_method() == RK4) &
-                limit = max_step_rate_rk4(rate*trace_time*v0)
+                limit = largest_step(rk_table, rate*trace_time*v0)
             if (euler .and. npoiper2 == 0) limit = EULER_STEP_RATE
             least = turn*rate/limit
             if (fixed_step_method() /= RK4) &
