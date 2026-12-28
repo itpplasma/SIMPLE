@@ -15,6 +15,7 @@ pytest-cov>=6.2
 imas-python>=2.3,<3
 imas-data-dictionaries>=4.1.1
 netCDF4>=1.7
+vtk>=9.4
 gvec==1.4.1
 
 # Plotting and examples

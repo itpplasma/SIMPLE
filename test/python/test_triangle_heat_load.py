@@ -307,8 +307,10 @@ def test_exports(inputs, tmp_path):
     load = TriangleHeatLoad.from_netcdf(*inputs, 1)
     vtk_path = load.to_vtk(tmp_path / 'heat.vtk')
     # Read through VTK's public reader as an independent cell-data oracle.
-    vtk = pytest.importorskip('vtk')
-    reader = vtk.vtkPolyDataReader()
+    # The vtk module would load every component with its optional libraries.
+    from vtkmodules.vtkIOGeometry import vtkSTLReader
+    from vtkmodules.vtkIOLegacy import vtkPolyDataReader
+    reader = vtkPolyDataReader()
     reader.SetFileName(str(vtk_path))
     reader.ReadAllScalarsOn()
     reader.Update()
@@ -323,7 +325,7 @@ def test_exports(inputs, tmp_path):
         actual = mesh.GetCellData().GetArray(name)
         np.testing.assert_allclose([actual.GetTuple1(i) for i in range(2)], expected)
     stl_path, sidecar = load.to_stl(tmp_path / 'heat.stl')
-    stl_reader = vtk.vtkSTLReader()
+    stl_reader = vtkSTLReader()
     stl_reader.SetFileName(str(stl_path))
     stl_reader.Update()
     assert stl_reader.GetOutput().GetNumberOfCells() == 2

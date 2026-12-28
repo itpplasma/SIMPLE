@@ -2,6 +2,8 @@ find_package(Python COMPONENTS Interpreter)
 
 set(PYSIMPLE_PATH
     "PYTHONPATH=${CMAKE_BINARY_DIR}/python:${CMAKE_BINARY_DIR}:${CMAKE_SOURCE_DIR}/python")
+# test_imas converts equilibria with the libneo of this build.
+string(APPEND PYSIMPLE_PATH ":${libneo_SOURCE_DIR}/python:${libneo_BINARY_DIR}")
 
 # Register one pytest file as one CTest test named after the file.
 function(add_pytest name labels timeout)
