@@ -624,7 +624,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``''``
-     - integration coordinates, '' = from the kind of field_input: 'flux' = canonical flux coordinates of a VMEC field ('' for VMEC) 'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap ('' for a Boozer chartmap) 'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils) 'vmec' = VMEC coordinates, not canonical 'refcoords' = coordinates of refcoord_input, not canonical 'spectre' = Meiss coordinates in each SPECTRE volume ('' for SPECTRE) 'test' = analytic tokamak
+     - integration coordinates, '' = from the kind of field_input: 'flux' = canonical flux coordinates of a VMEC field ('' for VMEC) 'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap, without B_s, never '' 'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils) 'vmec' = VMEC coordinates, not canonical 'refcoords' = coordinates of refcoord_input, not canonical 'spectre' = Meiss coordinates in each SPECTRE volume ('' for SPECTRE) 'test' = analytic tokamak
    * - ``spectre_fo_entry_larmor``
      - ``real``
      - ``dp``

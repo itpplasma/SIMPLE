@@ -41,7 +41,7 @@ num_surf = 1                     ! range of 'volume' and 'fusion': 0 = [0,1], 1 
 ! Method
 integ_coords = ''                ! integration coordinates, '' = from the kind of field_input:
 !   'flux' = canonical flux coordinates of a VMEC field ('' for VMEC)
-!   'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap ('' for a Boozer chartmap)
+!   'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap, without B_s, never ''
 !   'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils)
 !   'vmec' = VMEC coordinates, not canonical
 !   'refcoords' = coordinates of refcoord_input, not canonical

@@ -25,14 +25,16 @@ use IMAS-Python's NetCDF backend, ``imas:`` URIs any other backend):
 
 .. code-block:: bash
 
-   simple-imas input.nc output.nc --duration 1e-3 --source-interval 0.01 --core-profiles
+   echo '{"integ_coords": "boozer"}' > settings.json
+   simple-imas input.nc output.nc --duration 1e-3 --source-interval 0.01 --core-profiles \
+       --settings settings.json
 
 .. code-block:: python
 
    from pysimple.imas import run_entry
 
    out = run_entry("input.nc", "output.nc", duration=1e-3, source_interval=0.01,
-                   core_profiles=True)
+                   core_profiles=True, integ_coords="boozer")
 
 From IDS objects in memory, here with markers built in Python:
 
@@ -48,7 +50,7 @@ From IDS objects in memory, here with markers built in Python:
    with imas.DBEntry("input.nc", "r") as entry:
        eq = entry.get("equilibrium")
    out = run(write_markers([alphas]), equilibrium=eq, duration=1e-3,
-             source_interval=0.01)
+             source_interval=0.01, integ_coords="boozer")
    q = out.distribution[0].global_quantities
    print("confined fraction", q[1].particles_n / q[0].particles_n)
 
@@ -61,6 +63,8 @@ From IDS objects in memory, here with markers built in Python:
                              ``occurrence`` (0) selects the marker occurrence
 ``core_profiles``            IDS object (``run``) or ``True`` to read it; collisions
                              are on whenever it is given
+``integ_coords``             must be ``"boozer"`` with an equilibrium IDS, which SIMPLE reads as a
+                             Boozer chartmap without the component :math:`B_s`
 ``conversion``               libneo resolution, integers ≥ 8: ``nrho`` (50), ``ntheta``
                              (48), ``nstep`` (3600), ``nlabel``, ``ntheta_int`` (500),
                              ``nsurfmax`` (10000), ``nsurf`` (2000)

@@ -1193,6 +1193,12 @@ contains
             ! The coordinates in which the file gives the field.
             if (isw_field_type == CANFLUX .and. len_trim(field_input) > 0) then
                 if (is_boozer_chartmap(field_input)) then
+                    ! The user accepts that B_s is missing, so it is never chosen
+                    ! silently. Full orbits take B = curl A, which needs no B_s.
+                    if (orbit_model == ORBIT_GC) error stop &
+                        'A Boozer chartmap has no radial covariant field component '// &
+                        'B_s, which can change the losses by several percent. Trace '// &
+                        "the equilibrium file instead, or set integ_coords = 'boozer'"
                     isw_field_type = BOOZER
                 else
                     select case (field_file_kind_of(field_input))

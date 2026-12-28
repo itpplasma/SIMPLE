@@ -6,5 +6,5 @@ ntestpart = 8
 deterministic = .true.
 ran_seed = 42
 field_input = 'wout.nc'
-integ_coords = 'boozer'
+integ_coords = 'flux'
 /

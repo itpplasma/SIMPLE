@@ -32,8 +32,8 @@ file and keyword settings, in this order:
 
 Keyword names are ``&config`` names and are case-insensitive. Unknown names
 raise ``ValueError``. The equilibrium argument sets ``equil_input``,
-``field_input`` and ``refcoord_input``. A Boozer chartmap selects
-``integ_coords='boozer'`` unless the field type is given. Read derived values from
+``field_input`` and ``refcoord_input``. A Boozer chartmap needs
+``integ_coords='boozer'``, since it has no radial covariant field component. Read derived values from
 ``pysimple.params``, for example ``pysimple.params.v0``.
 
 Tracing

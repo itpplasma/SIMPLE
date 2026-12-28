@@ -82,11 +82,12 @@ class TestConfiguration:
 
 
 class TestChartmap:
-    def test_chartmap_selects_boozer_field(self):
+    def test_chartmap_in_boozer_coordinates(self):
         chartmap = os.environ.get("SIMPLE_TEST_CHARTMAP")
         if not chartmap:
             pytest.skip("SIMPLE_TEST_CHARTMAP not set")
-        pysimple.init(chartmap, deterministic=True, npoiper2=64, trace_time=1e-4)
+        pysimple.init(chartmap, integ_coords="boozer", deterministic=True,
+                      npoiper2=64, trace_time=1e-4)
 
         result = pysimple.compute_canonical_frequencies(
             np.array([0.4, 0.7, 0.1, 1.0, 0.1]), n_periods=1, max_steps=10
@@ -108,7 +109,8 @@ class TestChartmap:
             a_phi = np.asarray(dataset["A_phi"][:])
         expected_edge_flux = (a_phi[-1] - a_phi[0]) / (s[-1] - s[0]) * rho_lcfs**2
 
-        pysimple.init(chartmap, deterministic=True, npoiper2=64, trace_time=1e-4)
+        pysimple.init(chartmap, integ_coords="boozer", deterministic=True,
+                      npoiper2=64, trace_time=1e-4)
         invariant = pysimple.invariants_from_state(np.array([0.4, 0.7, 0.1, 1.0, 0.1]))
 
         assert invariant["edge_flux_native"] == pytest.approx(expected_edge_flux,

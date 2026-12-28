@@ -27,9 +27,9 @@ Integration coordinates
 -----------------------
 
 ``integ_coords`` selects the coordinates in which orbits are integrated. Left empty, it is
-``'boozer'`` for a Boozer chartmap, ``'meiss'`` for coils, ``'spectre'`` for SPECTRE and
-``'flux'`` for an equilibrium. The symplectic integrators need canonical coordinates, the
-explicit ones run in all.
+``'meiss'`` for coils, ``'spectre'`` for SPECTRE and ``'flux'`` for an equilibrium. A run
+of guiding centres in a Boozer chartmap stops unless it sets ``'boozer'``. The symplectic
+integrators need canonical coordinates, the explicit ones run in all.
 
 ===============  ======================================  ==============================================
 Value            Coordinates                             Use
@@ -69,7 +69,8 @@ NCSX              6 to 50 %           2 to 41 %
 HELIOTRON         no bound            no bound
 ================  ==================  ==============
 
-``'flux'``, the default for equilibrium files, keeps :math:`B_s`.
+``'boozer'`` is never a default, because the missing :math:`B_s` can change the losses by
+several percent. ``'flux'``, the default for equilibrium files, keeps it.
 ``'boozer'`` is as accurate for vacuum fields and where the printed bounds are well below
 the accepted error, and it is needed if only a Boozer chartmap exists.
 
