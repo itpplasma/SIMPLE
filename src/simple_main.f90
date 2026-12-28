@@ -12,7 +12,8 @@ module simple_main
                       orbit_exit_code, boundary_event_radial_residual, &
                       boundary_event_time_width, integmode, generate_start_only, &
                       bmin, bmax, zstart, isw_field_type, orbit_model, orbit_coord, &
-                      gc_rk4_general, gpu_mode, loss_tau, max_weighted_loss, &
+                      gc_rk4_general, general_equations, gpu_mode, loss_tau, &
+                      max_weighted_loss, &
                       ORBIT_GC, ORBIT_CPP_BORIS, ORBIT_EXIT_STOPPED
     use diag_counters, only: diag_counters_init
     use progress_monitor, only: progress_init, progress_finalize
@@ -213,8 +214,8 @@ contains
             call ref_to_integ(zstart(1:3, 1), x_start)
             call find_bminmax(x_start(1), bmin, bmax)
         end if
-        if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC) &
-            call report_radial_component(ro0)
+        if (isw_field_type == BOOZER .and. orbit_model == ORBIT_GC .and. &
+            .not. general_equations()) call report_radial_component(ro0)
         call check_field_table
         call set_gc_rk4(merge(merge(GC_RK4_CARTESIAN, GC_RK4_FIELD, &
                                     orbit_coord == ORBIT_COORD_CARTESIAN), &
@@ -239,8 +240,8 @@ contains
         if (.not. field_from_equilibrium()) return
         if (all(isw_field_type /= [CANFLUX, BOOZER, MEISS, ALBERT])) return
         error = field_table_error(isw_field_type, nper, ro0)
-        ! The Boozer field leaves out B_s, see report_radial_component.
-        if (isw_field_type == BOOZER) error(2) = 0.0_dp
+        ! The symplectic methods leave out B_s, see report_radial_component.
+        if (isw_field_type == BOOZER .and. .not. general_equations()) error(2) = 0.0_dp
         print '(a,2es8.1)', ' Mean error of |B| and of the parallel drift in the'// &
             ' field table: ', error
         if (maxval(error) <= accepted_error()) return
@@ -338,6 +339,7 @@ contains
         type(losses_t) :: kept
 
         if (isw_field_type /= BOOZER .or. .not. losses_comparable()) return
+        if (general_equations()) return
         if (.not. field_from_equilibrium()) return
         if (max(radial_drift_bound(ro0), radial_current) < NEGLIGIBLE) return
         steps = steps_per_turn

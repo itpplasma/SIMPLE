@@ -49,6 +49,8 @@ KERNEL(rk4_advance_albert)
 KERNEL(rk4_advance_albert_collide)
 KERNEL(rk4_advance_reference)
 KERNEL(rk4_advance_reference_collide)
+KERNEL(rk4_advance_general)
+KERNEL(rk4_advance_general_collide)
 #else
 KERNEL(gc_advance_boozer)
 KERNEL(gc_advance_boozer_collide)

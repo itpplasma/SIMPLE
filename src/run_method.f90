@@ -6,7 +6,8 @@ module run_method
     use params, only: swcoll, ntestpart, startmode, integmode, class_plot, &
                       fast_class, ntcut, classification_enabled, isw_field_type, &
                       wall_input, orbit_model, orbit_coord, gc_rk4_general, &
-                      gpu_mode, gpu_backend, gpu_method, max_weighted_loss, &
+                      general_equations, gpu_mode, gpu_backend, gpu_method, &
+                      max_weighted_loss, &
                       ORBIT_GC, ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS, &
                       radial_electric_potential_slope
     use nbi_torque, only: nbi_tally_enabled
@@ -48,11 +49,12 @@ contains
 
     !> The cheapest method for the accuracy that exists for the field on the GPU.
     function automatic_gpu_method() result(method)
-        use magfie_sub, only: REFCOORDS
+        use magfie_sub, only: REFCOORDS, BOOZER
         character(16) :: method
 
         method = 'midpoint'
-        if (isw_field_type == REFCOORDS) method = 'rk4'
+        if (isw_field_type == REFCOORDS .or. &
+            (isw_field_type == BOOZER .and. general_equations())) method = 'rk4'
     end function automatic_gpu_method
 
     ! Reject orbit_model values this build does not implement, with a clear message,

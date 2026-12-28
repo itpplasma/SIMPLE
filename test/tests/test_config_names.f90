@@ -3,7 +3,9 @@ program test_config_names
     !> the same variables. An old name causes advice, a present one does not. Settings that
     !> are written with the present names and read again are the same.
     use config_names, only: to_public
-    use params, only: config, reset_config
+    use params, only: config, reset_config, resolve_integrator, select_rk4_equations, &
+                      general_equations, integ_coords, integmode, rk_table
+    use velo_mod, only: isw_field_type
     use simple_api, only: simple_set_config, simple_set_integrator
 
     implicit none
@@ -95,6 +97,20 @@ program test_config_names
     call simple_set_integrator('nonsense', number, status, message)
     if (status == 0) call fail('simple_set_integrator accepts nonsense')
 
+    ! Without an integrator, Boozer coordinates take the equations with B_s.
+    call resolves("integ_coords = 'boozer'", .true., 'vern7')
+    call resolves("integ_coords = 'boozer', integrator = 'rk4'", .true., 'rk4')
+    call resolves("integ_coords = 'boozer', integrator = 'rk45'", .true., '')
+    call resolves("integ_coords = 'boozer', integrator = 'midpoint'", .false., '')
+    call resolves("integ_coords = 'boozer', gc_equations = 'canonical'", .false., '')
+    call resolves("integ_coords = 'boozer', ntv_tally = T", .false., '')
+    ! The other coordinates are canonical with the whole field or not at all.
+    call resolves("integ_coords = 'flux'", .false., '')
+    call resolves("integ_coords = 'meiss'", .false., '')
+    call resolves("integ_coords = 'albert'", .false., '')
+    call resolves("integ_coords = 'vmec'", .true., 'vern7')
+    call resolves("integ_coords = 'refcoords'", .true., 'vern7')
+
     if (failures > 0) error stop 'test_config_names failed'
     print *, 'test_config_names passed'
 
@@ -107,6 +123,23 @@ contains
         call variables(new, after, .false.)
         call compare(old//' and '//new)
     end subroutine same
+
+    !> The equations and, unless it is empty, the explicit method that a run takes.
+    subroutine resolves(text, general, method)
+        character(*), intent(in) :: text, method
+        logical, intent(in) :: general
+
+        call reset_config
+        call simple_set_config('&config '//text//' /', status, message)
+        if (status /= 0) call fail(text//': '//trim(message))
+        isw_field_type = integ_coords
+        call resolve_integrator
+        call select_rk4_equations
+        if (general_equations() .neqv. general) &
+            call fail(text//' takes the wrong equations')
+        if (method /= '' .and. (integmode > 0 .or. rk_table /= method)) &
+            call fail(text//' takes '//trim(rk_table)//' instead of '//method)
+    end subroutine resolves
 
     subroutine stops(text, named)
         character(*), intent(in) :: text, named

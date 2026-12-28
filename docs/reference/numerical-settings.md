@@ -120,15 +120,16 @@ traces such a selection of markers with $\lambda^*$, in the coordinates of the r
 The percentages for $\beta = 0.5$ % are averages over the angles, the others over the volume. In the first row the average
 over the angles is 3.6 %. More surfaces in the equilibrium do not reduce the radial current.
 
-**Canonical flux instead of Boozer coordinates.** Boozer coordinates leave out the covariant component $B_s$, which
-vanishes without pressure gradient. SIMPLE prints a bound of the relative change of the radial drift. If this bound or
+**Canonical flux instead of Boozer coordinates.** The canonical equations in Boozer coordinates, which
+`integrator = 'midpoint'` takes, leave out the covariant component $B_s$, which vanishes without pressure gradient.
+The default there, `'vern7'`, contains it and needs no such check. SIMPLE prints a bound of the relative change of the radial drift. If this bound or
 the radial current exceeds 0.1 % in a run from an equilibrium file, SIMPLE traces such a selection of markers with
 $2N$ steps, or twice as many as these need, in canonical flux coordinates, and writes `loss_error_radial.dat` with
 $\Delta$ and its error. A warning follows if $|\Delta|$ exceeds both $\varepsilon$ and twice its error. $\Delta$ contains
 the effect of $B_s$ and that of $R$ on the transformation, which the table above separates. In ten equilibria with
 $\beta$ of 1 to 5 % it agrees with complete runs of 4096 alphas for 100 ms in both coordinates, for example
-$-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with the largest change. A Boozer chartmap
-contains neither $B_s$ nor $R$, so only the bound is printed there.
+$-12.5 \pm 0.6$ against $-12.0 \pm 0.6$ percentage points in the one with the largest change. From a Boozer chartmap
+only the bound is printed.
 
 **Unresolved fields.** If the pilot does not reach $\varepsilon$ with nine times as many steps, the grid does not
 resolve the field for some of the markers. SIMPLE prints their fraction, which also bounds the error of the losses,
@@ -152,8 +153,8 @@ low. The losses of 4096 alphas in 100 ms then differ between flux and Meiss coor
 root mean square over the 80 equilibria, of which chance gives 0.18. The rest is the accepted error of the steps: with
 $\varepsilon/16$ the eight largest differences relative to chance fall below 2.5 standard errors. The grid stops at eight times its first size, with
 a warning. Meiss coordinates (`integ_coords = 'meiss'`) are not compressed. Increase `multharm`, or in Meiss and Albert
-coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. Boozer coordinates leave out
-the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared there.
+coordinates `canonical_grid_ntheta` and `canonical_grid_nphi`, until the warning is gone. The canonical equations in
+Boozer coordinates leave out the radial covariant component of $\mathbf B$ on purpose, so only $|B|$ is compared with them.
 
 These estimates are proved in [simple-formal](https://github.com/itpplasma/simple-formal), the frequency error for the
 linearized motion and the energy to first order in $a$.

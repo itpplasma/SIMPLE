@@ -177,7 +177,7 @@ def circular_chartmap(tmp_path_factory, request):
 
 def test_native_physical_coordinate_roundtrip(circular_chartmap):
     import pysimple
-    pysimple.init(circular_chartmap, integ_coords="boozer", ntestpart=2,
+    pysimple.init(circular_chartmap, ntestpart=2,
                   trace_time=1e-6)
     cylindrical = np.array([[10.5, .3, 0], [10.3, -.7, .4]]).T
     reference = pysimple.cylindrical_to_reference(cylindrical)
@@ -190,7 +190,7 @@ def test_native_physical_coordinate_roundtrip(circular_chartmap):
 
 
 def test_native_actor_particle_and_energy_totals(circular_chartmap, tmp_path):
-    output = run(source(rate=True), field=circular_chartmap, integ_coords="boozer",
+    output = run(source(rate=True), field=circular_chartmap,
                  duration=1e-6, source_interval=.2, workdir=tmp_path)
     output.validate()
     d = output.distribution[0]
@@ -220,7 +220,7 @@ def test_actor_rejects_invalid_resolved_native_output(circular_chartmap, monkeyp
 
     monkeypatch.setattr(pysimple, "trace_parallel", corrupt_final_state)
     with pytest.raises(RuntimeError, match="Invalid final states"):
-        run(source(), field=circular_chartmap, integ_coords="boozer", duration=1e-6)
+        run(source(), field=circular_chartmap, duration=1e-6)
 
 
 def test_database_actor_and_core_profiles(tmp_path):
@@ -230,11 +230,7 @@ def test_database_actor_and_core_profiles(tmp_path):
     with imas.DBEntry(str(input_path), "w", dd_version="4.1.1") as entry:
         for ids in [circular_equilibrium(), write_markers([alpha]), core_profiles()]:
             entry.put(ids)
-    with pytest.raises(ValueError, match="without the radial covariant"):
-        run_entry(input_path, output_path, core_profiles=True,
-            duration=1e-7, source_interval=.2, workdir=tmp_path)
-    assert not output_path.exists()
-    output = run_entry(input_path, output_path, core_profiles=True, integ_coords="boozer",
+    output = run_entry(input_path, output_path, core_profiles=True,
         duration=1e-7, source_interval=.2, deterministic=True, workdir=tmp_path,
         conversion=dict(nstep=360, nlabel=32, ntheta_int=64,
                         nsurfmax=400, nsurf=64, nrho=24, ntheta=48,
@@ -253,7 +249,7 @@ def test_database_actor_and_core_profiles(tmp_path):
 def test_wall_ids_rejected_before_tracing(circular_chartmap, tmp_path):
     wall = imas.IDSFactory(version="4.1.1").new("wall")
     with pytest.raises(ValueError, match="not yet supported.*LCFS.*Omit the wall"):
-        run(source(rate=True), field=circular_chartmap, integ_coords="boozer", wall=wall,
+        run(source(rate=True), field=circular_chartmap, wall=wall,
             duration=1e-6, source_interval=.2, workdir=tmp_path)
     with pytest.raises(ValueError, match="not yet supported"):
         run_entry(tmp_path/"in.nc", tmp_path/"out.nc", wall=True, duration=1e-6)

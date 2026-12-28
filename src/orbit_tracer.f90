@@ -125,7 +125,7 @@ contains
     !> midpoint step or the explicit one. `exists` is false if the fourth derivatives of the
     !> splines jump.
     subroutine create_gc_tracer(t, rmax, explicit, collisions, exists)
-        use spline_field, only: field_c_t, fill_field
+        use spline_field, only: field_c_t, fill_field, GENERAL_BOOZER
         use explicit_tables, only: kernel_weights, stages
         type(orbit_tracer_t), target, intent(out) :: t
         real(dp), intent(in) :: rmax
@@ -133,8 +133,8 @@ contains
         type(collisions_t), intent(in) :: collisions
         logical, intent(out) :: exists
         real(dp), parameter :: TWOPI = 6.28318530717958_dp  ! as in libneo and util
-        integer, parameter :: QUANTITIES(0:4) = [1, 3, 5, 5, 7], &
-                              POTENTIALS(0:4) = [0, 0, 2, 1, 3]
+        integer, parameter :: QUANTITIES(0:5) = [1, 3, 5, 5, 7, 2], &
+                              POTENTIALS(0:5) = [0, 0, 2, 1, 3, 0]
         !> Largest change of the radius for which the step expands the field about the
         !> prediction. The error of the expansion always points along the prediction, so
         !> passing markers gain energy in proportion to REACH**2, at 1e-2 up to 1.4 % of the
@@ -143,12 +143,12 @@ contains
         type(field_c_t) :: field
         real(dp), pointer, contiguous :: coeff(:, :, :, :, :, :, :)
         real(dp), pointer, contiguous :: table(:, :, :)
-        real(dp), allocatable :: nodes(:, :, :, :), profile(:, :)
+        real(dp), allocatable :: nodes(:, :, :, :), profile(:, :), three(:, :, :, :)
         integer :: n(3), nq, np, q, j1, j2, j3, at
 
         call fill_field(field)
         t%kind = field%kind
-        exists = t%kind >= 0 .and. t%kind <= merge(4, 3, explicit)
+        exists = t%kind >= 0 .and. t%kind <= merge(5, 3, explicit)
         if (.not. exists) return
         t%explicit = explicit
         t%kernels = best_kernels(t%kind, .false.)
@@ -164,8 +164,17 @@ contains
             call quintic_nodes(coeff, field%field_h_step, nq, nodes, exists)
             if (.not. exists) return
         end if
-        call c_f_pointer(field%field_coeff, coeff, [q, 6, 6, 6, n])
-        call quintic_nodes(coeff, field%field_h_step, 1, nodes, exists)
+        if (t%kind == GENERAL_BOOZER) then
+            allocate (three(3, 0:n(1) + 3, 0:n(2) + 3, 0:n(3) + 3))
+            call c_f_pointer(field%field_coeff, coeff, [3, 6, 6, 6, n])
+            call quintic_nodes(coeff, field%field_h_step, 1, three, exists)
+            nodes(1, :, :, :) = three(1, :, :, :)
+            nodes(2, :, :, :) = three(3, :, :, :)
+            deallocate (three)
+        else
+            call c_f_pointer(field%field_coeff, coeff, [q, 6, 6, 6, n])
+            call quintic_nodes(coeff, field%field_h_step, 1, nodes, exists)
+        end if
         if (.not. exists) return
 
         ! The derivative of the mean radial profile of the potentials far exceeds that of
@@ -244,7 +253,7 @@ contains
             case (2)
                 f%r_double = 1.0e-1_dp  ! the radius is rho
                 f%momentum = maxval(abs(t%profiles(:n(1) + 4)))
-            case (4)
+            case (4, GENERAL_BOOZER)
                 f%r_double = 0.0_dp  ! the explicit step reads neither
                 f%momentum = 0.0_dp
             case default

@@ -47,6 +47,9 @@ contains
                         dchichi_norm, slowrate_norm, v0, m_ion, n_e, collision_scheme, &
                           run_seed
         use simple_profiles, only: get_plasma_params
+        use magfie_sub, only: BOOZER
+        use velo_mod, only: isw_field_type
+        use boozer_coordinates_mod, only: use_B_r
 
         real(dp) :: v0_coll, ealpha
         real(dp) :: densi1, densi2, tempi1, tempi2, tempe
@@ -97,7 +100,8 @@ contains
         call tabulate_collisions(same_radius, background_of_s, collisions_of_s)
         if (.not. vector_collisions()) return
         collisions_of_radius = collisions_of_s
-        if (orbit_model == ORBIT_GC) then
+        if (orbit_model == ORBIT_GC .and. &
+            .not. (isw_field_type == BOOZER .and. use_B_r)) then
             call tabulate_collisions(profile_s_of_radius, background_of_radius, &
                                      collisions_of_radius)
         else
@@ -145,7 +149,7 @@ contains
         s = x
     end function same_radius
 
-    !> The chart of the full orbits has the radius sqrt(s).
+    !> The chart of the full orbits and GENERAL_BOOZER have the radius sqrt(s).
     function square(x) result(s)
         real(dp), intent(in) :: x
         real(dp) :: s

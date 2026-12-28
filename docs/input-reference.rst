@@ -264,7 +264,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``''``
-     - time steps, '' = 'midpoint' in canonical coordinates, 'rk4' in 'vmec' and 'refcoords', 'boris' for 'full' and 'pauli': 'midpoint' = symplectic, second order 'expl_impl_euler', 'impl_expl_euler' = symplectic, first order 'gauss1', 'gauss2', 'gauss3', 'gauss4', 'lobatto3' = symplectic, by number of stages 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853' = explicit, fixed step 'rk45' = explicit, adaptive step with tolerance relerr 'radau15', 'gbs16', 'tdrk24', 'tdrk24a' = canonical, not symplectic, for comparison 'boris' = steps of the gyrating orbits
+     - time steps, '' = 'midpoint' in canonical coordinates, 'vern7' in 'boozer', 'vmec' and 'refcoords', 'boris' for 'full' and 'pauli': 'midpoint' = symplectic, second order 'expl_impl_euler', 'impl_expl_euler' = symplectic, first order 'gauss1', 'gauss2', 'gauss3', 'gauss4', 'lobatto3' = symplectic, by number of stages 'rk4', 'cash-karp5', 'dopri5', 'tsit5', 'vern7', 'dop853' = explicit, fixed step 'rk45' = explicit, adaptive step with tolerance relerr 'radau15', 'gbs16', 'tdrk24', 'tdrk24a' = canonical, not symplectic, for comparison 'boris' = steps of the gyrating orbits
    * - ``gc_equations``
      - ``character(len=16)``
      - ``default``
@@ -624,7 +624,7 @@ Source: ``src/params.f90``.
      - ``default``
      - ``scalar``
      - ``''``
-     - integration coordinates, '' = from the kind of field_input: 'flux' = canonical flux coordinates of a VMEC field ('' for VMEC) 'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap, without B_s, never '' 'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils) 'vmec' = VMEC coordinates, not canonical 'refcoords' = coordinates of refcoord_input, not canonical 'spectre' = Meiss coordinates in each SPECTRE volume ('' for SPECTRE) 'test' = analytic tokamak
+     - integration coordinates, '' = from the kind of field_input: 'flux' = canonical flux coordinates of a VMEC field ('' for VMEC) 'boozer' = Boozer coordinates of a VMEC field or Boozer chartmap ('' for a chartmap) 'meiss', 'albert' = canonical coordinates of any field on refcoord_input ('meiss' is '' for coils) 'vmec' = VMEC coordinates, not canonical 'refcoords' = coordinates of refcoord_input, not canonical 'spectre' = Meiss coordinates in each SPECTRE volume ('' for SPECTRE) 'test' = analytic tokamak
    * - ``spectre_fo_entry_larmor``
      - ``real``
      - ``dp``

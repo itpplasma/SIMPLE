@@ -17,12 +17,6 @@ WALL_UNSUPPORTED = (
     "(exit code 1). Omit the wall IDS."
 )
 
-BOOZER_UNCONFIRMED = (
-    "An equilibrium IDS is traced in Boozer coordinates without the radial covariant "
-    "field component B_s, which can change the losses by several percent. Set "
-    'integ_coords="boozer" to accept this.'
-)
-
 
 def run(
     markers,
@@ -59,8 +53,6 @@ def run(
         raise ValueError("duration must be positive and finite")
     if (equilibrium is None) == (field is None):
         raise ValueError("Supply exactly one equilibrium IDS or SIMPLE field file")
-    if equilibrium is not None and not {"integ_coords", "isw_field_type"} & set(settings):
-        raise ValueError(BOOZER_UNCONFIRMED)
     populations = read_markers(markers, time=time)
     start_time = populations[0].time
     if populations[0].rate:

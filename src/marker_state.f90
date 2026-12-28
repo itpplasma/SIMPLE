@@ -6,6 +6,8 @@ module marker_state
     use params, only: num_surf, dtaumin, integmode, bmin, bmax
     use orbit_tracer, only: gc_marker_t
     use orbit_symplectic_base, only: RK4
+    use magfie_sub, only: BOOZER
+    use velo_mod, only: isw_field_type
 
     implicit none
 
@@ -26,6 +28,8 @@ contains
 
     !> The marker of the explicit step whose momentum is the parallel velocity, in the
     !> normalization of init_sympl.
+    !> The kernels step a marker of the general equations in Boozer coordinates in the
+    !> radius sqrt(s) (see GENERAL_BOOZER in spline_field).
     function general_marker(z, id) result(marker)
         use orbit_tracer, only: gc_marker_t
         use parmot_mod, only: ro0
@@ -36,6 +40,7 @@ contains
         marker = gc_marker_t(z=[z(1:3), z(4)*z(5)*sqrt2], pth=0.0_dp, &
                              mu=z(4)**2*(1.0_dp - z(5)**2)/compute_bmod(z(1:3)), &
                              ro0=ro0/sqrt2, dt=dtaumin/sqrt2, id=id)
+        if (isw_field_type == BOOZER) marker%z(1) = sqrt(z(1))
     end function general_marker
 
     function general_coordinates(marker) result(z)
@@ -43,6 +48,7 @@ contains
         real(dp) :: z(5)
 
         z(1:3) = marker%z(1:3)
+        if (isw_field_type == BOOZER) z(1) = z(1)**2
         z(4) = sqrt(marker%mu*compute_bmod(z(1:3)) + 0.5_dp*marker%z(4)**2)
         z(5) = marker%z(4)/(z(4)*sqrt2)
     end function general_coordinates

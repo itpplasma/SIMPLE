@@ -6,7 +6,8 @@ It has to agree with the difference of the complete runs within its own standard
 exactly in the lost markers, which are all traced again. The change in
 loss_error_radial.dat has to agree with a complete run in canonical flux coordinates.
 
-The second equilibrium has a radial field component.
+The second equilibrium has a radial field component, which the midpoint step in Boozer
+coordinates leaves out.
 
 A file with a wrong angle of the straight field lines has a radial current. The change in
 loss_error_equilibrium.dat has to agree with a complete run from the undamaged file.
@@ -29,6 +30,7 @@ DAMAGE = 1.5
 CONFIG = """&config
 netcdffile = '{wout}'
 integ_coords = {kind}
+integmode = 3
 ntestpart = {markers}
 sbeg = 0.5d0
 trace_time = 1d-2
