@@ -135,7 +135,8 @@ contains
         isw_field_type = integ_coords
         call resolve_integrator
         call select_rk4_equations
-        if (general_equations() .neqv. general) call fail(text//' takes the wrong equations')
+        if (general_equations() .neqv. general) &
+            call fail(text//' takes the wrong equations')
         if (method /= '' .and. (integmode > 0 .or. rk_table /= method)) &
             call fail(text//' takes '//trim(rk_table)//' instead of '//method)
     end subroutine resolves

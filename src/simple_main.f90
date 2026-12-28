@@ -12,7 +12,8 @@ module simple_main
                       orbit_exit_code, boundary_event_radial_residual, &
                       boundary_event_time_width, integmode, generate_start_only, &
                       bmin, bmax, zstart, isw_field_type, orbit_model, orbit_coord, &
-                      gc_rk4_general, general_equations, gpu_mode, loss_tau, max_weighted_loss, &
+                      gc_rk4_general, general_equations, gpu_mode, loss_tau, &
+                      max_weighted_loss, &
                       ORBIT_GC, ORBIT_CPP_BORIS, ORBIT_EXIT_STOPPED
     use diag_counters, only: diag_counters_init
     use progress_monitor, only: progress_init, progress_finalize

@@ -26,7 +26,8 @@ program test_boozer_covariant
     use_B_r = .true.
     call get_boozer_coordinates
     do i = 1, COUNT
-        x(:, i) = modulo(i*ROTATION, 1.0_dp)*[0.8_dp, TWOPI, fper] + [0.1_dp, 0.0_dp, 0.0_dp]
+        x(:, i) = modulo(i*ROTATION, 1.0_dp)*[0.8_dp, TWOPI, fper] + &
+                  [0.1_dp, 0.0_dp, 0.0_dp]
     end do
     call init_magfie(VMEC)
     do i = 1, COUNT

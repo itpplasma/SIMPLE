@@ -5,8 +5,9 @@ module run_method
     use callback, only: output_orbits_macrostep
     use params, only: swcoll, ntestpart, startmode, integmode, class_plot, &
                       fast_class, ntcut, classification_enabled, isw_field_type, &
-                      wall_input, orbit_model, orbit_coord, gc_rk4_general, general_equations, &
-                      gpu_mode, gpu_backend, gpu_method, max_weighted_loss, &
+                      wall_input, orbit_model, orbit_coord, gc_rk4_general, &
+                      general_equations, gpu_mode, gpu_backend, gpu_method, &
+                      max_weighted_loss, &
                       ORBIT_GC, ORBIT_FULL_ORBIT, ORBIT_CPP_BORIS, &
                       radial_electric_potential_slope
     use nbi_torque, only: nbi_tally_enabled

@@ -99,8 +99,9 @@ contains
     subroutine write_explicit_step(w, stem)
         type(writer_t), intent(inout) :: w
         character(*), intent(in) :: stem
-        character(9), parameter :: KINDS(6) = [character(9) :: &
-                         'boozer', 'flux', 'meiss', 'albert', 'reference', 'general']
+        character(9), parameter :: KINDS(6) = &
+                                  ['boozer   ', 'flux     ', 'meiss    ', 'albert   ', &
+                                    'reference', 'general  ']
         integer, parameter :: QUANTITIES(6) = [1, 3, 5, 5, 7, 2]
         integer, parameter :: POTENTIALS(6) = [0, 0, 2, 1, 3, 0]
         character(:), allocatable :: kind

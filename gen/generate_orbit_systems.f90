@@ -871,8 +871,8 @@ contains
 
         call new_kernel()
         b = func('b', [sym('r'), sym('t'), sym('p')])
-        component = [func('br', [sym('r'), sym('t'), sym('p')]), func('bt', [sym('r')]), &
-                     func('bp', [sym('r')])]
+        component = [func('br', [sym('r'), sym('t'), sym('p')]), &
+                     func('bt', [sym('r')]), func('bp', [sym('r')])]
         call bind(b, suffixed('b', ['r', 't', 'p']), partials(3, 1))
         call bind(component(1), suffixed('br', ['r', 't', 'p']), partials(3, 1))
         call bind(component(2), suffixed('bt', ['r', 't', 'p']), partials(1, 1))
@@ -888,8 +888,8 @@ contains
                 outputs = outputs//' h'//X(i)//'_'//X(j)
             end do
         end do
-        call add_scalar_formula('unit_covariant', k, &
-                                'br bt bp br_r br_t br_p bt_r bp_r b b_r b_t b_p', outputs)
+        call add_scalar_formula('unit_covariant', k, 'br bt bp br_r br_t br_p '// &
+                                'bt_r bp_r b b_r b_t b_p', outputs)
     end subroutine add_unit_covariant_formula
 
     subroutine add_argument(args, text, e)

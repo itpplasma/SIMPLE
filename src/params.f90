@@ -601,7 +601,8 @@ contains
             (radial_electric_potential_slope /= 0.0_dp .or. ntv_tally)) &
             gc_equations = 'canonical'
         ! The canonical equations in Boozer coordinates leave out B_s.
-        if (isw_field_type == BOOZER .and. gc_equations /= 'canonical') canonical = .false.
+        if (isw_field_type == BOOZER .and. gc_equations /= 'canonical') &
+            canonical = .false.
         ! Of the explicit methods vern7 takes the least time for long traces.
         if (integmode == UNSET) then
             integmode = merge(MIDPOINT, RK4, canonical)
@@ -615,7 +616,8 @@ contains
             if (gc_equations == 'general') integmode = RK45
         case (RK4)
             if (gc_equations == 'general' .and. &
-                all(isw_field_type /= [VMEC, BOOZER, MEISS, ALBERT, REFCOORDS])) error stop &
+                all(isw_field_type /= [VMEC, BOOZER, MEISS, ALBERT, REFCOORDS])) &
+                error stop &
                 "explicit steps in these integ_coords need gc_equations = 'canonical'"
             if (gc_equations == 'canonical' .and. &
                 any(isw_field_type == [VMEC, MEISS, ALBERT, REFCOORDS])) error stop &

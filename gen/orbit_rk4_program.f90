@@ -93,17 +93,19 @@ contains
                 rho = real(z(1), sp)
                 call evaluate_profiles(1, f%aphi, f%aphi_grid, f%aphi_points, &
                                        z(1)*z(1), aphi, da)
-                call evaluate_profiles(2, f%bcov, f%bcov_grid, f%bcov_points, z(1), b, db)
+                call evaluate_profiles(2, f%bcov, f%bcov_grid, f%bcov_points, &
+                                       z(1), b, db)
                 p%dy(1, 2) = 2.0_sp*real(f%torflux, sp)*rho
                 p%dy(1, 3) = 2.0_sp*da(1, 1)*rho
                 p%y(7) = v(1)
                 p%dy(:, 7) = dv(:, 1)
-                call unit_covariant(v(2), real(b(1), sp), real(b(2), sp), dv(1, 2), &
-                                    dv(2, 2), dv(3, 2), db(1, 1), db(1, 2), v(1), &
-                                    dv(1, 1), dv(2, 1), dv(3, 1), p%y(4), p%y(5), p%y(6), &
-                                    p%dy(1, 4), p%dy(2, 4), p%dy(3, 4), p%dy(1, 5), &
-                                    p%dy(2, 5), p%dy(3, 5), p%dy(1, 6), p%dy(2, 6), &
-                                    p%dy(3, 6))
+                call unit_covariant(v(2), real(b(1), sp), real(b(2), sp), &
+                                    dv(1, 2), dv(2, 2), dv(3, 2), db(1, 1), db(1, 2), &
+                                    v(1), dv(1, 1), dv(2, 1), dv(3, 1), &
+                                    p%y(4), p%y(5), p%y(6), &
+                                    p%dy(1, 4), p%dy(2, 4), p%dy(3, 4), &
+                                    p%dy(1, 5), p%dy(2, 5), p%dy(3, 5), &
+                                    p%dy(1, 6), p%dy(2, 6), p%dy(3, 6))
             else if (kind == REFERENCE) then
                 p%y(1:7) = v(1:7)
                 p%dy(:, 1:7) = dv(:, 1:7)
