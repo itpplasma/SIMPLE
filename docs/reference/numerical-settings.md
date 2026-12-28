@@ -110,14 +110,15 @@ traces such a selection of markers with $\lambda^*$, in the coordinates of the r
 
 | Equilibrium | Poloidal modes | Radial current | Lost, flux | Lost, Boozer | Without the current, flux | Without the current, Boozer |
 |---|---|---|---|---|---|---|
-| Landreman-Paul QA, published file | 5 | 3.6 % | 151 | 152 | 112 | 111 |
-| solved with more modes | 8 | 0.3 % | 113 | 113 | | |
+| Landreman-Paul QA, published file | 5 | 3.4 % | 151 | 152 | 112 | 111 |
+| solved with more modes | 8 | 0.4 % | 113 | 113 | | |
 | solved with more modes | 11 | 0.3 % | 114 | 114 | | |
 | quasi-axisymmetric, $\beta = 0.5$ %, published modes | 5 | 2.7 % | 243 | 263 | 193 | 195 |
 | solved with more modes | 8 | 0.5 % | 198 | 198 | | |
 | solved with more modes | 11 | 0.3 % | 205 | 205 | | |
 
-More surfaces in the equilibrium do not reduce the radial current.
+The percentages for $\beta = 0.5$ % are averages over the angles, the others over the volume. In the first row the average
+over the angles is 3.6 %. More surfaces in the equilibrium do not reduce the radial current.
 
 **Canonical flux instead of Boozer coordinates.** Boozer coordinates leave out the covariant component $B_s$, which
 vanishes without pressure gradient. SIMPLE prints a bound of the relative change of the radial drift. If this bound or
