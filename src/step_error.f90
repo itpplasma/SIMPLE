@@ -195,7 +195,7 @@ contains
         write (message, '(a,f0.4,a)') &
             'The grid does not resolve the field for about ', &
             minval(change), ' of the markers at any step. Increase multharm or use '// &
-            'integ_coords = ''boozer'' (docs/reference/numerical-settings.md)'
+            'integ_coords = ''meiss'' (docs/reference/numerical-settings.md)'
         if (.not. allow_poor_equilibrium) error stop trim(message)
         print '(a)', ' WARNING: '//trim(message)
     end function automatic_steps

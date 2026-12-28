@@ -6,6 +6,13 @@ integration coordinates, coils, chart maps, SPECTRE, full and Pauli orbits, coll
 and comparing it with the commit before. Commits that are not listed gave identical
 results or differ by rounding, below 1e-10 in s for orbits that do not amplify it.
 
+## Since v2.1.1
+
+| Change | Effect | Previous behaviour |
+|---|---|---|
+| Boozer coordinates are never chosen by default. Guiding centres in a Boozer chartmap or an IMAS equilibrium need `integ_coords = 'boozer'` | A run without the key stops. Boozer coordinates leave out the radial covariant field component, which can change the losses by several percent. Runs that set the key are unchanged | set `integ_coords = 'boozer'` |
+| Two examples trace in canonical flux coordinates | `examples/hpc/cineca/smoke.in` and `examples/orbit_output_test/simple.in` keep this component | `integ_coords = 'boozer'` |
+
 ## v2.1.1, since v2.1.0
 
 | Commit | Change | Effect | Previous behaviour |

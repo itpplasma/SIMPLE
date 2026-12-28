@@ -31,7 +31,6 @@ GYRO_PERIOD = 2 * np.pi * M_ALPHA * C / (Q_ALPHA * B0)
 CONFIG = f"""&config
 field_input = 'chartmap.nc'
 coord_input = 'chartmap.nc'
-integ_coords = 2
 orbit_model = 7
 orbit_coord = 1
 sbeg = {RHO_GC**2:.6f}d0

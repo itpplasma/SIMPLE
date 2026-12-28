@@ -940,6 +940,7 @@ def main():
         duration=args.duration,
         source_interval=1.0,
         workdir=output,
+        integ_coords="boozer",
         integrator="rk45",
         n_output_times=10000,
         deterministic=True,
