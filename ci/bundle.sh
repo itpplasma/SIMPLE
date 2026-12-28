@@ -128,7 +128,7 @@ PYTHON
 # GVEC also requests setuptools-scm dynamically from its metadata backend.
 requirements=(-r "$stage/pip-requirements.txt" pip setuptools setuptools-scm wheel)
 if [ "${SCI_TIER:-full}" = full ]; then
-    requirements+=(-r "$src/ci/coverage-requirements.txt" 'numpy==2.2.6' 'scipy==1.16.3' vtk \
+    requirements+=(-r "$src/ci/coverage-requirements.txt" 'numpy==2.2.6' 'scipy==1.16.3' \
         hatchling hatch-vcs mpmath sympy numexpr numba)
 fi
 python3 -m pip download --dest "$stage/pip" "${pip_args[@]}" "${requirements[@]}"
