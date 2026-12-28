@@ -138,13 +138,12 @@ def run_simple(args, wout, births):
     variants = {
         "midpoint, Boozer": "integ_coords = 'boozer'",
         "midpoint, flux": "integ_coords = 'flux'",
-        "RK4, Boozer": "integ_coords = 'boozer'\nintegmode = 23",
-        "midpoint, 1024 steps, Boozer": "integ_coords = 'boozer'\nnpoiper2 = 1024",
+        "RK4, Boozer": "integ_coords = 'boozer'\nintegrator = 'rk4'",
+        "midpoint, 1024 steps, Boozer": "integ_coords = 'boozer'\nsteps_per_turn = 1024",
     }
     for name, keys in variants.items():
         if args.gpu:
-            method = "rk4" if "RK4" in name else "midpoint"
-            keys += f"\ngpu_mode = 'production'\ngpu_method = '{method}'"
+            keys += "\ngpu_mode = 'production'"
         with tempfile.TemporaryDirectory() as work:
             work = Path(work)
             (work / "wout.nc").symlink_to(wout)
@@ -155,7 +154,8 @@ def run_simple(args, wout, births):
                 f"ntestpart = {args.markers}\nstartmode = 2\ncontr_pp = -1d10\n"
                 f"multharm = 5\ndeterministic = .true.\nallow_poor_equilibrium = .true.\n"
                 f"poor_equilibrium_reason = 'comparison of codes'\n"
-                f"check_losses = .false.\n{keys}\n/\n"
+                # The other codes trace the field of the file with its radial current.
+                f"check_losses = .false.\nremove_radial_current = .false.\n{keys}\n/\n"
             )
             begin = now()
             done = subprocess.run(
