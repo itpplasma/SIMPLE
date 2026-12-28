@@ -63,8 +63,8 @@ From IDS objects in memory, here with markers built in Python:
                              ``occurrence`` (0) selects the marker occurrence
 ``core_profiles``            IDS object (``run``) or ``True`` to read it; collisions
                              are on whenever it is given
-``integ_coords``             must be ``"boozer"`` with an equilibrium IDS, which SIMPLE reads as a
-                             Boozer chartmap without the component :math:`B_s`
+``integ_coords``             default ``"boozer"`` with an equilibrium IDS, which SIMPLE reads as a
+                             Boozer chartmap
 ``conversion``               libneo resolution, integers ≥ 8: ``nrho`` (50), ``ntheta``
                              (48), ``nstep`` (3600), ``nlabel``, ``ntheta_int`` (500),
                              ``nsurfmax`` (10000), ``nsurf`` (2000)

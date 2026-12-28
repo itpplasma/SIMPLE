@@ -77,6 +77,7 @@ program generate_orbit_systems
     call add_explicit_formulas('boozer')
     call add_explicit_formulas('flux')
     call add_covariant_formula()
+    call add_unit_covariant_formula()
     call add_quintic_formulas()
     call add_collision_formulas()
     call write_orbit_steps(file_text('gen/orbit_shared_program.f90')// &
@@ -859,6 +860,37 @@ contains
                          DECLARATIONS, [args, numbered('zdot', 1, 4)], &
                          [to, elements('zdot', 4)])
     end subroutine add_covariant_formula
+
+    !> h_i = B_i/B and its gradient from B_r(r, t, p), B_t(r), B_p(r) and B(r, t, p).
+    subroutine add_unit_covariant_formula()
+        type(kernel_t) :: k
+        type(expr_t) :: b, component(3), h
+        character(1), parameter :: X(3) = ['r', 't', 'p']
+        character(:), allocatable :: outputs
+        integer :: i, j
+
+        call new_kernel()
+        b = func('b', [sym('r'), sym('t'), sym('p')])
+        component = [func('br', [sym('r'), sym('t'), sym('p')]), func('bt', [sym('r')]), &
+                     func('bp', [sym('r')])]
+        call bind(b, suffixed('b', ['r', 't', 'p']), partials(3, 1))
+        call bind(component(1), suffixed('br', ['r', 't', 'p']), partials(3, 1))
+        call bind(component(2), suffixed('bt', ['r', 't', 'p']), partials(1, 1))
+        call bind(component(3), suffixed('bp', ['r', 't', 'p']), partials(1, 1))
+        outputs = 'hr ht hp'
+        do i = 1, 3
+            call k%assign('h'//X(i), component(i)/b)
+        end do
+        do i = 1, 3
+            h = component(i)/b
+            do j = 1, 3
+                call k%assign('h'//X(i)//'_'//X(j), fold_numbers(diff(h, sym(X(j)))))
+                outputs = outputs//' h'//X(i)//'_'//X(j)
+            end do
+        end do
+        call add_scalar_formula('unit_covariant', k, &
+                                'br bt bp br_r br_t br_p bt_r bp_r b b_r b_t b_p', outputs)
+    end subroutine add_unit_covariant_formula
 
     subroutine add_argument(args, text, e)
         type(str_t), allocatable, intent(inout) :: args(:)

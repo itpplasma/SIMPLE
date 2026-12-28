@@ -37,7 +37,7 @@ Value            Coordinates                             Use
 ``'flux'``       :math:`(s, \vartheta_c, \varphi_c)`     canonical flux coordinates of an equilibrium
                                                          file; exact at any pressure
 ``'boozer'``     :math:`(s, \vartheta_B, \varphi_B)`     Boozer, from an equilibrium or a Boozer
-                                                         chartmap; leaves out :math:`B_s`, see below
+                                                         chartmap; default for a chartmap
 ``'meiss'``      :math:`(\rho, \vartheta_c, \varphi_c)`  canonical without flux surfaces, e.g. coils
 ``'albert'``     :math:`(\psi, \vartheta_c, \varphi_c)`  as Meiss with :math:`\psi \propto A_\vartheta`
 ``'vmec'``       :math:`(s, \vartheta, \varphi)`         VMEC, not canonical
@@ -53,8 +53,13 @@ is another field, such as that of coils.
 Radial field component in Boozer coordinates
 --------------------------------------------
 
-``'boozer'`` leaves out the radial covariant component :math:`B_s` of the field, which
-vanishes without pressure gradient. A run prints two bounds of the consequences,
+``'boozer'`` steps the full guiding-centre equations with ``'vern7'``. They contain the
+radial covariant component :math:`B_s`, which SIMPLE computes from the geometry of the file.
+
+The symplectic methods, such as ``integrator = 'midpoint'``, and ``gc_equations =
+'canonical'`` leave out :math:`B_s` in these coordinates. So do runs with a radial electric
+field or the torque tally. The component vanishes without pressure gradient. Such a run prints
+two bounds of the consequences,
 derived from radial force balance on 19 surfaces: the largest relative change of
 the radial drift, and the largest relative change of the energy as a function of
 position and parallel velocity. Alpha particles of 3.5 MeV in example equilibria
@@ -69,10 +74,8 @@ NCSX              6 to 50 %           2 to 41 %
 HELIOTRON         no bound            no bound
 ================  ==================  ==============
 
-``'boozer'`` is never a default, because the missing :math:`B_s` can change the losses by
-several percent. ``'flux'``, the default for equilibrium files, keeps it.
-``'boozer'`` is as accurate for vacuum fields and where the printed bounds are well below
-the accepted error, and it is needed if only a Boozer chartmap exists.
+The missing :math:`B_s` can change the losses by several percent. For a symplectic method use
+``'flux'``, the default for equilibrium files, which keeps it.
 
 VMEC, DESC and GVEC equilibria
 ------------------------------

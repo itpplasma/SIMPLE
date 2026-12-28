@@ -539,15 +539,26 @@ contains
         gc_rk4_general = .false.
     end subroutine reset_config
 
+    !> True if the guiding centres follow the equations that need no canonical
+    !> coordinates. In Boozer coordinates only these contain B_s.
+    logical function general_equations()
+        use orbit_symplectic_base, only: RK45
+
+        general_equations = orbit_model == ORBIT_GC .and. &
+                            (gc_rk4_general .or. integmode == RK45)
+    end function general_equations
+
     !> RK4 needs no canonical momentum. It steps the equations of RK45 (integmode = 0), except
-    !> in Boozer and canonical flux coordinates. In the gauge of Meiss and Albert coordinates
+    !> in canonical flux coordinates and with gc_equations = 'canonical' in Boozer
+    !> coordinates. In the gauge of Meiss and Albert coordinates
     !> p_phi varies so fast along the orbit that it needs twice the steps.
     subroutine select_rk4_equations
         use magfie_sub, only: VMEC, ALBERT, REFCOORDS
         use orbit_symplectic_base, only: RK4, RK45
 
         if (integmode == RK4 .and. orbit_model == 0 .and. &
-            any(isw_field_type == [VMEC, MEISS, ALBERT, REFCOORDS])) then
+            (any(isw_field_type == [VMEC, MEISS, ALBERT, REFCOORDS]) .or. &
+             (isw_field_type == BOOZER .and. gc_equations /= 'canonical'))) then
             integmode = RK45
             gc_rk4_general = .true.
         else if (integmode /= RK45) then
@@ -585,7 +596,17 @@ contains
 
         if (integmode == BORIS) error stop &
             "integrator = 'boris' needs orbit_model = 'full' or 'pauli'"
-        if (integmode == UNSET) integmode = merge(MIDPOINT, RK4, canonical)
+        ! Only the canonical equations contain the potential and the NTV tally.
+        if (gc_equations == '' .and. &
+            (radial_electric_potential_slope /= 0.0_dp .or. ntv_tally)) &
+            gc_equations = 'canonical'
+        ! The canonical equations in Boozer coordinates leave out B_s.
+        if (isw_field_type == BOOZER .and. gc_equations /= 'canonical') canonical = .false.
+        ! Of the explicit methods vern7 takes the least time for long traces.
+        if (integmode == UNSET) then
+            integmode = merge(MIDPOINT, RK4, canonical)
+            if (.not. canonical) rk_table = 'vern7'
+        end if
 
         select case (integmode)
         case (:RK45)
@@ -594,7 +615,7 @@ contains
             if (gc_equations == 'general') integmode = RK45
         case (RK4)
             if (gc_equations == 'general' .and. &
-                all(isw_field_type /= [VMEC, MEISS, ALBERT, REFCOORDS])) error stop &
+                all(isw_field_type /= [VMEC, BOOZER, MEISS, ALBERT, REFCOORDS])) error stop &
                 "explicit steps in these integ_coords need gc_equations = 'canonical'"
             if (gc_equations == 'canonical' .and. &
                 any(isw_field_type == [VMEC, MEISS, ALBERT, REFCOORDS])) error stop &
@@ -1193,12 +1214,6 @@ contains
             ! The coordinates in which the file gives the field.
             if (isw_field_type == CANFLUX .and. len_trim(field_input) > 0) then
                 if (is_boozer_chartmap(field_input)) then
-                    ! The user accepts that B_s is missing, so it is never chosen
-                    ! silently. Full orbits take B = curl A, which needs no B_s.
-                    if (orbit_model == ORBIT_GC) error stop &
-                        'A Boozer chartmap has no radial covariant field component '// &
-                        'B_s, which can change the losses by several percent. Trace '// &
-                        "the equilibrium file instead, or set integ_coords = 'boozer'"
                     isw_field_type = BOOZER
                 else
                     select case (field_file_kind_of(field_input))

@@ -28,14 +28,14 @@ static const char kExplicit[] = {
 
 // A method of orbit_device.h: its program, the names of its kernels and its state.
 struct Method {
-  const char *program, *prefix, *kinds[5];
+  const char *program, *prefix, *kinds[6];
   size_t state;
 };
 static const Method kMethods[] = {
     {kMidpoint, "gc", {"boozer", "flux", "meiss", "albert"},
      sizeof(gc_state_t)},
     {kFullOrbit, "fo", {"boris", "pauli"}, sizeof(fo_state_t)},
-    {kExplicit, "rk4", {"boozer", "flux", "meiss", "albert", "reference"},
+    {kExplicit, "rk4", {"boozer", "flux", "meiss", "albert", "reference", "general"},
      sizeof(rk4_state_t)}};
 
 // Steps of a marker in one kernel call, which macOS stops if it keeps the display waiting,

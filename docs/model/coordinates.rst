@@ -88,8 +88,9 @@ Boozer coordinates are flux coordinates with
 SIMPLE builds them from VMEC by an angle shift computed in libneo
 (``boozer_converter.F90``) or reads them from a Boozer chartmap
 (:doc:`/boozer-chartmap-schema`). The radial covariant component
-:math:`B_s` is not computed and not used: the Boozer Lagrangian sets
-:math:`h_s = 0`. :math:`A_\vartheta` and :math:`A_\varphi` are then
+:math:`B_s` follows from the geometry. The general guiding-centre equations, the
+default, contain it. The canonical equations of the symplectic methods set
+:math:`h_s = 0`. There :math:`A_\vartheta` and :math:`A_\varphi` are
 one-dimensional, and :math:`h_k = B_k/B` vary on a surface only through
 :math:`B`; a field evaluation needs a three-dimensional spline of :math:`B`
 and one-dimensional splines of :math:`A_\varphi`, :math:`B_\vartheta` and

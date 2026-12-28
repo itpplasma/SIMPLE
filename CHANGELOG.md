@@ -10,8 +10,10 @@ results or differ by rounding, below 1e-10 in s for orbits that do not amplify i
 
 | Change | Effect | Previous behaviour |
 |---|---|---|
-| Boozer coordinates are never chosen by default. Guiding centres in a Boozer chartmap or an IMAS equilibrium need `integ_coords = 'boozer'` | A run without the key stops. Boozer coordinates leave out the radial covariant field component, which can change the losses by several percent. Runs that set the key are unchanged | set `integ_coords = 'boozer'` |
-| Two examples trace in canonical flux coordinates | `examples/hpc/cineca/smoke.in` and `examples/orbit_output_test/simple.in` keep this component | `integ_coords = 'boozer'` |
+| Boozer coordinates take the general guiding-centre equations with the radial covariant field component and the method `vern7` by default. libneo computes the component from the geometry | Results in Boozer coordinates change. The canonical equations leave the component out, which can change the losses by several percent. Runs with a radial electric field or the torque tally still take them, because only they contain these | `integrator = 'midpoint'` |
+| VMEC and reference coordinates take `vern7` instead of `rk4` by default | The number of steps follows from the same accepted error. At equal error `vern7` takes less time | `integrator = 'rk4'` |
+| A Boozer chartmap and an IMAS equilibrium choose Boozer coordinates by themselves | None | not applicable |
+| Two examples trace in canonical flux coordinates | `examples/hpc/cineca/smoke.in` and `examples/orbit_output_test/simple.in` use the default | `integ_coords = 'boozer'` |
 
 ## v2.1.1, since v2.1.0
 

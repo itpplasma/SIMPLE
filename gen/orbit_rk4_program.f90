@@ -11,6 +11,9 @@ module orbit_rk4_program
 
     !> Covariant components of A and of the field direction h, and |B|, in any coordinates.
     integer, parameter :: REFERENCE = 4
+    !> Boozer coordinates with the radial component of B, in the radius sqrt(s): |B| and
+    !> B_rho in three dimensions, A_phi(s), B_theta(rho) and B_phi(rho) as profiles.
+    integer, parameter :: GENERAL = 5
     ! theta turns arbitrarily fast next to the axis, sqrt(s) (cos theta, sin theta) does not.
     real(sp), parameter :: S_AXIS = 0.05_sp, RHO_AXIS = 0.223606797749979_sp
     real(dp), parameter :: S_MIN = 1.0e-16_dp
@@ -67,7 +70,8 @@ contains
         real(dp), intent(in) :: z(4)
         type(gc_point_t), intent(inout) :: p
         real(dp) :: x(3), t1, potential(np)
-        real(sp) :: v(nq), dv(3, nq), d2v(6, nq), w(6, 2, 3)
+        real(sp) :: v(nq), dv(3, nq), d2v(6, nq), w(6, 2, 3), rho, da(3, 1), db(3, 2)
+        real(dp) :: aphi(1), b(2)
         integer :: cell
 
         if (kind == BOOZER .or. kind == FLUX) then
@@ -79,12 +83,28 @@ contains
             x(2) = z(2) - real(floor(z(2)*INV_TWOPI), dp)*TWOPI
             x(3) = z(3) - real(floor(z(3)*f%inv_phi_period), dp)*f%phi_period
             call evaluate_field(nq, np, 2, f, x, v, dv, d2v, cell, t1, w)
-            call add_profiles(nq, np, 2, f, cell, t1, w, v, dv, d2v, potential)
+            if (kind /= GENERAL) &
+                call add_profiles(nq, np, 2, f, cell, t1, w, v, dv, d2v, potential)
             p%pph = real(z(4), sp)
             p%label = real(z(1), sp)
             p%y = 0.0_sp
             p%dy = 0.0_sp
-            if (kind == REFERENCE) then
+            if (kind == GENERAL) then
+                rho = real(z(1), sp)
+                call evaluate_profiles(1, f%aphi, f%aphi_grid, f%aphi_points, &
+                                       z(1)*z(1), aphi, da)
+                call evaluate_profiles(2, f%bcov, f%bcov_grid, f%bcov_points, z(1), b, db)
+                p%dy(1, 2) = 2.0_sp*real(f%torflux, sp)*rho
+                p%dy(1, 3) = 2.0_sp*da(1, 1)*rho
+                p%y(7) = v(1)
+                p%dy(:, 7) = dv(:, 1)
+                call unit_covariant(v(2), real(b(1), sp), real(b(2), sp), dv(1, 2), &
+                                    dv(2, 2), dv(3, 2), db(1, 1), db(1, 2), v(1), &
+                                    dv(1, 1), dv(2, 1), dv(3, 1), p%y(4), p%y(5), p%y(6), &
+                                    p%dy(1, 4), p%dy(2, 4), p%dy(3, 4), p%dy(1, 5), &
+                                    p%dy(2, 5), p%dy(3, 5), p%dy(1, 6), p%dy(2, 6), &
+                                    p%dy(3, 6))
+            else if (kind == REFERENCE) then
                 p%y(1:7) = v(1:7)
                 p%dy(:, 1:7) = dv(:, 1:7)
             else if (kind == MEISS) then

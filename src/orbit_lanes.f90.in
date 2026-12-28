@@ -27,11 +27,11 @@ module rk4_lanes_@ISA@
     implicit none
     private
     public :: rk4_start_boozer, rk4_start_flux, rk4_start_meiss, rk4_start_albert, &
-              rk4_start_reference
+              rk4_start_reference, rk4_start_general
     public :: rk4_step_boozer, rk4_step_flux, rk4_step_meiss, rk4_step_albert, &
-              rk4_step_reference
+              rk4_step_reference, rk4_step_general
     public :: rk4_kick_boozer, rk4_kick_flux, rk4_kick_meiss, rk4_kick_albert, &
-              rk4_kick_reference
+              rk4_kick_reference, rk4_kick_general
     include 'generated/orbit_rk4_lanes.inc'
 end module rk4_lanes_@ISA@
 
@@ -57,7 +57,7 @@ module kernels_@ISA@
 
 contains
 
-    !> The steps for the kind of field (0 to 4 as in spline_field), and for a Pauli
+    !> The steps for the kind of field (0 to 5 as in spline_field), and for a Pauli
     !> particle instead of a full orbit if `pauli`.
     function kernels_of_@ISA@(kind, pauli) result(k)
         integer, intent(in) :: kind
@@ -96,6 +96,10 @@ contains
             k%rk4_start => rk4_start_reference
             k%rk4_step => rk4_step_reference
             k%rk4_kick => rk4_kick_reference
+        case (5)
+            k%rk4_start => rk4_start_general
+            k%rk4_step => rk4_step_general
+            k%rk4_kick => rk4_kick_general
         end select
         k%fo_start => fo_start
         if (pauli) then

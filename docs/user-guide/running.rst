@@ -26,21 +26,38 @@ Time and markers
 ===============``integrator`` names the method. Left empty, it follows from the orbit model and
 ``integ_coords``.
 
-================================  ==============================  ==========  ============================================
+================================  ==============================  ==========  =======================================================
 ``integrator``                    Method                          Order       Notes
-================================  ==============================  ==========  ============================================
-``'midpoint'``                    implicit midpoint               2           symplectic, default in canonical coordinates
-``'rk4'``                         classical Runge-Kutta           4           default in ``'vmec'`` and ``'refcoords'``
+================================  ==============================  ==========  =======================================================
+``'midpoint'``                    implicit midpoint               2           symplectic, default in ``'flux'``, ``'meiss'``, ``'albert'``
+``'rk4'``                         classical Runge-Kutta           4           any ``integ_coords``
 ``'cash-karp5'``, ``'dopri5'``,   Runge-Kutta, fixed step         5           any ``integ_coords``
 ``'tsit5'``
-``'vern7'``, ``'dop853'``         Runge-Kutta, fixed step         7, 8        any ``integ_coords``
+``'vern7'``                       Runge-Kutta, fixed step         7           default in ``'boozer'``, ``'vmec'``, ``'refcoords'``
+``'dop853'``                      Runge-Kutta, fixed step         8           any ``integ_coords``
 ``'rk45'``                        Runge-Kutta, adaptive step      5(4)        tolerance ``relerr``, any ``integ_coords``
 ``'expl_impl_euler'``             explicit-implicit Euler         1           symplectic, cheapest per step
 ``'impl_expl_euler'``             implicit-explicit Euler         1           symplectic, adjoint of the above
 ``'gauss1'`` to ``'gauss4'``      Gauss-Legendre, 1 to 4 stages   2, 4, 6, 8  symplectic
 ``'lobatto3'``                    Lobatto IIIA-IIIB, 3 stages     4           symplectic, partitioned
 ``'boris'``                       Boris push                      2           ``orbit_model = 'full'`` and ``'pauli'``
-================================  ==============================  ==========  ============================================
+================================  ==============================  ==========  =======================================================
+
+The default is symplectic where the coordinates are canonical with the whole field. Elsewhere
+``'vern7'`` steps the general equations. In Boozer coordinates the symplectic methods leave out
+the radial covariant field component (:doc:`field-sources`).
+
+At equal accuracy ``'vern7'`` is faster than ``'rk4'`` and ``'rk45'``, which steps one marker at a
+time. For 512 alpha particles, 1 ms in Boozer coordinates of the ARIES-CS file ``n3are_R7.75B5.7`` on 7
+cores:
+
+================================  ==============================  ============
+Method                            Median error of :math:`\rho`    Tracing time
+================================  ==============================  ============
+``'rk45'``, ``relerr = 1d-9``     1.8e-5                          18.8 s
+``'rk4'``, 64 steps per turn      5.9e-5                          1.5 s
+``'vern7'``, 24 steps per turn    2.4e-5                          0.8 s
+================================  ==============================  ============
 
 The symplectic methods need canonical coordinates (``integ_coords`` other than ``'vmec'``
 and ``'refcoords'``) and solve every step by Newton iteration to the relative tolerance

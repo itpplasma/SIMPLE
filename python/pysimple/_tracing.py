@@ -207,8 +207,7 @@ def init(
     ``simple.in`` file (its ``&config`` and ``&profiles`` groups), ``field``
     sets ``equil_input``, ``field_input`` and ``refcoord_input`` to one
     equilibrium file, and ``settings`` set further ``&config`` values. Later
-    sources override earlier ones in this order. A Boozer chartmap needs
-    ``integ_coords="boozer"``, since it has no radial covariant field component.
+    sources override earlier ones in this order.
 
     Raises ``ValueError`` for an unreadable file or an unknown ``&config``
     name.

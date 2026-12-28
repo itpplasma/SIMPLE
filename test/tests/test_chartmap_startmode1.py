@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regression test for chartmap runs with startmode=1.
 
-A Boozer chartmap has no B_s, so a run stops unless it sets integ_coords.
+The config leaves integ_coords unset: a Boozer chartmap selects Boozer coordinates.
 """
 
 from __future__ import annotations
@@ -21,7 +21,6 @@ def write_config(
     *,
     grid_density: float | None = None,
     generate_start_only: bool = False,
-    coordinates: str = "integ_coords = 'boozer'\n",
 ) -> None:
     grid_line = "" if grid_density is None else f"grid_density = {grid_density:.16e}\n"
     start_only_line = (
@@ -40,7 +39,7 @@ integmode = 1
 relerr = 1d-10
 deterministic = .True.
 output_orbits_macrostep = .True.
-{start_only_line}{coordinates}/
+{start_only_line}/
 """,
         encoding="ascii",
     )
@@ -135,12 +134,6 @@ def main() -> None:
         shutil.rmtree(base)
     base.mkdir()
     (base / "test_boozer_chartmap.nc").symlink_to(chartmap)
-
-    write_config(base / "simple.in", coordinates="")
-    unset = subprocess.run([str(simple_x)], cwd=base, text=True, capture_output=True)
-    assert unset.returncode != 0, "a Boozer chartmap was traced without integ_coords"
-    assert "no radial covariant field component" in unset.stderr, unset.stderr
-    assert not (base / "times_lost.dat").exists()
 
     start1, confined1 = run_case(base, simple_x)
     start2, confined2 = run_case(base, simple_x)

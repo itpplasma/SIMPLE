@@ -436,20 +436,23 @@ For Boozer chartmaps the Boozer splines come from the chartmap
 $s \to \rho = \sqrt s$. The RK45 GPU path evaluates the same Boozer splines
 on the device; `test_gpu_orbit_bench` compares it with the host.
 
-**Radial component in Boozer coordinates.** The canonical form of Boozer coordinates needs $B_s = 0$.
-SIMPLE leaves $B_s$ out, which is exact in vacuum fields and does not change the losses of an exactly
-quasisymmetric field. Canonical flux (the default for equilibrium files), Meiss and Albert coordinates keep
-it. At start SIMPLE prints a bound of the effect or a warning that none exists. The effect can be large:
-in a two-period quasi-isodynamic configuration at 0.5 % beta, 1024 alpha particles (3.5 MeV,
-start at $s = 0.3$) lose within 20 ms
+**Radial component in Boozer coordinates.** By default a marker follows the general guiding-centre equations
+with the whole field, $B_\rho = |B|^2\,\mathbf x_\rho\cdot(\mathbf x_\zeta + \iota\mathbf x_\theta)/(B_\varphi+\iota B_\vartheta)$
+included, with $\rho=\sqrt s$. libneo computes it from the geometry of the VMEC file or of the chartmap. The kernel
+`GENERAL_BOOZER` reads $|B|$ and $B_\rho$ from a three-dimensional spline and $A_\varphi$, $B_\vartheta$ and $B_\varphi$ from
+radial ones. `use_B_r` is set for these equations only.
+
+The canonical equations need $B_s = 0$. They are used with `integrator = 'midpoint'` and the other symplectic methods,
+with `gc_equations = 'canonical'`, and with the radial electric field and the torque tally, which only they contain.
+Leaving out $B_s$ is exact in vacuum fields and does not change the losses of an exactly quasisymmetric field. At start
+SIMPLE then prints a bound of the effect or a warning that none exists. The effect can be large: in a two-period
+quasi-isodynamic configuration at 0.5 % beta, 1024 alpha particles (3.5 MeV, start at $s = 0.3$) lose within 20 ms
 
 | Integration coordinates | lost |
 |---|---|
 | canonical flux | 41 |
 | Meiss | 41 |
-| Boozer | 57 |
-
-A Boozer chartmap holds no $B_s$, so finite-beta loss studies should start from the equilibrium file.
+| Boozer, canonical equations | 57 |
 
 **Meiss.** The construction needs only a toroidal covariant field component
 that does not vanish, not flux surfaces, so VMEC, chartmap and coil fields on

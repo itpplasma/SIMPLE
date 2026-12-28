@@ -153,8 +153,8 @@ Hessians already stored in `field_can_t`. Gauss endpoint Hermite extrapolation
 uses those transported gradients, without another field evaluation.
 
 The optional second argument records the FortSym revision in the banner of
-every kernel. All files in `src/generated` come from FortSym b725e2cf with
-FortGen d3f461de. The emitted files are committed unformatted, except the
+every kernel. All files in `src/generated` come from FortSym e2e7c660 with
+FortGen 4f443431. The emitted files are committed unformatted, except the
 `.f90` files, so regenerating with that revision reproduces them byte for byte.
 `test_orbit_systems_generated` compares the kernels with the hand-derived
 formulas they replaced on random field values.

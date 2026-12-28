@@ -924,6 +924,13 @@ add_test(NAME test_boozer_radial_bound
         ${libneo_SOURCE_DIR}/test/equilibrium/desc_boozer.h5)
 set_tests_properties(test_boozer_radial_bound PROPERTIES LABELS "unit")
 
+add_executable(test_boozer_covariant.x test_boozer_covariant.f90)
+target_link_libraries(test_boozer_covariant.x simple)
+add_dependencies(test_boozer_covariant.x ncsx_test_data)
+add_test(NAME test_boozer_covariant
+    COMMAND test_boozer_covariant.x ${CMAKE_CURRENT_BINARY_DIR}/wout_ncsx.nc)
+set_tests_properties(test_boozer_covariant PROPERTIES LABELS "unit")
+
 add_executable(test_spectre_freeboundary.x test_spectre_freeboundary.f90)
 target_link_libraries(test_spectre_freeboundary.x simple)
 add_test(NAME test_spectre_freeboundary

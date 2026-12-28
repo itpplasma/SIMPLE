@@ -52,6 +52,7 @@ RK4_KERNELS(flux)
 RK4_KERNELS(meiss)
 RK4_KERNELS(albert)
 RK4_KERNELS(reference)
+RK4_KERNELS(general)
 FO_KERNELS(boris)
 FO_KERNELS(pauli)
 
@@ -60,12 +61,13 @@ constexpr Advance<gc_field_t, gc_marker_t, gc_state_t> kGuidingCentre[4][2] = {
     {gc_advance_flux_kernel, gc_advance_flux_collide_kernel},
     {gc_advance_meiss_kernel, gc_advance_meiss_collide_kernel},
     {gc_advance_albert_kernel, gc_advance_albert_collide_kernel}};
-constexpr Advance<gc_field_t, gc_marker_t, rk4_state_t> kExplicit[5][2] = {
+constexpr Advance<gc_field_t, gc_marker_t, rk4_state_t> kExplicit[6][2] = {
     {rk4_advance_boozer_kernel, rk4_advance_boozer_collide_kernel},
     {rk4_advance_flux_kernel, rk4_advance_flux_collide_kernel},
     {rk4_advance_meiss_kernel, rk4_advance_meiss_collide_kernel},
     {rk4_advance_albert_kernel, rk4_advance_albert_collide_kernel},
-    {rk4_advance_reference_kernel, rk4_advance_reference_collide_kernel}};
+    {rk4_advance_reference_kernel, rk4_advance_reference_collide_kernel},
+    {rk4_advance_general_kernel, rk4_advance_general_collide_kernel}};
 constexpr Advance<fo_field_t, fo_marker_t, fo_state_t> kFullOrbit[2][2] = {
     {fo_advance_boris_kernel, fo_advance_boris_collide_kernel},
     {fo_advance_pauli_kernel, fo_advance_pauli_collide_kernel}};

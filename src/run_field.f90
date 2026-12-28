@@ -70,7 +70,8 @@ contains
         use field_vmec, only: vmec_field_t
         use reference_coordinates, only: init_reference_coordinates, ref_coords
         use params, only: coord_input, field_input, wall_input, wall_units, &
-                          ORBIT_COORD_COILS
+                          ORBIT_COORD_COILS, general_equations
+        use boozer_coordinates_mod, only: use_B_r
         use orbit_fo_coils, only: fo_coils_init
         use field_can_mod, only: set_refcoords_transform
         use libneo_coordinates, only: vmec_coordinate_system_t
@@ -92,6 +93,7 @@ contains
         call spectre_fo_field_clear
         call clear_gc_tables(gc_tables)
         self%integmode = aintegmode
+        use_B_r = isw_field_type == BOOZER .and. general_equations()
         ! Reset the default domain when a library run changes field backend.
         sympl_rmax = 1.0_dp
         map_boundary_exit_code = ORBIT_EXIT_LCFS

@@ -9,13 +9,18 @@ module spline_field
     use get_can_sub, only: get_canflux_batch_splines
     use magfie_sub, only: BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS, refcoords_splines
     use new_vmec_stuff_mod, only: nper
+    use boozer_coordinates_mod, only: use_B_r
     use velo_mod, only: isw_field_type
     use batch_interpolate_types, only: BatchSplineData1D, BatchSplineData3D
 
     implicit none
     private
 
-    public :: field_c_t, fill_field, covariant_field, field_is_quintic
+    public :: GENERAL_BOOZER, field_c_t, fill_field, covariant_field, field_is_quintic
+
+    !> Boozer coordinates with B_rho, which are not canonical, in the radius sqrt(s). The
+    !> spline holds |B|, |grad s| and B_rho.
+    integer, parameter :: GENERAL_BOOZER = 5
 
     type, bind(c) :: field_c_t
         type(c_ptr) :: aphi_coeff
@@ -57,7 +62,8 @@ contains
             if (.not. ready) return
             field_is_quintic = aphi%order == 5 .and. aphi%num_quantities == 1 .and. &
                                bcov%order == 5 .and. bcov%num_quantities == 2 .and. &
-                               all(field3d%order == 5) .and. field3d%num_quantities == 1
+                               all(field3d%order == 5) .and. &
+                               field3d%num_quantities == merge(3, 1, use_B_r)
         end if
     end function field_is_quintic
 
@@ -92,6 +98,7 @@ contains
         field%potential_slope = 0.0_dp
         field%kind = findloc([BOOZER, CANFLUX, MEISS, ALBERT, REFCOORDS], &
                              isw_field_type, dim=1) - 1
+        if (isw_field_type == BOOZER .and. use_B_r) field%kind = GENERAL_BOOZER
         if (covariant_field()) then
             call covariant_splines(field3d)
             field%aphi_coeff = c_null_ptr
