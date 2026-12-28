@@ -6,6 +6,12 @@ integration coordinates, coils, chart maps, SPECTRE, full and Pauli orbits, coll
 and comparing it with the commit before. Commits that are not listed gave identical
 results or differ by rounding, below 1e-10 in s for orbits that do not amplify it.
 
+## Unreleased, since v2.1.0
+
+| Commit | Change | Effect | Previous behaviour |
+|---|---|---|---|
+| this commit | Every call of the VMEC and spline routines saved and restored the floating-point state, because a module of fortio imported `ieee_arithmetic` ([fortio 40b8ea52](https://github.com/lazy-fortran/fortio/commit/40b8ea5293dbea90179190b5c19f9689ae747363)). It does not any more | In canonical flux coordinates the midpoint rule and RK45 took about 1.3 times and RK4 1.1 times the processor cycles (1024 alphas, 1 ms). Boozer coordinates with a fixed step are as fast as before. Loss times are identical, except for RK45 in flux coordinates, where 27 of them differ by less than 1e-9 | none, defect since v2.0.0 |
+
 ## v2.1.0, since v2.0.0
 
 | Commit | Change | Effect | Previous behaviour |
