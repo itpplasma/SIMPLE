@@ -25,7 +25,7 @@ the canonical coordinates selected by ``integ_coords``. ``ref_to_integ`` and
 orbit samples and wall-hit points.
 
 Canonical flux coordinates (``integ_coords = 'flux'``)
---------------------------------------------------
+------------------------------------------------------
 
 VMEC provides straight-field-line flux coordinates :math:`(s,\vartheta,
 \varphi)` with :math:`\vartheta = \theta + \lambda_\text{V}` and
@@ -76,7 +76,7 @@ radius is :math:`r = s`, with :math:`A_\vartheta = \psi_\text{tor}^\text{edge}\,
 ``docs/development/theory/canonical_and_boozer_flux_coords_via_VMEC.tex``.
 
 Boozer coordinates (``integ_coords = 'boozer'``)
------------------------------------------
+------------------------------------------------
 
 Boozer coordinates are flux coordinates with
 
@@ -98,7 +98,7 @@ and one-dimensional splines of :math:`A_\varphi`, :math:`B_\vartheta` and
 (``field_can_boozer.f90``).
 
 Meiss coordinates (``integ_coords = 'meiss'``)
-----------------------------------------
+----------------------------------------------
 
 Meiss and Hazeltine (1990) remove :math:`h_r` and :math:`A_r` in any
 coordinates with :math:`h_\varphi \neq 0`, without nested flux surfaces.
@@ -145,7 +145,7 @@ All five functions depend on all three coordinates, so a field evaluation
 costs one batched three-dimensional spline of five components.
 
 Albert coordinates (``integ_coords = 'albert'``)
------------------------------------------
+------------------------------------------------
 
 The Newton solves of the integrators find :math:`r` from :math:`p_\vartheta`
 (:doc:`integrators`). Albert coordinates replace the Meiss radius by

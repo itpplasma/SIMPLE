@@ -95,7 +95,7 @@ about one order of magnitude less than with adaptive Runge–Kutta (Albert,
 Kasilov and Kernbichler 2020, JPP).
 
 Adaptive Runge–Kutta (``integrator = 'rk45'``)
-----------------------------------------
+----------------------------------------------
 
 The adaptive error scale has an absolute floor of one for the dimensionless
 radial coordinate, both angles and pitch. Cartesian axis variables use the
