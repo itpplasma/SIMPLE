@@ -1,5 +1,5 @@
 name = "SIMPLE"
-version = "2.1.1"
+version = "2.2.0"
 license = "MIT"
 author = "Christopher Albert"
 maintainer = "albert@tugraz.at"
@@ -7,7 +7,7 @@ copyright = "Copyright 2025, Plasma Physics at TU Graz"
 
 [dependencies]
 # Revisions as in cmake/dependency_versions.json (test_fpm_pins).
-libneo = { git = "https://github.com/itpplasma/libneo.git", rev = "871074a6433839d889651d33d55dbfafd953bb9b" }
+libneo = { git = "https://github.com/itpplasma/libneo.git", rev = "88b78c0c8f2f7c5d83a123185766f0ea26777bc7" }
 fortio = { git = "https://github.com/lazy-fortran/fortio.git", rev = "40b8ea5293dbea90179190b5c19f9689ae747363" }
 fortnum = { git = "https://github.com/lazy-fortran/fortnum.git", rev = "3ca42bfff96c50ee81cd7db2a7724cedd3568be5" }
 openmp = "*"

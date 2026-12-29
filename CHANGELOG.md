@@ -6,10 +6,11 @@ integration coordinates, coils, chart maps, SPECTRE, full and Pauli orbits, coll
 and comparing it with the commit before. Commits that are not listed gave identical
 results or differ by rounding, below 1e-10 in s for orbits that do not amplify it.
 
-## Since v2.1.1
+## v2.2.0, since v2.1.1
 
 | Change | Effect | Previous behaviour |
 |---|---|---|
+| The solution without the radial current of a VMEC file uses at least 200 radial intervals ([libneo 88b78c0c](https://github.com/itpplasma/libneo/commit/88b78c0c)). On the surfaces of the file alone the splines of the orbits got a part of the current back | **Losses can change for files with less than 200 radial intervals and a radial current above 1 %.** The quasi-isodynamic `071_QI_nfp1_beta1` loses 337 instead of 354 of 1024 alphas in 10 ms in flux coordinates and 335 in Boozer coordinates. ASCOT5 loses 336. The Landreman-Paul QA file loses 112 of 2048 as before. Files below 1 % give identical results | defect since v2.1.0 |
 | Boozer coordinates take the general guiding-centre equations with the radial covariant field component and the method `vern7` by default. libneo computes the component from the geometry | Results in Boozer coordinates change. The canonical equations leave the component out, which can change the losses by several percent. Runs with a radial electric field or the torque tally still take them, because only they contain these | `integrator = 'midpoint'` |
 | VMEC and reference coordinates take `vern7` instead of `rk4` by default | The number of steps follows from the same accepted error. At equal error `vern7` takes less time | `integrator = 'rk4'` |
 | A Boozer chartmap and an IMAS equilibrium choose Boozer coordinates by themselves | None | not applicable |
