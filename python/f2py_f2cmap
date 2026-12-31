@@ -2,7 +2,9 @@
     'integer': {
         '': 'int',
         '4': 'int',
-        '8': 'long_long'
+        '8': 'long_long',
+        'int8': 'signed_char',
+        'int64': 'long_long'
     },
     'real': {
         '' : 'float',
